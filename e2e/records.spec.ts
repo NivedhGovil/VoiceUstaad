@@ -194,3 +194,64 @@ test('two tabs stay in step: an approval in one shows up in the other', async ({
   await rohan.keyboard.press('Escape');
   await expect(rohan.getByTestId('ustaad-badge')).toHaveCount(0);
 });
+
+test('two repeat visits send a fix back to Rameshbhai, and it stops counting until he confirms', async ({ page }) => {
+  await open(page);
+  await say(page, 'fan dheere chal raha hai');
+  await expectReply(page, /Fan ke aise 3 mein se 3 mein capacitor kharab nikla\./);
+
+  // Record two repeat visits on one of the fan jobs.
+  await page.getByTestId('nav-records').click();
+  await page.getByTestId('records-search').fill('bhavsar');
+  await page.getByTestId('job-row').locator('button').click();
+  await page.getByTestId('repeat-plus').click();
+  await expect(page.getByTestId('job-sheet')).toContainText('1 repeat visit');
+  await page.getByTestId('repeat-plus').click();
+  await expect(page.locator('.toast')).toContainText('Rameshbhai ke paas dobara check ke liye gaya');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('ustaad-badge')).toHaveText('2');
+
+  // The app no longer answers from that fix.
+  await page.getByTestId('nav-technician').click();
+  await say(page, 'fan dheere chal raha hai');
+  await expectReply(page, 'Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+  await answer(page, 'No');
+  await expectReply(page, 'Theek hai, nahi bheja. Pakke record ke bina part mat badlo.');
+
+  // Rameshbhai is asked again and confirms; the answer is back.
+  await page.getByTestId('nav-ustaad').click();
+  await page.getByTestId('queue-fix').nth(1).click();
+  await expectReply(page, 'Dobara check: Fan, dheere chal raha hai, capacitor badla. Is par 2 baar customer wapas aaya. Abhi bhi pakka hai? Yes ya no?');
+  await answer(page, 'Yes');
+  await expectReply(page, 'Pakka ho gaya.');
+  await page.getByTestId('nav-technician').click();
+  await say(page, 'fan dheere chal raha hai');
+  await expectReply(page, /Fan ke aise 3 mein se 3 mein capacitor kharab nikla\./);
+});
+
+test('a decided fix can be sent back by hand from Records', async ({ page }) => {
+  await open(page);
+  await page.getByTestId('nav-records').click();
+  await page.getByTestId('tab-fixes').click();
+  await page.getByTestId('records-search').fill('membrane');
+  await expect(page.getByTestId('fix-row')).toHaveCount(1);
+  await page.getByTestId('recheck-fix').click();
+  await expect(page.getByTestId('fix-row')).toHaveAttribute('data-status', 'pending');
+  await expect(page.getByTestId('fix-row')).toContainText('Dobara check');
+  await expect(page.getByTestId('ustaad-badge')).toHaveText('2');
+});
+
+test('an answer belongs to whoever gave it, even if the screen changes at once', async ({ page }) => {
+  await open(page);
+  await say(page, 'IFB microwave mein sparking');
+  await expectReply(page, 'Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+  // Tap "No" and switch to the Ustaad in the same breath.
+  await answer(page, 'No');
+  await page.getByTestId('nav-ustaad').click();
+  await expectReply(page, 'Rohan ka naya fix: Samsung microwave, garam nahi ho raha, HV capacitor badla. Yes ya no?');
+  // Rohan's "No" did not reject the Ustaad's pending fix...
+  await expect(page.getByTestId('fix-card').last()).toContainText('Approval baaki');
+  // ...it answered Rohan's own question.
+  await page.getByTestId('nav-technician').click();
+  await expectReply(page, 'Theek hai, nahi bheja. Pakke record ke bina part mat badlo.');
+});

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { addWord, removeWord } from '../../app/actions';
-import { openSheet } from '../../app/uiState';
+import { addWord, recheckFix, removeWord } from '../../app/actions';
+import { openSheet, showToast } from '../../app/uiState';
 import type { DB, FixRecord, Job, Lang, Question } from '../../domain/types';
 import { capitalize, fixDone, makeFmt, pickLocal, rupees } from '../../i18n/format';
 import type { UiKey } from '../../i18n/ui';
@@ -303,14 +303,17 @@ function JobStatusChip({ status }: { status: JobStatus }) {
 }
 
 function FixRow({ record }: { record: FixRecord }) {
-  const { db, lang, t } = useApp();
+  const { db, lang, t, ustaadName } = useApp();
   const nameOf = (id?: string) => db.users.find((u) => u.id === id)?.name ?? '';
   const linked = jobsOfFix(db, record.id);
   const tone = record.status === 'approved' ? 'ok' : record.status === 'rejected' ? 'bad' : 'warn';
   return (
     <div className="list__item list__item--stack" data-testid="fix-row" data-status={record.status}>
       <div className="list__top">
-        <StatusChip tone={tone}>{t(`status.${record.status}`)}</StatusChip>
+        <span className="chiprow">
+          <StatusChip tone={tone}>{t(`status.${record.status}`)}</StatusChip>
+          {record.recheck && <StatusChip tone="warn">{t('ustaad.recheck')}</StatusChip>}
+        </span>
         <span className="list__meta">
           {[
             record.origin === 'seed' ? t('rec.seed') : nameOf(record.submittedBy),
@@ -328,12 +331,27 @@ function FixRow({ record }: { record: FixRecord }) {
           {pickLocal(record.tip.text, lang)}
         </blockquote>
       )}
-      {linked.length > 0 && (
-        <button type="button" className="why" onClick={() => openSheet({ type: 'evidence', jobIds: linked.map((j) => j.id), title: t('rec.jobsLinked', { n: linked.length }) })}>
-          {t('rec.jobsLinked', { n: linked.length })}
-          <ChevronRight size={16} />
-        </button>
-      )}
+      <div className="list__actions">
+        {linked.length > 0 && (
+          <button type="button" className="why" onClick={() => openSheet({ type: 'evidence', jobIds: linked.map((j) => j.id), title: t('rec.jobsLinked', { n: linked.length }) })}>
+            {t('rec.jobsLinked', { n: linked.length })}
+            <ChevronRight size={16} />
+          </button>
+        )}
+        {record.status !== 'pending' && (
+          <button
+            type="button"
+            className="why why--quiet"
+            onClick={() => {
+              recheckFix(record.id);
+              showToast(t('rec.recheck.sent', { name: ustaadName }));
+            }}
+            data-testid="recheck-fix"
+          >
+            {t('rec.recheck')}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

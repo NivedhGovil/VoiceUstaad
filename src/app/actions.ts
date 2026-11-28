@@ -2,6 +2,7 @@ import { technicianEnter, technicianTurn, undoLastJob } from '../dialogue/techni
 import { ustaadEnter, ustaadOpen, ustaadTurn } from '../dialogue/ustaad';
 import { newId, ustaadFor } from '../dialogue/core';
 import type { DB, InputSource, Job, Lang, LearnedWord, Payload, Role, Shop, User, WordTargetKind } from '../domain/types';
+import { recheckIfRepeated, sendForRecheck } from '../kb/kb';
 import { buildLexicon, hasTag, scan } from '../nlu/lexindex';
 import { foldKey, tokenize, words as wordTokens } from '../nlu/normalize';
 import { isValidUpiId } from '../store/config';
@@ -18,10 +19,15 @@ export const currentUser = (db: DB): User => db.users.find((u) => u.id === db.cu
 
 const homeScreen = (role: Role): Prefs['screen'] => (role === 'technician' ? 'technician' : role === 'ustaad' ? 'ustaad' : 'records');
 
-/** Say a line as the current person. */
-export function sendTurn(text: string, source: InputSource, payload?: Payload): void {
+/**
+ * Say a line as a named person. The line always belongs to whoever said it,
+ * even if the screen has moved on to someone else by the time it is handled,
+ * so a "yes" can never land in another person's conversation.
+ */
+export function sendTurnAs(userId: string, text: string, source: InputSource, payload?: Payload): void {
   update((db) => {
-    const user = currentUser(db);
+    const user = db.users.find((u) => u.id === userId);
+    if (!user) return db;
     const turn = { userId: user.id, text, source, payload, now: Date.now() };
     return user.role === 'ustaad' ? ustaadTurn(db, turn) : technicianTurn(db, turn);
   });
@@ -78,23 +84,44 @@ export function undoJob(): void {
   update((db) => undoLastJob(db, currentUser(db).id, Date.now()));
 }
 
-/** Details added after the job was saved. They live on the job itself, so every output agrees. */
-export function patchJob(jobId: string, patch: Partial<Pick<Job, 'warrantyMonths' | 'payment' | 'repeatVisits'>> & { customerName?: string; customerPhone?: string }): void {
+/**
+ * Details added after the job was saved. They live on the job itself, so every output agrees.
+ * Returns true when recording a repeat visit sent the job's fix back to the Ustaad.
+ */
+export function patchJob(
+  jobId: string,
+  patch: Partial<Pick<Job, 'warrantyMonths' | 'payment' | 'repeatVisits'>> & { customerName?: string; customerPhone?: string },
+): boolean {
+  let sentBack = false;
   update((db) => {
-    const jobs = db.jobs.map((job) => {
-      if (job.id !== jobId) return job;
-      const next: Job = { ...job };
-      if ('warrantyMonths' in patch) next.warrantyMonths = patch.warrantyMonths;
-      if ('payment' in patch) next.payment = patch.payment;
-      if ('repeatVisits' in patch) next.repeatVisits = patch.repeatVisits;
-      if (patch.customerName !== undefined || patch.customerPhone !== undefined) {
-        const name = (patch.customerName ?? job.customer?.name ?? '').trim();
-        const phone = (patch.customerPhone ?? job.customer?.phone ?? '').replace(/\D/g, '');
-        next.customer = name || phone ? { ...(job.customer ?? { name: '' }), name, phone: phone || undefined } : undefined;
-      }
-      return next;
-    });
-    return { ...db, jobs };
+    const next = structuredClone(db);
+    const job = next.jobs.find((j) => j.id === jobId);
+    if (!job) return db;
+    if ('warrantyMonths' in patch) job.warrantyMonths = patch.warrantyMonths;
+    if ('payment' in patch) job.payment = patch.payment;
+    if (patch.customerName !== undefined || patch.customerPhone !== undefined) {
+      const name = (patch.customerName ?? job.customer?.name ?? '').trim();
+      const phone = (patch.customerPhone ?? job.customer?.phone ?? '').replace(/\D/g, '');
+      job.customer = name || phone ? { ...(job.customer ?? { name: '' }), name, phone: phone || undefined } : undefined;
+    }
+    if ('repeatVisits' in patch) {
+      job.repeatVisits = Math.max(0, patch.repeatVisits ?? 0);
+      // Two repeat visits against a fix send it back to the Ustaad.
+      sentBack = recheckIfRepeated(next, job.fixRecordId, Date.now());
+    }
+    return next;
+  });
+  return sentBack;
+}
+
+/** Send a decided fix back to the Ustaad by hand, for example after a wrong "yes". */
+export function recheckFix(fixRecordId: string): void {
+  update((db) => {
+    const next = structuredClone(db);
+    const record = next.fixes.find((f) => f.id === fixRecordId);
+    if (!record || record.status === 'pending') return db;
+    sendForRecheck(next, record, 'manual', Date.now(), currentUser(next).id);
+    return next;
   });
 }
 

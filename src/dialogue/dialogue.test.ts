@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DB, Message, Payload } from '../domain/types';
-import { diagnose, usualBill, verificationOf, verifiedJobs } from '../kb/kb';
+import { diagnose, recheckIfRepeated, repeatVisitsOfFix, usualBill, verificationOf, verifiedJobs } from '../kb/kb';
 import { createSeed, IDS } from '../store/seed';
 import { technicianEnter, technicianTurn, undoLastJob } from './technician';
 import { ustaadEnter, ustaadTurn } from './ustaad';
@@ -413,6 +413,56 @@ describe('when Rameshbhai is free', () => {
     let db = enter(seed());
     db = ust(db, 'no');
     expect(replies(db, IDS.ramesh)).toEqual(['Theek hai. Ye fix record mein nahi jayega.', 'Abhi koi sawaal ya naya fix baaki nahi hai.']);
+  });
+});
+
+describe('the main risk: a fix that was followed but did not work', () => {
+  const fanAnswer = 'Fan, dheere chal raha hai. Main switch band karo. Fan ke aise 3 mein se 3 mein capacitor kharab nikla. Bill lagbhag ₹180.';
+
+  it('two repeat visits send the fix back to Rameshbhai, and it stops counting meanwhile', () => {
+    const db = seed();
+    const fanJobs = db.jobs.filter((j) => j.machine === 'fan');
+    const recordId = fanJobs[0].fixRecordId as string;
+    expect(said(tech(db, 'fan dheere chal raha hai'))).toBe(fanAnswer);
+
+    fanJobs[0].repeatVisits = 1;
+    expect(recheckIfRepeated(db, recordId, NOW)).toBe(false);
+    fanJobs[1].repeatVisits = 1;
+    expect(repeatVisitsOfFix(db, recordId)).toBe(2);
+    expect(recheckIfRepeated(db, recordId, NOW)).toBe(true);
+
+    const record = db.fixes.find((f) => f.id === recordId)!;
+    expect(record.status).toBe('pending');
+    expect(verifiedJobs(db)).toHaveLength(37);
+    // No verified record any more, so the app does not answer from it.
+    expect(said(tech(db, 'fan dheere chal raha hai'))).toBe('Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+
+    // Rameshbhai is asked again, with the reason.
+    let u = ustaadEnter(db, IDS.ramesh, tick());
+    u = ust(u, 'yes'); // Rohan's Samsung fix, which was waiting first
+    u = ust(u, 'next');
+    expect(said(u, IDS.ramesh)).toBe('Dobara check: Fan, dheere chal raha hai, capacitor badla. Is par 2 baar customer wapas aaya. Abhi bhi pakka hai? Yes ya no?');
+    u = ust(u, 'yes');
+    expect(u.fixes.find((f) => f.id === recordId)).toMatchObject({ status: 'approved', reviewedRepeatVisits: 2 });
+    expect(u.fixes.find((f) => f.id === recordId)?.recheck).toBeUndefined();
+    expect(said(tech(u, 'fan dheere chal raha hai', IDS.imran), IDS.imran)).toBe(fanAnswer);
+    // The same two visits do not send it back a second time.
+    expect(recheckIfRepeated(u, recordId, NOW)).toBe(false);
+  });
+
+  it('if he says no on the re-check, the fix leaves the knowledge base', () => {
+    const db = seed();
+    const fanJobs = db.jobs.filter((j) => j.machine === 'fan');
+    const recordId = fanJobs[0].fixRecordId as string;
+    fanJobs[0].repeatVisits = 2;
+    recheckIfRepeated(db, recordId, NOW);
+    let u = ustaadEnter(db, IDS.ramesh, tick());
+    u = ust(u, 'no'); // Rohan's Samsung fix
+    expect(said(u, IDS.ramesh)).toContain('Dobara check: Fan, dheere chal raha hai');
+    u = ust(u, 'no');
+    expect(u.fixes.find((f) => f.id === recordId)?.status).toBe('rejected');
+    expect(u.jobs.filter((j) => j.machine === 'fan').every((j) => verificationOf(u, j) === 'rejected')).toBe(true);
+    expect(said(tech(u, 'fan dheere chal raha hai'))).toBe('Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
   });
 });
 
