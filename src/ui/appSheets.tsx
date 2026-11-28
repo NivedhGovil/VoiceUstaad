@@ -433,6 +433,7 @@ export function DemoSheet() {
 
   return (
     <Sheet title={t('demo.title')} closeLabel={t('close')} onClose={closeSheet} testId="demo-sheet">
+      <p className="sheet__text sheet__text--strong">{t('demo.about')}</p>
       <p className="sheet__text">{t('demo.intro')}</p>
       {SECTIONS.map((section) => (
         <section key={section.title} className="demo">

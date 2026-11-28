@@ -49,6 +49,12 @@ export const MONEY_BEFORE = [
   'daam', 'kimat', 'keemat', 'बिल', 'पैसा', 'पैसे', 'चार्ज', 'टोटल', 'પૈસા', 'બિલ',
 ];
 
+/** A job done without charge: "free mein", "muft". */
+export const FREE = [
+  'free', 'free mein', 'free of cost', 'free of charge', 'muft', 'mufat', 'muft mein', 'mufat mein', 'bina paise',
+  'no charge', 'फ्री', 'फ़्री', 'मुफ़्त', 'मुफ्त', 'મફત',
+];
+
 export const DURATION: Array<{ months: number; words: string[] }> = [
   { months: 1, words: ['mahine', 'mahina', 'mahino', 'month', 'months', 'maas', 'महीने', 'महीना', 'माह', 'મહિના', 'મહિનો'] },
   { months: 12, words: ['saal', 'sal', 'year', 'years', 'varsh', 'baras', 'साल', 'वर्ष', 'વર્ષ'] },

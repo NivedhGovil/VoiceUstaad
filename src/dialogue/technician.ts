@@ -38,6 +38,7 @@ export function technicianTurn(source: DB, turn: Turn): DB {
     : parse(turn.text, ctx.lex, {
         allowBareAmount: wantsAmount(pending),
         skipUnsure: !!pending && CONFIRM_KINDS.has(pending.kind),
+        machineHint: machineInPlay(pending),
       });
   pushUser(ctx, parsed);
 
@@ -49,6 +50,14 @@ export function technicianTurn(source: DB, turn: Turn): DB {
   }
   route(ctx, parsed);
   return ctx.db;
+}
+
+/** The machine a slot-filling question is about, so its answer is read in that light. */
+function machineInPlay(pending: TechPending | null): string | undefined {
+  if (!pending) return undefined;
+  if (pending.kind === 'clarify_symptom') return pending.query.machine;
+  if ('draft' in pending) return pending.draft.machine;
+  return undefined;
 }
 
 function wantsAmount(pending: TechPending | null): boolean {
@@ -348,6 +357,12 @@ function onAskMachine(ctx: Ctx, pending: Extract<TechPending, { kind: 'ask_machi
 
 function startNewWord(ctx: Ctx, newWord: NonNullable<Parsed['newWord']>): void {
   heard(ctx);
+  if (newWord.known) {
+    // "Naya shabd: diode matlab magnetron" must not quietly rewire a word everyone relies on.
+    ctx.convo.pending = null;
+    reply(ctx, M.wordKnown, { phrase: newWord.phrase }, { tone: 'warning' });
+    return;
+  }
   if (!newWord.target) {
     ctx.convo.pending = null;
     reply(ctx, M.wordUnknownTarget, { targetText: newWord.targetText }, { tone: 'warning' });
@@ -399,6 +414,7 @@ function onConfirmWord(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_
     const again = parse(pending.resume.text, ctx.lex, {
       allowBareAmount: wantsAmount(ctx.convo.pending as TechPending | null),
       skipUnsure: !parsed.yes,
+      machineHint: machineInPlay(ctx.convo.pending as TechPending | null),
     });
     ctx.turn = { ...ctx.turn, text: pending.resume.text, source: pending.resume.source, payload: undefined };
     route(ctx, again);
@@ -429,7 +445,11 @@ function startJob(ctx: Ctx, parsed: Parsed): void {
   if (last && sameJob) {
     draft.machine ??= last.machine;
     draft.brand ??= last.brand;
-    if (!draft.symptoms.length) draft.symptoms = [...last.symptoms];
+    // The fault is carried over only when this job follows that answer: same
+    // machine and one of the fixes it listed. Otherwise it may be a different
+    // fault on a similar machine, and the app asks rather than assumes.
+    const followsAnswer = !draft.fix || last.fixes.some((ranked) => ranked.fix === draft.fix);
+    if (!draft.symptoms.length && followsAnswer) draft.symptoms = [...last.symptoms];
   }
   if (!draft.machine && !draft.symptoms.length) return noiseReply(ctx);
   if (!draft.fix && parsed.doneAction && parsed.parts.length) {
@@ -497,7 +517,8 @@ function continueJob(ctx: Ctx, draft: JobDraft): void {
   if (!draft.machine) return askField(ctx, draft, 'machine', false);
   if (!draft.fix) return askField(ctx, draft, 'fix', false);
   if (draft.amount === undefined) return askField(ctx, draft, 'amount', false);
-  if (!(draft.amount > 0) || draft.amount > MAX_AMOUNT) {
+  // Zero is allowed: a job done free of charge is still a job.
+  if (!(draft.amount >= 0) || draft.amount > MAX_AMOUNT) {
     draft.amount = undefined;
     convo.pending = { kind: 'job_missing', draft, field: 'amount' };
     say(ctx, M.amountInvalid, { tone: 'warning', choices: amountChoices(ctx, draft) });
@@ -649,7 +670,7 @@ function onJobField(ctx: Ctx, draft: JobDraft, field: JobField, parsed: Parsed, 
 
 function onConfirmAmount(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_amount' }>, parsed: Parsed): void {
   const value = parsed.amount ?? (parsed.numbers.length ? parsed.numbers[parsed.numbers.length - 1] : undefined);
-  if (value !== undefined && value > 0) {
+  if (value !== undefined && value >= 0) {
     pending.draft.amount = value;
     pending.draft.amountChecked = true;
     return continueJob(ctx, pending.draft);

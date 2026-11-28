@@ -1,5 +1,5 @@
 import { sendTurn } from '../../app/actions';
-import { requestSample } from '../../app/uiState';
+import { openSheet, requestSample } from '../../app/uiState';
 import { machineChoices, openCtx } from '../../dialogue/core';
 import { samplesFor } from '../../dialogue/samples';
 import type { Choice } from '../../domain/types';
@@ -11,7 +11,7 @@ import type { Speaker } from '../../voice/useSpeaker';
 import { Composer } from '../Composer';
 import { Conversation } from '../Conversation';
 import { useApp } from '../context';
-import { PlayIcon, ShieldIcon, TapIcon, WrenchIcon } from '../icons';
+import { HelpIcon, PlayIcon, ShieldIcon, TapIcon, WrenchIcon } from '../icons';
 
 /**
  * The main screen. A technician opens the app, taps Bolo and talks; the
@@ -70,6 +70,9 @@ export function TechnicianScreen({ speaker }: { speaker: Speaker }) {
             <p className="hero__source">
               <ShieldIcon size={16} /> {t('hero.source')}
             </p>
+            <button type="button" className="hero__guide" onClick={() => openSheet({ type: 'demo' })} data-testid="open-demo">
+              <HelpIcon size={16} /> {t('demo.open')}
+            </button>
           </div>
         ) : (
           <>

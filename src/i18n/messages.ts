@@ -403,3 +403,9 @@ export const amountInvalid = fixed(
   'पैसा समझ नहीं आया। कितना पैसा लिया?',
   "I didn't get the amount. How much did you charge?",
 );
+
+export const wordKnown: Tpl<{ phrase: string }> = {
+  hinglish: (_f, p) => `"${p.phrase}" pehle se list mein hai. Iska matlab badla nahi ja sakta.`,
+  hi: (_f, p) => `"${p.phrase}" पहले से लिस्ट में है। इसका मतलब बदला नहीं जा सकता।`,
+  en: (_f, p) => `"${p.phrase}" is already on the list. Its meaning cannot be changed.`,
+};
