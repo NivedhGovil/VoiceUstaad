@@ -1,0 +1,813 @@
+import type {
+  Choice, DB, Diagnosis, FixKey, FixRecord, Job, JobDraft, Payload, Question, QuerySlots, TechPending, Turn,
+} from '../domain/types';
+import { capitalize, fixDone, isFault, makeFmt, rupees, splitFix } from '../i18n/format';
+import { diagnose, findFixRecord, nextFix, sharesSymptoms, usualBill, verifiedJobs, withRuledOut } from '../kb/kb';
+import { parse, type Parsed } from '../nlu/parse';
+import {
+  clarifyChoices, learnWord, M, machineChoices, nameOf, newId, nextSeq, openCtx, parsedFromPayload, pushUser,
+  reply, say, symptomChoices, ustaadFor, word, yesNoChoices, type Ctx,
+} from './core';
+
+/**
+ * The technician's side of the conversation.
+ *
+ * One line in, one short reply out. Looking something up is always free;
+ * anything that saves (a job, a word, a question to the Ustaad) waits for
+ * the one confirm word, "yes".
+ */
+
+/** Largest bill the app will accept without asking again. */
+const MAX_AMOUNT = 500_000;
+/** A second identical job inside this window is treated as a double submission. */
+const DUPLICATE_WINDOW_MS = 10 * 60_000;
+
+const CONFIRM_KINDS = new Set(['confirm_word', 'confirm_escalate', 'confirm_job', 'confirm_duplicate', 'confirm_amount']);
+const SLOT_KINDS = new Set(['clarify_symptom', 'ask_machine', 'job_missing', 'fix_field']);
+
+const unique = <T,>(items: T[]): T[] => Array.from(new Set(items));
+const pad = (n: number, width = 4) => String(n).padStart(width, '0');
+
+export function technicianTurn(source: DB, turn: Turn): DB {
+  const ctx = openCtx(source, turn);
+  if (!ctx) return source;
+  const pending = ctx.convo.pending as TechPending | null;
+
+  const parsed = turn.payload
+    ? parsedFromPayload(turn.payload, turn.text)
+    : parse(turn.text, ctx.lex, {
+        allowBareAmount: wantsAmount(pending),
+        skipUnsure: !!pending && CONFIRM_KINDS.has(pending.kind),
+      });
+  pushUser(ctx, parsed);
+
+  if (turn.payload?.kind === 'cancel') {
+    const wasJob = !!pending && 'draft' in pending;
+    ctx.convo.pending = null;
+    say(ctx, wasJob ? M.jobNotSaved : M.cancelled, { tone: 'info' });
+    return ctx.db;
+  }
+  route(ctx, parsed);
+  return ctx.db;
+}
+
+function wantsAmount(pending: TechPending | null): boolean {
+  if (!pending) return false;
+  if (pending.kind === 'confirm_amount') return true;
+  return (pending.kind === 'fix_field' || pending.kind === 'job_missing') && pending.field === 'amount';
+}
+
+function route(ctx: Ctx, parsed: Parsed): void {
+  const pending = ctx.convo.pending as TechPending | null;
+  if (pending && SLOT_KINDS.has(pending.kind) && parsed.unsure) {
+    startUnsure(ctx, parsed.unsure, pending);
+    return;
+  }
+  switch (pending?.kind) {
+    case 'confirm_word':
+      return onConfirmWord(ctx, pending, parsed);
+    case 'confirm_escalate':
+      return onConfirmEscalate(ctx, pending, parsed);
+    case 'confirm_job':
+      return onConfirmJob(ctx, pending, parsed);
+    case 'confirm_duplicate':
+      return onConfirmDuplicate(ctx, pending, parsed);
+    case 'confirm_amount':
+      return onConfirmAmount(ctx, pending, parsed);
+    case 'fix_what':
+      return onFixWhat(ctx, pending, parsed);
+    case 'fix_field':
+      return onJobField(ctx, pending.draft, pending.field === 'part' ? 'fix' : pending.field, parsed, true);
+    case 'job_missing':
+      return onJobField(ctx, pending.draft, pending.field, parsed, false);
+    case 'clarify_symptom':
+      return onClarify(ctx, pending, parsed);
+    case 'ask_machine':
+      return onAskMachine(ctx, pending, parsed);
+    default:
+      return fresh(ctx, parsed);
+  }
+}
+
+/** A finished repair or a bill: "HV diode badla, 350 rupaye". */
+const isJobLine = (p: Parsed): boolean =>
+  !!p.fix || !!p.doneAction || (p.amount !== undefined && (p.parts.length > 0 || !!p.machine));
+
+function fresh(ctx: Ctx, parsed: Parsed): void {
+  if (parsed.empty) return noiseReply(ctx);
+  if (parsed.newWord) return startNewWord(ctx, parsed.newWord);
+  if (parsed.unsure) return startUnsure(ctx, parsed.unsure, null);
+  if (parsed.yes || parsed.no || parsed.soft) {
+    say(ctx, M.nothingPending, { tone: 'info' });
+    return;
+  }
+  if (isJobLine(parsed)) return startJob(ctx, parsed);
+
+  const hasQuery = !!parsed.machine || parsed.symptoms.length > 0;
+  const okParts = parsed.partStatus.filter((s) => s.ok).map((s) => s.part);
+  if (!hasQuery && parsed.partStatus.length && ctx.convo.lastDiagnosis) return onPartStatus(ctx, parsed);
+  // Neither a machine nor a symptom: treat it as noise.
+  if (!hasQuery) return noiseReply(ctx);
+
+  ask(ctx, { machine: parsed.machine, brand: parsed.brand, symptoms: parsed.symptoms }, okParts, ctx.turn.text.trim());
+}
+
+/* ------------------------------------------------------------------ */
+/* Noise                                                               */
+/* ------------------------------------------------------------------ */
+
+const openJobOf = (ctx: Ctx): Job | undefined =>
+  ctx.db.jobs.find((j) => j.status === 'open' && j.technicianId === ctx.user.id);
+
+/** After two failed tries the screen switches to tap buttons: machine, then symptom. */
+function noiseReply(ctx: Ctx, keep?: { machine?: string; choices?: Choice[] }): void {
+  ctx.convo.noiseTries += 1;
+  if (ctx.convo.noiseTries < 2) {
+    say(ctx, M.noise, { tone: 'warning', choices: keep?.choices });
+    return;
+  }
+  ctx.convo.tapMode = true;
+  if (keep?.machine) {
+    const pending = ctx.convo.pending as TechPending | null;
+    if (pending?.kind === 'clarify_symptom') pending.full = true;
+    reply(ctx, M.askSymptom, { machine: keep.machine }, { tone: 'question', choices: symptomChoices(ctx, keep.machine) });
+    return;
+  }
+  const pending = ctx.convo.pending as TechPending | null;
+  if (!pending || pending.kind !== 'ask_machine') {
+    ctx.convo.pending = { kind: 'ask_machine', query: { symptoms: [] }, statement: '' };
+  }
+  say(ctx, M.tapInstead, { tone: 'warning', choices: machineChoices(ctx, openJobOf(ctx)?.machine) });
+}
+
+const heard = (ctx: Ctx): void => {
+  ctx.convo.noiseTries = 0;
+};
+
+/* ------------------------------------------------------------------ */
+/* Questions                                                           */
+/* ------------------------------------------------------------------ */
+
+function ask(ctx: Ctx, query: QuerySlots, okParts: string[], statement: string): void {
+  heard(ctx);
+  if (!query.machine) {
+    ctx.convo.pending = { kind: 'ask_machine', query, statement };
+    say(ctx, M.askMachine, { tone: 'question', choices: machineChoices(ctx, openJobOf(ctx)?.machine) });
+    return;
+  }
+  // No symptom named ("Microwave nahi chal raha"): ask the machine's either-or question first.
+  if (!query.symptoms.some(isFault)) {
+    const full = ctx.convo.tapMode;
+    ctx.convo.pending = { kind: 'clarify_symptom', query, statement, full };
+    if (full) {
+      reply(ctx, M.askSymptom, { machine: query.machine }, { tone: 'question', choices: symptomChoices(ctx, query.machine) });
+    } else {
+      reply(ctx, M.clarify, { machine: query.machine }, { tone: 'question', choices: clarifyChoices(ctx, query.machine) });
+    }
+    return;
+  }
+  let d = diagnose(ctx.db, query, [], ctx.now);
+  const ruledOut = d.fixes.filter((f) => okParts.includes(splitFix(f.fix).part)).map((f) => f.fix);
+  if (ruledOut.length) d = diagnose(ctx.db, query, ruledOut, ctx.now);
+  d.statement = statement;
+  present(ctx, d, 'first');
+}
+
+function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
+  const { db, convo } = ctx;
+  const fix = nextFix(d);
+  convo.noiseTries = 0;
+  convo.tapMode = false;
+
+  if (d.group && fix) {
+    convo.lastDiagnosis = d;
+    convo.pending = null;
+    const card = { type: 'diagnosis', diagnosis: d } as const;
+    if (mode === 'next') {
+      reply(ctx, M.nextFix, { fix: fix.fix, count: fix.count, total: d.total }, { tone: 'answer', card });
+    } else {
+      reply(
+        ctx,
+        M.diagnosis,
+        {
+          machine: d.machine,
+          brand: d.brand,
+          symptoms: d.symptoms,
+          group: d.group,
+          total: d.total,
+          count: fix.count,
+          fix: fix.fix,
+          tip: db.fixes.find((f) => f.id === d.tipFixRecordId)?.tip?.text,
+          bill: d.usualBill,
+        },
+        { tone: 'answer', card },
+      );
+    }
+    return;
+  }
+
+  const answered = d.answerQuestionId ? db.questions.find((q) => q.id === d.answerQuestionId) : undefined;
+  if (answered?.answer && mode === 'first') {
+    convo.lastDiagnosis = d;
+    convo.pending = null;
+    reply(
+      ctx,
+      M.ustaadAnswer,
+      { machine: d.machine, brand: d.brand, symptoms: d.symptoms, ustaad: nameOf(db, answered.answer.by), answer: answered.answer.text },
+      { tone: 'answer', card: { type: 'diagnosis', diagnosis: d } },
+    );
+    return;
+  }
+
+  offerEscalation(ctx, { machine: d.machine, brand: d.brand, symptoms: d.symptoms }, d.ruledOut, d.statement ?? '');
+}
+
+/** Nothing verified to say: admit it, offer to ask the Ustaad, and say what not to do meanwhile. */
+function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: string): void {
+  const { db, convo, user } = ctx;
+  const ustaad = ustaadFor(db, user);
+  if (!ustaad) {
+    convo.pending = null;
+    say(ctx, M.noRecordNoUstaad, { tone: 'warning' });
+    return;
+  }
+  const already = db.questions.find(
+    (q) =>
+      q.status === 'pending' &&
+      q.machine === query.machine &&
+      (q.brand ?? '') === (query.brand ?? '') &&
+      sharesSymptoms(query.symptoms, q.symptoms),
+  );
+  if (already) {
+    convo.pending = null;
+    reply(ctx, M.alreadySent, { ustaad: ustaad.name }, { tone: 'warning', card: { type: 'escalated', questionId: already.id } });
+    return;
+  }
+  convo.pending = { kind: 'confirm_escalate', query, statement, ruledOut };
+  reply(ctx, M.noRecord, { ustaad: ustaad.name }, { tone: 'question', choices: yesNoChoices() });
+}
+
+function onConfirmEscalate(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_escalate' }>, parsed: Parsed): void {
+  const { db, convo, user } = ctx;
+  if (parsed.yes) {
+    const ustaad = ustaadFor(db, user);
+    if (!ustaad) {
+      convo.pending = null;
+      say(ctx, M.noRecordNoUstaad, { tone: 'warning' });
+      return;
+    }
+    const question: Question = {
+      id: newId(db, 'question', 'Q', 3),
+      askedBy: user.id,
+      askedAt: ctx.now,
+      ustaadId: ustaad.id,
+      machine: pending.query.machine as string,
+      brand: pending.query.brand,
+      symptoms: [...pending.query.symptoms],
+      ruledOut: [...pending.ruledOut],
+      statement: pending.statement,
+      status: 'pending',
+    };
+    db.questions.push(question);
+    convo.pending = null;
+    say(ctx, M.sent, { tone: 'success', card: { type: 'escalated', questionId: question.id } });
+  } else if (parsed.no) {
+    convo.pending = null;
+    say(ctx, M.notSent, { tone: 'info' });
+  } else {
+    say(ctx, M.yesOrNo, { tone: 'question', choices: yesNoChoices() });
+  }
+}
+
+/** "Diode theek hai." → move to the next fix the shop has seen. */
+function onPartStatus(ctx: Ctx, parsed: Parsed): void {
+  const d0 = ctx.convo.lastDiagnosis as Diagnosis;
+  const ok = parsed.partStatus.filter((s) => s.ok).map((s) => s.part);
+  if (!ok.length) {
+    heard(ctx);
+    say(ctx, M.partFaultyAck, { tone: 'info' });
+    return;
+  }
+  const newly = d0.fixes.filter((f) => ok.includes(splitFix(f.fix).part) && !d0.ruledOut.includes(f.fix)).map((f) => f.fix);
+  present(ctx, withRuledOut(ctx.db, d0, [...d0.ruledOut, ...newly], ctx.now), 'next');
+}
+
+function onClarify(ctx: Ctx, pending: Extract<TechPending, { kind: 'clarify_symptom' }>, parsed: Parsed): void {
+  const machine = pending.query.machine as string;
+  if (ctx.turn.payload?.kind === 'more_symptoms') {
+    pending.full = true;
+    reply(ctx, M.askSymptom, { machine }, { tone: 'question', choices: symptomChoices(ctx, machine) });
+    return;
+  }
+  if (parsed.newWord) return startNewWord(ctx, parsed.newWord);
+  if (isJobLine(parsed)) return startJob(ctx, parsed);
+
+  const sameMachine = !parsed.machine || parsed.machine === machine;
+  const merged: QuerySlots = {
+    machine: parsed.machine ?? machine,
+    brand: parsed.brand ?? (sameMachine ? pending.query.brand : undefined),
+    symptoms: sameMachine ? unique([...pending.query.symptoms, ...parsed.symptoms]) : [...parsed.symptoms],
+  };
+  const choices = pending.full ? symptomChoices(ctx, machine) : clarifyChoices(ctx, machine);
+  if (merged.symptoms.some(isFault)) {
+    const statement = [pending.statement, ctx.turn.payload ? '' : ctx.turn.text.trim()].filter(Boolean).join(' — ');
+    ask(ctx, merged, [], statement || pending.statement);
+    return;
+  }
+  if (parsed.symptoms.length || (parsed.machine && !sameMachine)) {
+    // Something was understood but it is still not a fault: ask again.
+    pending.query = merged;
+    ask(ctx, merged, [], pending.statement);
+    return;
+  }
+  noiseReply(ctx, { machine: ctx.convo.noiseTries >= 1 ? machine : undefined, choices });
+}
+
+function onAskMachine(ctx: Ctx, pending: Extract<TechPending, { kind: 'ask_machine' }>, parsed: Parsed): void {
+  if (parsed.newWord) return startNewWord(ctx, parsed.newWord);
+  if (isJobLine(parsed)) return startJob(ctx, parsed);
+  const symptoms = unique([...pending.query.symptoms, ...parsed.symptoms]);
+  if (parsed.machine) {
+    const statement = [pending.statement, ctx.turn.payload ? '' : ctx.turn.text.trim()].filter(Boolean).join(' — ');
+    ask(ctx, { machine: parsed.machine, brand: parsed.brand ?? pending.query.brand, symptoms }, [], statement);
+    return;
+  }
+  const choices = machineChoices(ctx, openJobOf(ctx)?.machine);
+  if (parsed.symptoms.length) {
+    heard(ctx);
+    pending.query.symptoms = symptoms;
+    say(ctx, M.askMachine, { tone: 'question', choices });
+    return;
+  }
+  noiseReply(ctx, { choices });
+}
+
+/* ------------------------------------------------------------------ */
+/* Shop vocabulary                                                     */
+/* ------------------------------------------------------------------ */
+
+function startNewWord(ctx: Ctx, newWord: NonNullable<Parsed['newWord']>): void {
+  heard(ctx);
+  if (!newWord.target) {
+    ctx.convo.pending = null;
+    reply(ctx, M.wordUnknownTarget, { targetText: newWord.targetText }, { tone: 'warning' });
+    return;
+  }
+  ctx.convo.pending = { kind: 'confirm_word', phrase: newWord.phrase, target: newWord.target, origin: 'taught' };
+  reply(
+    ctx,
+    M.wordConfirm,
+    { phrase: newWord.phrase, kind: newWord.target.kind, id: newWord.target.id },
+    { tone: 'question', choices: yesNoChoices() },
+  );
+}
+
+/** "Magnetron bola?" — asked once; after "yes" the shop's list remembers the word. */
+function startUnsure(ctx: Ctx, unsure: NonNullable<Parsed['unsure']>, returnTo: TechPending | null): void {
+  heard(ctx);
+  const phrase = unsure.said.toLowerCase();
+  ctx.convo.pending = {
+    kind: 'confirm_word',
+    phrase,
+    target: unsure.target,
+    origin: 'confirmed',
+    resume: { text: ctx.turn.text, source: ctx.turn.source },
+    returnTo,
+  };
+  reply(ctx, M.unsureWord, { phrase, kind: unsure.target.kind, id: unsure.target.id }, { tone: 'question', choices: yesNoChoices() });
+}
+
+function onConfirmWord(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_word' }>, parsed: Parsed): void {
+  if (!parsed.yes && !parsed.no) {
+    say(ctx, M.yesOrNo, { tone: 'question', choices: yesNoChoices() });
+    return;
+  }
+  ctx.convo.pending = pending.returnTo ?? null;
+  if (parsed.yes) {
+    const learned = learnWord(ctx, pending.phrase, pending.target, pending.origin);
+    reply(
+      ctx,
+      M.wordSaved,
+      { phrase: learned.phrase, kind: learned.target.kind, id: learned.target.id },
+      { tone: 'success', card: { type: 'word', wordId: learned.id } },
+    );
+  } else {
+    say(ctx, M.wordNotSaved, { tone: 'info' });
+  }
+  // Carry on with the line that was interrupted, so nothing is said twice.
+  if (pending.resume) {
+    const again = parse(pending.resume.text, ctx.lex, {
+      allowBareAmount: wantsAmount(ctx.convo.pending as TechPending | null),
+      skipUnsure: !parsed.yes,
+    });
+    ctx.turn = { ...ctx.turn, text: pending.resume.text, source: pending.resume.source, payload: undefined };
+    route(ctx, again);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Logging a job                                                       */
+/* ------------------------------------------------------------------ */
+
+function startJob(ctx: Ctx, parsed: Parsed): void {
+  const last = ctx.convo.lastDiagnosis;
+  const draft: JobDraft = {
+    technicianId: ctx.user.id,
+    machine: parsed.machine,
+    brand: parsed.brand,
+    symptoms: [...parsed.symptoms],
+    fix: parsed.fix?.key,
+    part: parsed.fix?.part,
+    amount: parsed.amount,
+    warrantyMonths: parsed.warrantyMonths,
+    statement: ctx.turn.text.trim(),
+    source: ctx.turn.source,
+  };
+  // Never ask twice: reuse what was already said in this conversation.
+  const sameJob =
+    !!last && (!draft.machine || draft.machine === last.machine) && (!draft.brand || !last.brand || draft.brand === last.brand);
+  if (last && sameJob) {
+    draft.machine ??= last.machine;
+    draft.brand ??= last.brand;
+    if (!draft.symptoms.length) draft.symptoms = [...last.symptoms];
+  }
+  if (!draft.machine && !draft.symptoms.length) return noiseReply(ctx);
+  if (!draft.fix && parsed.doneAction && parsed.parts.length) {
+    draft.part = parsed.parts[0];
+    draft.fix = `${parsed.doneAction}:${draft.part}`;
+  }
+  continueJob(ctx, draft);
+}
+
+function attachOpenJob(ctx: Ctx, draft: JobDraft): void {
+  const open = ctx.db.jobs.find(
+    (j) =>
+      j.status === 'open' &&
+      j.technicianId === ctx.user.id &&
+      j.machine === draft.machine &&
+      (!draft.brand || !j.brand || j.brand === draft.brand),
+  );
+  draft.openJobId = open?.id;
+  draft.customer = open?.customer;
+  if (open?.brand && !draft.brand) draft.brand = open.brand;
+}
+
+function fixChoices(ctx: Ctx, draft: JobDraft): Choice[] {
+  const f = makeFmt(ctx.lang, 'show');
+  const counts = new Map<FixKey, number>();
+  for (const job of verifiedJobs(ctx.db)) {
+    if (job.machine === draft.machine && job.fix) counts.set(job.fix, (counts.get(job.fix) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([key]) => ({ label: capitalize(fixDone(f, key)), payload: { kind: 'fix', key } as Payload, tone: 'plain' }));
+}
+
+function amountChoices(ctx: Ctx, draft: JobDraft): Choice[] {
+  const usual = usualBill(ctx.db, draft.machine, draft.fix);
+  return usual ? [{ label: rupees(usual), payload: { kind: 'amount', value: usual }, tone: 'plain' }] : [];
+}
+
+type JobField = 'machine' | 'fix' | 'amount' | 'symptom';
+
+function askField(ctx: Ctx, draft: JobDraft, field: JobField, correcting: boolean): void {
+  if (correcting && field !== 'symptom') {
+    ctx.convo.pending = { kind: 'fix_field', draft, field: field === 'fix' ? 'part' : field };
+  } else {
+    ctx.convo.pending = { kind: 'job_missing', draft, field };
+  }
+  if (field === 'machine') {
+    say(ctx, M.askJobMachine, { tone: 'question', choices: machineChoices(ctx, openJobOf(ctx)?.machine) });
+  } else if (field === 'fix') {
+    say(ctx, M.askJobFix, { tone: 'question', choices: fixChoices(ctx, draft) });
+  } else if (field === 'amount') {
+    say(ctx, M.askJobAmount, { tone: 'question', choices: amountChoices(ctx, draft) });
+  } else {
+    say(ctx, M.askJobSymptom, { tone: 'question', choices: symptomChoices(ctx, draft.machine as string, true) });
+  }
+}
+
+/** Ask one thing at a time for whatever is still missing, then read the job back. */
+function continueJob(ctx: Ctx, draft: JobDraft): void {
+  const { db, convo } = ctx;
+  convo.noiseTries = 0;
+  convo.tapMode = false;
+
+  if (!draft.machine) return askField(ctx, draft, 'machine', false);
+  if (!draft.fix) return askField(ctx, draft, 'fix', false);
+  if (draft.amount === undefined) return askField(ctx, draft, 'amount', false);
+  if (!(draft.amount > 0) || draft.amount > MAX_AMOUNT) {
+    draft.amount = undefined;
+    convo.pending = { kind: 'job_missing', draft, field: 'amount' };
+    say(ctx, M.amountInvalid, { tone: 'warning', choices: amountChoices(ctx, draft) });
+    return;
+  }
+  attachOpenJob(ctx, draft);
+  if (!draft.symptoms.length && !draft.symptomAsked) return askField(ctx, draft, 'symptom', false);
+
+  // An amount over three times the usual bill gets a "this or that?" question.
+  const usual = usualBill(db, draft.machine, draft.fix);
+  if (usual && draft.amount > 3 * usual && !draft.amountChecked) {
+    convo.pending = { kind: 'confirm_amount', draft, said: draft.amount, usual };
+    reply(
+      ctx,
+      M.amountCheck,
+      { said: draft.amount, usual },
+      {
+        tone: 'question',
+        choices: [
+          { label: rupees(draft.amount), payload: { kind: 'amount', value: draft.amount }, tone: 'plain' },
+          { label: rupees(usual), payload: { kind: 'amount', value: usual }, tone: 'plain' },
+        ],
+      },
+    );
+    return;
+  }
+
+  const duplicate = db.jobs.find(
+    (j) =>
+      j.status === 'done' &&
+      j.technicianId === draft.technicianId &&
+      j.machine === draft.machine &&
+      (j.brand ?? '') === (draft.brand ?? '') &&
+      j.fix === draft.fix &&
+      j.amount === draft.amount &&
+      ctx.now - (j.doneAt ?? 0) < DUPLICATE_WINDOW_MS,
+  );
+  if (duplicate && !draft.duplicateChecked) {
+    convo.pending = { kind: 'confirm_duplicate', draft, duplicateOf: duplicate.id };
+    say(ctx, M.duplicateJob, { tone: 'question', choices: yesNoChoices(), card: { type: 'job_draft', draft } });
+    return;
+  }
+
+  convo.pending = { kind: 'confirm_job', draft };
+  reply(
+    ctx,
+    M.jobConfirm,
+    { customer: draft.customer, machine: draft.machine, brand: draft.brand, fix: draft.fix, amount: draft.amount },
+    { tone: 'question', choices: yesNoChoices(), card: { type: 'job_draft', draft } },
+  );
+}
+
+function fieldChoices(ctx: Ctx): Choice[] {
+  return (['machine', 'part', 'amount'] as const).map((field) => ({
+    label: word(field, ctx.lang),
+    payload: { kind: 'field', field },
+    tone: 'plain',
+  }));
+}
+
+/** Apply a correction that was said outright ("400 rupaye", "magnetron"). */
+function applyCorrection(draft: JobDraft, parsed: Parsed): boolean {
+  let changed = false;
+  if (parsed.amount !== undefined) {
+    draft.amount = parsed.amount;
+    draft.amountChecked = false;
+    changed = true;
+  }
+  if (parsed.fix) {
+    draft.fix = parsed.fix.key;
+    draft.part = parsed.fix.part;
+    draft.amountChecked = false;
+    changed = true;
+  } else if (parsed.parts.length) {
+    const action = draft.fix ? splitFix(draft.fix).action : 'replace';
+    draft.part = parsed.parts[0];
+    draft.fix = `${action}:${draft.part}`;
+    draft.amountChecked = false;
+    changed = true;
+  }
+  if (parsed.machine) {
+    draft.machine = parsed.machine;
+    if (parsed.brand) draft.brand = parsed.brand;
+    changed = true;
+  } else if (parsed.brand) {
+    draft.brand = parsed.brand;
+    changed = true;
+  }
+  return changed;
+}
+
+function onConfirmJob(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_job' }>, parsed: Parsed): void {
+  // Only "yes" saves. "haan" or "hmm" gets the question again.
+  if (parsed.yes) return saveJob(ctx, pending.draft);
+  if (parsed.no) {
+    ctx.convo.pending = { kind: 'fix_what', draft: pending.draft };
+    say(ctx, M.whatIsWrong, { tone: 'question', choices: fieldChoices(ctx) });
+    return;
+  }
+  if (parsed.leading === 'no') {
+    // "No, 400 rupaye": fix only the wrong part and read it back.
+    const rest = parse(parsed.rest, ctx.lex, { allowBareAmount: true, skipUnsure: true });
+    if (applyCorrection(pending.draft, rest)) return continueJob(ctx, pending.draft);
+    ctx.convo.pending = { kind: 'fix_what', draft: pending.draft };
+    say(ctx, M.whatIsWrong, { tone: 'question', choices: fieldChoices(ctx) });
+    return;
+  }
+  say(ctx, M.yesOrNo, { tone: 'question', choices: yesNoChoices() });
+}
+
+function onFixWhat(ctx: Ctx, pending: Extract<TechPending, { kind: 'fix_what' }>, parsed: Parsed): void {
+  if (applyCorrection(pending.draft, parsed)) return continueJob(ctx, pending.draft);
+  if (parsed.field) return askField(ctx, pending.draft, parsed.field === 'part' ? 'fix' : parsed.field, true);
+  say(ctx, M.whatIsWrong, { tone: 'question', choices: fieldChoices(ctx) });
+}
+
+function onJobField(ctx: Ctx, draft: JobDraft, field: JobField, parsed: Parsed, correcting: boolean): void {
+  if (field === 'machine') {
+    if (!parsed.machine) return askField(ctx, draft, field, correcting);
+    draft.machine = parsed.machine;
+    if (parsed.brand) draft.brand = parsed.brand;
+  } else if (field === 'fix') {
+    if (parsed.fix) {
+      draft.fix = parsed.fix.key;
+      draft.part = parsed.fix.part;
+    } else if (parsed.parts.length) {
+      const action = draft.fix ? splitFix(draft.fix).action : parsed.doneAction ?? 'replace';
+      draft.part = parsed.parts[0];
+      draft.fix = `${action}:${draft.part}`;
+    } else {
+      return askField(ctx, draft, field, correcting);
+    }
+    draft.amountChecked = false;
+  } else if (field === 'amount') {
+    const value = parsed.amount ?? (parsed.numbers.length ? parsed.numbers[parsed.numbers.length - 1] : undefined);
+    if (value === undefined) {
+      ctx.convo.pending = correcting ? { kind: 'fix_field', draft, field: 'amount' } : { kind: 'job_missing', draft, field: 'amount' };
+      say(ctx, M.amountInvalid, { tone: 'warning', choices: amountChoices(ctx, draft) });
+      return;
+    }
+    draft.amount = value;
+    draft.amountChecked = false;
+  } else {
+    if (parsed.symptoms.length) draft.symptoms = [...parsed.symptoms];
+    draft.symptomAsked = true;
+  }
+  continueJob(ctx, draft);
+}
+
+function onConfirmAmount(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_amount' }>, parsed: Parsed): void {
+  const value = parsed.amount ?? (parsed.numbers.length ? parsed.numbers[parsed.numbers.length - 1] : undefined);
+  if (value !== undefined && value > 0) {
+    pending.draft.amount = value;
+    pending.draft.amountChecked = true;
+    return continueJob(ctx, pending.draft);
+  }
+  reply(
+    ctx,
+    M.amountCheck,
+    { said: pending.said, usual: pending.usual },
+    {
+      tone: 'question',
+      choices: [
+        { label: rupees(pending.said), payload: { kind: 'amount', value: pending.said }, tone: 'plain' },
+        { label: rupees(pending.usual), payload: { kind: 'amount', value: pending.usual }, tone: 'plain' },
+      ],
+    },
+  );
+}
+
+function onConfirmDuplicate(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_duplicate' }>, parsed: Parsed): void {
+  if (parsed.yes) {
+    pending.draft.duplicateChecked = true;
+    return saveJob(ctx, pending.draft);
+  }
+  if (parsed.no) {
+    ctx.convo.pending = null;
+    say(ctx, M.jobNotSaved, { tone: 'info' });
+    return;
+  }
+  say(ctx, M.yesOrNo, { tone: 'question', choices: yesNoChoices() });
+}
+
+/**
+ * Save the confirmed job. The technician's part ends here with a bill in
+ * hand; nothing waits for the Ustaad. A fix he already approved for this
+ * fault counts as verified at once; a new fix is stored as pending.
+ */
+function saveJob(ctx: Ctx, draft: JobDraft): void {
+  const { db, user, convo, now } = ctx;
+  const machine = draft.machine as string;
+  const fix = draft.fix as FixKey;
+
+  let record = findFixRecord(db, machine, draft.symptoms, fix);
+  let createdFixRecordId: string | undefined;
+  if (!record) {
+    const byUstaad = user.role === 'ustaad';
+    const created: FixRecord = {
+      id: newId(db, 'fix', 'F', 3),
+      machine,
+      brand: draft.brand,
+      symptoms: [...draft.symptoms],
+      fix,
+      status: byUstaad ? 'approved' : 'pending',
+      origin: 'job',
+      submittedBy: user.id,
+      submittedAt: now,
+      statement: draft.statement,
+      ...(byUstaad ? { decidedBy: user.id, decidedAt: now } : {}),
+    };
+    db.fixes.push(created);
+    record = created;
+    createdFixRecordId = created.id;
+  }
+
+  const open = draft.openJobId ? db.jobs.find((j) => j.id === draft.openJobId && j.status === 'open') : undefined;
+  const previous = open ? structuredClone(open) : undefined;
+  let job: Job;
+  if (open) {
+    job = open;
+  } else {
+    job = { id: newId(db, 'job', 'J'), status: 'open', technicianId: user.id, symptoms: [], source: draft.source, openedAt: now };
+    db.jobs.push(job);
+  }
+  Object.assign(job, {
+    status: 'done',
+    billNo: `VU-${pad(nextSeq(db, 'bill'))}`,
+    machine,
+    brand: draft.brand,
+    symptoms: [...draft.symptoms],
+    fix,
+    part: draft.part ?? splitFix(fix).part,
+    amount: draft.amount,
+    warrantyMonths: draft.warrantyMonths,
+    statement: draft.statement,
+    source: draft.source,
+    doneAt: now,
+    fixRecordId: record.id,
+    customer: draft.customer ?? job.customer,
+  } satisfies Partial<Job>);
+
+  convo.pending = null;
+  convo.lastDiagnosis = null;
+  convo.lastSave = { jobId: job.id, previous, createdFixRecordId, at: now };
+  say(ctx, M.jobDone, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
+}
+
+/** Undo the last save in one step. */
+export function undoLastJob(source: DB, userId: string, now: number): DB {
+  const ctx = openCtx(source, { userId, text: '', source: 'tap', now });
+  const save = ctx?.convo.lastSave;
+  if (!ctx || !save) return source;
+  const { db, convo } = ctx;
+  const index = db.jobs.findIndex((j) => j.id === save.jobId);
+  if (index >= 0) {
+    if (save.previous) db.jobs[index] = save.previous;
+    else db.jobs.splice(index, 1);
+  }
+  if (save.createdFixRecordId) {
+    const stillUsed = db.jobs.some((j) => j.fixRecordId === save.createdFixRecordId);
+    const at = db.fixes.findIndex((f) => f.id === save.createdFixRecordId);
+    if (!stillUsed && at >= 0 && db.fixes[at].status === 'pending') db.fixes.splice(at, 1);
+  }
+  convo.lastSave = null;
+  convo.pending = null;
+  say(ctx, M.undone, { tone: 'info' });
+  return db;
+}
+
+/**
+ * Called when a technician opens their screen: anything the Ustaad decided
+ * or answered while they were away is spoken and shown.
+ */
+export function technicianEnter(source: DB, userId: string, now: number): DB {
+  if (!source.notices.some((n) => n.to === userId && !n.delivered)) return source;
+  const ctx = openCtx(source, { userId, text: '', source: 'tap', now });
+  if (!ctx) return source;
+  const { db } = ctx;
+  const mine = db.notices.filter((n) => n.to === userId && !n.delivered).sort((a, b) => a.at - b.at);
+  for (const notice of mine) {
+    notice.delivered = true;
+    if (notice.kind === 'answer') {
+      const q = db.questions.find((item) => item.id === notice.questionId);
+      if (!q?.answer) continue;
+      reply(
+        ctx,
+        M.ustaadAnswer,
+        { machine: q.machine, brand: q.brand, symptoms: q.symptoms, ustaad: nameOf(db, q.answer.by), answer: q.answer.text, prefix: true },
+        { tone: 'answer', card: { type: 'ustaad_answer', questionId: q.id } },
+      );
+      continue;
+    }
+    const record = db.fixes.find((f) => f.id === notice.fixRecordId);
+    if (!record) continue;
+    const ustaad = nameOf(db, record.decidedBy);
+    if (notice.kind === 'fix_approved') {
+      reply(
+        ctx,
+        M.fixApprovedNotice,
+        { ustaad, machine: record.machine, brand: record.brand, fix: record.fix, tip: record.tip?.text },
+        { tone: 'success', card: { type: 'fix_decided', fixRecordId: record.id } },
+      );
+    } else {
+      reply(
+        ctx,
+        M.fixRejectedNotice,
+        { ustaad, machine: record.machine, brand: record.brand, fix: record.fix },
+        { tone: 'warning', card: { type: 'fix_decided', fixRecordId: record.id } },
+      );
+    }
+  }
+  return db;
+}

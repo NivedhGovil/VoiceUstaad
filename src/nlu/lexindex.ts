@@ -1,0 +1,175 @@
+import type { FixAction, LearnedWord, WordTargetKind } from '../domain/types';
+import {
+  CONJ, COPULA, DURATION, FIELD_WORDS, FILLER, MEANS, MONEY_AFTER, MONEY_BEFORE, NEG, NEW_WORD_FIRST,
+  NEW_WORD_SECOND, NEXT, NO, SOFT_NO, SOFT_YES, WARRANTY, YES,
+} from '../lexicon/common';
+import { getTrade } from '../lexicon';
+import { tokenize, words, type Token } from './normalize';
+
+export type Tag =
+  | { t: 'machine'; id: string }
+  | { t: 'brand'; id: string }
+  | { t: 'part'; id: string }
+  | { t: 'symptom'; id: string }
+  | { t: 'concept'; id: string; aux: boolean }
+  | { t: 'action'; action: FixAction | 'check'; done: boolean }
+  | { t: 'field'; field: 'machine' | 'part' | 'amount' }
+  | { t: 'duration'; months: number }
+  | {
+      t:
+        | 'neg' | 'conj' | 'copula' | 'yes' | 'no' | 'softYes' | 'softNo' | 'moneyAfter'
+        | 'moneyBefore' | 'warranty' | 'means' | 'newWord1' | 'newWord2' | 'next' | 'filler';
+    };
+
+export interface Span {
+  /** Token range [start, end). */
+  start: number;
+  end: number;
+  tags: Tag[];
+}
+
+export class LexIndex {
+  exact = new Map<string, Tag[]>();
+  folded = new Map<string, Tag[]>();
+  maxLen = 1;
+
+  add(variant: string, tag: Tag): void {
+    const toks = words(tokenize(variant));
+    if (!toks.length) return;
+    this.maxLen = Math.max(this.maxLen, toks.length);
+    push(this.exact, toks.map((t) => t.norm).join(' '), tag);
+    push(this.folded, toks.map((t) => t.fold).join(' '), tag);
+  }
+
+  /** Exact spelling first, then the phonetic key. */
+  find(toks: Token[]): Tag[] | undefined {
+    return (
+      this.exact.get(toks.map((t) => t.norm).join(' ')) ??
+      this.folded.get(toks.map((t) => t.fold).join(' '))
+    );
+  }
+}
+
+function push(map: Map<string, Tag[]>, key: string, tag: Tag): void {
+  const list = map.get(key);
+  if (!list) {
+    map.set(key, [tag]);
+  } else if (!list.some((existing) => JSON.stringify(existing) === JSON.stringify(tag))) {
+    list.push(tag);
+  }
+}
+
+export interface FuzzyTarget {
+  fold: string;
+  target: { kind: WordTargetKind; id: string };
+}
+
+export interface Lexicon {
+  tradeId: string;
+  builtin: LexIndex;
+  shop: LexIndex;
+  /** Single-word names that a mispronounced word may be compared against. */
+  fuzzy: FuzzyTarget[];
+}
+
+const builtinCache = new Map<string, { index: LexIndex; fuzzy: FuzzyTarget[] }>();
+
+function buildBuiltin(tradeId: string): { index: LexIndex; fuzzy: FuzzyTarget[] } {
+  const cached = builtinCache.get(tradeId);
+  if (cached) return cached;
+
+  const trade = getTrade(tradeId);
+  const index = new LexIndex();
+  const fuzzy: FuzzyTarget[] = [];
+
+  const addNamed = (kind: WordTargetKind, id: string, variants: string[]) => {
+    for (const variant of variants) {
+      index.add(variant, { t: kind, id } as Tag);
+      const toks = words(tokenize(variant));
+      if (toks.length === 1 && toks[0].fold.length >= 5 && /^[a-z]+$/.test(toks[0].fold)) {
+        fuzzy.push({ fold: toks[0].fold, target: { kind, id } });
+      }
+    }
+  };
+
+  for (const m of trade.machines) addNamed('machine', m.id, m.words);
+  for (const b of trade.brands) addNamed('brand', b.id, b.words);
+  for (const p of trade.parts) addNamed('part', p.id, p.words);
+  for (const c of trade.concepts) {
+    for (const w of c.words) index.add(w, { t: 'concept', id: c.id, aux: !!c.aux });
+  }
+  for (const a of trade.actions) {
+    for (const w of a.words) index.add(w, { t: 'action', action: a.action, done: a.done });
+  }
+
+  const simple = (list: string[], t: Extract<Tag, { t: string }>['t']) => {
+    for (const w of list) index.add(w, { t } as Tag);
+  };
+  simple(NEG, 'neg');
+  simple(CONJ, 'conj');
+  simple(COPULA, 'copula');
+  simple(YES, 'yes');
+  simple(NO, 'no');
+  simple(SOFT_YES, 'softYes');
+  simple(SOFT_NO, 'softNo');
+  simple(MONEY_AFTER, 'moneyAfter');
+  simple(MONEY_BEFORE, 'moneyBefore');
+  simple(WARRANTY, 'warranty');
+  simple(MEANS, 'means');
+  simple(NEW_WORD_FIRST, 'newWord1');
+  simple(NEW_WORD_SECOND, 'newWord2');
+  simple(NEXT, 'next');
+  simple(FILLER, 'filler');
+  for (const d of DURATION) for (const w of d.words) index.add(w, { t: 'duration', months: d.months });
+  for (const f of FIELD_WORDS) for (const w of f.words) index.add(w, { t: 'field', field: f.field });
+
+  const built = { index, fuzzy };
+  builtinCache.set(tradeId, built);
+  return built;
+}
+
+/** The built-in list for the trade plus the shop's own learned words. */
+export function buildLexicon(tradeId: string, learned: LearnedWord[]): Lexicon {
+  const { index, fuzzy } = buildBuiltin(tradeId);
+  const shop = new LexIndex();
+  for (const word of learned) {
+    shop.add(word.phrase, { t: word.target.kind, id: word.target.id } as Tag);
+  }
+  return { tradeId, builtin: index, shop, fuzzy };
+}
+
+/**
+ * Tag every token. Longest phrase wins; the shop's own words win over the
+ * built-in list. Tokens nothing matched come back as spans with no tags.
+ */
+export function scan(tokens: Token[], lex: Lexicon): Span[] {
+  const spans: Span[] = [];
+  const maxLen = Math.max(lex.builtin.maxLen, lex.shop.maxLen);
+  let i = 0;
+  while (i < tokens.length) {
+    if (tokens[i].norm === ',') {
+      spans.push({ start: i, end: i + 1, tags: [{ t: 'conj' }] });
+      i++;
+      continue;
+    }
+    let matched: Span | null = null;
+    for (let n = Math.min(maxLen, tokens.length - i); n >= 1 && !matched; n--) {
+      const slice = tokens.slice(i, i + n);
+      if (slice.some((t) => t.norm === ',')) continue;
+      const tags = lex.shop.find(slice) ?? lex.builtin.find(slice);
+      if (tags) matched = { start: i, end: i + n, tags };
+    }
+    if (matched) {
+      spans.push(matched);
+      i = matched.end;
+    } else {
+      spans.push({ start: i, end: i + 1, tags: [] });
+      i++;
+    }
+  }
+  return spans;
+}
+
+export function hasTag<T extends Tag['t']>(span: Span, t: T): Extract<Tag, { t: T }> | undefined {
+  return span.tags.find((tag) => tag.t === t) as Extract<Tag, { t: T }> | undefined;
+}
