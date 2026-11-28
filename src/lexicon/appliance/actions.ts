@@ -56,7 +56,7 @@ export const actions: ActionDef[] = [
     words: [
       'saaf kiya', 'saaf kar diya', 'saaf ki', 'saaf kar di', 'saf kiya', 'clean kiya',
       'clean kar diya', 'clean ki', 'cleaned', 'service ki', 'service kar di', 'service kiya',
-      'serviced', 'dhoya', 'dho diya', 'साफ किया', 'साफ़ किया', 'साफ कर दिया', 'साफ़ कर दिया',
+      'serviced', 'dhoya', 'dho diya', 'safai ki', 'safai kar di', 'safai kari', 'साफ किया', 'साफ़ किया', 'साफ कर दिया', 'साफ़ कर दिया',
       'साफ की', 'क्लीन किया', 'सर्विस की', 'સાફ કર્યું',
     ],
   },

@@ -397,7 +397,7 @@ const SECTIONS: Array<{ title: UiKey; steps: DemoStep[] }> = [
       { n: 13, who: 'ramesh', say: 'yes', hear: 'Pakka ho gaya. Rohan ko bhej diya.', after: 12, ready: (db) => pendingOf(db, IDS.ramesh) === 'answer_confirm' },
       {
         n: 14, who: 'rohan', after: 13,
-        hear: 'Jawab aa gaya. IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do',
+        hear: 'Jawab aa gaya. IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do.',
         ready: (db) => db.notices.some((notice) => notice.to === IDS.rohan && !notice.delivered),
       },
     ],

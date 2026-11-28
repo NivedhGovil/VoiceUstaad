@@ -2,7 +2,7 @@ import type { Choice, DB, FixRecord, Question, TechPending, Turn, UstaadPending 
 import { findFixRecord, jobsOfFix, repeatVisitsOfFix, ustaadQueue, type QueueItem } from '../kb/kb';
 import { parse, type Parsed } from '../nlu/parse';
 import {
-  learnWord, M, nameOf, newId, openCtx, parsedFromPayload, pushUser, reply, say, word, yesNoChoices,
+  isStaleTap, learnWord, M, nameOf, newId, openCtx, parsedFromPayload, pushUser, reply, say, word, yesNoChoices,
   type Ctx,
 } from './core';
 
@@ -42,7 +42,10 @@ export function ustaadEnter(source: DB, userId: string, now: number): DB {
 
 /** The item on screen was decided elsewhere (another tab or device). */
 function isStale(db: DB, pending: NonNullable<AnyPending>): boolean {
-  if (pending.kind === 'review_fix') return db.fixes.find((f) => f.id === pending.fixRecordId)?.status !== 'pending';
+  if (pending.kind === 'review_fix') {
+    const record = db.fixes.find((f) => f.id === pending.fixRecordId);
+    return !record || (record.status !== 'pending' && !record.recheck);
+  }
   if (pending.kind === 'answer_question' || pending.kind === 'answer_confirm') {
     return db.questions.find((q) => q.id === pending.questionId)?.status !== 'pending';
   }
@@ -52,6 +55,7 @@ function isStale(db: DB, pending: NonNullable<AnyPending>): boolean {
 export function ustaadTurn(source: DB, turn: Turn): DB {
   const ctx = openCtx(source, turn);
   if (!ctx) return source;
+  if (isStaleTap(ctx.convo, turn)) return source;
   const parsed = turn.payload ? parsedFromPayload(turn.payload, turn.text) : parse(turn.text, ctx.lex, { skipUnsure: true });
   pushUser(ctx, null);
 
@@ -147,49 +151,66 @@ function notify(ctx: Ctx, to: string | undefined, kind: 'answer' | 'fix_approved
 
 function onReviewFix(ctx: Ctx, pending: Extract<UstaadPending, { kind: 'review_fix' }>, parsed: Parsed): void {
   const record = ctx.db.fixes.find((f) => f.id === pending.fixRecordId) as FixRecord;
-  const verdict = parsed.yes ? 'yes' : parsed.no ? 'no' : parsed.leading;
+  // Only the word decides. "Yes, HV fuse bhi check karna" is a yes with a tip
+  // behind it; "No problem, sahi hai" and "yes, ye galat hai" are neither, and
+  // a "no" with more words after it is asked again rather than guessed at.
+  const after = parsed.leading === 'yes' ? parse(parsed.rest, ctx.lex, { skipUnsure: true }) : null;
+  // "Yes, next" is a yes and a command, not a tip.
+  const tipWithYes = after && !after.next && !after.cancel ? tidy(parsed.rest) : '';
+  const verdict = parsed.yes || after ? 'yes' : parsed.no ? 'no' : null;
+  if (!verdict) {
+    say(ctx, M.yesOrNo, { tone: 'question', choices: yesNoChoices() });
+    return;
+  }
 
   // A re-check is settled by this decision; the repeat visits behind it are now accounted for.
   const wasRecheck = !!record.recheck;
-  if (verdict === 'yes' || verdict === 'no') {
-    record.reviewedRepeatVisits = repeatVisitsOfFix(ctx.db, record.id);
-    delete record.recheck;
-  }
+  record.reviewedRepeatVisits = repeatVisitsOfFix(ctx.db, record.id);
+  delete record.recheck;
+  record.decidedBy = ctx.user.id;
+  record.decidedAt = ctx.now;
 
-  if (verdict === 'yes') {
-    // Approved fixes are available to every technician from this moment.
-    record.status = 'approved';
-    record.decidedBy = ctx.user.id;
-    record.decidedAt = ctx.now;
-    if (!wasRecheck) notify(ctx, record.submittedBy, 'fix_approved', { fixRecordId: record.id });
-    const tip = parsed.leading ? tidy(parsed.rest) : '';
-    if (tip) {
-      // "Yes, HV fuse bhi check karna": the tip came with the yes.
-      record.tip = { text: tip, by: ctx.user.id, at: ctx.now };
-      say(ctx, M.confirmed, { tone: 'success', card: { type: 'fix_decided', fixRecordId: record.id } });
-      presentNext(ctx);
-      return;
-    }
-    ctx.convo.pending = { kind: 'tip_window', fixRecordId: record.id };
-    say(ctx, M.confirmed, { tone: 'success', card: { type: 'fix_decided', fixRecordId: record.id }, choices: nextChoice(ctx) });
-    return;
-  }
   if (verdict === 'no') {
     // A rejected fix stays on record as rejected and never reaches an answer.
     record.status = 'rejected';
-    record.decidedBy = ctx.user.id;
-    record.decidedAt = ctx.now;
     if (!wasRecheck) notify(ctx, record.submittedBy, 'fix_rejected', { fixRecordId: record.id });
     say(ctx, M.fixRejected, { tone: 'info', card: { type: 'fix_decided', fixRecordId: record.id } });
     presentNext(ctx);
     return;
   }
-  say(ctx, M.yesOrNo, { tone: 'question', choices: yesNoChoices() });
+
+  // Approved fixes are available to every technician from this moment.
+  record.status = 'approved';
+  if (!wasRecheck) notify(ctx, record.submittedBy, 'fix_approved', { fixRecordId: record.id });
+  if (tipWithYes) {
+    // The tip came in the same breath. It is read back and kept only on its own "yes",
+    // because it will be repeated to every junior with his authority.
+    say(ctx, M.confirmed, { tone: 'success', card: { type: 'fix_decided', fixRecordId: record.id } });
+    ctx.convo.pending = { kind: 'tip_confirm', fixRecordId: record.id, text: tipWithYes };
+    reply(ctx, M.tipConfirm, { text: tipWithYes }, { tone: 'question', choices: yesNoChoices() });
+    return;
+  }
+  if (after?.next) {
+    say(ctx, M.confirmed, { tone: 'success', card: { type: 'fix_decided', fixRecordId: record.id } });
+    presentNext(ctx);
+    return;
+  }
+  ctx.convo.pending = { kind: 'tip_window', fixRecordId: record.id };
+  say(ctx, M.confirmed, { tone: 'success', card: { type: 'fix_decided', fixRecordId: record.id }, choices: nextChoice(ctx) });
+}
+
+/** "Koi tip nahi", "no tip", "nothing": said in the tip window, these mean there is none. */
+function declinesTip(parsed: Parsed): boolean {
+  const said = parsed.tokens.map((token) => token.norm).filter((norm) => norm !== ',');
+  if (said.length <= 2 && said.some((norm) => ['nothing', 'none', 'nil'].includes(norm))) return true;
+  const namesTip = said.some((norm) => norm === 'tip' || norm === 'tips' || norm === 'salah');
+  return namesTip && (parsed.negWord || said.includes('no'));
 }
 
 function onTipWindow(ctx: Ctx, pending: Extract<UstaadPending, { kind: 'tip_window' }>, parsed: Parsed): void {
-  // "Next", "no", "nahi": no tip for this one.
-  if (ctx.turn.payload?.kind === 'next' || parsed.next || parsed.no || parsed.yes || parsed.soft || parsed.leading === 'no') {
+  // "Next", "no", "nahi", "koi tip nahi": no tip for this one. Anything else is the tip,
+  // even one that begins with "no" ("No load pe mat chalana"); it is read back first.
+  if (ctx.turn.payload?.kind === 'next' || parsed.next || parsed.no || parsed.yes || parsed.soft || declinesTip(parsed)) {
     presentNext(ctx);
     return;
   }
@@ -253,14 +274,18 @@ function onAnswerConfirm(ctx: Ctx, pending: Extract<UstaadPending, { kind: 'answ
     if (pending.fix) {
       // The fix he named is approved for this fault, so a job logged with it counts at once.
       const existing = findFixRecord(db, question.machine, question.symptoms, pending.fix);
-      if (existing) {
+      if (existing && existing.status !== 'rejected') {
         if (existing.status === 'pending') {
           existing.status = 'approved';
           existing.decidedBy = user.id;
           existing.decidedAt = now;
+          notify(ctx, existing.submittedBy, 'fix_approved', { fixRecordId: existing.id });
         }
-        if (existing.status === 'approved') question.answer.fixRecordId = existing.id;
+        question.answer.fixRecordId = existing.id;
       } else {
+        // Nothing on record, or only a fix he once turned down. His advice now is a
+        // fresh approval: a job that follows it counts, and the job he rejected
+        // earlier stays rejected.
         const record: FixRecord = {
           id: newId(db, 'fix', 'F', 3),
           machine: question.machine,

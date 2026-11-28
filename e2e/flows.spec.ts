@@ -65,8 +65,8 @@ test('steps 5–7: one sentence logs the job, only "yes" saves, four outputs fol
   await expectReply(page, JOB_CONFIRM);
   await expect(page.getByTestId('job-draft-card')).toContainText('Shah ji');
 
-  // "haan" and "hmm" never save.
-  for (const word of ['haan', 'hmm']) {
+  // "haan" and "hmm" never save. Neither does a name that sounds like yes, or a yes taken back.
+  for (const word of ['haan', 'hmm', 'Yash bhai', 'yes nahi']) {
     await say(page, word);
     await expectReply(page, 'Yes ya no boliye.');
     await expect(page.getByTestId('job-done-card')).toHaveCount(0);
@@ -142,13 +142,13 @@ test('steps 8–9: Rameshbhai approves, tips and answers; Rohan and the next ask
   // Rohan hears both decisions when he opens his screen.
   await page.getByTestId('nav-technician').click();
   await expect(page.getByTestId('user-chip')).toContainText('Rohan');
-  await expect(replies(page).nth(-2)).toHaveText('Rameshbhai ne aapka fix pakka kar diya: Samsung microwave, HV capacitor badla. Tip: HV fuse bhi check karna');
-  await expectReply(page, 'Jawab aa gaya. IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do');
+  await expect(replies(page).nth(-2)).toHaveText('Rameshbhai ne aapka fix pakka kar diya: Samsung microwave, HV capacitor badla. Tip: HV fuse bhi check karna.');
+  await expectReply(page, 'Jawab aa gaya. IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do.');
 
   // Whoever asks next hears it too.
   await switchTo(page, 'u_imran');
   await say(page, 'IFB microwave mein sparking');
-  await expectReply(page, 'IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do');
+  await expectReply(page, 'IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do.');
   // And the approved fix is available at once, with its tip.
   await say(page, 'Samsung microwave garam nahi ho raha');
   await expectReply(page, /Microwave ke aise 16 mein se 12 mein HV diode kharab nikla\./);

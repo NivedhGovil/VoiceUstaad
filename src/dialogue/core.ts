@@ -82,6 +82,21 @@ export function pushUser(ctx: Ctx, parsed: Parsed | null, textOverride?: string)
   });
 }
 
+/**
+ * A tap that answers a question no longer in front of the person: a second
+ * tap on the same button, or a tab that fell behind. It is dropped, so it can
+ * never answer whatever question came next.
+ */
+export function isStaleTap(convo: Conversation, turn: Turn): boolean {
+  if (!turn.payload || !turn.replyTo) return false;
+  return convo.messages[convo.messages.length - 1]?.id !== turn.replyTo;
+}
+
+/** Say an earlier line again, with its buttons, so an open question is back in front of the person. */
+export function repeat(ctx: Ctx, message: Message): Message {
+  return push(ctx, { from: 'app', text: message.text, say: message.say, tone: message.tone, card: message.card, choices: message.choices });
+}
+
 export interface ReplyExtra {
   tone?: Tone;
   card?: Card;
@@ -198,6 +213,8 @@ export function blankParsed(text: string): Parsed {
   return {
     raw: text, tokens: [], empty: false, yes: false, no: false, soft: false, leading: null, rest: '',
     symptoms: [], parts: [], adviceNegated: false, partStatus: [], numbers: [], next: false, cancel: false, other: false,
+    noWarranty: false, still: false, negated: false, negWord: false, approves: false, saysWrong: false, both: false,
+    unknown: [],
   };
 }
 
@@ -222,6 +239,7 @@ export function parsedFromPayload(payload: Payload, text: string): Parsed {
     case 'amount':
       parsed.amount = payload.value;
       parsed.numbers = [payload.value];
+      parsed.bareNumber = payload.value;
       break;
     case 'part':
       parsed.parts = [payload.id];

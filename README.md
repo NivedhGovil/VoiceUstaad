@@ -92,15 +92,15 @@ More to try:
 **Ustaad screen**
 
 - Only what is new reaches Rameshbhai: fixes nobody has approved for that fault, and questions the records could not answer. Each is read out with the technician's original words.
-- He says "yes" or "no". A tip or an answer is read back and saved only on "yes".
+- He says "yes" or "no", and only that word decides: "pakka hai", "No problem, sahi hai" or "yes, ye galat hai" get `Yes ya no boliye.` A tip or an answer is read back and saved only on "yes".
 - An approved fix is available to every technician at once. A rejected fix is kept on record as rejected and can never reach an answer.
-- **A fix that did not hold comes back to him.** Two repeat visits against a fix, or a tap on "Dobara check karwao" in Records, return it to his queue: `Dobara check: Fan, dheere chal raha hai, capacitor badla. Is par 2 baar customer wapas aaya. Abhi bhi pakka hai? Yes ya no?` Until he says "yes" again, that fix is pending and is not used in any answer.
+- **A fix that did not hold comes back to him.** Two repeat visits against a fix, or a tap on "Dobara check karwao" in Records, return it to his queue: `Dobara check: Fan, dheere chal raha hai, capacitor badla. Is par 2 baar customer wapas aaya. Abhi bhi pakka hai? Yes ya no?` While he decides, the fix keeps its place and its counts, and every answer that names it says so aloud: `… LG ke aise 11 mein se 9 mein HV diode kharab nikla. Is fix ke baad 2 baar customer wapas aaya, Rameshbhai dobara check kar rahe hain. …` His "no" takes it out of every answer.
 
 **Records screen**
 
 - Every job, searchable (spelling and script do not matter: `phuse` finds fuse jobs) and filterable by machine, brand, person, status and date.
 - Fixes (approved, pending, rejected), questions, hisaab and warranty entries, each technician's skill log, and the shop's own word list.
-- The pilot's own measures, recorded by the product: jobs logged by voice, and repeat visits per 100 jobs. A repeat visit is recorded on the job it follows (open the job in Records).
+- The pilot's own measures, recorded by the product: jobs logged by voice, and repeat visits (the count, with the rate per 100 jobs that the concept note names as its main signal). A repeat visit is recorded on the job it follows (open the job in Records).
 
 **One spoken job, four outputs** (all four are views of the same job record, so they cannot disagree)
 
@@ -194,7 +194,10 @@ Other safeguards:
 - The machine's **safety warning is spoken before any guidance**, and shown first on the card. Machines with high voltage inside also show "Sirf trained technician kholein. Shak ho toh Rameshbhai se poochho." Warnings are short reminders; the app gives no step-by-step procedures for charged components.
 - Every card says: "Ye pichhle kaam ka record hai, guarantee nahi."
 - Pending and rejected fixes are stored but are structurally excluded from counts: verification is derived from the fix record's status, not copied onto jobs.
-- **The main risk is that the app repeats what was done, not what worked.** A job counts when it is logged, not when the machine stays fixed. So repeat visits are counted against each fix, and a fix with two goes back to the Ustaad and stops counting until he confirms it.
+- **The main risk is that the app repeats what was done, not what worked.** A job counts when it is logged, not when the machine stays fixed. So repeat visits are counted against each fix, and a fix with two goes back to the Ustaad. Until he decides, the fix is still named with its counts and the caution is spoken with it; hiding it would only push the next fix, often the costlier part, to the front on a handful of jobs.
+- **A fix is approved for a fault, not for a machine.** A job logged with no fault recorded is never vouched for by a fix approved for a known fault, and a fix approved without a fault never vouches for one. "Capacitor badla" approved for one complaint does not make "capacitor badla" for sparking verified.
+- **Only the word saves, and it is matched by spelling.** The name "Yash" is not "yes". A yes that is taken back in the same breath ("yes nahi", "yes, galat hai") is not a yes. Everything "yes" will save is in the read-back, including a warranty if one was said.
+- **A late tap answers nothing.** Each button belongs to the question it was shown with; a double tap, or a tap from a tab that fell behind, is dropped instead of answering the next question.
 - A word that is already on the built-in list cannot be re-taught with a new meaning ("Naya shabd: diode matlab magnetron" is refused).
 - A negated answer from the Ustaad ("Magnetron mat badlo…") is kept as his words and never becomes a fix.
 - Anything not said stays empty: no invented customer, price, warranty or UPI ID.
@@ -203,9 +206,10 @@ Other safeguards:
 
 `src/nlu` turns one line into machine, brand, symptoms, fix, part and amount:
 
-- **Normalise before matching.** Devanagari and Gujarati script are transliterated; spellings are folded phonetically (`phuse` → fuse, `woltage` → voltage, `theek`/`thik`, `awaaz`/`awaj`).
+- **Normalise before matching.** Devanagari and Gujarati script are transliterated; spellings are folded phonetically (`phuse` → fuse, `woltage` → voltage, `theek`/`thik`, `awaaz`/`awaj`). Words of three letters or fewer are matched by spelling only, so "ise" is never heard as "ice".
 - **Symptoms are concepts plus polarity**, not phrases. "garam" + a negation attached to it = *not heating*, whether the negation is `nahi`, `nathi` or `not`. A negation is attached to its concept before any keyword is read, so "garam ho raha hai" is not a fault and "light nahi jal rahi" is not "light on".
-- **Number words become numbers**: `teen sau pachaas`, `saade teen sau`, `साढ़े तीन सौ`, `three fifty` are all 350.
+- **Number words become numbers**: `teen sau pachaas`, `saade teen sau`, `साढ़े तीन सौ`, `three fifty`, `3 sau 50` are all 350, and `24 sau` is 2,400. Answering "Kitna paisa liya?", only a number counts: "bata do" and "ek minute" are asked again.
+- **A part's state is read across the pause.** "Diode theek hai", "diode toh theek hai", "diode check kiya, theek hai" and "diode aur magnetron dono theek hain" all rule the part out. "Diode badal diya phir bhi garam nahi ho raha" is a part ruled out, not a finished job.
 - **Word lists per trade and language** live in `src/lexicon`, with common mispronunciations. The shop's own list is checked first and can be taught by voice.
 
 ## Run it
@@ -375,13 +379,15 @@ No other network calls are made. There is no analytics, no font CDN and no backe
 npm test
 ```
 
-141 unit and acceptance tests (Vitest). They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
+248 unit and acceptance tests (Vitest). They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
+
+106 of them are in `src/dialogue/hardening.test.ts`. An independent review of the conversation logic found twenty ways the app could save, approve or say something nobody meant; each is fixed and has its test there. The same file runs a 1,500-turn random conversation between five people and checks that nothing is saved, approved, rejected, learned or sent on any line that is not a plain "yes" or "no".
 
 ```bash
 npm run e2e
 ```
 
-37 browser tests (Playwright): builds the app, serves it, and drives it in Chromium. To test a running copy instead, for example the Docker container:
+38 browser tests (Playwright): builds the app, serves it, and drives it in Chromium. To test a running copy instead, for example the Docker container:
 
 ```bash
 E2E_BASE_URL=http://localhost:8080 npm run e2e
@@ -433,7 +439,10 @@ On a machine without Playwright's browser, run `npx playwright install chromium`
 | The scripted warning "Plug nikaalo, capacitor discharge karo", versus "no hazardous instructions for inexperienced technicians" | The scripted warning is kept word for word and spoken first. The card adds "High voltage. Sirf trained technician kholein. Shak ho toh Rameshbhai se poochho." No procedures are given. |
 | "The bill has a `upi://pay` link", versus "never invent a UPI ID" | The link appears when the shop's UPI ID is set (Shop settings or `SHOP_UPI_ID`). Until then the bill says so plainly. |
 | "Rameshbhai speaks Hindi and Gujarati", versus his quoted lines being in Hinglish | He is seeded with Hinglish so the quoted lines appear exactly as written. One tap in his profile switches him to Hindi. |
-| "Then any tip … saved on yes" | His "yes" approves the fix at once. A tip said afterwards is read back and saved on its own "yes", because whatever he approves is repeated to every junior with his authority. "Yes, HV fuse bhi check karna" in one breath also works. |
+| "Then any tip … saved on yes" | His "yes" approves the fix at once. A tip said afterwards is read back and saved on its own "yes", because whatever he approves is repeated to every junior with his authority. "Yes, HV fuse bhi check karna" in one breath approves the fix and reads the tip back the same way. |
+| "Send any fix with two repeat visits back to Rameshbhai", versus what to say meanwhile | The fix goes to his queue and stays in answers with the caution spoken. Dropping it while he decides would make the app recommend the next part on fewer jobs, which is worse than the risk being guarded against. |
+| "Counts only, no percentage", versus the concept note's own signal, "repeat visits per 100 jobs" | Answers and cards never show a rate. The Records screen shows the number of repeat visits first, and the per-100 figure beside it in the note's own words. |
+| "Start nahi ho raha" | Not treated as "completely dead": the display may be showing the time. The app asks the machine's either-or question instead of assuming. |
 | "Each sample returns its quoted reply", versus "every count comes from real records" | Counts are always real. On fresh or reset data every sample returns its quoted reply; after you save a job, the count moves on. |
 | "A job with neither machine nor symptom gets 'Awaaz saaf nahi aayi'", versus a clear line such as "HV diode badla, 350 rupaye" | Followed literally: without a machine or a symptom, nothing is guessed from the open job. Said right after an answer, the same line works, because the machine and fault were already given. |
 
@@ -445,6 +454,8 @@ On a machine without Playwright's browser, run `npx playwright install chromium`
 - **One trade ships:** appliance repair, ten machines. Auto garages and machine shops need their own word lists.
 - **Repeat visits are recorded by hand.** Someone opens the earlier job in Records and taps "+". The app does not yet recognise a returning customer by itself.
 - **One fix per job.** "HV diode aur fuse badla" is read back with one of the two; say "no" and correct the part, or log the second fix as its own line.
+- **English "no" negates only in set phrases** ("no cooling", "no display", "no power" and the like), because in Gujarati "fan no avaj" means "the fan's noise". "Not" and "nahi" negate anywhere.
+- **The demo shop's records are illustrative.** The brief fixes fifteen microwave jobs, two part prices, the usual diode bill, one tip, one pending fix and one open job; those are seeded exactly. The other twenty-five jobs and eight part prices were written to make up the forty and are not a real shop's history. No tip beyond the brief's is seeded in Rameshbhai's name.
 - **An Ustaad logs jobs as himself only by switching person.** The Ustaad screen is for reviewing; the Technician screen belongs to technicians and the owner.
 - **`upi://` links are not tappable inside WhatsApp on every phone.** The UPI ID is also in the bill as text.
 - **Open jobs come from the seed.** There is no screen yet for the owner to assign a new visit; jobs logged without a matching open job are saved without a customer name, which can be added on the bill.

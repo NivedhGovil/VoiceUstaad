@@ -1,7 +1,7 @@
 import type { FixAction, LearnedWord, WordTargetKind } from '../domain/types';
 import {
-  CANCEL, CONJ, COPULA, DURATION, FIELD_WORDS, FILLER, FREE, MEANS, MONEY_AFTER, MONEY_BEFORE, NEG, NEW_WORD_FIRST,
-  NEW_WORD_SECOND, NEXT, NO, OTHER, SOFT_NO, SOFT_YES, WARRANTY, YES,
+  BOTH, CANCEL, CONJ, COPULA, DURATION, ENDED, FIELD_WORDS, FILLER, FREE, MEANS, MONEY_AFTER, MONEY_BEFORE, NEG,
+  NEW_WORD_FIRST, NEW_WORD_SECOND, NEXT, NO, OTHER, SOFT_NO, SOFT_YES, STILL, WARRANTY, WRONG, YES,
 } from '../lexicon/common';
 import { getTrade } from '../lexicon';
 import { tokenize, words, type Token } from './normalize';
@@ -19,8 +19,21 @@ export type Tag =
       t:
         | 'neg' | 'conj' | 'copula' | 'yes' | 'no' | 'softYes' | 'softNo' | 'moneyAfter'
         | 'moneyBefore' | 'warranty' | 'means' | 'newWord1' | 'newWord2' | 'next' | 'filler' | 'free' | 'cancel'
-        | 'other';
+        | 'other' | 'still' | 'ended' | 'wrong' | 'both';
     };
+
+/**
+ * Tags that must be spelt, not merely sounded. "Yes" is the one word that
+ * saves, so the name "Yash" (which folds to the same sound) must not pass for it.
+ */
+const EXACT_ONLY = new Set<Tag['t']>(['yes', 'no']);
+
+/**
+ * A word typed this short is only matched by its spelling. Folded, "ise" (this)
+ * and "ice" are the same three letters; short words collide too easily to guess
+ * at. Longer accent spellings ("phan", "phuse", "thiik") still fold as before.
+ */
+const MIN_FOLD_MATCH = 4;
 
 export interface Span {
   /** Token range [start, end). */
@@ -39,15 +52,15 @@ export class LexIndex {
     if (!toks.length) return;
     this.maxLen = Math.max(this.maxLen, toks.length);
     push(this.exact, toks.map((t) => t.norm).join(' '), tag);
-    push(this.folded, toks.map((t) => t.fold).join(' '), tag);
+    if (!EXACT_ONLY.has(tag.t)) push(this.folded, toks.map((t) => t.fold).join(' '), tag);
   }
 
-  /** Exact spelling first, then the phonetic key. */
+  /** Exact spelling first, then the phonetic key (never for very short words). */
   find(toks: Token[]): Tag[] | undefined {
-    return (
-      this.exact.get(toks.map((t) => t.norm).join(' ')) ??
-      this.folded.get(toks.map((t) => t.fold).join(' '))
-    );
+    const exact = this.exact.get(toks.map((t) => t.norm).join(' '));
+    if (exact) return exact;
+    if (toks.length === 1 && toks[0].norm.length < MIN_FOLD_MATCH) return undefined;
+    return this.folded.get(toks.map((t) => t.fold).join(' '));
   }
 }
 
@@ -102,6 +115,9 @@ function buildBuiltin(tradeId: string): { index: LexIndex; fuzzy: FuzzyTarget[] 
   for (const a of trade.actions) {
     for (const w of a.words) index.add(w, { t: 'action', action: a.action, done: a.done });
   }
+  for (const symptom of trade.symptoms) {
+    for (const w of symptom.words ?? []) index.add(w, { t: 'symptom', id: symptom.id });
+  }
 
   const simple = (list: string[], t: Extract<Tag, { t: string }>['t']) => {
     for (const w of list) index.add(w, { t } as Tag);
@@ -124,6 +140,14 @@ function buildBuiltin(tradeId: string): { index: LexIndex; fuzzy: FuzzyTarget[] 
   simple(FREE, 'free');
   simple(CANCEL, 'cancel');
   simple(OTHER, 'other');
+  simple(ENDED, 'ended');
+  simple(WRONG, 'wrong');
+  simple(BOTH, 'both');
+  for (const w of STILL) {
+    index.add(w, { t: 'still' });
+    // "Phir bhi" also starts a new clause, as "phir" alone does.
+    if (w.includes(' ')) index.add(w, { t: 'conj' });
+  }
   for (const d of DURATION) for (const w of d.words) index.add(w, { t: 'duration', months: d.months });
   for (const f of FIELD_WORDS) for (const w of f.words) index.add(w, { t: 'field', field: f.field });
 
