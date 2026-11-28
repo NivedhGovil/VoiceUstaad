@@ -1,0 +1,54 @@
+import { useSyncExternalStore } from 'react';
+
+/** Per-device preferences that are not shop data. */
+export interface Prefs {
+  screen: 'technician' | 'ustaad' | 'records';
+  /** Spoken replies off. */
+  muted: boolean;
+  /** The sample row above the text box is open. */
+  samplesOpen: boolean;
+}
+
+const KEY = 'voice-ustaad:prefs:v1';
+const DEFAULTS: Prefs = { screen: 'technician', muted: false, samplesOpen: true };
+
+let prefs: Prefs | null = null;
+const listeners = new Set<() => void>();
+
+function load(): Prefs {
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    if (raw) return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Prefs>) };
+  } catch {
+    /* fall through to defaults */
+  }
+  return { ...DEFAULTS };
+}
+
+export function getPrefs(): Prefs {
+  if (!prefs) prefs = load();
+  return prefs;
+}
+
+export function setPrefs(patch: Partial<Prefs>): void {
+  prefs = { ...getPrefs(), ...patch };
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(prefs));
+  } catch {
+    /* in-memory only */
+  }
+  for (const listener of listeners) listener();
+}
+
+export function resetPrefs(): void {
+  setPrefs({ ...DEFAULTS });
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function usePrefs(): Prefs {
+  return useSyncExternalStore(subscribe, getPrefs, getPrefs);
+}
