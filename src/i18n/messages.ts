@@ -122,7 +122,7 @@ export const ustaadAnswer: Tpl<{
       p.prefix && 'जवाब आ गया।',
       `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}।`,
       safetyOf(f, p.machine),
-      `${p.ustaad} का जवाब: ${f.free(p.answer)}`,
+      `${f.name(p.ustaad)} का जवाब: ${f.free(p.answer)}`,
     ),
   en: (f, p) =>
     join(
@@ -150,7 +150,7 @@ export const askSymptom: Tpl<{ machine: string }> = {
 
 export const noRecord: Tpl<{ ustaad: string }> = {
   hinglish: (_f, p) => `Iska pakka record nahi hai. ${p.ustaad} ko bhejoon?`,
-  hi: (_f, p) => `इसका पक्का रिकॉर्ड नहीं है। ${p.ustaad} को भेजूँ?`,
+  hi: (f, p) => `इसका पक्का रिकॉर्ड नहीं है। ${f.name(p.ustaad)} को भेजूँ?`,
   en: (_f, p) => `There is no confirmed record for this. Shall I send it to ${p.ustaad}?`,
 };
 
@@ -168,7 +168,7 @@ export const notSent = fixed(
 
 export const alreadySent: Tpl<{ ustaad: string }> = {
   hinglish: (_f, p) => `Ye sawaal pehle se ${p.ustaad} ke paas hai. Jawab aane tak part mat badlo.`,
-  hi: (_f, p) => `यह सवाल पहले से ${p.ustaad} के पास है। जवाब आने तक पार्ट मत बदलो।`,
+  hi: (f, p) => `यह सवाल पहले से ${f.name(p.ustaad)} के पास है। जवाब आने तक पार्ट मत बदलो।`,
   en: (_f, p) => `${p.ustaad} already has this question. Do not replace any part until the answer comes.`,
 };
 
@@ -292,7 +292,7 @@ export const fixApprovedNotice: Tpl<{ ustaad: string; machine: string; brand?: s
     ),
   hi: (f, p) =>
     join(
-      `${p.ustaad} ने आपका फ़िक्स पक्का कर दिया: ${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}।`,
+      `${f.name(p.ustaad)} ने आपका फ़िक्स पक्का कर दिया: ${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}।`,
       p.tip && `टिप: ${f.local(p.tip)}`,
     ),
   en: (f, p) =>
@@ -306,7 +306,7 @@ export const fixRejectedNotice: Tpl<{ ustaad: string; machine: string; brand?: s
   hinglish: (f, p) =>
     `${p.ustaad} ne ye fix pakka nahi kiya: ${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}. Agli baar pehle pooch lena.`,
   hi: (f, p) =>
-    `${p.ustaad} ने यह फ़िक्स पक्का नहीं किया: ${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}। अगली बार पहले पूछ लेना।`,
+    `${f.name(p.ustaad)} ने यह फ़िक्स पक्का नहीं किया: ${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}। अगली बार पहले पूछ लेना।`,
   en: (f, p) =>
     `${p.ustaad} did not confirm this fix: ${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}. Ask first next time.`,
 };
@@ -322,7 +322,7 @@ export const reviewFix: Tpl<{ tech: string; machine: string; brand?: string; sym
       .filter(Boolean)
       .join(', ')}. ${capitalize(f.yes)} ya ${f.no}?`,
   hi: (f, p) =>
-    `${p.tech} का नया फ़िक्स: ${[machinePhrase(f, p.machine, p.brand), p.symptoms.length && faultPhrase(f, p.symptoms), fixDone(f, p.fix)]
+    `${f.name(p.tech)} का नया फ़िक्स: ${[machinePhrase(f, p.machine, p.brand), p.symptoms.length && faultPhrase(f, p.symptoms), fixDone(f, p.fix)]
       .filter(Boolean)
       .join(', ')}। ${capitalize(f.yes)} या ${f.no}?`,
   en: (f, p) =>
@@ -360,7 +360,7 @@ export const reviewQuestion: Tpl<{ tech: string; machine: string; brand?: string
     ),
   hi: (f, p) =>
     join(
-      `${p.tech} का सवाल: ${machinePhrase(f, p.machine, p.brand)} में ${faultPhrase(f, p.symptoms)}।`,
+      `${f.name(p.tech)} का सवाल: ${machinePhrase(f, p.machine, p.brand)} में ${faultPhrase(f, p.symptoms)}।`,
       p.ruledOut.length > 0 && `${p.ruledOut.map((k) => f.part(splitFix(k).part)).join(', ')} चेक हो चुका है।`,
     ),
   en: (f, p) =>
@@ -378,7 +378,7 @@ export const answerConfirm: Tpl<{ text: string }> = {
 
 export const answerSaved: Tpl<{ tech: string }> = {
   hinglish: (_f, p) => `Pakka ho gaya. ${p.tech} ko bhej diya.`,
-  hi: (_f, p) => `पक्का हो गया। ${p.tech} को भेज दिया।`,
+  hi: (f, p) => `पक्का हो गया। ${f.name(p.tech)} को भेज दिया।`,
   en: (_f, p) => `Confirmed. Sent to ${p.tech}.`,
 };
 
