@@ -1,0 +1,216 @@
+import type {
+  DB, Diagnosis, FixKey, FixRecord, Job, Question, QuerySlots, RankedFix,
+} from '../domain/types';
+import { getSymptom } from '../lexicon';
+
+/**
+ * The shop's knowledge base.
+ *
+ * Voice Ustaad never makes up a fix and never uses general repair knowledge.
+ * It answers from exactly two sources, both of which a person can inspect:
+ *   1. jobs whose fix the Ustaad has approved ("verified jobs"), as counts;
+ *   2. the Ustaad's own replies to earlier questions.
+ * Pending and rejected fixes are stored but can never reach an answer.
+ */
+
+/** Minimum matching jobs before a group may speak. */
+export const MIN_GROUP = 3;
+
+const isFault = (symptomId: string): boolean => getSymptom(symptomId)?.kind !== 'observation';
+
+/**
+ * Two symptom lists describe the same fault when they share two symptoms,
+ * or one if either side names only one.
+ *
+ * One tightening, always in the safe direction: at least one shared symptom
+ * must be a fault. Two jobs that only share "light chalu hai" are not the
+ * same fault.
+ */
+export function sharesSymptoms(a: string[], b: string[]): boolean {
+  if (!a.length || !b.length) return false;
+  const common = a.filter((s) => b.includes(s));
+  const need = a.length === 1 || b.length === 1 ? 1 : 2;
+  return common.length >= need && common.some(isFault);
+}
+
+export function fixRecordOf(db: DB, job: Job): FixRecord | undefined {
+  return job.fixRecordId ? db.fixes.find((f) => f.id === job.fixRecordId) : undefined;
+}
+
+export type Verification = 'verified' | 'pending' | 'rejected' | 'none';
+
+/** A job counts as verified knowledge only while its fix is approved by the Ustaad. */
+export function verificationOf(db: DB, job: Job): Verification {
+  if (job.status !== 'done') return 'none';
+  const record = fixRecordOf(db, job);
+  if (!record) return 'none';
+  return record.status === 'approved' ? 'verified' : record.status;
+}
+
+export function verifiedJobs(db: DB): Job[] {
+  const approved = new Set(db.fixes.filter((f) => f.status === 'approved').map((f) => f.id));
+  return db.jobs.filter((j) => j.status === 'done' && !!j.fix && !!j.fixRecordId && approved.has(j.fixRecordId));
+}
+
+function median(values: number[]): number | undefined {
+  if (!values.length) return undefined;
+  const sorted = [...values].sort((x, y) => x - y);
+  const mid = Math.floor(sorted.length / 2);
+  const m = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  return Math.round(m / 10) * 10;
+}
+
+/** Usual bill for a fix on a machine, from verified jobs. Undefined when the shop has none. */
+export function usualBill(db: DB, machine: string | undefined, fix: FixKey | undefined): number | undefined {
+  if (!machine || !fix) return undefined;
+  const amounts = verifiedJobs(db)
+    .filter((j) => j.machine === machine && j.fix === fix && typeof j.amount === 'number')
+    .map((j) => j.amount as number);
+  return median(amounts);
+}
+
+function rank(jobs: Job[]): RankedFix[] {
+  const groups = new Map<FixKey, { jobs: Job[]; latest: number }>();
+  for (const job of jobs) {
+    const key = job.fix as FixKey;
+    const entry = groups.get(key) ?? { jobs: [], latest: 0 };
+    entry.jobs.push(job);
+    entry.latest = Math.max(entry.latest, job.doneAt ?? 0);
+    groups.set(key, entry);
+  }
+  return [...groups.entries()]
+    .sort((x, y) => y[1].jobs.length - x[1].jobs.length || y[1].latest - x[1].latest)
+    .map(([fix, entry]) => ({ fix, count: entry.jobs.length, jobIds: entry.jobs.map((j) => j.id) }));
+}
+
+/** The Ustaad's reply that covers this fault, preferring one given for the same brand. */
+export function findAnswer(db: DB, query: QuerySlots): Question | undefined {
+  if (!query.machine) return undefined;
+  const hits = db.questions
+    .filter((q) => q.status === 'answered' && q.machine === query.machine && sharesSymptoms(query.symptoms, q.symptoms))
+    .sort((x, y) => (y.answer?.at ?? 0) - (x.answer?.at ?? 0));
+  return hits.find((q) => !!query.brand && q.brand === query.brand) ?? hits[0];
+}
+
+/**
+ * Answer a question from the shop's records.
+ *
+ * Take verified jobs on the same machine that share the symptoms, from the
+ * most specific group that has three: the same brand, else the whole machine.
+ * Group by fix, count, and name the group. Nothing is estimated.
+ */
+export function diagnose(db: DB, query: QuerySlots, ruledOut: FixKey[], now: number): Diagnosis {
+  const machine = query.machine as string;
+  const matches = verifiedJobs(db).filter((j) => j.machine === machine && sharesSymptoms(query.symptoms, j.symptoms));
+
+  let group: Diagnosis['group'] = null;
+  let jobs: Job[] = [];
+  if (query.brand) {
+    const sameBrand = matches.filter((j) => j.brand === query.brand);
+    if (sameBrand.length >= MIN_GROUP) {
+      group = { kind: 'brand', id: query.brand };
+      jobs = sameBrand;
+    }
+  }
+  if (!group && matches.length >= MIN_GROUP) {
+    group = { kind: 'machine', id: machine };
+    jobs = matches;
+  }
+
+  const fixes = rank(jobs);
+  const first = fixes.find((f) => !ruledOut.includes(f.fix));
+  const firstJobs = first ? jobs.filter((j) => j.fix === first.fix) : [];
+  const tipRecord = first
+    ? db.fixes.find(
+        (f) => f.status === 'approved' && !!f.tip && f.machine === machine && f.fix === first.fix && sharesSymptoms(query.symptoms, f.symptoms),
+      )
+    : undefined;
+
+  return {
+    machine,
+    brand: query.brand,
+    symptoms: [...query.symptoms],
+    group,
+    total: jobs.length,
+    fixes,
+    ruledOut: [...ruledOut],
+    usualBill: median(firstJobs.filter((j) => typeof j.amount === 'number').map((j) => j.amount as number)),
+    tipFixRecordId: tipRecord?.id,
+    answerQuestionId: findAnswer(db, query)?.id,
+    at: now,
+  };
+}
+
+/** The first fix in a diagnosis that the technician has not ruled out. */
+export function nextFix(d: Diagnosis): RankedFix | undefined {
+  return d.fixes.find((f) => !d.ruledOut.includes(f.fix));
+}
+
+/** True when the shop has something verified to say. */
+export function hasEvidence(d: Diagnosis): boolean {
+  return (!!d.group && !!nextFix(d)) || !!d.answerQuestionId;
+}
+
+const STATUS_ORDER = { approved: 0, pending: 1, rejected: 2 } as const;
+
+/**
+ * The knowledge record a finished job belongs to: same machine, same fix,
+ * same fault. An approved record wins, so a fix the Ustaad already approved
+ * for that fault counts at once.
+ */
+export function findFixRecord(db: DB, machine: string, symptoms: string[], fix: FixKey): FixRecord | undefined {
+  return db.fixes
+    .filter(
+      (f) =>
+        f.machine === machine &&
+        f.fix === fix &&
+        (!symptoms.length || !f.symptoms.length || sharesSymptoms(symptoms, f.symptoms)),
+    )
+    .sort((x, y) => STATUS_ORDER[x.status] - STATUS_ORDER[y.status])[0];
+}
+
+/** Pending items for an Ustaad, oldest first: new fixes and unanswered questions. */
+export type QueueItem =
+  | { kind: 'fix'; at: number; record: FixRecord }
+  | { kind: 'question'; at: number; question: Question };
+
+export function ustaadQueue(db: DB, ustaadId: string): QueueItem[] {
+  const juniors = new Set(db.users.filter((u) => u.ustaadId === ustaadId).map((u) => u.id));
+  const items: QueueItem[] = [];
+  for (const record of db.fixes) {
+    if (record.status !== 'pending') continue;
+    if (record.submittedBy && !juniors.has(record.submittedBy) && record.submittedBy !== ustaadId) continue;
+    items.push({ kind: 'fix', at: record.submittedAt, record });
+  }
+  for (const question of db.questions) {
+    if (question.status === 'pending' && question.ustaadId === ustaadId) {
+      items.push({ kind: 'question', at: question.askedAt, question });
+    }
+  }
+  return items.sort((x, y) => x.at - y.at);
+}
+
+/** Jobs linked to a knowledge record. */
+export function jobsOfFix(db: DB, fixRecordId: string): Job[] {
+  return db.jobs.filter((j) => j.fixRecordId === fixRecordId);
+}
+
+/**
+ * The same diagnosis with more fixes ruled out ("Diode theek hai"). Counts
+ * stay exactly as first reported; only the fix in front, its usual bill and
+ * its tip move on.
+ */
+export function withRuledOut(db: DB, d: Diagnosis, ruledOut: FixKey[], now: number): Diagnosis {
+  const next: Diagnosis = { ...d, ruledOut: [...ruledOut], at: now };
+  const first = nextFix(next);
+  const amounts = first
+    ? db.jobs.filter((j) => first.jobIds.includes(j.id) && typeof j.amount === 'number').map((j) => j.amount as number)
+    : [];
+  next.usualBill = median(amounts);
+  next.tipFixRecordId = first
+    ? db.fixes.find(
+        (f) => f.status === 'approved' && !!f.tip && f.machine === d.machine && f.fix === first.fix && sharesSymptoms(d.symptoms, f.symptoms),
+      )?.id
+    : undefined;
+  return next;
+}

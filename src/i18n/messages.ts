@@ -1,0 +1,405 @@
+import type { Customer, FixKey, Lang, LocalText } from '../domain/types';
+import { getMachine } from '../lexicon';
+import {
+  capitalize, customerPossessive, faultPhrase, fixCheck, fixDone, fixFinding, fixTally, machinePhrase,
+  makeFmt, splitFix, type Fmt,
+} from './format';
+
+/**
+ * Every line the app says, in Hinglish, Hindi and English.
+ *
+ * Replies keep a fixed order so they can be acted on after one hearing:
+ * first what was heard, then any warning, then the action. Detail goes on
+ * the screen. Each template is rendered twice: once to show, once to speak.
+ */
+
+export interface Rendered {
+  text: string;
+  say: { hi: string; en: string };
+}
+
+type Tpl<P> = Record<Lang, (f: Fmt, p: P) => string>;
+
+export function render<P>(tpl: Tpl<P>, lang: Lang, p: P): Rendered {
+  const text = tpl[lang](makeFmt(lang, 'show'), p);
+  if (lang === 'en') return { text, say: { hi: '', en: tpl.en(makeFmt('en', 'say'), p) } };
+  return {
+    text,
+    // Hinglish and Hindi are both spoken by a Hindi voice from Devanagari;
+    // the Roman form is the fallback for devices that only have an English voice.
+    say: { hi: tpl.hi(makeFmt('hi', 'say'), p), en: tpl.hinglish(makeFmt('hinglish', 'say'), p) },
+  };
+}
+
+const same = (fn: (f: Fmt) => string): Tpl<void> => ({ hinglish: fn, hi: fn, en: fn });
+const fixed = (hinglish: string, hi: string, en: string): Tpl<void> => ({
+  hinglish: () => hinglish,
+  hi: () => hi,
+  en: () => en,
+});
+
+const safetyOf = (f: Fmt, machine?: string): string => {
+  const def = getMachine(machine);
+  return def ? f.label(def.safety) : '';
+};
+
+const join = (...parts: Array<string | undefined | false>): string => parts.filter(Boolean).join(' ');
+
+/* ------------------------------------------------------------------ */
+/* Technician                                                          */
+/* ------------------------------------------------------------------ */
+
+export interface DiagnosisParams {
+  machine: string;
+  brand?: string;
+  symptoms: string[];
+  group: { kind: 'brand' | 'machine'; id: string };
+  total: number;
+  count: number;
+  fix: FixKey;
+  tip?: LocalText;
+  bill?: number;
+}
+
+const groupName = (f: Fmt, group: DiagnosisParams['group']): string =>
+  capitalize(group.kind === 'brand' ? f.brand(group.id) : f.machine(group.id));
+
+/** "LG microwave, garam nahi ho raha. Plug nikaalo, … LG ke aise 11 mein se 9 mein HV diode kharab nikla. …" */
+export const diagnosis: Tpl<DiagnosisParams> = {
+  hinglish: (f, p) =>
+    join(
+      `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
+      safetyOf(f, p.machine),
+      `${groupName(f, p.group)} ke aise ${f.n(p.total)} mein se ${f.n(p.count)} mein ${fixFinding(f, p.fix)}.`,
+      p.tip && f.local(p.tip),
+      p.bill !== undefined && `Bill lagbhag ${f.rs(p.bill)}.`,
+    ),
+  hi: (f, p) =>
+    join(
+      `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}।`,
+      safetyOf(f, p.machine),
+      `${groupName(f, p.group)} के ऐसे ${f.n(p.total)} में से ${f.n(p.count)} में ${fixFinding(f, p.fix)}।`,
+      p.tip && f.local(p.tip),
+      p.bill !== undefined && `बिल लगभग ${f.rs(p.bill)}।`,
+    ),
+  en: (f, p) =>
+    join(
+      `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
+      safetyOf(f, p.machine),
+      `In ${f.n(p.count)} of ${f.n(p.total)} ${
+        p.group.kind === 'brand' ? f.brand(p.group.id) : f.machine(p.group.id)
+      } jobs like this, ${fixFinding(f, p.fix)}.`,
+      p.tip && f.local(p.tip),
+      p.bill !== undefined && `Bill is about ${f.rs(p.bill)}.`,
+    ),
+};
+
+/** "Toh magnetron check karo. 11 mein se 2 baar wahi nikla." */
+export const nextFix: Tpl<{ fix: FixKey; count: number; total: number }> = {
+  hinglish: (f, p) => `Toh ${fixCheck(f, p.fix)}. ${fixTally(f, p.fix, p.count, p.total)}`,
+  hi: (f, p) => `तो ${fixCheck(f, p.fix)}। ${fixTally(f, p.fix, p.count, p.total)}`,
+  en: (f, p) => `Then ${fixCheck(f, p.fix)}. ${fixTally(f, p.fix, p.count, p.total)}`,
+};
+
+/** Answer that rests on the Ustaad's own reply. Safety warning still comes first. */
+export const ustaadAnswer: Tpl<{
+  machine: string;
+  brand?: string;
+  symptoms: string[];
+  ustaad: string;
+  answer: string;
+  prefix?: boolean;
+}> = {
+  hinglish: (f, p) =>
+    join(
+      p.prefix && 'Jawab aa gaya.',
+      `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
+      safetyOf(f, p.machine),
+      `${p.ustaad} ka jawab: ${f.free(p.answer)}`,
+    ),
+  hi: (f, p) =>
+    join(
+      p.prefix && 'जवाब आ गया।',
+      `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}।`,
+      safetyOf(f, p.machine),
+      `${p.ustaad} का जवाब: ${f.free(p.answer)}`,
+    ),
+  en: (f, p) =>
+    join(
+      p.prefix && 'The answer has come.',
+      `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
+      safetyOf(f, p.machine),
+      `${p.ustaad} says: ${f.free(p.answer)}`,
+    ),
+};
+
+/** The machine's own either-or question, e.g. "Display band hai, ya light chalu hai par garam nahi ho raha?" */
+export const clarify: Tpl<{ machine: string }> = {
+  hinglish: (f, p) => f.label(getMachine(p.machine)!.clarify.question),
+  hi: (f, p) => f.label(getMachine(p.machine)!.clarify.question),
+  en: (f, p) => f.label(getMachine(p.machine)!.clarify.question),
+};
+
+export const askMachine = fixed('Kaunsi machine hai?', 'कौन सी मशीन है?', 'Which machine is it?');
+
+export const askSymptom: Tpl<{ machine: string }> = {
+  hinglish: (f, p) => `${capitalize(f.machine(p.machine))} mein kya dikkat hai?`,
+  hi: (f, p) => `${f.machine(p.machine)} में क्या दिक्कत है?`,
+  en: (f, p) => `What is wrong with the ${f.machine(p.machine)}?`,
+};
+
+export const noRecord: Tpl<{ ustaad: string }> = {
+  hinglish: (_f, p) => `Iska pakka record nahi hai. ${p.ustaad} ko bhejoon?`,
+  hi: (_f, p) => `इसका पक्का रिकॉर्ड नहीं है। ${p.ustaad} को भेजूँ?`,
+  en: (_f, p) => `There is no confirmed record for this. Shall I send it to ${p.ustaad}?`,
+};
+
+export const sent = fixed(
+  'Bhej diya. Jawab aane tak part mat badlo.',
+  'भेज दिया। जवाब आने तक पार्ट मत बदलो।',
+  'Sent. Do not replace any part until the answer comes.',
+);
+
+export const notSent = fixed(
+  'Theek hai, nahi bheja. Pakke record ke bina part mat badlo.',
+  'ठीक है, नहीं भेजा। पक्के रिकॉर्ड के बिना पार्ट मत बदलो।',
+  'Okay, not sent. Do not replace a part without a confirmed record.',
+);
+
+export const alreadySent: Tpl<{ ustaad: string }> = {
+  hinglish: (_f, p) => `Ye sawaal pehle se ${p.ustaad} ke paas hai. Jawab aane tak part mat badlo.`,
+  hi: (_f, p) => `यह सवाल पहले से ${p.ustaad} के पास है। जवाब आने तक पार्ट मत बदलो।`,
+  en: (_f, p) => `${p.ustaad} already has this question. Do not replace any part until the answer comes.`,
+};
+
+export const noise = fixed(
+  'Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.',
+  'आवाज़ साफ़ नहीं आई। फ़ोन पास लाकर दोबारा बोलो।',
+  "I couldn't hear that clearly. Hold the phone closer and say it again.",
+);
+
+export const tapInstead = fixed(
+  'Awaaz saaf nahi aa rahi. Button dabakar batao: kaunsi machine hai?',
+  'आवाज़ साफ़ नहीं आ रही। बटन दबाकर बताओ: कौन सी मशीन है?',
+  "I still can't hear clearly. Tap a button: which machine is it?",
+);
+
+export const yesOrNo: Tpl<void> = same((f) =>
+  f.lang === 'hi' ? `${capitalize(f.yes)} या ${f.no} बोलिए।` : f.lang === 'en' ? 'Please say yes or no.' : `${capitalize(f.yes)} ya ${f.no} boliye.`,
+);
+
+export const nothingPending = fixed(
+  'Abhi koi sawaal baaki nahi hai. Machine aur dikkat bolo.',
+  'अभी कोई सवाल बाक़ी नहीं है। मशीन और दिक्कत बोलो।',
+  'Nothing is waiting for an answer. Tell me the machine and the fault.',
+);
+
+/** "Shah ji ka LG microwave, HV diode badla, bill ₹350. Yes ya no?" */
+export const jobConfirm: Tpl<{ customer?: Customer; machine: string; brand?: string; fix: FixKey; amount: number }> = {
+  hinglish: (f, p) =>
+    `${capitalize(join(customerPossessive(f, p.customer, p.machine), machinePhrase(f, p.machine, p.brand)))}, ${fixDone(f, p.fix)}, bill ${f.rs(p.amount)}. ${capitalize(f.yes)} ya ${f.no}?`,
+  hi: (f, p) =>
+    `${join(customerPossessive(f, p.customer, p.machine), machinePhrase(f, p.machine, p.brand))}, ${fixDone(f, p.fix)}, बिल ${f.rs(p.amount)}। ${capitalize(f.yes)} या ${f.no}?`,
+  en: (f, p) =>
+    `${capitalize(join(customerPossessive(f, p.customer, p.machine), machinePhrase(f, p.machine, p.brand)))}, ${fixDone(f, p.fix)}, bill ${f.rs(p.amount)}. Yes or no?`,
+};
+
+export const jobDone = fixed('Ho gaya. Bill tayyar hai.', 'हो गया। बिल तैयार है।', 'Done. The bill is ready.');
+
+export const jobNotSaved = fixed('Theek hai, save nahi kiya.', 'ठीक है, सेव नहीं किया।', 'Okay, not saved.');
+
+export const whatIsWrong = fixed(
+  'Kya galat hai: machine, part ya paisa?',
+  'क्या ग़लत है: मशीन, पार्ट या पैसा?',
+  'What is wrong: machine, part or amount?',
+);
+
+export const askJobMachine = fixed('Kaunsi machine thi?', 'कौन सी मशीन थी?', 'Which machine was it?');
+export const askJobFix = fixed('Kya badla ya theek kiya?', 'क्या बदला या ठीक किया?', 'What did you replace or repair?');
+export const askJobAmount = fixed('Kitna paisa liya?', 'कितना पैसा लिया?', 'How much did you charge?');
+export const askJobSymptom = fixed('Dikkat kya thi?', 'दिक्कत क्या थी?', 'What was the fault?');
+
+/** "₹3,500 ya ₹350?" */
+export const amountCheck: Tpl<{ said: number; usual: number }> = {
+  hinglish: (f, p) => `${f.rs(p.said)} ya ${f.rs(p.usual)}?`,
+  hi: (f, p) => `${f.rs(p.said)} या ${f.rs(p.usual)}?`,
+  en: (f, p) => `${f.rs(p.said)} or ${f.rs(p.usual)}?`,
+};
+
+export const duplicateJob = same((f) =>
+  f.lang === 'hi'
+    ? `यह जॉब अभी सेव हुआ है। दोबारा सेव करूँ? ${capitalize(f.yes)} या ${f.no}?`
+    : f.lang === 'en'
+      ? 'This job was just saved. Save it again? Yes or no?'
+      : `Ye job abhi save hua hai. Dobara save karoon? ${capitalize(f.yes)} ya ${f.no}?`,
+);
+
+export const undone = fixed('Job hata diya.', 'जॉब हटा दिया।', 'Job removed.');
+
+export const partFaultyAck = fixed(
+  'Theek hai. Kaam ho jaaye toh ek line mein bolo: machine, kya badla, kitna paisa.',
+  'ठीक है। काम हो जाए तो एक लाइन में बोलो: मशीन, क्या बदला, कितना पैसा।',
+  'Okay. When the job is done, say it in one line: machine, what you replaced, and the amount.',
+);
+
+/* --- words --- */
+
+export interface WordParams {
+  phrase: string;
+  /** Label of what it means, already resolved for the language. */
+  kind: 'machine' | 'brand' | 'part' | 'symptom';
+  id: string;
+}
+
+const targetLabel = (f: Fmt, p: WordParams): string =>
+  p.kind === 'machine' ? f.machine(p.id) : p.kind === 'brand' ? f.brand(p.id) : p.kind === 'part' ? f.part(p.id) : f.symptom(p.id);
+
+/** "Pankho matlab fan?" */
+export const wordConfirm: Tpl<WordParams> = {
+  hinglish: (f, p) => `${capitalize(p.phrase)} matlab ${targetLabel(f, p)}?`,
+  hi: (f, p) => `${capitalize(p.phrase)} मतलब ${targetLabel(f, p)}?`,
+  en: (f, p) => `${capitalize(p.phrase)} means ${targetLabel(f, p)}?`,
+};
+
+/** "Magnetron bola?" */
+export const unsureWord: Tpl<WordParams> = {
+  hinglish: (f, p) => `${capitalize(targetLabel(f, p))} bola?`,
+  hi: (f, p) => `${targetLabel(f, p)} बोला?`,
+  en: (f, p) => `Did you say ${targetLabel(f, p)}?`,
+};
+
+export const wordSaved: Tpl<WordParams> = {
+  hinglish: (f, p) => `Yaad rakh liya: ${p.phrase} matlab ${targetLabel(f, p)}.`,
+  hi: (f, p) => `याद रख लिया: ${p.phrase} मतलब ${targetLabel(f, p)}।`,
+  en: (f, p) => `Remembered: ${p.phrase} means ${targetLabel(f, p)}.`,
+};
+
+export const wordNotSaved = fixed('Theek hai, yaad nahi rakha.', 'ठीक है, याद नहीं रखा।', 'Okay, not remembered.');
+
+export const wordUnknownTarget: Tpl<{ targetText: string }> = {
+  hinglish: (_f, p) => `"${p.targetText}" meri list mein nahi hai. Kisi machine ya part ka jaana-pehchana naam bolo.`,
+  hi: (_f, p) => `"${p.targetText}" मेरी लिस्ट में नहीं है। किसी मशीन या पार्ट का जाना-पहचाना नाम बोलो।`,
+  en: (_f, p) => `"${p.targetText}" is not on my list. Use a machine or part name I already know.`,
+};
+
+/* --- notices to the technician --- */
+
+export const fixApprovedNotice: Tpl<{ ustaad: string; machine: string; brand?: string; fix: FixKey; tip?: LocalText }> = {
+  hinglish: (f, p) =>
+    join(
+      `${p.ustaad} ne aapka fix pakka kar diya: ${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}.`,
+      p.tip && `Tip: ${f.local(p.tip)}`,
+    ),
+  hi: (f, p) =>
+    join(
+      `${p.ustaad} ने आपका फ़िक्स पक्का कर दिया: ${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}।`,
+      p.tip && `टिप: ${f.local(p.tip)}`,
+    ),
+  en: (f, p) =>
+    join(
+      `${p.ustaad} confirmed your fix: ${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}.`,
+      p.tip && `Tip: ${f.local(p.tip)}`,
+    ),
+};
+
+export const fixRejectedNotice: Tpl<{ ustaad: string; machine: string; brand?: string; fix: FixKey }> = {
+  hinglish: (f, p) =>
+    `${p.ustaad} ne ye fix pakka nahi kiya: ${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}. Agli baar pehle pooch lena.`,
+  hi: (f, p) =>
+    `${p.ustaad} ने यह फ़िक्स पक्का नहीं किया: ${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}। अगली बार पहले पूछ लेना।`,
+  en: (f, p) =>
+    `${p.ustaad} did not confirm this fix: ${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}. Ask first next time.`,
+};
+
+/* ------------------------------------------------------------------ */
+/* Ustaad                                                              */
+/* ------------------------------------------------------------------ */
+
+/** "Rohan ka naya fix: Samsung microwave, garam nahi ho raha, HV capacitor badla. Yes ya no?" */
+export const reviewFix: Tpl<{ tech: string; machine: string; brand?: string; symptoms: string[]; fix: FixKey }> = {
+  hinglish: (f, p) =>
+    `${p.tech} ka naya fix: ${[machinePhrase(f, p.machine, p.brand), p.symptoms.length && faultPhrase(f, p.symptoms), fixDone(f, p.fix)]
+      .filter(Boolean)
+      .join(', ')}. ${capitalize(f.yes)} ya ${f.no}?`,
+  hi: (f, p) =>
+    `${p.tech} का नया फ़िक्स: ${[machinePhrase(f, p.machine, p.brand), p.symptoms.length && faultPhrase(f, p.symptoms), fixDone(f, p.fix)]
+      .filter(Boolean)
+      .join(', ')}। ${capitalize(f.yes)} या ${f.no}?`,
+  en: (f, p) =>
+    `${p.tech}'s new fix: ${[machinePhrase(f, p.machine, p.brand), p.symptoms.length && faultPhrase(f, p.symptoms), fixDone(f, p.fix)]
+      .filter(Boolean)
+      .join(', ')}. Yes or no?`,
+};
+
+export const confirmed = fixed('Pakka ho gaya.', 'पक्का हो गया।', 'Confirmed.');
+
+export const fixRejected = fixed(
+  'Theek hai. Ye fix record mein nahi jayega.',
+  'ठीक है। यह फ़िक्स रिकॉर्ड में नहीं जाएगा।',
+  'Okay. This fix will not go into the record.',
+);
+
+export const tipConfirm: Tpl<{ text: string }> = {
+  hinglish: (f, p) => `Tip: ${f.free(p.text)}. ${capitalize(f.yes)} ya ${f.no}?`,
+  hi: (f, p) => `टिप: ${f.free(p.text)}। ${capitalize(f.yes)} या ${f.no}?`,
+  en: (f, p) => `Tip: ${f.free(p.text)}. Yes or no?`,
+};
+
+export const tipRetry = fixed(
+  'Theek hai, tip nahi rakhi. Dobara bolo ya Next dabao.',
+  'ठीक है, टिप नहीं रखी। दोबारा बोलो या Next दबाओ।',
+  'Okay, tip not saved. Say it again or tap Next.',
+);
+
+/** "Rohan ka sawaal: IFB microwave mein sparking." */
+export const reviewQuestion: Tpl<{ tech: string; machine: string; brand?: string; symptoms: string[]; ruledOut: FixKey[] }> = {
+  hinglish: (f, p) =>
+    join(
+      `${p.tech} ka sawaal: ${machinePhrase(f, p.machine, p.brand)} mein ${faultPhrase(f, p.symptoms)}.`,
+      p.ruledOut.length > 0 && `${p.ruledOut.map((k) => f.part(splitFix(k).part)).join(', ')} check ho chuka hai.`,
+    ),
+  hi: (f, p) =>
+    join(
+      `${p.tech} का सवाल: ${machinePhrase(f, p.machine, p.brand)} में ${faultPhrase(f, p.symptoms)}।`,
+      p.ruledOut.length > 0 && `${p.ruledOut.map((k) => f.part(splitFix(k).part)).join(', ')} चेक हो चुका है।`,
+    ),
+  en: (f, p) =>
+    join(
+      `${p.tech}'s question: ${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}.`,
+      p.ruledOut.length > 0 && `Already checked: ${p.ruledOut.map((k) => f.part(splitFix(k).part)).join(', ')}.`,
+    ),
+};
+
+export const answerConfirm: Tpl<{ text: string }> = {
+  hinglish: (f, p) => `Jawab: ${f.free(p.text)}. ${capitalize(f.yes)} ya ${f.no}?`,
+  hi: (f, p) => `जवाब: ${f.free(p.text)}। ${capitalize(f.yes)} या ${f.no}?`,
+  en: (f, p) => `Answer: ${f.free(p.text)}. Yes or no?`,
+};
+
+export const answerSaved: Tpl<{ tech: string }> = {
+  hinglish: (_f, p) => `Pakka ho gaya. ${p.tech} ko bhej diya.`,
+  hi: (_f, p) => `पक्का हो गया। ${p.tech} को भेज दिया।`,
+  en: (_f, p) => `Confirmed. Sent to ${p.tech}.`,
+};
+
+export const answerRetry = fixed('Theek hai. Jawab dobara boliye.', 'ठीक है। जवाब दोबारा बोलिए।', 'Okay. Please say the answer again.');
+
+export const queueEmpty = fixed(
+  'Abhi koi sawaal ya naya fix baaki nahi hai.',
+  'अभी कोई सवाल या नया फ़िक्स बाक़ी नहीं है।',
+  'No questions or new fixes are waiting.',
+);
+
+export const cancelled = fixed('Theek hai.', 'ठीक है।', 'Okay.');
+
+export const noRecordNoUstaad = fixed(
+  'Iska pakka record nahi hai. Pakke record ke bina part mat badlo.',
+  'इसका पक्का रिकॉर्ड नहीं है। पक्के रिकॉर्ड के बिना पार्ट मत बदलो।',
+  'There is no confirmed record for this. Do not replace a part without one.',
+);
+
+export const amountInvalid = fixed(
+  'Paisa samajh nahi aaya. Kitna paisa liya?',
+  'पैसा समझ नहीं आया। कितना पैसा लिया?',
+  "I didn't get the amount. How much did you charge?",
+);
