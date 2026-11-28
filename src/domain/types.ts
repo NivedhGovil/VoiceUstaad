@@ -1,0 +1,369 @@
+/**
+ * Shared domain types for Voice Ustaad.
+ *
+ * Everything the app knows lives in one `DB` object that is persisted to
+ * localStorage. Business logic (parsing, matching, dialogue) is written as
+ * pure functions over this object so it can be tested without a browser.
+ */
+
+/** Reply / interface language chosen once per person. */
+export type Lang = 'hinglish' | 'hi' | 'en';
+
+export type Role = 'technician' | 'ustaad' | 'owner';
+
+/**
+ * How a line of input reached the app. Shown next to every user message so a
+ * demo sample is never mistaken for a real transcription.
+ *  - mic:       browser speech recognition (real microphone input)
+ *  - dictation: text that landed in the box in one burst (Wispr Flow, keyboard mic, paste)
+ *  - typed:     keystrokes
+ *  - sample:    a demo sample button
+ *  - tap:       a tap on an answer button
+ *  - seed:      shipped demo data
+ */
+export type InputSource = 'mic' | 'dictation' | 'typed' | 'sample' | 'tap' | 'seed';
+
+export type MachineId = string;
+export type BrandId = string;
+export type PartId = string;
+export type SymptomId = string;
+
+export type FixAction = 'replace' | 'repair' | 'clean' | 'refill';
+
+/** A fix is "what was done to which part", stored as `${action}:${part}`. */
+export type FixKey = string;
+
+/** Text that is either the same in every language or has one variant per language. */
+export type LocalText = string | Record<Lang, string>;
+
+export interface User {
+  id: string;
+  name: string;
+  role: Role;
+  lang: Lang;
+  /** The Ustaad this person's unanswered questions and new fixes go to. */
+  ustaadId?: string;
+  /** Optional override for the microphone language (BCP-47), e.g. "gu-IN". */
+  micLang?: string;
+}
+
+export interface Shop {
+  name: string;
+  city: string;
+  trade: string;
+  /** UPI ID (VPA) the shop is paid on. Never invented: empty until someone sets it. */
+  upiId?: string;
+  /** Payee name shown in the customer's UPI app. */
+  upiName?: string;
+}
+
+export interface Customer {
+  /** Family name, e.g. "Shah". */
+  name: string;
+  title?: 'Mr' | 'Mrs' | 'Ms';
+  /** Digits only, with country code, e.g. "919876543210". Optional. */
+  phone?: string;
+  area?: string;
+}
+
+export interface Job {
+  id: string;
+  /** Bill number, assigned when the job is completed. */
+  billNo?: string;
+  status: 'open' | 'done';
+  technicianId: string;
+  customer?: Customer;
+  machine?: MachineId;
+  brand?: BrandId;
+  symptoms: SymptomId[];
+  fix?: FixKey;
+  part?: PartId;
+  amount?: number;
+  /** undefined = not recorded, 0 = explicitly no warranty. */
+  warrantyMonths?: number;
+  /** How the customer paid, if someone recorded it. */
+  payment?: 'cash' | 'upi' | 'due';
+  /** The technician's own words. */
+  statement?: string;
+  source: InputSource;
+  openedAt: number;
+  doneAt?: number;
+  /** The piece of shop knowledge this job counts towards (set when completed). */
+  fixRecordId?: string;
+  /** Times the customer came back within 30 days for the same fault. */
+  repeatVisits?: number;
+}
+
+export type FixStatus = 'approved' | 'pending' | 'rejected';
+
+export interface Tip {
+  text: LocalText;
+  by: string;
+  at: number;
+}
+
+/**
+ * One unit of shop knowledge: "for this fault on this machine, this fix".
+ * Only `approved` records (and the jobs linked to them) are ever used to answer.
+ */
+export interface FixRecord {
+  id: string;
+  machine: MachineId;
+  /** Brand of the job that first reported it (for display only). */
+  brand?: BrandId;
+  symptoms: SymptomId[];
+  fix: FixKey;
+  status: FixStatus;
+  /** seed = shipped demo data, job = a technician logged it, answer = from the Ustaad's reply. */
+  origin: 'seed' | 'job' | 'answer';
+  submittedBy?: string;
+  submittedAt: number;
+  /** The technician's own words when it was first logged. */
+  statement?: string;
+  decidedBy?: string;
+  decidedAt?: number;
+  tip?: Tip;
+}
+
+export interface Question {
+  id: string;
+  askedBy: string;
+  askedAt: number;
+  ustaadId: string;
+  machine: MachineId;
+  brand?: BrandId;
+  symptoms: SymptomId[];
+  /** Fixes the technician had already ruled out when asking. */
+  ruledOut?: FixKey[];
+  statement: string;
+  status: 'pending' | 'answered';
+  answer?: {
+    text: string;
+    by: string;
+    at: number;
+    /** Set when the answer names a clear fix that was added to the knowledge base. */
+    fixRecordId?: string;
+  };
+}
+
+export type WordTargetKind = 'machine' | 'brand' | 'part' | 'symptom';
+
+export interface LearnedWord {
+  id: string;
+  /** The word as it was said or typed. */
+  phrase: string;
+  /** Normalised key used for matching. */
+  key: string;
+  target: { kind: WordTargetKind; id: string };
+  /** taught = "Naya shabd: …", confirmed = answered "yes" to "… bola?". */
+  origin: 'taught' | 'confirmed' | 'manual';
+  addedBy: string;
+  addedAt: number;
+}
+
+export interface Notice {
+  id: string;
+  to: string;
+  at: number;
+  kind: 'answer' | 'fix_approved' | 'fix_rejected';
+  questionId?: string;
+  fixRecordId?: string;
+  delivered: boolean;
+}
+
+/* ------------------------------------------------------------------ */
+/* Conversation                                                        */
+/* ------------------------------------------------------------------ */
+
+export interface Understood {
+  machine?: MachineId;
+  brand?: BrandId;
+  symptoms: SymptomId[];
+  fix?: FixKey;
+  part?: PartId;
+  amount?: number;
+  warrantyMonths?: number;
+}
+
+export interface QuerySlots {
+  machine?: MachineId;
+  brand?: BrandId;
+  symptoms: SymptomId[];
+}
+
+export interface RankedFix {
+  fix: FixKey;
+  count: number;
+  jobIds: string[];
+}
+
+/** What the app found when it answered. Kept with the message so history stays truthful. */
+export interface Diagnosis {
+  machine: MachineId;
+  brand?: BrandId;
+  symptoms: SymptomId[];
+  /** Which group of jobs the counts come from. */
+  group: { kind: 'brand' | 'machine'; id: string } | null;
+  total: number;
+  fixes: RankedFix[];
+  ruledOut: FixKey[];
+  /** Usual bill for the first fix, from the same jobs. */
+  usualBill?: number;
+  /** Fix record that carries the Ustaad's tip for the first fix. */
+  tipFixRecordId?: string;
+  /** An Ustaad reply that covers this fault, if any. */
+  answerQuestionId?: string;
+  /** The technician's own words, kept so a later question to the Ustaad can quote them. */
+  statement?: string;
+  at: number;
+}
+
+export interface JobDraft {
+  technicianId: string;
+  openJobId?: string;
+  customer?: Customer;
+  machine?: MachineId;
+  brand?: BrandId;
+  symptoms: SymptomId[];
+  fix?: FixKey;
+  part?: PartId;
+  amount?: number;
+  warrantyMonths?: number;
+  statement: string;
+  source: InputSource;
+  /** The "₹3,500 ya ₹350?" check has been answered. */
+  amountChecked?: boolean;
+  /** The duplicate warning has been answered. */
+  duplicateChecked?: boolean;
+  /** The optional "what was the fault?" question has been asked. */
+  symptomAsked?: boolean;
+}
+
+/** A tap button. The payload is handled exactly like the matching spoken answer. */
+export type Payload =
+  | { kind: 'yes' }
+  | { kind: 'no' }
+  | { kind: 'machine'; id: MachineId }
+  | { kind: 'symptoms'; ids: SymptomId[] }
+  | { kind: 'more_symptoms' }
+  | { kind: 'field'; field: 'machine' | 'part' | 'amount' }
+  | { kind: 'amount'; value: number }
+  | { kind: 'part'; id: PartId }
+  | { kind: 'fix'; key: FixKey }
+  | { kind: 'skip' }
+  | { kind: 'next' }
+  | { kind: 'cancel' };
+
+export interface Choice {
+  label: string;
+  payload: Payload;
+  tone?: 'yes' | 'no' | 'plain';
+}
+
+export type Card =
+  | { type: 'diagnosis'; diagnosis: Diagnosis }
+  | { type: 'job_draft'; draft: JobDraft }
+  | { type: 'job_done'; jobId: string }
+  | { type: 'escalated'; questionId: string }
+  | { type: 'ustaad_answer'; questionId: string }
+  | { type: 'word'; wordId: string }
+  | { type: 'review_fix'; fixRecordId: string }
+  | { type: 'review_question'; questionId: string }
+  | { type: 'fix_decided'; fixRecordId: string };
+
+export type Tone = 'answer' | 'question' | 'success' | 'warning' | 'info';
+
+export interface Message {
+  id: string;
+  at: number;
+  from: 'user' | 'app';
+  /** What is shown. */
+  text: string;
+  /**
+   * What is spoken, written the way people say it (numbers and amounts as
+   * words). `hi` is Devanagari for a Hindi voice, `en` is Latin script for an
+   * English voice.
+   */
+  say?: { hi: string; en: string };
+  source?: InputSource;
+  understood?: Understood;
+  tone?: Tone;
+  card?: Card;
+  /** Tap buttons for the valid answers. Only live on the newest message. */
+  choices?: Choice[];
+}
+
+export type TechPending =
+  | { kind: 'clarify_symptom'; query: QuerySlots; statement: string; full?: boolean }
+  | { kind: 'ask_machine'; query: QuerySlots; statement: string }
+  | { kind: 'confirm_escalate'; query: QuerySlots; statement: string; ruledOut: FixKey[] }
+  | { kind: 'confirm_job'; draft: JobDraft }
+  | { kind: 'fix_what'; draft: JobDraft }
+  | { kind: 'fix_field'; draft: JobDraft; field: 'machine' | 'part' | 'amount' }
+  | { kind: 'job_missing'; draft: JobDraft; field: 'machine' | 'fix' | 'amount' | 'symptom' }
+  | { kind: 'confirm_amount'; draft: JobDraft; said: number; usual: number }
+  | { kind: 'confirm_duplicate'; draft: JobDraft; duplicateOf: string }
+  | {
+      kind: 'confirm_word';
+      phrase: string;
+      target: { kind: WordTargetKind; id: string };
+      origin: 'taught' | 'confirmed';
+      /** The original line to continue with once the word is settled. */
+      resume?: { text: string; source: InputSource };
+      /** The question that was open when the word came up. */
+      returnTo?: TechPending | null;
+    };
+
+export type UstaadPending =
+  | { kind: 'review_fix'; fixRecordId: string }
+  | { kind: 'tip_window'; fixRecordId: string }
+  | { kind: 'tip_confirm'; fixRecordId: string; text: string }
+  | { kind: 'answer_question'; questionId: string }
+  | { kind: 'answer_confirm'; questionId: string; text: string; fix?: FixKey };
+
+export interface Conversation {
+  messages: Message[];
+  pending: TechPending | UstaadPending | null;
+  lastDiagnosis: Diagnosis | null;
+  /** Failed attempts in a row; two switches the screen to tap buttons. */
+  noiseTries: number;
+  tapMode: boolean;
+  /** What the last "yes" saved, so it can be undone in one step. */
+  lastSave?: LastSave | null;
+}
+
+export interface LastSave {
+  jobId: string;
+  /** The open job as it was before it was completed, if there was one. */
+  previous?: Job;
+  /** A knowledge record that was created by this save. */
+  createdFixRecordId?: string;
+  at: number;
+}
+
+export interface DB {
+  version: number;
+  seededAt: number;
+  shop: Shop;
+  users: User[];
+  currentUserId: string;
+  /** Last person who used the Technician screen, so one tap returns there. */
+  lastTechnicianId: string;
+  jobs: Job[];
+  fixes: FixRecord[];
+  questions: Question[];
+  words: LearnedWord[];
+  /** Part price list in rupees. */
+  prices: Record<PartId, number>;
+  notices: Notice[];
+  convos: Record<string, Conversation>;
+  seq: Record<string, number>;
+}
+
+export interface Turn {
+  userId: string;
+  text: string;
+  source: InputSource;
+  payload?: Payload;
+  now: number;
+}

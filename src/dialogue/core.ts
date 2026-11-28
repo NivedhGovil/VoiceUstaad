@@ -1,0 +1,254 @@
+import type {
+  Card, Choice, Conversation, DB, FixAction, Lang, LearnedWord, Message, Payload, Tone, Turn, Understood,
+  User, WordTargetKind,
+} from '../domain/types';
+import { makeFmt } from '../i18n/format';
+import * as M from '../i18n/messages';
+import { render, type Rendered } from '../i18n/messages';
+import { getMachine, getSymptom, getTrade } from '../lexicon';
+import { buildLexicon, type Lexicon } from '../nlu/lexindex';
+import { foldKey } from '../nlu/normalize';
+import type { Parsed } from '../nlu/parse';
+import { emptyConversation } from '../store/seed';
+
+/** Longest history kept per person. */
+const MAX_MESSAGES = 150;
+
+/** Everything a handler needs for one turn. The `db` here is a private copy. */
+export interface Ctx {
+  db: DB;
+  user: User;
+  convo: Conversation;
+  lang: Lang;
+  lex: Lexicon;
+  turn: Turn;
+  now: number;
+}
+
+export function openCtx(source: DB, turn: Turn): Ctx | null {
+  const db = structuredClone(source);
+  const user = db.users.find((u) => u.id === turn.userId);
+  if (!user) return null;
+  if (!db.convos[user.id]) db.convos[user.id] = emptyConversation();
+  return {
+    db,
+    user,
+    convo: db.convos[user.id],
+    lang: user.lang,
+    lex: buildLexicon(db.shop.trade, db.words),
+    turn,
+    now: turn.now,
+  };
+}
+
+export function nextSeq(db: DB, kind: string): number {
+  db.seq[kind] = (db.seq[kind] ?? 0) + 1;
+  return db.seq[kind];
+}
+
+const pad = (n: number, width = 4) => String(n).padStart(width, '0');
+export const newId = (db: DB, kind: string, prefix: string, width = 4) => `${prefix}-${pad(nextSeq(db, kind), width)}`;
+
+function push(ctx: Ctx, message: Omit<Message, 'id' | 'at'>): Message {
+  const full: Message = { id: `m${nextSeq(ctx.db, 'message')}`, at: ctx.now, ...message };
+  ctx.convo.messages.push(full);
+  if (ctx.convo.messages.length > MAX_MESSAGES) {
+    ctx.convo.messages.splice(0, ctx.convo.messages.length - MAX_MESSAGES);
+  }
+  return full;
+}
+
+/** Record what the person said, with how it arrived and what was understood. */
+export function pushUser(ctx: Ctx, parsed: Parsed | null, textOverride?: string): Message {
+  const understood: Understood | undefined = parsed
+    ? {
+        machine: parsed.machine,
+        brand: parsed.brand,
+        symptoms: parsed.symptoms,
+        fix: parsed.fix?.key,
+        part: parsed.fix?.part ?? parsed.parts[0],
+        amount: parsed.amount,
+        warrantyMonths: parsed.warrantyMonths,
+      }
+    : undefined;
+  const hasAny =
+    understood &&
+    (understood.machine || understood.brand || understood.symptoms.length || understood.fix || understood.part || understood.amount !== undefined);
+  return push(ctx, {
+    from: 'user',
+    text: textOverride ?? ctx.turn.text.trim(),
+    source: ctx.turn.source,
+    understood: hasAny ? understood : undefined,
+  });
+}
+
+export interface ReplyExtra {
+  tone?: Tone;
+  card?: Card;
+  choices?: Choice[];
+}
+
+export function reply<P>(ctx: Ctx, tpl: Record<Lang, (f: ReturnType<typeof makeFmt>, p: P) => string>, params: P, extra: ReplyExtra = {}): Message {
+  const rendered: Rendered = render(tpl, ctx.lang, params);
+  return push(ctx, { from: 'app', text: rendered.text, say: rendered.say, ...extra });
+}
+
+/** Reply with a template that takes no parameters. */
+export function say(ctx: Ctx, tpl: Record<Lang, (f: ReturnType<typeof makeFmt>, p: void) => string>, extra: ReplyExtra = {}): Message {
+  return reply(ctx, tpl, undefined, extra);
+}
+
+/* ------------------------------------------------------------------ */
+/* Tap buttons                                                         */
+/* ------------------------------------------------------------------ */
+
+export function yesNoChoices(): Choice[] {
+  return [
+    { label: 'Yes', payload: { kind: 'yes' }, tone: 'yes' },
+    { label: 'No', payload: { kind: 'no' }, tone: 'no' },
+  ];
+}
+
+const T = {
+  more: { hinglish: 'Kuch aur', hi: 'कुछ और', en: 'Something else' },
+  skip: { hinglish: 'Pata nahi', hi: 'पता नहीं', en: "Don't know" },
+  next: { hinglish: 'Next', hi: 'अगला', en: 'Next' },
+  machine: { hinglish: 'Machine', hi: 'मशीन', en: 'Machine' },
+  part: { hinglish: 'Part', hi: 'पार्ट', en: 'Part' },
+  amount: { hinglish: 'Paisa', hi: 'पैसा', en: 'Amount' },
+} as const;
+
+export const word = (key: keyof typeof T, lang: Lang): string => T[key][lang];
+
+export function machineChoices(ctx: Ctx, first?: string): Choice[] {
+  const f = makeFmt(ctx.lang, 'show');
+  const trade = ctx.lex.tradeId;
+  const ids = (getMachine(first) ? [first as string] : []).concat(
+    // order of the trade list, skipping the one already shown first
+    Array.from(new Set(listMachines(trade))).filter((id) => id !== first),
+  );
+  return ids.map((id) => ({ label: cap(f.machine(id)), payload: { kind: 'machine', id } as Payload, tone: 'plain' }));
+}
+
+const listMachines = (tradeId: string): string[] => getTrade(tradeId).machines.map((m) => m.id);
+const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
+/** The machine's two-way question as buttons, plus "something else". */
+export function clarifyChoices(ctx: Ctx, machine: string): Choice[] {
+  const def = getMachine(machine);
+  if (!def) return [];
+  const choices: Choice[] = def.clarify.options.map((option) => ({
+    label: option.label[ctx.lang],
+    payload: { kind: 'symptoms', ids: option.symptoms },
+    tone: 'plain',
+  }));
+  choices.push({ label: word('more', ctx.lang), payload: { kind: 'more_symptoms' }, tone: 'plain' });
+  return choices;
+}
+
+/** Every symptom the trade lists for this machine, as buttons. */
+export function symptomChoices(ctx: Ctx, machine: string, withSkip = false): Choice[] {
+  const def = getMachine(machine);
+  if (!def) return [];
+  const choices: Choice[] = def.symptoms.map((id) => ({
+    label: getSymptom(id)?.short[ctx.lang] ?? id,
+    payload: { kind: 'symptoms', ids: [id] } as Payload,
+    tone: 'plain',
+  }));
+  if (withSkip) choices.push({ label: word('skip', ctx.lang), payload: { kind: 'skip' }, tone: 'plain' });
+  return choices;
+}
+
+/* ------------------------------------------------------------------ */
+/* Shop vocabulary                                                     */
+/* ------------------------------------------------------------------ */
+
+export function learnWord(
+  ctx: Ctx,
+  phrase: string,
+  target: { kind: WordTargetKind; id: string },
+  origin: LearnedWord['origin'],
+): LearnedWord {
+  const key = foldKey(phrase);
+  const existing = ctx.db.words.find((w) => w.key === key);
+  if (existing) {
+    existing.target = target;
+    existing.origin = origin;
+    existing.addedBy = ctx.user.id;
+    existing.addedAt = ctx.now;
+    return existing;
+  }
+  const created: LearnedWord = {
+    id: newId(ctx.db, 'word', 'W', 3),
+    phrase: phrase.trim().toLowerCase(),
+    key,
+    target,
+    origin,
+    addedBy: ctx.user.id,
+    addedAt: ctx.now,
+  };
+  ctx.db.words.push(created);
+  // The lexicon for the rest of this turn must know the new word.
+  ctx.lex = buildLexicon(ctx.db.shop.trade, ctx.db.words);
+  return created;
+}
+
+/** A blank parse, used for tap buttons that carry their meaning directly. */
+export function blankParsed(text: string): Parsed {
+  return {
+    raw: text, tokens: [], empty: false, yes: false, no: false, soft: false, leading: null, rest: '',
+    symptoms: [], parts: [], adviceNegated: false, partStatus: [], numbers: [], next: false,
+  };
+}
+
+export function parsedFromPayload(payload: Payload, text: string): Parsed {
+  const parsed = blankParsed(text);
+  switch (payload.kind) {
+    case 'yes':
+      parsed.yes = true;
+      break;
+    case 'no':
+      parsed.no = true;
+      break;
+    case 'machine':
+      parsed.machine = payload.id;
+      break;
+    case 'symptoms':
+      parsed.symptoms = [...payload.ids];
+      break;
+    case 'field':
+      parsed.field = payload.field;
+      break;
+    case 'amount':
+      parsed.amount = payload.value;
+      parsed.numbers = [payload.value];
+      break;
+    case 'part':
+      parsed.parts = [payload.id];
+      break;
+    case 'fix': {
+      const at = payload.key.indexOf(':');
+      const action = payload.key.slice(0, at) as FixAction;
+      const part = payload.key.slice(at + 1);
+      parsed.fix = { action, part, key: payload.key };
+      parsed.parts = [part];
+      break;
+    }
+    case 'next':
+      parsed.next = true;
+      break;
+    default:
+      break;
+  }
+  return parsed;
+}
+
+export function ustaadFor(db: DB, user: User): User | undefined {
+  const own = user.ustaadId ? db.users.find((u) => u.id === user.ustaadId) : undefined;
+  if (own && own.id !== user.id) return own;
+  return db.users.find((u) => u.role === 'ustaad' && u.id !== user.id);
+}
+
+export const nameOf = (db: DB, userId?: string): string => db.users.find((u) => u.id === userId)?.name ?? '';
+
+export { M };
