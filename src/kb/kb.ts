@@ -52,7 +52,9 @@ export function verifiedJobs(db: DB): Job[] {
   return db.jobs.filter((j) => j.status === 'done' && !!j.fix && !!j.fixRecordId && approved.has(j.fixRecordId));
 }
 
-function median(values: number[]): number | undefined {
+/** The usual bill. Jobs done free of charge are not a "usual bill" and are left out. */
+export function median(all: number[]): number | undefined {
+  const values = all.filter((value) => value > 0);
   if (!values.length) return undefined;
   const sorted = [...values].sort((x, y) => x - y);
   const mid = Math.floor(sorted.length / 2);

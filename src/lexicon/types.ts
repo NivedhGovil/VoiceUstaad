@@ -65,6 +65,8 @@ export interface SymptomRule {
   none?: string[];
   /** The clause may contain no other concept at all. */
   alone?: boolean;
+  /** Only for these machines. "Thanda hi rehta hai" is a fault on a microwave, not on an AC. */
+  machines?: string[];
 }
 
 export interface SymptomDef {

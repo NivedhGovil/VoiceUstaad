@@ -418,12 +418,13 @@ function Words({ query }: { query: string }) {
   const words = db.words.filter((w) => matches(foldKey(`${w.phrase} ${targetLabel(lang, w.target.kind, w.target.id)}`), query));
 
   const submit = () => {
-    if (addWord(phrase, meaning)) {
+    const result = addWord(phrase, meaning);
+    if (result === 'ok') {
       setPhrase('');
       setMeaning('');
       setError('');
     } else {
-      setError(t('rec.wordBad'));
+      setError(t(result === 'known-word' ? 'rec.wordKnown' : 'rec.wordBad'));
     }
   };
 

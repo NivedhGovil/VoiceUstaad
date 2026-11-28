@@ -280,6 +280,10 @@ function onAnswerConfirm(ctx: Ctx, pending: Extract<UstaadPending, { kind: 'answ
 
 function onIdle(ctx: Ctx, parsed: Parsed): void {
   if (parsed.newWord) {
+    if (parsed.newWord.known) {
+      reply(ctx, M.wordKnown, { phrase: parsed.newWord.phrase }, { tone: 'warning' });
+      return;
+    }
     if (!parsed.newWord.target) {
       reply(ctx, M.wordUnknownTarget, { targetText: parsed.newWord.targetText }, { tone: 'warning' });
       return;

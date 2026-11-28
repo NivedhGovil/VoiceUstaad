@@ -51,7 +51,13 @@ export interface Parsed {
   field?: 'machine' | 'part' | 'amount';
   next: boolean;
   /** "Naya shabd: pankho matlab fan" */
-  newWord?: { phrase: string; target?: WordTarget; targetText: string };
+  newWord?: {
+    phrase: string;
+    target?: WordTarget;
+    targetText: string;
+    /** The word is already on the built-in list; it must not be given a new meaning. */
+    known?: boolean;
+  };
   /** A word that is close to a known name but not on any list: "megnetron". */
   unsure?: { said: string; target: WordTarget };
 }
@@ -168,7 +174,8 @@ function buildClauses(spans: Span[]): Clause[] {
   });
 }
 
-function ruleMatches(rule: SymptomRule, clause: Clause, auxIds: Set<string>): boolean {
+function ruleMatches(rule: SymptomRule, clause: Clause, auxIds: Set<string>, machine: string | undefined): boolean {
+  if (rule.machines && (!machine || !rule.machines.includes(machine))) return false;
   for (const id of rule.all) if (!clause.concepts.has(id)) return false;
   if (rule.none) for (const id of rule.none) if (clause.concepts.has(id)) return false;
   const negated = rule.all.some((id) => clause.concepts.get(id));
@@ -181,7 +188,7 @@ function ruleMatches(rule: SymptomRule, clause: Clause, auxIds: Set<string>): bo
   return true;
 }
 
-function detectSymptoms(clauses: Clause[], lex: Lexicon): string[] {
+function detectSymptoms(clauses: Clause[], lex: Lexicon, machine?: string): string[] {
   const trade = getTrade(lex.tradeId);
   const auxIds = new Set(trade.concepts.filter((c) => c.aux).map((c) => c.id));
   const found: string[] = [];
@@ -193,7 +200,7 @@ function detectSymptoms(clauses: Clause[], lex: Lexicon): string[] {
     if (!clause.concepts.size) continue;
     for (const def of trade.symptoms) {
       if (found.includes(def.id)) continue;
-      if (def.rules.some((rule) => ruleMatches(rule, clause, auxIds))) found.push(def.id);
+      if (def.rules.some((rule) => ruleMatches(rule, clause, auxIds, machine))) found.push(def.id);
     }
   }
   return found;
@@ -230,11 +237,11 @@ function findWarranty(tokens: Token[], lex: Lexicon): (Found & { months: number 
 function findAmount(tokens: Token[], lex: Lexicon, skip: Found | undefined, allowBare: boolean): Found | undefined {
   const inSkip = (i: number) => !!skip && i >= skip.start && i < skip.end;
 
-  // "350 rupaye", "teen sau pachaas rupaye"
+  // "350 rupaye", "teen sau pachaas rupaye". "0 rupaye" is a real answer: a free job.
   for (let i = 1; i < tokens.length; i++) {
     if (!tokHas(tokens[i], lex, 'moneyAfter') || inSkip(i - 1)) continue;
     const number = numberEndingAt(tokens, i);
-    if (number && number.value > 0) return { value: number.value, start: number.start, end: i + 1 };
+    if (number && number.value >= 0) return { value: number.value, start: number.start, end: i + 1 };
   }
   // "₹350", "bill 350", "paisa teen sau"
   for (let i = 0; i < tokens.length - 1; i++) {
@@ -253,6 +260,10 @@ function findAmount(tokens: Token[], lex: Lexicon, skip: Found | undefined, allo
     const isDigits = numTok(tokens[j])?.kind === 'digits';
     if (read.value > 0 && (isDigits || read.value >= 10)) return { value: read.value, start: j, end: j + read.len };
   }
+  // "free mein", "muft": no charge.
+  const spans = scan(tokens, lex);
+  const free = spans.find((span) => hasTag(span, 'free'));
+  if (free) return { value: 0, start: free.start, end: free.end };
   if (!allowBare) return undefined;
   // A bare trailing number in a job line: "HV diode badla 350"
   for (let i = tokens.length - 1; i >= 0; i--) {
@@ -347,6 +358,8 @@ function readNewWord(tokens: Token[], lex: Lexicon): Parsed['newWord'] {
   const phraseToks = toks.slice(2, meansAt);
   const targetToks = toks.slice(meansAt + 1);
   const phrase = phraseToks.map((t) => t.raw).join(' ').toLowerCase();
+  // A word the built-in list already knows (a part, a machine, even "wala") keeps its meaning.
+  const known = !!lex.builtin.find(phraseToks) || (phraseToks.length === 1 && !!numTok(phraseToks[0]));
   const targetText = targetToks.map((t) => t.raw).join(' ');
   const targetSpans = scan(targetToks, lex);
   let target = firstNamedTarget(targetSpans);
@@ -354,7 +367,7 @@ function readNewWord(tokens: Token[], lex: Lexicon): Parsed['newWord'] {
     const [symptom] = detectSymptoms(buildClauses(targetSpans), lex);
     if (symptom) target = { kind: 'symptom', id: symptom };
   }
-  return { phrase, target, targetText };
+  return { phrase, target, targetText, known };
 }
 
 /* ------------------------------------------------------------------ */
@@ -364,6 +377,8 @@ function readNewWord(tokens: Token[], lex: Lexicon): Parsed['newWord'] {
 export interface ParseOptions {
   /** Accept a bare trailing number as the amount (job lines and amount answers). */
   allowBareAmount?: boolean;
+  /** The machine already under discussion, when this line does not name one. */
+  machineHint?: string;
   /** Do not run the "… bola?" check. */
   skipUnsure?: boolean;
 }
@@ -426,7 +441,7 @@ export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): P
 
   /* ---- symptoms and part status ---- */
   const clauses = buildClauses(spans);
-  out.symptoms = detectSymptoms(clauses, lex);
+  out.symptoms = detectSymptoms(clauses, lex, out.machine ?? options.machineHint);
 
   for (const clause of clauses) {
     if (!clause.parts.length) continue;

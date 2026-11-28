@@ -1,6 +1,6 @@
 import type { FixAction, LearnedWord, WordTargetKind } from '../domain/types';
 import {
-  CONJ, COPULA, DURATION, FIELD_WORDS, FILLER, MEANS, MONEY_AFTER, MONEY_BEFORE, NEG, NEW_WORD_FIRST,
+  CONJ, COPULA, DURATION, FIELD_WORDS, FILLER, FREE, MEANS, MONEY_AFTER, MONEY_BEFORE, NEG, NEW_WORD_FIRST,
   NEW_WORD_SECOND, NEXT, NO, SOFT_NO, SOFT_YES, WARRANTY, YES,
 } from '../lexicon/common';
 import { getTrade } from '../lexicon';
@@ -18,7 +18,7 @@ export type Tag =
   | {
       t:
         | 'neg' | 'conj' | 'copula' | 'yes' | 'no' | 'softYes' | 'softNo' | 'moneyAfter'
-        | 'moneyBefore' | 'warranty' | 'means' | 'newWord1' | 'newWord2' | 'next' | 'filler';
+        | 'moneyBefore' | 'warranty' | 'means' | 'newWord1' | 'newWord2' | 'next' | 'filler' | 'free';
     };
 
 export interface Span {
@@ -120,6 +120,7 @@ function buildBuiltin(tradeId: string): { index: LexIndex; fuzzy: FuzzyTarget[] 
   simple(NEW_WORD_SECOND, 'newWord2');
   simple(NEXT, 'next');
   simple(FILLER, 'filler');
+  simple(FREE, 'free');
   for (const d of DURATION) for (const w of d.words) index.add(w, { t: 'duration', months: d.months });
   for (const f of FIELD_WORDS) for (const w of f.words) index.add(w, { t: 'field', field: f.field });
 

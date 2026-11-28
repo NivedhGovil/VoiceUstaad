@@ -12,7 +12,13 @@ export const symptoms: SymptomDef[] = [
     kind: 'fault',
     label: { hinglish: 'garam nahi ho raha', hi: 'गरम नहीं हो रहा', en: 'not heating' },
     short: { hinglish: 'Garam nahi ho raha', hi: 'गरम नहीं हो रहा', en: 'Not heating' },
-    rules: [{ all: ['HEAT'], neg: true }, { all: ['HEAT', 'PROBLEM'] }, { all: ['HEAT', 'LOW'] }],
+    rules: [
+      { all: ['HEAT'], neg: true },
+      { all: ['HEAT', 'PROBLEM'] },
+      { all: ['HEAT', 'LOW'] },
+      // On a machine whose job is to heat, "khana thanda hi rehta hai" is the same complaint.
+      { all: ['COOL'], none: ['HEAT'], machines: ['microwave', 'geyser'] },
+    ],
   },
   {
     id: 'light_on',

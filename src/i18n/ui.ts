@@ -313,6 +313,7 @@ const S = {
   'rec.word': ['Shabd', 'शब्द', 'Word'],
   'rec.meaning': ['Matlab (machine ya part)', 'मतलब (मशीन या पार्ट)', 'Meaning (machine or part)'],
   'rec.wordBad': ['Matlab list mein nahi mila.', 'मतलब लिस्ट में नहीं मिला।', 'That meaning is not on the list.'],
+  'rec.wordKnown': ['Ye shabd pehle se list mein hai.', 'यह शब्द पहले से लिस्ट में है।', 'That word is already on the list.'],
   'rec.taught': ['sikhaya', 'सिखाया', 'taught'],
   'rec.confirmed': ['pooch kar seekha', 'पूछकर सीखा', 'learned by asking'],
   'rec.manual': ['likh kar joda', 'लिखकर जोड़ा', 'added by hand'],
@@ -409,6 +410,12 @@ const S = {
 
   // --- demo guide ---
   'demo.title': ['Demo guide', 'डेमो गाइड', 'Demo guide'],
+  'demo.about': [
+    'Voice Ustaad: junior technician bolkar dikkat poochhta hai, apni hi shop ka pakka fix sunta hai, aur ek line mein job log karta hai. Jawab sirf Ustaad ke approved record se aata hai, kabhi andaze se nahi.',
+    'Voice Ustaad: जूनियर टेक्नीशियन बोलकर दिक्कत पूछता है, अपनी ही दुकान का पक्का फ़िक्स सुनता है, और एक लाइन में जॉब लॉग करता है। जवाब सिर्फ़ उस्ताद के अप्रूव्ड रिकॉर्ड से आता है, कभी अंदाज़े से नहीं।',
+    'Voice Ustaad: a junior technician asks about a fault aloud, hears the fix his own shop has verified, and logs the job in one sentence. Answers come only from records the Ustaad approved, never from guesswork.',
+  ],
+  'demo.open': ['Pehli baar? Demo guide dekho', 'पहली बार? डेमो गाइड देखें', 'First time here? Open the demo guide'],
   'demo.intro': [
     'Har line ka sample button hai. Dabao aur wahi jawab suno jo script mein likha hai. Sample par hamesha "Sample" ka nishaan rehta hai.',
     'हर लाइन का सैंपल बटन है। दबाएँ और वही जवाब सुनें जो स्क्रिप्ट में लिखा है। सैंपल पर हमेशा "Sample" का निशान रहता है।',

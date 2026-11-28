@@ -491,6 +491,18 @@ button:disabled {
   color: var(--ok);
   font-weight: 600;
 }
+.hero__guide {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 40px;
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--info);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .hero--quiet {
   margin: auto 0;
   text-align: center;
@@ -2502,6 +2514,20 @@ button:disabled {
   }
   .bubble__text {
     font-size: 18px;
+  }
+}
+
+/* Smaller phones: a slightly smaller hero button leaves room for the examples. */
+@media (max-height: 720px) {
+  .dock--hero .bolo {
+    width: 92px;
+    height: 92px;
+  }
+  .dock--hero .bolo__label {
+    font-size: 15px;
+  }
+  .hero h1 {
+    font-size: 28px;
   }
 }
 

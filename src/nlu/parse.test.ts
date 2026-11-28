@@ -174,7 +174,7 @@ describe('yes / no', () => {
 describe('teaching a word', () => {
   it('Naya shabd: pankho matlab fan', () => {
     const r = p('Naya shabd: pankho matlab fan');
-    expect(r.newWord).toEqual({ phrase: 'pankho', target: { kind: 'machine', id: 'fan' }, targetText: 'fan' });
+    expect(r.newWord).toEqual({ phrase: 'pankho', target: { kind: 'machine', id: 'fan' }, targetText: 'fan', known: false });
   });
   it('uses a learned word afterwards', () => {
     const taught = buildLexicon('appliance', [
@@ -184,7 +184,34 @@ describe('teaching a word', () => {
   });
 });
 
+describe('words the list already knows keep their meaning', () => {
+  it('flags a built-in word, a filler word and a number word', () => {
+    expect(p('Naya shabd: diode matlab magnetron').newWord?.known).toBe(true);
+    expect(p('Naya shabd: wala matlab fan').newWord?.known).toBe(true);
+    expect(p('Naya shabd: pachaas matlab fan').newWord?.known).toBe(true);
+    expect(p('Naya shabd: garam matlab fan').newWord?.known).toBe(true);
+  });
+});
+
+describe('the machine decides what a word means', () => {
+  it('"stays cold" is not heating on a microwave, and nothing on an AC', () => {
+    expect(p('LG microwave ka khana thanda hi rehta hai').symptoms).toEqual(['not_heating']);
+    expect(p("Customer's LG microwave turns on and the plate spins but the food stays cold").symptoms).toEqual(['plate_rotating', 'not_heating']);
+    expect(p('geyser ka paani thanda aa raha hai').symptoms).toEqual(['not_heating']);
+    expect(p('AC thanda kar raha hai').symptoms).toEqual([]);
+    // With no machine in the line, the one under discussion is used.
+    expect(parse('thanda hi rehta hai', lex, { machineHint: 'microwave' }).symptoms).toEqual(['not_heating']);
+    expect(parse('thanda hi rehta hai', lex).symptoms).toEqual([]);
+  });
+});
+
 describe('amounts and warranty', () => {
+  it('a free job is zero rupees, said outright', () => {
+    expect(p('gas bhari, free mein').amount).toBe(0);
+    expect(p('HV diode badla, 0 rupaye').amount).toBe(0);
+    expect(p('HV diode badla, muft').amount).toBe(0);
+    expect(p('HV diode badla').amount).toBeUndefined();
+  });
   it('reads amounts however they are said', () => {
     expect(p('HV diode badla teen sau pachaas rupaye').amount).toBe(350);
     expect(p('HV diode badla, bill 350').amount).toBe(350);
