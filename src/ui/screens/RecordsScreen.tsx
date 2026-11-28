@@ -338,7 +338,7 @@ function FixRow({ record }: { record: FixRecord }) {
             <ChevronRight size={16} />
           </button>
         )}
-        {record.status !== 'pending' && (
+        {record.status !== 'pending' && !record.recheck && (
           <button
             type="button"
             className="why why--quiet"
@@ -525,8 +525,9 @@ function PilotNumbers() {
         <span>{t('rec.pilot.voice')}</span>
       </div>
       <div>
-        <strong>{done.length ? ((repeats / done.length) * 100).toFixed(1).replace(/\.0$/, '') : '—'}</strong>
-        <span>{t('rec.pilot.repeat')}</span>
+        {/* The count first; the rate is the pilot's own signal, in the brief's words. */}
+        <strong>{done.length ? repeats : '—'}</strong>
+        <span>{t('rec.pilot.repeat', { rate: done.length ? ((repeats / done.length) * 100).toFixed(1).replace(/\.0$/, '') : '—' })}</span>
       </div>
     </section>
   );

@@ -45,6 +45,36 @@ const safetyOf = (f: Fmt, machine?: string): string => {
 
 const join = (...parts: Array<string | undefined | false>): string => parts.filter(Boolean).join(' ');
 
+/** A tip or an answer is kept as it was said. Make sure it ends before the next sentence begins. */
+const sentence = (f: Fmt, text: string): string => {
+  const trimmed = text.trim();
+  if (!trimmed || /[.!?।]$/.test(trimmed)) return trimmed;
+  return `${trimmed}${f.lang === 'hi' ? '।' : '.'}`;
+};
+
+/** Said with a fix that is back with the Ustaad for another look. */
+export interface RecheckNote {
+  repeatVisits: number;
+  ustaad: string;
+}
+
+const recheckLine = (f: Fmt, note: RecheckNote | undefined): string | false => {
+  if (!note) return false;
+  if (f.lang === 'hi') {
+    return note.repeatVisits > 0
+      ? `इस फ़िक्स के बाद ${f.n(note.repeatVisits)} बार ग्राहक वापस आया, ${f.name(note.ustaad)} दोबारा चेक कर रहे हैं।`
+      : `${f.name(note.ustaad)} इस फ़िक्स को दोबारा चेक कर रहे हैं।`;
+  }
+  if (f.lang === 'en') {
+    return note.repeatVisits > 0
+      ? `After this fix the customer came back ${f.n(note.repeatVisits)} ${note.repeatVisits === 1 ? 'time' : 'times'}, and ${note.ustaad} is checking it again.`
+      : `${note.ustaad} is checking this fix again.`;
+  }
+  return note.repeatVisits > 0
+    ? `Is fix ke baad ${f.n(note.repeatVisits)} baar customer wapas aaya, ${note.ustaad} dobara check kar rahe hain.`
+    : `${note.ustaad} is fix ko dobara check kar rahe hain.`;
+};
+
 /* ------------------------------------------------------------------ */
 /* Technician                                                          */
 /* ------------------------------------------------------------------ */
@@ -59,6 +89,7 @@ export interface DiagnosisParams {
   fix: FixKey;
   tip?: LocalText;
   bill?: number;
+  recheck?: RecheckNote;
 }
 
 const groupName = (f: Fmt, group: DiagnosisParams['group']): string =>
@@ -71,7 +102,8 @@ export const diagnosis: Tpl<DiagnosisParams> = {
       `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       safetyOf(f, p.machine),
       `${groupName(f, p.group)} ke aise ${f.n(p.total)} mein se ${f.n(p.count)} mein ${fixFinding(f, p.fix)}.`,
-      p.tip && f.local(p.tip),
+      recheckLine(f, p.recheck),
+      p.tip && sentence(f, f.local(p.tip)),
       p.bill !== undefined && `Bill lagbhag ${f.rs(p.bill)}.`,
     ),
   hi: (f, p) =>
@@ -79,7 +111,8 @@ export const diagnosis: Tpl<DiagnosisParams> = {
       `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}।`,
       safetyOf(f, p.machine),
       `${groupName(f, p.group)} के ऐसे ${f.n(p.total)} में से ${f.n(p.count)} में ${fixFinding(f, p.fix)}।`,
-      p.tip && f.local(p.tip),
+      recheckLine(f, p.recheck),
+      p.tip && sentence(f, f.local(p.tip)),
       p.bill !== undefined && `बिल लगभग ${f.rs(p.bill)}।`,
     ),
   en: (f, p) =>
@@ -89,16 +122,17 @@ export const diagnosis: Tpl<DiagnosisParams> = {
       `In ${f.n(p.count)} of ${f.n(p.total)} ${
         p.group.kind === 'brand' ? f.brand(p.group.id) : f.machine(p.group.id)
       } jobs like this, ${fixFinding(f, p.fix)}.`,
-      p.tip && f.local(p.tip),
+      recheckLine(f, p.recheck),
+      p.tip && sentence(f, f.local(p.tip)),
       p.bill !== undefined && `Bill is about ${f.rs(p.bill)}.`,
     ),
 };
 
 /** "Toh magnetron check karo. 11 mein se 2 baar wahi nikla." */
-export const nextFix: Tpl<{ fix: FixKey; count: number; total: number }> = {
-  hinglish: (f, p) => `Toh ${fixCheck(f, p.fix)}. ${fixTally(f, p.fix, p.count, p.total)}`,
-  hi: (f, p) => `तो ${fixCheck(f, p.fix)}। ${fixTally(f, p.fix, p.count, p.total)}`,
-  en: (f, p) => `Then ${fixCheck(f, p.fix)}. ${fixTally(f, p.fix, p.count, p.total)}`,
+export const nextFix: Tpl<{ fix: FixKey; count: number; total: number; recheck?: RecheckNote }> = {
+  hinglish: (f, p) => join(`Toh ${fixCheck(f, p.fix)}. ${fixTally(f, p.fix, p.count, p.total)}`, recheckLine(f, p.recheck)),
+  hi: (f, p) => join(`तो ${fixCheck(f, p.fix)}। ${fixTally(f, p.fix, p.count, p.total)}`, recheckLine(f, p.recheck)),
+  en: (f, p) => join(`Then ${fixCheck(f, p.fix)}. ${fixTally(f, p.fix, p.count, p.total)}`, recheckLine(f, p.recheck)),
 };
 
 /** Answer that rests on the Ustaad's own reply. Safety warning still comes first. */
@@ -115,21 +149,21 @@ export const ustaadAnswer: Tpl<{
       p.prefix && 'Jawab aa gaya.',
       `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       safetyOf(f, p.machine),
-      `${p.ustaad} ka jawab: ${f.free(p.answer)}`,
+      `${p.ustaad} ka jawab: ${sentence(f, f.free(p.answer))}`,
     ),
   hi: (f, p) =>
     join(
       p.prefix && 'जवाब आ गया।',
       `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}।`,
       safetyOf(f, p.machine),
-      `${f.name(p.ustaad)} का जवाब: ${f.free(p.answer)}`,
+      `${f.name(p.ustaad)} का जवाब: ${sentence(f, f.free(p.answer))}`,
     ),
   en: (f, p) =>
     join(
       p.prefix && 'The answer has come.',
       `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       safetyOf(f, p.machine),
-      `${p.ustaad} says: ${f.free(p.answer)}`,
+      `${p.ustaad} says: ${sentence(f, f.free(p.answer))}`,
     ),
 };
 
@@ -194,14 +228,23 @@ export const nothingPending = fixed(
   'Nothing is waiting for an answer. Tell me the machine and the fault.',
 );
 
-/** "Shah ji ka LG microwave, HV diode badla, bill ₹350. Yes ya no?" */
-export const jobConfirm: Tpl<{ customer?: Customer; machine: string; brand?: string; fix: FixKey; amount: number }> = {
+/**
+ * "Shah ji ka LG microwave, HV diode badla, bill ₹350. Yes ya no?"
+ * Everything "yes" will save is in the read-back, so a warranty that was said is read back too.
+ */
+export const jobConfirm: Tpl<{ customer?: Customer; machine: string; brand?: string; fix: FixKey; amount: number; warrantyMonths?: number }> = {
   hinglish: (f, p) =>
-    `${capitalize(join(customerPossessive(f, p.customer, p.machine), machinePhrase(f, p.machine, p.brand)))}, ${fixDone(f, p.fix)}, bill ${f.rs(p.amount)}. ${capitalize(f.yes)} ya ${f.no}?`,
+    `${capitalize(join(customerPossessive(f, p.customer, p.machine), machinePhrase(f, p.machine, p.brand)))}, ${fixDone(f, p.fix)}, bill ${f.rs(p.amount)}${
+      p.warrantyMonths ? `, warranty ${f.n(p.warrantyMonths)} mahine` : ''
+    }. ${capitalize(f.yes)} ya ${f.no}?`,
   hi: (f, p) =>
-    `${join(customerPossessive(f, p.customer, p.machine), machinePhrase(f, p.machine, p.brand))}, ${fixDone(f, p.fix)}, बिल ${f.rs(p.amount)}। ${capitalize(f.yes)} या ${f.no}?`,
+    `${join(customerPossessive(f, p.customer, p.machine), machinePhrase(f, p.machine, p.brand))}, ${fixDone(f, p.fix)}, बिल ${f.rs(p.amount)}${
+      p.warrantyMonths ? `, वारंटी ${f.n(p.warrantyMonths)} महीने` : ''
+    }। ${capitalize(f.yes)} या ${f.no}?`,
   en: (f, p) =>
-    `${capitalize(join(customerPossessive(f, p.customer, p.machine), machinePhrase(f, p.machine, p.brand)))}, ${fixDone(f, p.fix)}, bill ${f.rs(p.amount)}. Yes or no?`,
+    `${capitalize(join(customerPossessive(f, p.customer, p.machine), machinePhrase(f, p.machine, p.brand)))}, ${fixDone(f, p.fix)}, bill ${f.rs(p.amount)}${
+      p.warrantyMonths ? `, warranty ${f.n(p.warrantyMonths)} ${p.warrantyMonths === 1 ? 'month' : 'months'}` : ''
+    }. Yes or no?`,
 };
 
 export const jobDone = fixed('Ho gaya. Bill tayyar hai.', 'हो गया। बिल तैयार है।', 'Done. The bill is ready.');
@@ -288,17 +331,17 @@ export const fixApprovedNotice: Tpl<{ ustaad: string; machine: string; brand?: s
   hinglish: (f, p) =>
     join(
       `${p.ustaad} ne aapka fix pakka kar diya: ${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}.`,
-      p.tip && `Tip: ${f.local(p.tip)}`,
+      p.tip && `Tip: ${sentence(f, f.local(p.tip))}`,
     ),
   hi: (f, p) =>
     join(
       `${f.name(p.ustaad)} ने आपका फ़िक्स पक्का कर दिया: ${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}।`,
-      p.tip && `टिप: ${f.local(p.tip)}`,
+      p.tip && `टिप: ${sentence(f, f.local(p.tip))}`,
     ),
   en: (f, p) =>
     join(
       `${p.ustaad} confirmed your fix: ${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}.`,
-      p.tip && `Tip: ${f.local(p.tip)}`,
+      p.tip && `Tip: ${sentence(f, f.local(p.tip))}`,
     ),
 };
 

@@ -24,11 +24,11 @@ const homeScreen = (role: Role): Prefs['screen'] => (role === 'technician' ? 'te
  * even if the screen has moved on to someone else by the time it is handled,
  * so a "yes" can never land in another person's conversation.
  */
-export function sendTurnAs(userId: string, text: string, source: InputSource, payload?: Payload): void {
+export function sendTurnAs(userId: string, text: string, source: InputSource, payload?: Payload, replyTo?: string): void {
   update((db) => {
     const user = db.users.find((u) => u.id === userId);
     if (!user) return db;
-    const turn = { userId: user.id, text, source, payload, now: Date.now() };
+    const turn = { userId: user.id, text, source, payload, replyTo, now: Date.now() };
     return user.role === 'ustaad' ? ustaadTurn(db, turn) : technicianTurn(db, turn);
   });
 }
@@ -119,7 +119,8 @@ export function recheckFix(fixRecordId: string): void {
   update((db) => {
     const next = structuredClone(db);
     const record = next.fixes.find((f) => f.id === fixRecordId);
-    if (!record || record.status === 'pending') return db;
+    // A new fix is already waiting for him; one sent back once is not sent twice.
+    if (!record || record.status === 'pending' || record.recheck) return db;
     sendForRecheck(next, record, 'manual', Date.now(), currentUser(next).id);
     return next;
   });

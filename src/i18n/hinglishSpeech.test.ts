@@ -21,8 +21,8 @@ describe('Roman-script Hinglish for a Hindi voice', () => {
   it('is used for speech only, never for what is shown', () => {
     const params = { machine: 'microwave', brand: 'ifb', symptoms: ['sparking'], ustaad: 'Rameshbhai', answer: 'Mica sheet jal gayi hogi, badal do' };
     const rendered = M.render(M.ustaadAnswer, 'hinglish', params);
-    expect(rendered.text).toBe('IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do');
-    expect(rendered.say.hi).toBe('आई एफ़ बी माइक्रोवेव, स्पार्किंग। प्लग निकालो, कैपेसिटर डिस्चार्ज करो। रमेशभाई का जवाब: Mica sheet जल गयी होगी, बदल दो');
+    expect(rendered.text).toBe('IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do.');
+    expect(rendered.say.hi).toBe('आई एफ़ बी माइक्रोवेव, स्पार्किंग। प्लग निकालो, कैपेसिटर डिस्चार्ज करो। रमेशभाई का जवाब: Mica sheet जल गयी होगी, बदल दो।');
     expect(makeFmt('hi', 'show').free('badal do')).toBe('badal do');
   });
 });

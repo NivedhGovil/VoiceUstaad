@@ -78,6 +78,8 @@ export interface SymptomDef {
   /** Short form for chips and buttons. */
   short: Label;
   rules: SymptomRule[];
+  /** Phrases that are this symptom outright, such as English "no cooling". */
+  words?: string[];
 }
 
 export interface ConceptDef {

@@ -37,7 +37,8 @@ export type ComposerPhase = 'idle' | 'listening' | 'countdown' | 'thinking';
 
 export interface ComposerOptions {
   micLang: string;
-  onSend(text: string, source: InputSource, payload?: Payload): void;
+  /** `replyTo` is set for a tap: the message whose button was pressed. */
+  onSend(text: string, source: InputSource, payload?: Payload, replyTo?: string): void;
   /** Called the moment the person starts to speak or type, so the app stops talking. */
   onActivity?(): void;
 }
@@ -69,6 +70,8 @@ export function useComposer({ micLang, onSend, onActivity }: ComposerOptions) {
   const userStoppedRef = useRef(false);
   const failedRef = useRef(false);
   const composingRef = useRef(false);
+  /** A tap is on its way: a second tap must not answer the question that comes next. */
+  const tapBusyRef = useRef(false);
   const onSendRef = useRef(onSend);
   const onActivityRef = useRef(onActivity);
   onSendRef.current = onSend;
@@ -87,11 +90,13 @@ export function useComposer({ micLang, onSend, onActivity }: ComposerOptions) {
     setCountdownMs(null);
   }, []);
 
-  const dispatch = useCallback((value: string, from: InputSource, payload?: Payload) => {
+  const dispatch = useCallback((value: string, from: InputSource, payload?: Payload, replyTo?: string) => {
     setThinking(true);
+    if (from === 'tap') tapBusyRef.current = true;
     window.setTimeout(() => {
       setThinking(false);
-      onSendRef.current(value, from, payload);
+      if (from === 'tap') tapBusyRef.current = false;
+      onSendRef.current(value, from, payload, replyTo);
     }, THINK_MS);
   }, []);
 
@@ -279,15 +284,19 @@ export function useComposer({ micLang, onSend, onActivity }: ComposerOptions) {
     [arm, endMic, setText],
   );
 
-  /** A tap on an answer button. */
+  /**
+   * A tap on an answer button. `replyTo` is the message the button belongs to;
+   * a tap that lands after the conversation has moved on is dropped.
+   */
   const tap = useCallback(
-    (choice: Choice) => {
+    (choice: Choice, replyTo?: string) => {
+      if (tapBusyRef.current) return;
       cancelTimer();
       endMic(true);
       stopSpeaking();
       onActivityRef.current?.();
       setText('', 'typed');
-      dispatch(choice.label, 'tap', choice.payload);
+      dispatch(choice.label, 'tap', choice.payload, replyTo);
     },
     [cancelTimer, dispatch, endMic, setText],
   );

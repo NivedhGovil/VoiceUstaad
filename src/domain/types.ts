@@ -373,5 +373,11 @@ export interface Turn {
   text: string;
   source: InputSource;
   payload?: Payload;
+  /**
+   * For a tap: the message whose button was pressed. A tap on a question that
+   * is no longer the one in front of the person (a double tap, a stale tab)
+   * is ignored instead of answering whatever came next.
+   */
+  replyTo?: string;
   now: number;
 }

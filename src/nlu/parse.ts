@@ -1,5 +1,6 @@
 import type { FixAction, FixKey, WordTargetKind } from '../domain/types';
 import { getTrade } from '../lexicon';
+import { POLITE } from '../lexicon/common';
 import type { SymptomRule } from '../lexicon/types';
 import { hasTag, scan, type Lexicon, type Span, type Tag } from './lexindex';
 import { tokenize, type Token } from './normalize';
@@ -46,8 +47,26 @@ export interface Parsed {
   partStatus: Array<{ part: string; ok: boolean }>;
   amount?: number;
   warrantyMonths?: number;
+  /** "Warranty nahi", "warranty khatam": this job carries none. */
+  noWarranty: boolean;
   /** Every number that was said, for answers such as "350". */
   numbers: number[];
+  /** The line is one number and nothing else of substance: an answer to "Kitna paisa liya?" */
+  bareNumber?: number;
+  /** "Phir bhi", "still": what was tried did not cure the fault. */
+  still: boolean;
+  /** A negation or "galat" was said somewhere in the line. */
+  negated: boolean;
+  /** A plain negation word ("nahi", "mat", "not"). */
+  negWord: boolean;
+  /** "Theek", "sahi", "pakka": an approving word, not counting a polite "ji". */
+  approves: boolean;
+  /** "Galat", "wrong". */
+  saysWrong: boolean;
+  /** "Dono", "both". */
+  both: boolean;
+  /** Words no list knows, numbers aside. */
+  unknown: string[];
   field?: 'machine' | 'part' | 'amount';
   next: boolean;
   /** "Rehne do", "cancel": leave the open question without saving. */
@@ -78,7 +97,7 @@ const NOT_MONEY_UNITS = new Set([
   'ton', 'tons', 'litre', 'liter', 'ltr', 'l', 'watt', 'watts', 'w', 'kg', 'star', 'inch', 'inches',
   'volt', 'volts', 'v', 'amp', 'mfd', 'uf', 'hp', 'din', 'day', 'days', 'ghante', 'ghanta', 'hour',
   'hours', 'baje', 'minute', 'minutes', 'min', 'second', 'sec', 'percent', 'feet', 'ft', 'mm', 'cm',
-  'baar', 'bar', 'times', 'door',
+  'baar', 'bar', 'times', 'door', 'model', 'series',
 ]);
 const MODEL_WORDS = new Set(['model', 'number', 'no', 'nambar', 'series', 'job']);
 
@@ -99,6 +118,8 @@ interface Bindable {
   concepts: string[];
   aux: boolean;
   isAction: boolean;
+  /** "Check kiya": looking at a part is not doing anything to it. */
+  isCheck: boolean;
   negated: boolean;
 }
 
@@ -141,10 +162,10 @@ function buildClauses(spans: Span[]): Clause[] {
       if (conceptTags.length) {
         bindables.push({
           span, pos, concepts: conceptTags.map((c) => c.id), aux: conceptTags.every((c) => c.aux),
-          isAction: false, negated: false,
+          isAction: false, isCheck: false, negated: false,
         });
       } else if (action) {
-        bindables.push({ span, pos, concepts: [], aux: false, isAction: true, negated: false });
+        bindables.push({ span, pos, concepts: [], aux: false, isAction: true, isCheck: action.action === 'check', negated: false });
       } else if (hasTag(span, 'neg')) {
         negPositions.push(pos);
       }
@@ -220,28 +241,74 @@ interface Found {
   end: number;
 }
 
-function findWarranty(tokens: Token[], lex: Lexicon): (Found & { months: number }) | undefined {
-  for (let i = 0; i < tokens.length; i++) {
-    const duration = tokenTags(tokens[i], lex).find((tag) => tag.t === 'duration') as
-      | Extract<Tag, { t: 'duration' }>
-      | undefined;
-    if (!duration) continue;
-    const number = numberEndingAt(tokens, i);
-    if (!number) continue;
-    let near = false;
-    for (let j = Math.max(0, number.start - 4); j <= Math.min(tokens.length - 1, i + 4); j++) {
-      if (tokHas(tokens[j], lex, 'warranty')) near = true;
+/** Particles that join a duration to "warranty": "3 mahine ki warranty". Compared by sound. */
+const POSSESSIVE = new Set(['ki', 'ka', 'ke', 'ni', 'no', 'nu', 'na', 'vali', 'vala', 'of']);
+
+/**
+ * A warranty given on this job: "3 mahine ki warranty", "warranty 6 mahine".
+ * The duration must sit right next to the word. "2 saal purana hai, warranty
+ * khatam" gives none, and so does anything denied or ended.
+ */
+function findWarranty(tokens: Token[], lex: Lexicon): { found?: Found & { months: number }; none: boolean } {
+  let none = false;
+  for (let w = 0; w < tokens.length; w++) {
+    if (!tokHas(tokens[w], lex, 'warranty')) continue;
+
+    // Denied or over: "warranty nahi", "warranty mein nahi hai", "bina warranty", "warranty khatam".
+    let denied = false;
+    for (let j = w + 1; j <= w + 2 && j < tokens.length && tokens[j].norm !== ','; j++) {
+      if (tokHas(tokens[j], lex, 'neg') || tokHas(tokens[j], lex, 'ended')) denied = true;
     }
-    if (!near) continue;
-    return { value: number.value, start: number.start, end: i + 1, months: number.value * duration.months };
+    const before = tokens[w - 1];
+    if (before && (tokHas(before, lex, 'neg') || before.norm === 'no')) denied = true;
+    // "khatam ho gayi", "nikal gayi" are phrases; look for them as spans too.
+    const comma = tokens.findIndex((token, at) => at > w && token.norm === ',');
+    const tail = scan(tokens.slice(w + 1, Math.min(w + 5, comma < 0 ? tokens.length : comma)), lex);
+    if (tail.slice(0, 2).some((span) => hasTag(span, 'ended'))) denied = true;
+    if (denied) {
+      none = true;
+      continue;
+    }
+
+    // "3 mahine ki warranty"
+    let d = w - 1;
+    if (d >= 0 && POSSESSIVE.has(tokens[d].fold)) d--;
+    const durationBefore = d >= 0 ? (tokenTags(tokens[d], lex).find((tag) => tag.t === 'duration') as Extract<Tag, { t: 'duration' }> | undefined) : undefined;
+    if (durationBefore) {
+      const number = numberEndingAt(tokens, d);
+      if (number && number.value > 0) {
+        return { found: { value: number.value, start: number.start, end: w + 1, months: Math.round(number.value * durationBefore.months) }, none: false };
+      }
+    }
+    // "warranty 6 mahine", "warranty hai ek saal ki"
+    let j = w + 1;
+    for (let hops = 0; hops < 2 && j < tokens.length; hops++) {
+      if (numTok(tokens[j])) break;
+      const tags = tokenTags(tokens[j], lex);
+      if (!tags.some((tag) => tag.t === 'filler' || tag.t === 'copula')) break;
+      j++;
+    }
+    const read = j < tokens.length ? readNumber(tokens, j) : null;
+    if (read && read.value > 0) {
+      const durationAfter = tokenTags(tokens[j + read.len], lex).find((tag) => tag.t === 'duration') as
+        | Extract<Tag, { t: 'duration' }>
+        | undefined;
+      if (durationAfter) {
+        return { found: { value: read.value, start: w, end: j + read.len + 1, months: Math.round(read.value * durationAfter.months) }, none: false };
+      }
+    }
   }
-  return undefined;
+  return { none };
 }
 
-function findAmount(tokens: Token[], lex: Lexicon, skip: Found | undefined, allowBare: boolean): Found | undefined {
+/**
+ * The bill. `inJob` is true for a line that reports finished work, or an
+ * answer to "Kitna paisa liya?": only then may "free" or a bare number count.
+ */
+function findAmount(tokens: Token[], lex: Lexicon, skip: Found | undefined, inJob: boolean): Found | undefined {
   const inSkip = (i: number) => !!skip && i >= skip.start && i < skip.end;
 
-  // "350 rupaye", "teen sau pachaas rupaye". "0 rupaye" is a real answer: a free job.
+  // "350 rupaye", "teen sau pachaas rupaye", "3 sau 50 rupaye". "0 rupaye" is a real answer: a free job.
   for (let i = 1; i < tokens.length; i++) {
     if (!tokHas(tokens[i], lex, 'moneyAfter') || inSkip(i - 1)) continue;
     const number = numberEndingAt(tokens, i);
@@ -264,20 +331,20 @@ function findAmount(tokens: Token[], lex: Lexicon, skip: Found | undefined, allo
     const isDigits = numTok(tokens[j])?.kind === 'digits';
     if (read.value > 0 && (isDigits || read.value >= 10)) return { value: read.value, start: j, end: j + read.len };
   }
+  if (!inJob) return undefined;
   // "free mein", "muft": no charge.
-  const spans = scan(tokens, lex);
-  const free = spans.find((span) => hasTag(span, 'free'));
+  const free = scan(tokens, lex).find((span) => hasTag(span, 'free'));
   if (free) return { value: 0, start: free.start, end: free.end };
-  if (!allowBare) return undefined;
-  // A bare trailing number in a job line: "HV diode badla 350"
-  for (let i = tokens.length - 1; i >= 0; i--) {
-    const nt = numTok(tokens[i]);
-    if (!nt || nt.kind !== 'digits' || inSkip(i) || nt.value < 10) continue;
-    const next = tokens[i + 1];
+  // A bare trailing number in a job line: "HV diode badla 350", "magnetron badla, 24 sau".
+  const phrases = allNumbers(tokens);
+  for (let k = phrases.length - 1; k >= 0; k--) {
+    const phrase = phrases[k];
+    if (!phrase.firm || phrase.value < 10 || inSkip(phrase.start)) continue;
+    const next = tokens[phrase.end];
     if (next && (NOT_MONEY_UNITS.has(next.norm) || tokHas(next, lex, 'duration'))) continue;
-    const prev = tokens[i - 1];
+    const prev = tokens[phrase.start - 1];
     if (prev && MODEL_WORDS.has(prev.norm)) continue;
-    return { value: nt.value, start: i, end: i + 1 };
+    return { value: phrase.value, start: phrase.start, end: phrase.end };
   }
   return undefined;
 }
@@ -309,11 +376,34 @@ export function editDistance(a: string, b: string, max = 3): number {
   return d[a.length][b.length];
 }
 
-function findUnsure(tokens: Token[], spans: Span[], lex: Lexicon): Parsed['unsure'] {
-  for (const span of spans) {
+const STATUS_CONCEPTS = ['OK', 'FAULTY', 'BURNT'];
+
+/** A clause says something is done to a part, or how a part is: "… badla", "… theek hai". */
+const speaksOfPart = (clause: Clause | undefined): boolean =>
+  !!clause && clause.bindables.some((b) => b.isAction || b.concepts.some((id) => STATUS_CONCEPTS.includes(id)));
+
+/**
+ * "Megnetron" is one letter from a part the list knows, so the app asks
+ * "Magnetron bola?" once. It asks only where such a name belongs: a part
+ * next to what was done to it or how it is, a brand right before its
+ * machine, a machine when none was named. Ordinary words ("220 volts",
+ * "bazaar") never trigger it.
+ */
+function findUnsure(
+  tokens: Token[],
+  spans: Span[],
+  clauses: Clause[],
+  lex: Lexicon,
+  known: { machine?: string; brand?: string },
+  expect: ParseOptions['expect'],
+): Parsed['unsure'] {
+  for (let at = 0; at < spans.length; at++) {
+    const span = spans[at];
     if (span.tags.length || span.end - span.start !== 1) continue;
     const tok = tokens[span.start];
     if (tok.fold.length < 5 || !/^[a-z]+$/.test(tok.fold) || numTok(tok)) continue;
+    // "220 volts", "2 times": a word after a number is a unit, not a name.
+    if (numTok(tokens[span.start - 1])?.kind === 'digits') continue;
     const limit = tok.fold.length <= 6 ? 1 : 2;
     let best: { d: number; target: WordTarget } | null = null;
     let tie = false;
@@ -328,7 +418,24 @@ function findUnsure(tokens: Token[], spans: Span[], lex: Lexicon): Parsed['unsur
         tie = true;
       }
     }
-    if (best && !tie) return { said: tok.raw, target: best.target };
+    if (!best || tie) continue;
+
+    const kind = best.target.kind;
+    if (kind === 'machine') {
+      if (known.machine) continue;
+    } else if (kind === 'brand') {
+      // A brand is said right before its machine: "Samsang fridge", "Voltaz ka AC".
+      if (known.brand) continue;
+      const ahead = spans.slice(at + 1).filter((s) => !hasTag(s, 'filler') && tokens[s.start].norm !== ',');
+      if (!ahead[0] || !hasTag(ahead[0], 'machine')) continue;
+    } else if (kind === 'part' && expect !== 'part') {
+      const index = clauses.findIndex((clause) => clause.spans.includes(span));
+      const own = clauses[index];
+      // "Megnetron toh theek hai": the verdict may sit in the clause that follows.
+      const context = own && !own.bindables.length ? clauses[index + 1] : own;
+      if (!speaksOfPart(context) || own?.parts.length || (context !== own && context?.parts.length)) continue;
+    }
+    return { said: tok.raw, target: best.target };
   }
   return undefined;
 }
@@ -385,6 +492,8 @@ export interface ParseOptions {
   machineHint?: string;
   /** Do not run the "… bola?" check. */
   skipUnsure?: boolean;
+  /** The open question asks for exactly this, so a near-miss word is worth asking about. */
+  expect?: 'part' | 'machine';
 }
 
 export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): Parsed {
@@ -392,6 +501,8 @@ export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): P
   const out: Parsed = {
     raw: text, tokens, empty: false, yes: false, no: false, soft: false, leading: null, rest: '',
     symptoms: [], parts: [], adviceNegated: false, partStatus: [], numbers: [], next: false, cancel: false, other: false,
+    noWarranty: false, still: false, negated: false, negWord: false, approves: false, saysWrong: false, both: false,
+    unknown: [],
   };
   const wordToks = tokens.filter((t) => t.norm !== ',');
   if (!wordToks.length) {
@@ -412,26 +523,43 @@ export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): P
   const isYes = (s: Span) => !!hasTag(s, 'yes');
   const isNo = (s: Span) => !!hasTag(s, 'no');
   const isSoft = (s: Span) => !!hasTag(s, 'softYes') || !!hasTag(s, 'softNo');
+  const isDenial = (s: Span) => !!hasTag(s, 'neg') || !!hasTag(s, 'softNo') || !!hasTag(s, 'wrong');
   const isPadding = (s: Span) => !!hasTag(s, 'filler') || !!hasTag(s, 'copula');
-  const substance = content.filter((s) => !isYes(s) && !isNo(s) && !isSoft(s) && !isPadding(s));
+  const substance = content.filter((s) => !isYes(s) && !isNo(s) && !isSoft(s) && !isDenial(s) && !isPadding(s));
   const short = wordToks.length <= 4;
   const saidYes = content.some(isYes);
   const saidNo = content.some(isNo);
+  const denied = content.some(isDenial);
+  // "No ji" is still a no; "no, theek hai" says two things at once.
+  const approved = content.some((s) => !!hasTag(s, 'softYes') && !POLITE.includes(tokens[s.start].raw.toLowerCase()));
+  out.negated = denied;
+  out.negWord = content.some((s) => !!hasTag(s, 'neg'));
+  out.approves = approved;
+  out.saysWrong = content.some((s) => !!hasTag(s, 'wrong'));
+  out.both = content.some((s) => !!hasTag(s, 'both'));
   if (short && !substance.length) {
-    if (saidYes && !saidNo) out.yes = true;
-    else if (saidNo && !saidYes) out.no = true;
+    // "Yes" saves only when nothing next to it takes it back: "yes nahi", "yes galat hai" do not.
+    if (saidYes && !saidNo && !denied) out.yes = true;
+    else if (saidNo && !saidYes && !approved) out.no = true;
     else if (saidYes || saidNo || content.some(isSoft)) out.soft = true;
   }
   if (content.length > 1 && (isYes(content[0]) || isNo(content[0])) && substance.length) {
-    out.leading = isYes(content[0]) ? 'yes' : 'no';
-    out.rest = tokens
-      .slice(content[0].end)
-      .map((t) => t.raw)
-      .join(' ')
-      .replace(/^[\s,]+/, '')
-      .replace(/\s+,/g, ',')
-      .trim();
+    if (isYes(content[0]) && content.some((s) => !!hasTag(s, 'wrong'))) {
+      // "Yes, ye fix galat hai": neither a yes nor a no.
+      out.soft = true;
+    } else {
+      out.leading = isYes(content[0]) ? 'yes' : 'no';
+      out.rest = tokens
+        .slice(content[0].end)
+        .map((t) => t.raw)
+        .join(' ')
+        .replace(/^[\s,]+/, '')
+        .replace(/\s+,/g, ',')
+        .trim();
+    }
   }
+  out.still = content.some((s) => !!hasTag(s, 'still'));
+  out.unknown = content.filter((s) => !s.tags.length && !numTok(tokens[s.start])).map((s) => tokens[s.start].raw);
 
   /* ---- machine, brand, parts ---- */
   const machineIds = content.map((s) => hasTag(s, 'machine')?.id).filter((id): id is string => !!id);
@@ -447,14 +575,28 @@ export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): P
   const clauses = buildClauses(spans);
   out.symptoms = detectSymptoms(clauses, lex, out.machine ?? options.machineHint);
 
+  // "Diode theek hai", and also "diode toh theek hai", "diode check kiya, theek hai",
+  // "diode aur magnetron dono theek hain": parts named on their own wait for the verdict.
+  const auxIds = new Set(getTrade(lex.tradeId).concepts.filter((c) => c.aux).map((c) => c.id));
+  let waiting: string[] = [];
   for (const clause of clauses) {
-    if (!clause.parts.length) continue;
     const ok = clause.concepts.get('OK');
     const faulty = clause.concepts.has('FAULTY') ? clause.concepts.get('FAULTY') : clause.concepts.get('BURNT');
-    if (ok !== undefined) {
-      for (const part of clause.parts) out.partStatus.push({ part, ok: !ok });
-    } else if (faulty !== undefined) {
-      for (const part of clause.parts) out.partStatus.push({ part, ok: faulty });
+    // true: the part is fine. false: it is not.
+    const verdict = ok !== undefined ? !ok : faulty !== undefined ? faulty : undefined;
+    const busy = clause.bindables.some(
+      (b) => (b.isAction && !b.isCheck) || b.concepts.some((id) => !auxIds.has(id) && !STATUS_CONCEPTS.includes(id)),
+    );
+    if (verdict !== undefined) {
+      const parts = clause.parts.length ? [...waiting, ...clause.parts] : waiting;
+      for (const part of parts) {
+        if (!out.partStatus.some((status) => status.part === part)) out.partStatus.push({ part, ok: verdict });
+      }
+      waiting = [];
+    } else if (clause.parts.length && !busy) {
+      waiting = [...waiting, ...clause.parts];
+    } else if (busy || clause.parts.length) {
+      waiting = [];
     }
   }
 
@@ -478,8 +620,9 @@ export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): P
       }
     }
     if (!chosen) {
+      // "Service ki", "safai ki": the work is the whole machine, not one part.
       const said = tokens.slice(span.start, span.end).map((t) => t.fold).join(' ');
-      if (/servi[sc]/.test(said)) chosen = 'service';
+      if (/servi[sc]|safai/.test(said)) chosen = 'service';
     }
     const act = action.action as FixAction;
     if (action.done) {
@@ -496,12 +639,22 @@ export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): P
 
   /* ---- amount, warranty, numbers ---- */
   const warranty = findWarranty(tokens, lex);
-  if (warranty) out.warrantyMonths = warranty.months;
-  const amount = findAmount(tokens, lex, warranty, !!options.allowBareAmount || !!out.fix || !!out.doneAction);
-  if (amount) out.amount = amount.value;
-  out.numbers = allNumbers(tokens)
-    .filter((n) => !warranty || n.start < warranty.start || n.start >= warranty.end)
-    .map((n) => n.value);
+  if (warranty.found) out.warrantyMonths = warranty.found.months;
+  out.noWarranty = warranty.none && !warranty.found;
+  const amount = findAmount(tokens, lex, warranty.found, !!options.allowBareAmount || !!out.fix || !!out.doneAction);
+  // Bills are whole rupees, so the read-back, the bill and the UPI link all agree.
+  if (amount) out.amount = Math.round(amount.value);
+  const phrases = allNumbers(tokens).filter((n) => !warranty.found || n.start < warranty.found.start || n.start >= warranty.found.end);
+  out.numbers = phrases.map((n) => n.value);
+  if (phrases.length === 1) {
+    // "350", "pachees sau", "bas 2600": a number and nothing else. "Bata do" and "ek minute" are not.
+    const [only] = phrases;
+    const around = content.filter((s) => s.end <= only.start || s.start >= only.end);
+    const plain = around.every((s) => ['filler', 'copula', 'moneyAfter', 'moneyBefore', 'softYes'].some((t) => !!hasTag(s, t as Tag['t'])));
+    const whole = content.every((s) => s.end <= only.start || s.start >= only.end || (s.start >= only.start && s.end <= only.end));
+    const digits = tokens.slice(only.start, only.end).some((t) => numTok(t)?.kind === 'digits');
+    if (plain && whole && (digits || only.value >= 10)) out.bareNumber = Math.round(only.value);
+  }
 
   /* ---- short command words ---- */
   if (wordToks.length <= 4) {
@@ -513,7 +666,7 @@ export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): P
 
   /* ---- a word that is nearly a known name ---- */
   if (!options.skipUnsure && !out.yes && !out.no && !out.soft) {
-    out.unsure = findUnsure(tokens, spans, lex);
+    out.unsure = findUnsure(tokens, spans, clauses, lex, { machine: out.machine ?? options.machineHint, brand: out.brand }, options.expect);
   }
 
   return out;

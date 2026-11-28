@@ -282,7 +282,10 @@ export function buildDiagnostic(db: DB, job: Job, lang: Lang, shop: EffectiveSho
     tip && `${tipBy ?? 'Ustaad'}${lang === 'en' ? t('tip', lang) : ` ${t('tip', lang)}`}: ${tip}`,
     usual !== undefined && `${t('usual', lang)}: ${rupees(usual)}`,
     note,
-    `${t('source', lang)}: ${shop.name} ${t('verifiedJobs', lang)} · ${formatDate(now, lang)}`,
+    // Only a verified fix may say it comes from the shop's verified jobs.
+    status === 'verified'
+      ? `${t('source', lang)}: ${shop.name} ${t('verifiedJobs', lang)} · ${formatDate(now, lang)}`
+      : `${shop.name} · ${formatDate(now, lang)}`,
   ].filter(Boolean) as string[];
 
   return {
