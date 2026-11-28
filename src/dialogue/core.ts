@@ -197,7 +197,7 @@ export function learnWord(
 export function blankParsed(text: string): Parsed {
   return {
     raw: text, tokens: [], empty: false, yes: false, no: false, soft: false, leading: null, rest: '',
-    symptoms: [], parts: [], adviceNegated: false, partStatus: [], numbers: [], next: false,
+    symptoms: [], parts: [], adviceNegated: false, partStatus: [], numbers: [], next: false, cancel: false, other: false,
   };
 }
 
