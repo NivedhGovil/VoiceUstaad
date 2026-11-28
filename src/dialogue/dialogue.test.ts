@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DB, Message, Payload } from '../domain/types';
-import { diagnose, recheckIfRepeated, repeatVisitsOfFix, usualBill, verificationOf, verifiedJobs } from '../kb/kb';
+import { diagnose, recheckIfRepeated, repeatVisitsOfFix, ustaadQueue, usualBill, verificationOf, verifiedJobs } from '../kb/kb';
 import { createSeed, IDS } from '../store/seed';
 import { technicianEnter, technicianTurn, undoLastJob } from './technician';
 import { ustaadEnter, ustaadTurn } from './ustaad';
@@ -407,6 +407,15 @@ describe('when Rameshbhai is free', () => {
     db = ust(db, 'yes');
     expect(db.fixes).toHaveLength(fixesBefore);
     expect(db.questions[0].answer?.fixRecordId).toBeUndefined();
+  });
+
+  it('a new fix from someone with no Ustaad set still reaches the shop’s Ustaad', () => {
+    const db = seed();
+    db.users.push({ id: 'u_new', name: 'Farhan', role: 'technician', lang: 'hinglish' });
+    let logged = technicianTurn(db, { userId: 'u_new', text: 'Kent RO, paani nahi aa raha, pump badla, 1500 rupaye', source: 'typed', now: tick() });
+    logged = technicianTurn(logged, { userId: 'u_new', text: 'yes', source: 'typed', now: tick() });
+    const waiting = ustaadQueue(logged, IDS.ramesh).map((item) => (item.kind === 'fix' ? item.record.fix : 'question'));
+    expect(waiting).toEqual(['replace:hv_capacitor', 'replace:pump']);
   });
 
   it('says so when nothing is waiting', () => {

@@ -375,13 +375,13 @@ No other network calls are made. There is no analytics, no font CDN and no backe
 npm test
 ```
 
-Unit and acceptance tests (Vitest). They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
+141 unit and acceptance tests (Vitest). They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
 
 ```bash
 npm run e2e
 ```
 
-Browser tests (Playwright): builds the app, serves it, and drives it in Chromium. To test a running copy instead, for example the Docker container:
+37 browser tests (Playwright): builds the app, serves it, and drives it in Chromium. To test a running copy instead, for example the Docker container:
 
 ```bash
 E2E_BASE_URL=http://localhost:8080 npm run e2e
