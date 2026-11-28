@@ -42,7 +42,8 @@ export function technicianTurn(source: DB, turn: Turn): DB {
       });
   pushUser(ctx, parsed);
 
-  if (turn.payload?.kind === 'cancel') {
+  // "Rehne do" by voice or by tap: leave the open question. Nothing is saved.
+  if (turn.payload?.kind === 'cancel' || (parsed.cancel && pending)) {
     const wasJob = !!pending && 'draft' in pending;
     ctx.convo.pending = null;
     say(ctx, wasJob ? M.jobNotSaved : M.cancelled, { tone: 'info' });
@@ -303,7 +304,7 @@ function onPartStatus(ctx: Ctx, parsed: Parsed): void {
 
 function onClarify(ctx: Ctx, pending: Extract<TechPending, { kind: 'clarify_symptom' }>, parsed: Parsed): void {
   const machine = pending.query.machine as string;
-  if (ctx.turn.payload?.kind === 'more_symptoms') {
+  if (ctx.turn.payload?.kind === 'more_symptoms' || (parsed.other && !parsed.symptoms.length)) {
     pending.full = true;
     reply(ctx, M.askSymptom, { machine }, { tone: 'question', choices: symptomChoices(ctx, machine) });
     return;
