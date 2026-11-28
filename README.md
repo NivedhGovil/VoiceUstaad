@@ -94,12 +94,13 @@ More to try:
 - Only what is new reaches Rameshbhai: fixes nobody has approved for that fault, and questions the records could not answer. Each is read out with the technician's original words.
 - He says "yes" or "no". A tip or an answer is read back and saved only on "yes".
 - An approved fix is available to every technician at once. A rejected fix is kept on record as rejected and can never reach an answer.
+- **A fix that did not hold comes back to him.** Two repeat visits against a fix, or a tap on "Dobara check karwao" in Records, return it to his queue: `Dobara check: Fan, dheere chal raha hai, capacitor badla. Is par 2 baar customer wapas aaya. Abhi bhi pakka hai? Yes ya no?` Until he says "yes" again, that fix is pending and is not used in any answer.
 
 **Records screen**
 
 - Every job, searchable (spelling and script do not matter: `phuse` finds fuse jobs) and filterable by machine, brand, person, status and date.
 - Fixes (approved, pending, rejected), questions, hisaab and warranty entries, each technician's skill log, and the shop's own word list.
-- The pilot's own measures, recorded by the product: jobs logged by voice, and repeat visits per 100 jobs.
+- The pilot's own measures, recorded by the product: jobs logged by voice, and repeat visits per 100 jobs. A repeat visit is recorded on the job it follows (open the job in Records).
 
 **One spoken job, four outputs** (all four are views of the same job record, so they cannot disagree)
 
@@ -193,6 +194,8 @@ Other safeguards:
 - The machine's **safety warning is spoken before any guidance**, and shown first on the card. Machines with high voltage inside also show "Sirf trained technician kholein. Shak ho toh Rameshbhai se poochho." Warnings are short reminders; the app gives no step-by-step procedures for charged components.
 - Every card says: "Ye pichhle kaam ka record hai, guarantee nahi."
 - Pending and rejected fixes are stored but are structurally excluded from counts: verification is derived from the fix record's status, not copied onto jobs.
+- **The main risk is that the app repeats what was done, not what worked.** A job counts when it is logged, not when the machine stays fixed. So repeat visits are counted against each fix, and a fix with two goes back to the Ustaad and stops counting until he confirms it.
+- A word that is already on the built-in list cannot be re-taught with a new meaning ("Naya shabd: diode matlab magnetron" is refused).
 - A negated answer from the Ustaad ("Magnetron mat badlo…") is kept as his words and never becomes a fix.
 - Anything not said stays empty: no invented customer, price, warranty or UPI ID.
 
@@ -432,6 +435,7 @@ On a machine without Playwright's browser, run `npx playwright install chromium`
 | "Rameshbhai speaks Hindi and Gujarati", versus his quoted lines being in Hinglish | He is seeded with Hinglish so the quoted lines appear exactly as written. One tap in his profile switches him to Hindi. |
 | "Then any tip … saved on yes" | His "yes" approves the fix at once. A tip said afterwards is read back and saved on its own "yes", because whatever he approves is repeated to every junior with his authority. "Yes, HV fuse bhi check karna" in one breath also works. |
 | "Each sample returns its quoted reply", versus "every count comes from real records" | Counts are always real. On fresh or reset data every sample returns its quoted reply; after you save a job, the count moves on. |
+| "A job with neither machine nor symptom gets 'Awaaz saaf nahi aayi'", versus a clear line such as "HV diode badla, 350 rupaye" | Followed literally: without a machine or a symptom, nothing is guessed from the open job. Said right after an answer, the same line works, because the machine and fault were already given. |
 
 ## Known limitations
 
@@ -439,7 +443,8 @@ On a machine without Playwright's browser, run `npx playwright install chromium`
 - **The Bolo button depends on the browser.** See [the limits above](#limits-of-the-chosen-stack-stated-plainly). Real-voice transcription was not exercised in the build environment.
 - **The parser is rule-based.** It knows the words in its lists and the shop's own list. A sentence built entirely from unknown words gets "Awaaz saaf nahi aayi", and the shop can teach the words. This is a deliberate trade: nothing in the path can invent a fix.
 - **One trade ships:** appliance repair, ten machines. Auto garages and machine shops need their own word lists.
-- **It repeats what was done, not what worked.** A job counts when it is logged, not when the machine stays fixed. Repeat visits can be recorded on a job in Records and are counted per 100 jobs, but sending a fix back to the Ustaad after two repeat visits is not built yet.
+- **Repeat visits are recorded by hand.** Someone opens the earlier job in Records and taps "+". The app does not yet recognise a returning customer by itself.
+- **One fix per job.** "HV diode aur fuse badla" is read back with one of the two; say "no" and correct the part, or log the second fix as its own line.
 - **An Ustaad logs jobs as himself only by switching person.** The Ustaad screen is for reviewing; the Technician screen belongs to technicians and the owner.
 - **`upi://` links are not tappable inside WhatsApp on every phone.** The UPI ID is also in the bill as text.
 - **Open jobs come from the seed.** There is no screen yet for the owner to assign a new visit; jobs logged without a matching open job are saved without a customer name, which can be added on the bill.
