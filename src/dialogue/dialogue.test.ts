@@ -176,6 +176,18 @@ describe('when the job is done', () => {
     expect(job?.symptoms).toEqual(['light_on', 'plate_rotating', 'not_heating']);
   });
 
+  it('does not carry the fault over to a job with a fix the answer never listed', () => {
+    let db = tech(seed(), Q1);
+    db = tech(db, 'LG microwave, fuse badla, 300 rupaye');
+    // Fuse was not among the fixes for "not heating", so the fault is asked, not assumed.
+    expect(said(db)).toBe('Dikkat kya thi?');
+    expect(last(db).choices?.at(-1)?.label).toBe('Pata nahi');
+    db = tech(db, 'bilkul band tha');
+    expect(said(db)).toBe('Shah ji ka LG microwave, fuse badla, bill ₹300. Yes ya no?');
+    db = tech(db, 'yes');
+    expect(db.jobs.find((j) => j.customer?.name === 'Shah')?.symptoms).toEqual(['no_power']);
+  });
+
   it('in every language only "yes" saves', () => {
     let db = tech(seed(), JOB);
     for (const word of ['haan', 'hmm', 'ok', 'theek hai', 'हाँ', 'ji']) {
@@ -227,6 +239,19 @@ describe('when the job is done', () => {
     expect(said(db)).toBe('Kitna paisa liya?');
     db = tech(db, '2800 rupaye');
     expect(said(db)).toBe('Voltas AC, gas bhari, bill ₹2,800. Yes ya no?');
+  });
+
+  it('a job done free of charge can be logged, and does not drag the usual bill down', () => {
+    let db = tech(seed(), 'LG microwave, heating issue, HV diode badla, free mein');
+    expect(said(db)).toBe('Shah ji ka LG microwave, HV diode badla, bill ₹0. Yes ya no?');
+    db = tech(db, 'yes');
+    expect(db.jobs.find((j) => j.customer?.name === 'Shah')?.amount).toBe(0);
+    expect(usualBill(db, 'microwave', 'replace:hv_diode')).toBe(350);
+    // Asked for the amount, "free" is an answer.
+    let asked = tech(seed(), 'Voltas AC, thanda nahi kar raha, gas bhari');
+    expect(said(asked)).toBe('Kitna paisa liya?');
+    asked = tech(asked, 'free');
+    expect(said(asked)).toBe('Voltas AC, gas bhari, bill ₹0. Yes ya no?');
   });
 
   it('a new fix goes to Rameshbhai as pending and never counts until approved', () => {
@@ -455,6 +480,21 @@ describe('noise, accents, mixed languages and misheard input', () => {
     u = ust(u, 'no');
     u = ust(u, 'नया शब्द: ओवनियो मतलब microwave');
     expect(said(u, IDS.ramesh)).toBe('ओवनियो matlab microwave?');
+  });
+
+  it('a word the list already knows cannot be given a new meaning', () => {
+    let db = tech(seed(), 'Naya shabd: diode matlab magnetron');
+    expect(said(db)).toBe('"diode" pehle se list mein hai. Iska matlab badla nahi ja sakta.');
+    expect(db.convos[IDS.rohan].pending).toBeNull();
+    db = tech(db, 'yes');
+    expect(db.words).toHaveLength(0);
+    expect(said(tech(seed(), 'Naya shabd: wala matlab fan'))).toBe('"wala" pehle se list mein hai. Iska matlab badla nahi ja sakta.');
+  });
+
+  it('a clarification answer is read for the machine under discussion', () => {
+    let db = tech(seed(), 'Microwave nahi chal raha');
+    db = tech(db, 'khana thanda hi rehta hai');
+    expect(said(db)).toContain('Microwave ke aise 15 mein se 12 mein HV diode kharab nikla.');
   });
 
   it('mixed languages: three ways to say it, one symptom, one answer', () => {

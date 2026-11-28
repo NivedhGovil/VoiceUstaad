@@ -3,7 +3,7 @@ import {
   capitalize, customerName, evidenceLine, faultPhrase, fixDone, machinePhrase, makeFmt, pickLocal, rupees,
   splitFix,
 } from '../i18n/format';
-import { diagnose, fixRecordOf, verificationOf, type Verification } from '../kb/kb';
+import { diagnose, fixRecordOf, median, verificationOf, type Verification } from '../kb/kb';
 import { getMachine } from '../lexicon';
 import type { EffectiveShop } from '../store/config';
 
@@ -263,12 +263,7 @@ export function buildDiagnostic(db: DB, job: Job, lang: Lang, shop: EffectiveSho
     if (d.group && ranked) {
       evidence = evidenceLine(lang, ranked.count, d.total, d.group);
       evidenceJobIds = ranked.jobIds;
-      const amounts = db.jobs.filter((j) => ranked.jobIds.includes(j.id) && typeof j.amount === 'number').map((j) => j.amount as number);
-      if (amounts.length) {
-        const sorted = [...amounts].sort((a, b) => a - b);
-        const mid = Math.floor(sorted.length / 2);
-        usual = Math.round((sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2) / 10) * 10;
-      }
+      usual = median(db.jobs.filter((j) => ranked.jobIds.includes(j.id) && typeof j.amount === 'number').map((j) => j.amount as number));
     }
   }
 

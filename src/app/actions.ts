@@ -135,12 +135,19 @@ export function saveShop(input: Pick<Shop, 'name' | 'city' | 'upiId' | 'upiName'
   return true;
 }
 
-/** Add a word by hand in Records. Returns false when the meaning is not a known machine, part or brand. */
-export function addWord(phrase: string, meaning: string): boolean {
+export type AddWordResult = 'ok' | 'unknown-meaning' | 'known-word';
+
+/**
+ * Add a word by hand in Records. The meaning must be a machine, part or brand
+ * the list knows, and the word itself must not already be on the built-in list.
+ */
+export function addWord(phrase: string, meaning: string): AddWordResult {
   const said = phrase.trim().toLowerCase();
-  if (!said || !meaning.trim()) return false;
+  if (!said || !meaning.trim()) return 'unknown-meaning';
   const db = getDB();
   const lex = buildLexicon(db.shop.trade, db.words);
+  const saidTokens = wordTokens(tokenize(said));
+  if (!saidTokens.length || lex.builtin.find(saidTokens)) return 'known-word';
   const spans = scan(wordTokens(tokenize(meaning)), lex);
   let target: { kind: WordTargetKind; id: string } | undefined;
   for (const kind of ['machine', 'part', 'brand'] as const) {
@@ -149,7 +156,7 @@ export function addWord(phrase: string, meaning: string): boolean {
       if (tag && !target) target = { kind, id: tag.id };
     }
   }
-  if (!target) return false;
+  if (!target) return 'unknown-meaning';
   const found = target;
   update((d) => {
     const next = structuredClone(d);
@@ -165,7 +172,7 @@ export function addWord(phrase: string, meaning: string): boolean {
     }
     return next;
   });
-  return true;
+  return 'ok';
 }
 
 export function removeWord(id: string): void {
