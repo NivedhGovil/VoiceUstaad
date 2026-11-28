@@ -1,0 +1,36 @@
+import { defineConfig } from '@playwright/test';
+
+/**
+ * End-to-end tests drive the real, built app in a browser.
+ *
+ *   npm run e2e                       builds the app and serves it on :4173
+ *   E2E_BASE_URL=http://localhost:8080 npm run e2e
+ *                                     tests a running copy, e.g. `docker compose up`
+ */
+const external = process.env.E2E_BASE_URL;
+
+export default defineConfig({
+  testDir: './e2e',
+  timeout: 30_000,
+  expect: { timeout: 6_000 },
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  reporter: [['list']],
+  use: {
+    baseURL: external ?? 'http://localhost:4173',
+    viewport: { width: 390, height: 844 },
+    locale: 'en-IN',
+    trace: 'off',
+    launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : undefined,
+  },
+  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  webServer: external
+    ? undefined
+    : {
+        command: 'npm run build && node server/serve.mjs',
+        env: { PORT: '4173' },
+        url: 'http://localhost:4173/healthz',
+        reuseExistingServer: !process.env.CI,
+        timeout: 120_000,
+      },
+});

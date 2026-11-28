@@ -10,7 +10,9 @@ export default defineConfig({
   plugins: [react()],
   server: { host: true, port: 5173 },
   preview: { host: true, port: 4173 },
-  build: { target: 'es2022', sourcemap: false },
+  // Never inline assets as data: URIs, so the server can keep a strict
+  // Content-Security-Policy (fonts and images only from this origin).
+  build: { target: 'es2022', sourcemap: false, assetsInlineLimit: 0 },
   test: {
     include: ['src/**/*.test.ts'],
     environment: 'node',
