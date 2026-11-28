@@ -1,4 +1,4 @@
-import { openQueueItem, sendTurn } from '../../app/actions';
+import { openQueueItem, sendTurnAs } from '../../app/actions';
 import { word } from '../../dialogue/core';
 import { samplesFor } from '../../dialogue/samples';
 import type { Choice } from '../../domain/types';
@@ -22,7 +22,12 @@ import { StatusChip } from '../kit';
 export function UstaadScreen({ speaker }: { speaker: Speaker }) {
   const { db, user, lang, t } = useApp();
   const convo = db.convos[user.id] ?? emptyConversation();
-  const composer = useComposer({ micLang: micLangFor(user), onSend: sendTurn, onActivity: speaker.stop });
+  const composer = useComposer({
+    micLang: micLangFor(user),
+    // Bound to this person: a line is theirs even if the screen changes before it is handled.
+    onSend: (text, source, payload) => sendTurnAs(user.id, text, source, payload),
+    onActivity: speaker.stop,
+  });
   const f = makeFmt(lang, 'show');
   const queue = ustaadQueue(db, user.id);
   const pending = convo.pending;
@@ -60,7 +65,7 @@ export function UstaadScreen({ speaker }: { speaker: Speaker }) {
                 >
                   {item.kind === 'fix' ? <WrenchIcon size={14} /> : <ChatIcon size={14} />}
                   <span>
-                    <em>{item.kind === 'fix' ? t('ustaad.newFix') : t('ustaad.question')}</em>
+                    <em>{item.kind === 'question' ? t('ustaad.question') : item.record.recheck ? t('ustaad.recheck') : t('ustaad.newFix')}</em>
                     {title}
                   </span>
                 </button>

@@ -1,5 +1,5 @@
 import type { Choice, DB, FixRecord, Question, TechPending, Turn, UstaadPending } from '../domain/types';
-import { findFixRecord, ustaadQueue, type QueueItem } from '../kb/kb';
+import { findFixRecord, jobsOfFix, repeatVisitsOfFix, ustaadQueue, type QueueItem } from '../kb/kb';
 import { parse, type Parsed } from '../nlu/parse';
 import {
   learnWord, M, nameOf, newId, openCtx, parsedFromPayload, pushUser, reply, say, word, yesNoChoices,
@@ -106,6 +106,18 @@ const idOf = (item: QueueItem): string => (item.kind === 'fix' ? item.record.id 
 
 function presentFix(ctx: Ctx, record: FixRecord): void {
   ctx.convo.pending = { kind: 'review_fix', fixRecordId: record.id };
+  if (record.recheck) {
+    // A decided fix usually covers jobs on several brands; name the brand only when there is just one.
+    const brands = new Set(jobsOfFix(ctx.db, record.id).map((job) => job.brand));
+    const brand = brands.size === 1 ? [...brands][0] : undefined;
+    reply(
+      ctx,
+      M.recheckFix,
+      { machine: record.machine, brand, symptoms: record.symptoms, fix: record.fix, repeatVisits: record.recheck.repeatVisits },
+      { tone: 'question', choices: yesNoChoices(), card: { type: 'review_fix', fixRecordId: record.id } },
+    );
+    return;
+  }
   reply(
     ctx,
     M.reviewFix,
@@ -137,12 +149,19 @@ function onReviewFix(ctx: Ctx, pending: Extract<UstaadPending, { kind: 'review_f
   const record = ctx.db.fixes.find((f) => f.id === pending.fixRecordId) as FixRecord;
   const verdict = parsed.yes ? 'yes' : parsed.no ? 'no' : parsed.leading;
 
+  // A re-check is settled by this decision; the repeat visits behind it are now accounted for.
+  const wasRecheck = !!record.recheck;
+  if (verdict === 'yes' || verdict === 'no') {
+    record.reviewedRepeatVisits = repeatVisitsOfFix(ctx.db, record.id);
+    delete record.recheck;
+  }
+
   if (verdict === 'yes') {
     // Approved fixes are available to every technician from this moment.
     record.status = 'approved';
     record.decidedBy = ctx.user.id;
     record.decidedAt = ctx.now;
-    notify(ctx, record.submittedBy, 'fix_approved', { fixRecordId: record.id });
+    if (!wasRecheck) notify(ctx, record.submittedBy, 'fix_approved', { fixRecordId: record.id });
     const tip = parsed.leading ? tidy(parsed.rest) : '';
     if (tip) {
       // "Yes, HV fuse bhi check karna": the tip came with the yes.
@@ -160,7 +179,7 @@ function onReviewFix(ctx: Ctx, pending: Extract<UstaadPending, { kind: 'review_f
     record.status = 'rejected';
     record.decidedBy = ctx.user.id;
     record.decidedAt = ctx.now;
-    notify(ctx, record.submittedBy, 'fix_rejected', { fixRecordId: record.id });
+    if (!wasRecheck) notify(ctx, record.submittedBy, 'fix_rejected', { fixRecordId: record.id });
     say(ctx, M.fixRejected, { tone: 'info', card: { type: 'fix_decided', fixRecordId: record.id } });
     presentNext(ctx);
     return;

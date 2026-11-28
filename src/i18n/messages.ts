@@ -409,3 +409,25 @@ export const wordKnown: Tpl<{ phrase: string }> = {
   hi: (_f, p) => `"${p.phrase}" पहले से लिस्ट में है। इसका मतलब बदला नहीं जा सकता।`,
   en: (_f, p) => `"${p.phrase}" is already on the list. Its meaning cannot be changed.`,
 };
+
+/** A fix the Ustaad already decided comes back to him: customers returned, or someone asked. */
+export const recheckFix: Tpl<{ machine: string; brand?: string; symptoms: string[]; fix: FixKey; repeatVisits: number }> = {
+  hinglish: (f, p) =>
+    join(
+      `Dobara check: ${capitalize([machinePhrase(f, p.machine, p.brand), p.symptoms.length && faultPhrase(f, p.symptoms), fixDone(f, p.fix)].filter(Boolean).join(', '))}.`,
+      p.repeatVisits > 0 && `Is par ${f.n(p.repeatVisits)} baar customer wapas aaya.`,
+      `Abhi bhi pakka hai? ${capitalize(f.yes)} ya ${f.no}?`,
+    ),
+  hi: (f, p) =>
+    join(
+      `दोबारा चेक: ${[machinePhrase(f, p.machine, p.brand), p.symptoms.length && faultPhrase(f, p.symptoms), fixDone(f, p.fix)].filter(Boolean).join(', ')}।`,
+      p.repeatVisits > 0 && `इस पर ${f.n(p.repeatVisits)} बार ग्राहक वापस आया।`,
+      `अभी भी पक्का है? ${capitalize(f.yes)} या ${f.no}?`,
+    ),
+  en: (f, p) =>
+    join(
+      `Re-check: ${capitalize([machinePhrase(f, p.machine, p.brand), p.symptoms.length && faultPhrase(f, p.symptoms), fixDone(f, p.fix)].filter(Boolean).join(', '))}.`,
+      p.repeatVisits > 0 && `The customer came back ${f.n(p.repeatVisits)} ${p.repeatVisits === 1 ? 'time' : 'times'} after it.`,
+      'Still confirmed? Yes or no?',
+    ),
+};

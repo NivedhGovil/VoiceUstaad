@@ -354,7 +354,11 @@ export function FixRecordCard({ fixRecordId, forUstaad }: { fixRecordId: string;
   const icon = record.status === 'approved' ? <CheckIcon size={14} /> : record.status === 'rejected' ? <CrossIcon size={14} /> : <ClockIcon size={14} />;
   const pending = db.convos[user.id]?.pending;
   const tipWindow = forUstaad && pending?.kind === 'tip_window' && pending.fixRecordId === record.id;
-  const linked = jobsOfFix(db, record.id).length;
+  const jobs = jobsOfFix(db, record.id);
+  const linked = jobs.length;
+  // A fix usually covers several brands; show a brand only when every job shares it.
+  const brands = new Set(jobs.map((job) => job.brand));
+  const brand = brands.size === 1 ? [...brands][0] : brands.size === 0 ? record.brand : undefined;
   return (
     <section className={`card card--fix card--${record.status}`} data-testid="fix-card">
       <header className="card__head">
@@ -362,10 +366,11 @@ export function FixRecordCard({ fixRecordId, forUstaad }: { fixRecordId: string;
           {t(`status.${record.status}`)}
         </StatusChip>
         <span className="card__eyebrow">
-          {t('ustaad.newFix')} · {nameOf(record.submittedBy)}
+          {record.recheck ? t('ustaad.recheck') : `${t('ustaad.newFix')} · ${nameOf(record.submittedBy)}`}
         </span>
       </header>
-      <Slots machine={record.machine} brand={record.brand} symptoms={record.symptoms} fix={record.fix} />
+      <Slots machine={record.machine} brand={brand} symptoms={record.symptoms} fix={record.fix} />
+      {!!record.recheck?.repeatVisits && <p className="card__note card__note--warn">{t('ustaad.repeats', { n: record.recheck.repeatVisits })}</p>}
       {record.statement && record.origin === 'job' && (
         <p className="quote">
           <span className="quote__by">{t('job.statement')}</span>“{record.statement}”
