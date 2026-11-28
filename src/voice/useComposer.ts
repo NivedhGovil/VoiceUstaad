@@ -12,6 +12,22 @@ const SAMPLE_DELAY_MS = 550;
 const THINK_MS = 260;
 /** Text that lands this many characters at once came from dictation or paste, not keystrokes. */
 const BURST_CHARS = 12;
+/** If the speech engine has not even started by now, it never will. */
+const MIC_START_TIMEOUT_MS = 5000;
+/** The same, when the browser may still be showing its "allow microphone?" prompt. */
+const MIC_PROMPT_TIMEOUT_MS = 30000;
+/** Listening, but nothing heard for this long: treat it as an unclear try. */
+const MIC_SILENCE_TIMEOUT_MS = 10000;
+
+/** Has the person already allowed the microphone? Unknown counts as "maybe still deciding". */
+async function micAlreadyGranted(): Promise<boolean> {
+  try {
+    const status = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+    return status.state === 'granted';
+  } catch {
+    return false;
+  }
+}
 
 const BURST_INPUT_TYPES = new Set([
   'insertFromPaste', 'insertFromDrop', 'insertFromDictation', 'insertDictationResult', 'insertReplacementText',
@@ -47,6 +63,8 @@ export function useComposer({ micLang, onSend, onActivity }: ComposerOptions) {
   const sessionRef = useRef<SttSession | null>(null);
   /** Identifies the live microphone session; results from an older one are ignored. */
   const micTokenRef = useRef<symbol | null>(null);
+  /** Guards against a speech engine that never answers. */
+  const watchdogRef = useRef<number | null>(null);
   const heardRef = useRef(false);
   const userStoppedRef = useRef(false);
   const failedRef = useRef(false);
@@ -77,9 +95,15 @@ export function useComposer({ micLang, onSend, onActivity }: ComposerOptions) {
     }, THINK_MS);
   }, []);
 
+  const clearWatchdog = useCallback(() => {
+    if (watchdogRef.current !== null) window.clearTimeout(watchdogRef.current);
+    watchdogRef.current = null;
+  }, []);
+
   const endMic = useCallback((discard: boolean) => {
     const session = sessionRef.current;
     if (!session) return;
+    clearWatchdog();
     sessionRef.current = null;
     userStoppedRef.current = true;
     setListening(false);
@@ -90,7 +114,7 @@ export function useComposer({ micLang, onSend, onActivity }: ComposerOptions) {
       // Keep the token: the engine may still deliver its final words.
       session.stop();
     }
-  }, []);
+  }, [clearWatchdog]);
 
   const sendNow = useCallback(() => {
     cancelTimer();
@@ -168,11 +192,42 @@ export function useComposer({ micLang, onSend, onActivity }: ComposerOptions) {
 
     const token = Symbol('mic');
     micTokenRef.current = token;
+
+    /** The engine went quiet: stop waiting and say what happened. */
+    const giveUp = (outcome: 'never-started' | 'silence') => {
+      if (micTokenRef.current !== token) return;
+      micTokenRef.current = null;
+      const stuck = sessionRef.current;
+      sessionRef.current = null;
+      watchdogRef.current = null;
+      stuck?.abort();
+      setListening(false);
+      if (outcome === 'silence') dispatch('', 'mic');
+      else setMicError('unknown');
+    };
+    const watch = (ms: number, outcome: 'never-started' | 'silence') => {
+      clearWatchdog();
+      watchdogRef.current = window.setTimeout(() => giveUp(outcome), ms);
+    };
+    const startedRef = { current: false };
+    // Wait longer while the browser may be asking for permission.
+    watch(MIC_PROMPT_TIMEOUT_MS, 'never-started');
+    void micAlreadyGranted().then((granted) => {
+      if (granted && micTokenRef.current === token && !startedRef.current) watch(MIC_START_TIMEOUT_MS, 'never-started');
+    });
+
     const session = provider.start(
       { lang: micLang },
       {
+        onStart: () => {
+          if (micTokenRef.current !== token) return;
+          startedRef.current = true;
+          watch(MIC_SILENCE_TIMEOUT_MS, 'silence');
+        },
         onText: (heard) => {
           if (micTokenRef.current !== token) return;
+          startedRef.current = true;
+          clearWatchdog();
           if (heard) heardRef.current = true;
           setText(heard, 'mic');
           arm();
@@ -180,11 +235,13 @@ export function useComposer({ micLang, onSend, onActivity }: ComposerOptions) {
         onError: (code) => {
           if (micTokenRef.current !== token || code === 'no-speech') return;
           // "no-speech" is handled as an empty line when the session ends.
+          clearWatchdog();
           failedRef.current = true;
           setMicError(code);
         },
         onEnd: () => {
           if (micTokenRef.current !== token) return;
+          clearWatchdog();
           micTokenRef.current = null;
           sessionRef.current = null;
           setListening(false);
@@ -196,7 +253,7 @@ export function useComposer({ micLang, onSend, onActivity }: ComposerOptions) {
     );
     if (micTokenRef.current !== token) return;
     sessionRef.current = session;
-  }, [arm, cancelTimer, dispatch, micLang, setText]);
+  }, [arm, cancelTimer, clearWatchdog, dispatch, micLang, setText]);
 
   const toggleMic = useCallback(() => {
     if (sessionRef.current) {
@@ -238,6 +295,8 @@ export function useComposer({ micLang, onSend, onActivity }: ComposerOptions) {
   useEffect(
     () => () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      if (watchdogRef.current !== null) window.clearTimeout(watchdogRef.current);
+      micTokenRef.current = null;
       sessionRef.current?.abort();
     },
     [],

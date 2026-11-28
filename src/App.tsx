@@ -108,20 +108,20 @@ export default function App() {
           </div>
         )}
 
-        {screen === 'technician' && <TechnicianScreen key={user.id} speaker={speaker} />}
-        {screen === 'ustaad' && <UstaadScreen key={user.id} speaker={speaker} />}
+        {screen === 'technician' && <TechnicianScreen key={`technician-${user.id}`} speaker={speaker} />}
+        {screen === 'ustaad' && <UstaadScreen key={`ustaad-${user.id}`} speaker={speaker} />}
         {screen === 'records' && <RecordsScreen />}
 
         <BottomNav screen={screen} />
 
         {sheet?.type === 'menu' && <MenuSheet />}
         {sheet?.type === 'users' && <UsersSheet />}
-        {sheet?.type === 'profile' && <ProfileSheet key={sheet.userId ?? user.id} userId={sheet.userId} />}
+        {sheet?.type === 'profile' && <ProfileSheet key={`profile-${sheet.userId ?? user.id}`} userId={sheet.userId} />}
         {sheet?.type === 'shop' && <ShopSheet />}
         {sheet?.type === 'demo' && <DemoSheet />}
         {sheet?.type === 'reset' && <ResetSheet />}
         {sheet?.type === 'voice' && <VoiceSheet />}
-        {sheet?.type === 'bill' && <BillSheet key={sheet.jobId} jobId={sheet.jobId} />}
+        {sheet?.type === 'bill' && <BillSheet key={`bill-${sheet.jobId}`} jobId={sheet.jobId} />}
         {sheet?.type === 'hisaab' && <HisaabSheet jobId={sheet.jobId} />}
         {sheet?.type === 'skill' && <SkillSheet jobId={sheet.jobId} />}
         {sheet?.type === 'diagnostic' && <DiagnosticSheet jobId={sheet.jobId} />}
