@@ -1,0 +1,107 @@
+import { useSyncExternalStore } from 'react';
+import type { DB } from '../domain/types';
+import { createSeed, DB_VERSION } from './seed';
+
+/**
+ * The whole shop lives in the browser's localStorage, as the brief asks: no
+ * server, no account, no API key. Open two tabs and they stay in step.
+ */
+const KEY = 'voice-ustaad:db:v1';
+
+let state: DB | null = null;
+let persistent = true;
+const listeners = new Set<() => void>();
+
+function isDB(value: unknown): value is DB {
+  const db = value as DB | null;
+  return (
+    !!db &&
+    typeof db === 'object' &&
+    db.version === DB_VERSION &&
+    Array.isArray(db.jobs) &&
+    Array.isArray(db.fixes) &&
+    Array.isArray(db.users) &&
+    db.users.length > 0 &&
+    !!db.convos &&
+    !!db.seq
+  );
+}
+
+function read(): DB | null {
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return isDB(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function write(db: DB): void {
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(db));
+    persistent = true;
+  } catch {
+    // Private mode or a full disk: keep working in memory and say so in the UI.
+    persistent = false;
+  }
+}
+
+function emit(): void {
+  for (const listener of listeners) listener();
+}
+
+export function getDB(): DB {
+  if (!state) {
+    state = read();
+    if (!state) {
+      state = createSeed(Date.now());
+      write(state);
+    }
+  }
+  return state;
+}
+
+/** Apply a pure change. Returning the same object means "nothing changed". */
+export function update(change: (db: DB) => DB): void {
+  const current = getDB();
+  const next = change(current);
+  if (next === current) return;
+  state = next;
+  write(next);
+  emit();
+}
+
+/**
+ * Restore the seeded demo: the 40 verified jobs, Rohan's pending Samsung fix
+ * and Mrs Shah's open job. Everything saved in this browser is replaced.
+ */
+export function resetDemo(): void {
+  state = createSeed(Date.now());
+  write(state);
+  emit();
+}
+
+/** False when the browser refused to store data (it will not survive a refresh). */
+export const isPersistent = (): boolean => persistent;
+
+export function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== KEY) return;
+    const fresh = read();
+    if (fresh) {
+      state = fresh;
+      emit();
+    }
+  });
+}
+
+export function useDB(): DB {
+  return useSyncExternalStore(subscribe, getDB, getDB);
+}

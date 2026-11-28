@@ -1,0 +1,22 @@
+# Voice Ustaad
+#
+#   docker compose up
+#
+# then open http://localhost:8080
+#
+# No .env file and no API keys are needed. Everything below is optional and
+# non-secret; see .env.example.
+services:
+  voice-ustaad:
+    build: .
+    image: voice-ustaad:latest
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      # Shown on bills. Leave empty to use "Demo Appliance Repair".
+      SHOP_NAME: ${SHOP_NAME:-}
+      # The shop's UPI ID for the payment link on bills. Never invented:
+      # when empty, bills say "UPI ID not set".
+      SHOP_UPI_ID: ${SHOP_UPI_ID:-}
+      SHOP_UPI_NAME: ${SHOP_UPI_NAME:-}
+    restart: unless-stopped

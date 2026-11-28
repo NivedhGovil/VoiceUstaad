@@ -1,0 +1,255 @@
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import type { Choice, InputSource, Payload } from '../domain/types';
+import { activeSttProvider, STT_PROVIDERS } from './stt/registry';
+import type { SttErrorCode, SttSession } from './stt/types';
+import { stopSpeaking } from './tts/browserTts';
+
+/** The box sends this long after the text stops changing. */
+export const SEND_DELAY_MS = 2000;
+/** A sample button shows its line briefly, then sends. */
+const SAMPLE_DELAY_MS = 550;
+/** Long enough to see "working it out", short enough to feel instant. */
+const THINK_MS = 260;
+/** Text that lands this many characters at once came from dictation or paste, not keystrokes. */
+const BURST_CHARS = 12;
+
+const BURST_INPUT_TYPES = new Set([
+  'insertFromPaste', 'insertFromDrop', 'insertFromDictation', 'insertDictationResult', 'insertReplacementText',
+]);
+
+export type ComposerPhase = 'idle' | 'listening' | 'countdown' | 'thinking';
+
+export interface ComposerOptions {
+  micLang: string;
+  onSend(text: string, source: InputSource, payload?: Payload): void;
+  /** Called the moment the person starts to speak or type, so the app stops talking. */
+  onActivity?(): void;
+}
+
+/**
+ * One input, four ways in: Wispr Flow (or any dictation) typing into the box,
+ * the Bolo microphone button, plain typing, and sample buttons. Whatever the
+ * source, the line is sent two seconds after the text stops.
+ */
+export function useComposer({ micLang, onSend, onActivity }: ComposerOptions) {
+  const [text, setTextState] = useState('');
+  const [source, setSourceState] = useState<InputSource>('typed');
+  const [listening, setListening] = useState(false);
+  const [thinking, setThinking] = useState(false);
+  /** Changes every time the countdown restarts, so the ring animation restarts too. */
+  const [countdownKey, setCountdownKey] = useState(0);
+  const [countdownMs, setCountdownMs] = useState<number | null>(null);
+  const [micError, setMicError] = useState<SttErrorCode | null>(null);
+
+  const textRef = useRef('');
+  const sourceRef = useRef<InputSource>('typed');
+  const timerRef = useRef<number | null>(null);
+  const sessionRef = useRef<SttSession | null>(null);
+  /** Identifies the live microphone session; results from an older one are ignored. */
+  const micTokenRef = useRef<symbol | null>(null);
+  const heardRef = useRef(false);
+  const userStoppedRef = useRef(false);
+  const failedRef = useRef(false);
+  const composingRef = useRef(false);
+  const onSendRef = useRef(onSend);
+  const onActivityRef = useRef(onActivity);
+  onSendRef.current = onSend;
+  onActivityRef.current = onActivity;
+
+  const setText = useCallback((value: string, from: InputSource) => {
+    textRef.current = value;
+    sourceRef.current = from;
+    setTextState(value);
+    setSourceState(from);
+  }, []);
+
+  const cancelTimer = useCallback(() => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = null;
+    setCountdownMs(null);
+  }, []);
+
+  const dispatch = useCallback((value: string, from: InputSource, payload?: Payload) => {
+    setThinking(true);
+    window.setTimeout(() => {
+      setThinking(false);
+      onSendRef.current(value, from, payload);
+    }, THINK_MS);
+  }, []);
+
+  const endMic = useCallback((discard: boolean) => {
+    const session = sessionRef.current;
+    if (!session) return;
+    sessionRef.current = null;
+    userStoppedRef.current = true;
+    setListening(false);
+    if (discard) {
+      micTokenRef.current = null;
+      session.abort();
+    } else {
+      // Keep the token: the engine may still deliver its final words.
+      session.stop();
+    }
+  }, []);
+
+  const sendNow = useCallback(() => {
+    cancelTimer();
+    const value = textRef.current.trim();
+    const from = sourceRef.current;
+    endMic(true);
+    setText('', 'typed');
+    if (value) dispatch(value, from);
+  }, [cancelTimer, dispatch, endMic, setText]);
+
+  const arm = useCallback(
+    (delay: number = SEND_DELAY_MS) => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+      if (!textRef.current.trim() || composingRef.current) {
+        setCountdownMs(null);
+        return;
+      }
+      setCountdownMs(delay);
+      setCountdownKey((k) => k + 1);
+      timerRef.current = window.setTimeout(sendNow, delay);
+    },
+    [sendNow],
+  );
+
+  /** Typing, paste, and dictation tools all arrive here. */
+  const onChange = useCallback(
+    (event: ChangeEvent<HTMLTextAreaElement>) => {
+      const value = event.target.value;
+      const inputType = (event.nativeEvent as InputEvent).inputType ?? '';
+      const added = value.length - textRef.current.length;
+      const burst = BURST_INPUT_TYPES.has(inputType) || added >= BURST_CHARS;
+      const previous = textRef.current.length ? sourceRef.current : 'typed';
+      const from: InputSource = !value ? 'typed' : burst ? 'dictation' : previous === 'dictation' ? 'dictation' : 'typed';
+      if (sessionRef.current) endMic(true);
+      stopSpeaking();
+      onActivityRef.current?.();
+      setMicError(null);
+      setText(value, from);
+      arm();
+    },
+    [arm, endMic, setText],
+  );
+
+  const onCompositionStart = useCallback(() => {
+    composingRef.current = true;
+    cancelTimer();
+  }, [cancelTimer]);
+  const onCompositionEnd = useCallback(() => {
+    composingRef.current = false;
+    arm();
+  }, [arm]);
+
+  const clear = useCallback(() => {
+    cancelTimer();
+    endMic(true);
+    setText('', 'typed');
+  }, [cancelTimer, endMic, setText]);
+
+  const startMic = useCallback(() => {
+    const provider = activeSttProvider();
+    if (!provider) {
+      setMicError(STT_PROVIDERS[0]?.availability().reason ?? 'not-supported');
+      return;
+    }
+    stopSpeaking();
+    onActivityRef.current?.();
+    cancelTimer();
+    setMicError(null);
+    setText('', 'mic');
+    heardRef.current = false;
+    userStoppedRef.current = false;
+    failedRef.current = false;
+    setListening(true);
+
+    const token = Symbol('mic');
+    micTokenRef.current = token;
+    const session = provider.start(
+      { lang: micLang },
+      {
+        onText: (heard) => {
+          if (micTokenRef.current !== token) return;
+          if (heard) heardRef.current = true;
+          setText(heard, 'mic');
+          arm();
+        },
+        onError: (code) => {
+          if (micTokenRef.current !== token || code === 'no-speech') return;
+          // "no-speech" is handled as an empty line when the session ends.
+          failedRef.current = true;
+          setMicError(code);
+        },
+        onEnd: () => {
+          if (micTokenRef.current !== token) return;
+          micTokenRef.current = null;
+          sessionRef.current = null;
+          setListening(false);
+          // Nothing was heard and nobody cancelled: that is an empty question,
+          // which gets "Awaaz saaf nahi aayi…" and counts towards the two tries.
+          if (!heardRef.current && !userStoppedRef.current && !failedRef.current) dispatch('', 'mic');
+        },
+      },
+    );
+    if (micTokenRef.current !== token) return;
+    sessionRef.current = session;
+  }, [arm, cancelTimer, dispatch, micLang, setText]);
+
+  const toggleMic = useCallback(() => {
+    if (sessionRef.current) {
+      // Stop listening; whatever was heard is sent by the usual two-second rule.
+      const hadText = !!textRef.current.trim();
+      endMic(false);
+      if (hadText) arm(600);
+      return;
+    }
+    startMic();
+  }, [arm, endMic, startMic]);
+
+  /** A demo sample: shown in the box for a moment, marked as a sample, then sent. */
+  const runSample = useCallback(
+    (line: string) => {
+      endMic(true);
+      stopSpeaking();
+      onActivityRef.current?.();
+      setMicError(null);
+      setText(line, 'sample');
+      arm(SAMPLE_DELAY_MS);
+    },
+    [arm, endMic, setText],
+  );
+
+  /** A tap on an answer button. */
+  const tap = useCallback(
+    (choice: Choice) => {
+      cancelTimer();
+      endMic(true);
+      stopSpeaking();
+      onActivityRef.current?.();
+      setText('', 'typed');
+      dispatch(choice.label, 'tap', choice.payload);
+    },
+    [cancelTimer, dispatch, endMic, setText],
+  );
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      sessionRef.current?.abort();
+    },
+    [],
+  );
+
+  const phase: ComposerPhase = thinking ? 'thinking' : listening ? 'listening' : countdownMs !== null ? 'countdown' : 'idle';
+
+  return {
+    text, source, phase, listening, thinking, countdownKey, countdownMs, micError,
+    onChange, onCompositionStart, onCompositionEnd, sendNow, clear, toggleMic, runSample, tap,
+    dismissMicError: () => setMicError(null),
+  };
+}
+
+export type Composer = ReturnType<typeof useComposer>;

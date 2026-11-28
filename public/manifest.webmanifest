@@ -1,0 +1,16 @@
+{
+  "name": "Voice Ustaad",
+  "short_name": "Voice Ustaad",
+  "description": "Ask about a fault aloud, hear the fix your shop has verified, and log the job in one sentence.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#15171c",
+  "theme_color": "#15171c",
+  "lang": "hi",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
