@@ -1,0 +1,152 @@
+import { expect, type Page } from '@playwright/test';
+
+export const Q1 = 'LG solo microwave mein light chalu hai, plate ghoom rahi hai, lekin garam nahi ho raha.';
+export const A1 =
+  'LG microwave, garam nahi ho raha. Plug nikaalo, capacitor discharge karo. LG ke aise 11 mein se 9 mein HV diode kharab nikla. Magnetron se pehle ₹40 ka diode check karo. Bill lagbhag ₹350.';
+export const JOB = 'LG microwave, heating issue, HV diode badla, 350 rupaye.';
+export const JOB_CONFIRM = 'Shah ji ka LG microwave, HV diode badla, bill ₹350. Yes ya no?';
+
+export async function open(page: Page): Promise<void> {
+  await page.goto('./');
+  await expect(page.getByTestId('screen-technician')).toBeVisible();
+}
+
+/** Put a line in the one text box and send it at once. */
+export async function say(page: Page, text: string): Promise<void> {
+  const box = page.getByTestId('composer-input');
+  await box.fill(text);
+  await box.press('Enter');
+}
+
+/** Tap a demo sample button. */
+export async function sample(page: Page, text: string): Promise<void> {
+  await page.locator('.sample', { hasText: text }).first().click();
+}
+
+/** Tap one of the big answer buttons. */
+export async function answer(page: Page, label: string): Promise<void> {
+  await page.getByTestId('answers').getByRole('button', { name: label, exact: true }).click();
+}
+
+export const replies = (page: Page) => page.getByTestId('reply-text');
+
+export async function expectReply(page: Page, text: string | RegExp): Promise<void> {
+  await expect(replies(page).last()).toHaveText(text);
+}
+
+export async function switchTo(page: Page, userId: string): Promise<void> {
+  await page.getByTestId('user-chip').click();
+  await page.getByTestId(`user-${userId}`).click();
+  await expect(page.getByTestId('users-sheet')).toBeHidden();
+}
+
+export async function openMenu(page: Page, item: 'demo' | 'profile' | 'shop' | 'voice' | 'reset'): Promise<void> {
+  await page.getByTestId('menu-button').click();
+  await page.getByTestId(`menu-${item}`).click();
+}
+
+/**
+ * Replace the browser's speech recognition with a scripted one, so the
+ * microphone path can be tested the same way on every machine. The real
+ * engine needs a real microphone and the browser vendor's speech service.
+ */
+export async function fakeMic(
+  page: Page,
+  script: { error?: string; steps?: Array<{ text: string; final?: boolean; delay?: number }> },
+): Promise<void> {
+  await page.addInitScript((s) => {
+    const w = window as unknown as Record<string, unknown>;
+    w.__micStarts = [];
+    class FakeRecognition {
+      lang = '';
+      continuous = false;
+      interimResults = false;
+      maxAlternatives = 1;
+      onstart: (() => void) | null = null;
+      onresult: ((event: unknown) => void) | null = null;
+      onerror: ((event: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      private stopped = false;
+      start() {
+        (w.__micStarts as string[]).push(this.lang);
+        window.setTimeout(() => {
+          this.onstart?.();
+          if (s.error) {
+            this.onerror?.({ error: s.error });
+            this.onend?.();
+            return;
+          }
+          const steps = s.steps ?? [];
+          let i = 0;
+          const next = () => {
+            if (this.stopped) return;
+            if (i >= steps.length) {
+              if (!this.continuous) this.onend?.();
+              return;
+            }
+            const step = steps[i++];
+            const result = { isFinal: !!step.final, 0: { transcript: step.text }, length: 1 };
+            this.onresult?.({ resultIndex: 0, results: { 0: result, length: 1 } });
+            window.setTimeout(next, step.delay ?? 120);
+          };
+          next();
+        }, 20);
+      }
+      stop() {
+        this.stopped = true;
+        window.setTimeout(() => this.onend?.(), 10);
+      }
+      abort() {
+        this.stopped = true;
+        window.setTimeout(() => this.onend?.(), 10);
+      }
+    }
+    w.SpeechRecognition = FakeRecognition;
+    w.webkitSpeechRecognition = FakeRecognition;
+  }, script);
+}
+
+/** Record what the app asks the browser to speak, instead of playing audio. */
+export async function captureSpeech(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    const spoken: Array<{ text: string; lang: string }> = [];
+    w.__spoken = spoken;
+    const voices = [
+      { name: 'Test Hindi', lang: 'hi-IN', default: false, localService: true, voiceURI: 'hi' },
+      { name: 'Test English', lang: 'en-IN', default: true, localService: true, voiceURI: 'en' },
+    ];
+    // Plain stand-in, so a test voice object can be assigned to `voice`.
+    w.SpeechSynthesisUtterance = class {
+      text: string;
+      lang = '';
+      rate = 1;
+      voice: unknown = null;
+      onstart: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(text: string) {
+        this.text = text;
+      }
+    };
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: {
+        getVoices: () => voices,
+        speak: (u: { text: string; lang: string; onstart?: () => void; onend?: () => void }) => {
+          spoken.push({ text: u.text, lang: u.lang });
+          window.setTimeout(() => {
+            u.onstart?.();
+            window.setTimeout(() => u.onend?.(), 30);
+          }, 5);
+        },
+        cancel: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      },
+    });
+  });
+}
+
+export const spokenLines = (page: Page): Promise<Array<{ text: string; lang: string }>> =>
+  page.evaluate(() => (window as unknown as { __spoken: Array<{ text: string; lang: string }> }).__spoken);
