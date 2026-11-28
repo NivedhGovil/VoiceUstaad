@@ -7,16 +7,24 @@ import type { PartDef } from '../types';
  * "megnetron" is deliberately NOT listed: the first time someone says it the
  * app asks "Magnetron bola?" and, after "yes", the shop's own list remembers it.
  */
+/** "HV", "h v", "high woltage", "एचवी"… in front of a part name, in any script mix. */
+const HV = ['hv', 'h v', 'h.v', 'high voltage', 'high woltage', 'hi voltage', 'एचवी', 'एच वी', 'हाई वोल्टेज', 'એચવી'];
+const hv = (names: string[]): string[] => HV.flatMap((prefix) => names.map((name) => `${prefix} ${name}`));
+
+const DIODE = ['diode', 'dayod', 'daiod', 'diod', 'डायोड', 'ડાયોડ'];
+const CAPACITOR = [
+  'capacitor', 'kapasitor', 'kapeciter', 'kepesitor', 'capaciter', 'condenser', 'kandensar', 'कैपेसिटर',
+  'कपैसिटर', 'कंडेंसर', 'કેપેસિટર', 'કન્ડેન્સર',
+];
+const FUSE = ['fuse', 'phuse', 'fyuj', 'fuj', 'fyuz', 'fuze', 'फ्यूज', 'फ़्यूज़', 'फ्यूज़', 'ફ્યુઝ'];
+const TRANSFORMER = ['transformer', 'transfarmar', 'ट्रांसफार्मर', 'ट्रांसफॉर्मर', 'ટ્રાન્સફોર્મર'];
+
 export const parts: PartDef[] = [
   {
     id: 'hv_diode',
     label: { hinglish: 'HV diode', hi: 'HV डायोड', en: 'HV diode', sayHi: 'एच वी डायोड', sayEn: 'H V diode' },
     gender: 'm',
-    words: [
-      'hv diode', 'h v diode', 'h.v diode', 'high voltage diode', 'high woltage diode', 'diode',
-      'dayod', 'daiod', 'diod', 'hv dayod', 'डायोड', 'एचवी डायोड', 'एच वी डायोड',
-      'हाई वोल्टेज डायोड', 'ડાયોડ', 'એચવી ડાયોડ',
-    ],
+    words: [...DIODE, ...hv(DIODE)],
   },
   {
     id: 'magnetron',
@@ -28,44 +36,31 @@ export const parts: PartDef[] = [
     id: 'hv_capacitor',
     label: { hinglish: 'HV capacitor', hi: 'HV कैपेसिटर', en: 'HV capacitor', sayHi: 'एच वी कैपेसिटर', sayEn: 'H V capacitor' },
     gender: 'm',
-    words: [
-      'hv capacitor', 'h v capacitor', 'h.v capacitor', 'high voltage capacitor',
-      'high woltage capacitor', 'hv kapasitor', 'hv condenser', 'एचवी कैपेसिटर',
-      'एच वी कैपेसिटर', 'हाई वोल्टेज कैपेसिटर', 'એચવી કેપેસિટર',
-    ],
+    words: hv(CAPACITOR),
   },
   {
     id: 'capacitor',
     label: { hinglish: 'capacitor', hi: 'कैपेसिटर', en: 'capacitor' },
     gender: 'm',
-    words: [
-      'capacitor', 'kapasitor', 'kapeciter', 'kepesitor', 'capaciter', 'condenser', 'kandensar',
-      'run capacitor', 'कैपेसिटर', 'कपैसिटर', 'कंडेंसर', 'કેપેસિટર', 'કન્ડેન્સર',
-    ],
+    words: [...CAPACITOR, 'run capacitor'],
   },
   {
     id: 'hv_fuse',
     label: { hinglish: 'HV fuse', hi: 'HV फ़्यूज़', en: 'HV fuse', sayHi: 'एच वी फ़्यूज़', sayEn: 'H V fuse' },
     gender: 'm',
-    words: [
-      'hv fuse', 'h v fuse', 'h.v fuse', 'high voltage fuse', 'high woltage fuse', 'hv phuse',
-      'एचवी फ्यूज', 'एच वी फ्यूज', 'हाई वोल्टेज फ्यूज',
-    ],
+    words: hv(FUSE),
   },
   {
     id: 'fuse',
     label: { hinglish: 'fuse', hi: 'फ़्यूज़', en: 'fuse' },
     gender: 'm',
-    words: ['fuse', 'phuse', 'fyuj', 'fuj', 'fyuz', 'fuze', 'main fuse', 'फ्यूज', 'फ़्यूज़', 'फ्यूज़', 'ફ્યુઝ'],
+    words: [...FUSE, 'main fuse'],
   },
   {
     id: 'hv_transformer',
     label: { hinglish: 'HV transformer', hi: 'HV ट्रांसफ़ॉर्मर', en: 'HV transformer', sayHi: 'एच वी ट्रांसफ़ॉर्मर', sayEn: 'H V transformer' },
     gender: 'm',
-    words: [
-      'hv transformer', 'h v transformer', 'high voltage transformer', 'transformer',
-      'transfarmar', 'ट्रांसफार्मर', 'ट्रांसफॉर्मर', 'ટ્રાન્સફોર્મર',
-    ],
+    words: [...TRANSFORMER, ...hv(TRANSFORMER)],
   },
   {
     id: 'mica_sheet',

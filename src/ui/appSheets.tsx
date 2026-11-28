@@ -1,0 +1,470 @@
+import { useState } from 'react';
+import { resetEverything, saveProfile, saveShop, switchUser } from '../app/actions';
+import { closeSheet, openSheet, requestSample, showToast } from '../app/uiState';
+import { line, LINES, type LineKey } from '../dialogue/samples';
+import type { DB, Lang, Role, User } from '../domain/types';
+import type { UiKey } from '../i18n/ui';
+import { ustaadQueue } from '../kb/kb';
+import { DEFAULT_SHOP_NAME, runtimeConfig } from '../store/config';
+import { setPrefs, usePrefs } from '../store/prefs';
+import { IDS } from '../store/seed';
+import { activeSttProvider, MIC_LANGUAGES, micLangFor, STT_PROVIDERS } from '../voice/stt/registry';
+import { speak, ttsStatus } from '../voice/tts/browserTts';
+import { useApp } from './context';
+import {
+  CheckIcon, ChevronRight, HelpIcon, MicIcon, MuteIcon, PlayIcon, PlusIcon, RefreshIcon, SpeakerIcon, StoreIcon,
+  UserIcon,
+} from './icons';
+import { Button, Field, Sheet, StatusChip } from './kit';
+
+const LANGS: Lang[] = ['hinglish', 'hi', 'en'];
+const ROLES: Role[] = ['technician', 'ustaad', 'owner'];
+
+/* ------------------------------------------------------------------ */
+/* Menu                                                                */
+/* ------------------------------------------------------------------ */
+
+export function MenuSheet() {
+  const { t } = useApp();
+  const prefs = usePrefs();
+  const items = [
+    { key: 'menu.demo', icon: <HelpIcon size={20} />, open: () => openSheet({ type: 'demo' }) },
+    { key: 'menu.profile', icon: <UserIcon size={20} />, open: () => openSheet({ type: 'profile' }) },
+    { key: 'menu.shop', icon: <StoreIcon size={20} />, open: () => openSheet({ type: 'shop' }) },
+    { key: 'menu.voice', icon: <MicIcon size={20} />, open: () => openSheet({ type: 'voice' }) },
+    { key: 'menu.reset', icon: <RefreshIcon size={20} />, open: () => openSheet({ type: 'reset' }) },
+  ] as const;
+  return (
+    <Sheet title={t('menu.title')} closeLabel={t('close')} onClose={closeSheet} testId="menu-sheet">
+      <div className="menu">
+        <button type="button" className="menu__item" onClick={() => setPrefs({ muted: !prefs.muted })} data-testid="menu-sound">
+          {prefs.muted ? <MuteIcon size={20} /> : <SpeakerIcon size={20} />}
+          <span>{prefs.muted ? t('sound.off') : t('sound.on')}</span>
+        </button>
+        {items.map((item) => (
+          <button key={item.key} type="button" className="menu__item" onClick={item.open} data-testid={item.key.replace('.', '-')}>
+            {item.icon}
+            <span>{t(item.key)}</span>
+            <ChevronRight size={18} />
+          </button>
+        ))}
+      </div>
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* People                                                              */
+/* ------------------------------------------------------------------ */
+
+export function UsersSheet() {
+  const { db, user, t } = useApp();
+  return (
+    <Sheet title={t('who.title')} subtitle={t('who.sub')} closeLabel={t('close')} onClose={closeSheet} testId="users-sheet">
+      <div className="people">
+        {db.users.map((person) => (
+          <div key={person.id} className={`person${person.id === user.id ? ' person--current' : ''}`}>
+            <button
+              type="button"
+              className="person__main"
+              onClick={() => {
+                switchUser(person.id);
+                closeSheet();
+              }}
+              data-testid={`user-${person.id}`}
+            >
+              <span className={`avatar avatar--${person.role}`}>{person.name.charAt(0).toUpperCase()}</span>
+              <span className="person__text">
+                <strong>{person.name}</strong>
+                <span>
+                  {t(`role.${person.role}`)} · {t(`lang.${person.lang}`)}
+                </span>
+              </span>
+              {person.id === user.id && <CheckIcon size={18} />}
+            </button>
+            <button type="button" className="person__edit" onClick={() => openSheet({ type: 'profile', userId: person.id })}>
+              {t('who.edit')}
+            </button>
+          </div>
+        ))}
+      </div>
+      <Button variant="plain" size="lg" block icon={<PlusIcon size={18} />} onClick={() => openSheet({ type: 'profile', userId: 'new' })} data-testid="add-person">
+        {t('who.add')}
+      </Button>
+    </Sheet>
+  );
+}
+
+export function ProfileSheet({ userId }: { userId?: string }) {
+  const { db, user, t } = useApp();
+  const isNew = userId === 'new';
+  const person: User | undefined = isNew ? undefined : db.users.find((u) => u.id === (userId ?? user.id));
+  const defaultUstaad = db.users.find((u) => u.role === 'ustaad')?.id ?? '';
+  const [name, setName] = useState(person?.name ?? '');
+  const [lang, setLang] = useState<Lang>(person?.lang ?? 'hinglish');
+  const [role, setRole] = useState<Role>(person?.role ?? 'technician');
+  const [ustaadId, setUstaadId] = useState(person ? person.ustaadId ?? '' : defaultUstaad);
+  const [micLang, setMicLang] = useState(person?.micLang ?? '');
+  const [error, setError] = useState('');
+  const ustaads = db.users.filter((u) => u.role === 'ustaad' && u.id !== person?.id);
+
+  const submit = () => {
+    if (!name.trim()) {
+      setError(t('profile.nameNeeded'));
+      return;
+    }
+    const id = saveProfile({ id: person?.id, name, lang, role, ustaadId: role === 'ustaad' ? undefined : ustaadId, micLang });
+    if (isNew) switchUser(id);
+    closeSheet();
+  };
+
+  return (
+    <Sheet
+      title={t('profile.title')}
+      subtitle={t('profile.once')}
+      closeLabel={t('close')}
+      onClose={closeSheet}
+      testId="profile-sheet"
+      footer={
+        <Button variant="primary" size="lg" block onClick={submit} data-testid="profile-save">
+          {t('save')}
+        </Button>
+      }
+    >
+      <Field label={t('profile.name')} error={error}>
+        <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" data-testid="profile-name" />
+      </Field>
+      <p className="sheet__label">{t('profile.lang')}</p>
+      <div className="segmented" role="group">
+        {LANGS.map((code) => (
+          <button key={code} type="button" className={lang === code ? 'on' : ''} aria-pressed={lang === code} onClick={() => setLang(code)} data-testid={`lang-${code}`}>
+            {t(`lang.${code}`)}
+          </button>
+        ))}
+      </div>
+      <p className="sheet__label">{t('profile.role')}</p>
+      <div className="segmented" role="group">
+        {ROLES.map((r) => (
+          <button key={r} type="button" className={role === r ? 'on' : ''} aria-pressed={role === r} onClick={() => setRole(r)}>
+            {t(`role.${r}`)}
+          </button>
+        ))}
+      </div>
+      {role !== 'ustaad' && (
+        <Field label={t('profile.ustaad')}>
+          <select value={ustaadId} onChange={(e) => setUstaadId(e.target.value)} data-testid="profile-ustaad">
+            <option value="">{t('profile.noUstaad')}</option>
+            {ustaads.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <Field label={t('profile.mic')}>
+        <select value={micLang} onChange={(e) => setMicLang(e.target.value)} data-testid="profile-mic">
+          <option value="">{t('profile.mic.auto')}</option>
+          {MIC_LANGUAGES.map((m) => (
+            <option key={m.code} value={m.code}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Shop settings                                                       */
+/* ------------------------------------------------------------------ */
+
+export function ShopSheet() {
+  const { db, t } = useApp();
+  const config = runtimeConfig();
+  const [name, setName] = useState(db.shop.name ?? '');
+  const [city, setCity] = useState(db.shop.city ?? '');
+  const [upiId, setUpiId] = useState(db.shop.upiId ?? '');
+  const [upiName, setUpiName] = useState(db.shop.upiName ?? '');
+  const [error, setError] = useState('');
+
+  const submit = () => {
+    if (!saveShop({ name, city, upiId, upiName })) {
+      setError(t('shop.upi.bad'));
+      return;
+    }
+    showToast(t('save'));
+    closeSheet();
+  };
+
+  return (
+    <Sheet
+      title={t('shop.title')}
+      subtitle={t('shop.local')}
+      closeLabel={t('close')}
+      onClose={closeSheet}
+      testId="shop-sheet"
+      footer={
+        <Button variant="primary" size="lg" block onClick={submit} data-testid="shop-save">
+          {t('save')}
+        </Button>
+      }
+    >
+      <Field label={t('shop.name')} hint={config.shopName ? t('shop.server', { value: config.shopName }) : undefined}>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={config.shopName ?? DEFAULT_SHOP_NAME} autoComplete="off" data-testid="shop-name" />
+      </Field>
+      <Field label={t('shop.city')}>
+        <input value={city} onChange={(e) => setCity(e.target.value)} autoComplete="off" />
+      </Field>
+      <Field label={t('shop.upi')} hint={config.upiId && !upiId ? t('shop.server', { value: config.upiId }) : t('shop.upi.hint')} error={error}>
+        <input
+          value={upiId}
+          onChange={(e) => {
+            setUpiId(e.target.value);
+            setError('');
+          }}
+          placeholder={config.upiId ?? 'naam@bank'}
+          inputMode="email"
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck={false}
+          data-testid="shop-upi"
+        />
+      </Field>
+      <Field label={`${t('shop.upiName')} (${t('optional')})`}>
+        <input value={upiName} onChange={(e) => setUpiName(e.target.value)} autoComplete="off" />
+      </Field>
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Reset                                                               */
+/* ------------------------------------------------------------------ */
+
+export function ResetSheet() {
+  const { t } = useApp();
+  return (
+    <Sheet
+      title={t('reset.title')}
+      closeLabel={t('close')}
+      onClose={closeSheet}
+      testId="reset-sheet"
+      footer={
+        <>
+          <Button
+            variant="danger"
+            size="lg"
+            block
+            onClick={() => {
+              resetEverything();
+              closeSheet();
+              showToast(t('reset.done'));
+            }}
+            data-testid="reset-confirm"
+          >
+            {t('reset.go')}
+          </Button>
+          <Button variant="plain" size="lg" onClick={closeSheet}>
+            {t('cancel')}
+          </Button>
+        </>
+      }
+    >
+      <p className="sheet__text">{t('reset.body')}</p>
+      <p className="sheet__text sheet__text--strong">{t('reset.restores')}</p>
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Voice status                                                        */
+/* ------------------------------------------------------------------ */
+
+export function VoiceSheet() {
+  const { user, lang, t } = useApp();
+  const tts = ttsStatus();
+  const active = activeSttProvider();
+  return (
+    <Sheet title={t('voice.title')} closeLabel={t('close')} onClose={closeSheet} testId="voice-sheet">
+      <p className="sheet__label">{t('voice.stt')}</p>
+      {STT_PROVIDERS.map((provider) => {
+        const availability = provider.availability();
+        return (
+          <div key={provider.id} className="statusrow" data-testid={`stt-${provider.id}`}>
+            <div>
+              <strong>{provider.label}</strong>
+              <span>
+                {provider.requiresKey ? 'API key' : t('voice.key')} · {t('voice.micLang')}: {micLangFor(user)}
+              </span>
+            </div>
+            <StatusChip tone={availability.available ? 'ok' : 'warn'}>
+              {availability.available ? t('voice.ok') : availability.reason === 'insecure-context' ? t('voice.insecure') : t('voice.no')}
+            </StatusChip>
+          </div>
+        );
+      })}
+      {!active && <p className="sheet__hint">{t('mic.unsupported')}</p>}
+
+      <p className="sheet__label">{t('voice.flow')}</p>
+      <p className="sheet__text">{t('voice.flow.body')}</p>
+
+      <p className="sheet__label">{t('voice.tts')}</p>
+      <div className="statusrow" data-testid="tts-status">
+        <div>
+          <strong>Browser speech synthesis</strong>
+          <span>
+            {t('voice.hindiVoice')}: {tts.hindiVoice ?? t('voice.missing')} · {t('voice.englishVoice')}: {tts.englishVoice ?? t('voice.missing')}
+          </span>
+        </div>
+        <StatusChip tone={tts.supported ? 'ok' : 'warn'}>{tts.supported ? t('voice.ok') : t('voice.no')}</StatusChip>
+      </div>
+      {tts.supported && (
+        <Button
+          variant="plain"
+          size="md"
+          icon={<SpeakerIcon size={18} />}
+          onClick={() => speak({ hi: 'वॉइस उस्ताद तैयार है।', en: t('voice.test.line') }, lang)}
+        >
+          {t('voice.test')}
+        </Button>
+      )}
+      <p className="sheet__hint">{t('voice.fallback')}</p>
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Demo guide                                                          */
+/* ------------------------------------------------------------------ */
+
+interface DemoStep {
+  n: number;
+  who: 'rohan' | 'ramesh';
+  /** The line to say. Omitted when the step is "open this screen and listen". */
+  say?: LineKey | 'yes' | 'no';
+  /** The reply the brief quotes for this line (Hinglish). */
+  hear: string;
+  ready?(db: DB): boolean;
+  /** The earlier step that sets this one up. */
+  after?: number;
+}
+
+const pendingOf = (db: DB, id: string) => db.convos[id]?.pending?.kind;
+
+const SECTIONS: Array<{ title: UiKey; steps: DemoStep[] }> = [
+  {
+    title: 'demo.s1',
+    steps: [
+      {
+        n: 1, who: 'rohan', say: 'ask',
+        hear: 'LG microwave, garam nahi ho raha. Plug nikaalo, capacitor discharge karo. LG ke aise 11 mein se 9 mein HV diode kharab nikla. Magnetron se pehle ₹40 ka diode check karo. Bill lagbhag ₹350.',
+      },
+      {
+        n: 2, who: 'rohan', say: 'diodeOk', hear: 'Toh magnetron check karo. 11 mein se 2 baar wahi nikla.', after: 1,
+        ready: (db) => !!db.convos[IDS.rohan]?.lastDiagnosis && !pendingOf(db, IDS.rohan),
+      },
+      { n: 3, who: 'rohan', say: 'vague', hear: 'Display band hai, ya light chalu hai par garam nahi ho raha?' },
+      { n: 4, who: 'rohan', say: 'sparking', hear: 'Iska pakka record nahi hai. Rameshbhai ko bhejoon?' },
+      {
+        n: 5, who: 'rohan', say: 'yes', hear: 'Bhej diya. Jawab aane tak part mat badlo.', after: 4,
+        ready: (db) => pendingOf(db, IDS.rohan) === 'confirm_escalate',
+      },
+    ],
+  },
+  {
+    title: 'demo.s2',
+    steps: [
+      { n: 6, who: 'rohan', say: 'job', hear: 'Shah ji ka LG microwave, HV diode badla, bill ₹350. Yes ya no?' },
+      { n: 7, who: 'rohan', say: 'yes', hear: 'Ho gaya. Bill tayyar hai.', after: 6, ready: (db) => pendingOf(db, IDS.rohan) === 'confirm_job' },
+    ],
+  },
+  {
+    title: 'demo.s3',
+    steps: [
+      {
+        n: 8, who: 'ramesh', hear: 'Rohan ka naya fix: Samsung microwave, garam nahi ho raha, HV capacitor badla. Yes ya no?',
+        ready: (db) => ustaadQueue(db, IDS.ramesh).some((item) => item.kind === 'fix'),
+      },
+      { n: 9, who: 'ramesh', say: 'yes', hear: 'Pakka ho gaya.', after: 8, ready: (db) => pendingOf(db, IDS.ramesh) === 'review_fix' },
+      { n: 10, who: 'ramesh', say: 'tip', hear: 'Tip: HV fuse bhi check karna. Yes ya no?', after: 9, ready: (db) => pendingOf(db, IDS.ramesh) === 'tip_window' },
+      { n: 11, who: 'ramesh', say: 'yes', hear: 'Pakka ho gaya.', after: 10, ready: (db) => pendingOf(db, IDS.ramesh) === 'tip_confirm' },
+      {
+        n: 12, who: 'ramesh', say: 'answer', hear: 'Jawab: Mica sheet jal gayi hogi, badal do. Yes ya no?', after: 5,
+        ready: (db) => pendingOf(db, IDS.ramesh) === 'answer_question',
+      },
+      { n: 13, who: 'ramesh', say: 'yes', hear: 'Pakka ho gaya. Rohan ko bhej diya.', after: 12, ready: (db) => pendingOf(db, IDS.ramesh) === 'answer_confirm' },
+      {
+        n: 14, who: 'rohan', after: 13,
+        hear: 'Jawab aa gaya. IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do',
+        ready: (db) => db.notices.some((notice) => notice.to === IDS.rohan && !notice.delivered),
+      },
+    ],
+  },
+  {
+    title: 'demo.s4',
+    steps: [
+      { n: 15, who: 'rohan', say: 'noise', hear: 'Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.' },
+      { n: 16, who: 'rohan', say: 'newWord', hear: 'Pankho matlab fan?' },
+      { n: 17, who: 'rohan', say: 'unsure', hear: 'Magnetron bola?' },
+      { n: 18, who: 'rohan', say: 'gujarati', hear: 'LG microwave, garam nahi ho raha. … (wahi jawab)' },
+      { n: 19, who: 'rohan', say: 'jobBig', hear: '₹3,500 ya ₹350?' },
+      { n: 20, who: 'rohan', say: 'haan', hear: 'Yes ya no boliye.', ready: (db) => /^confirm_(job|word|escalate|duplicate)$/.test(pendingOf(db, IDS.rohan) ?? '') },
+      { n: 21, who: 'rohan', say: 'no', hear: 'Kya galat hai: machine, part ya paisa?', ready: (db) => pendingOf(db, IDS.rohan) === 'confirm_job' },
+    ],
+  },
+];
+
+export function DemoSheet() {
+  const { db, t } = useApp();
+  const idOf = (who: DemoStep['who']) => (who === 'rohan' ? IDS.rohan : IDS.ramesh);
+  const personOf = (who: DemoStep['who']) => db.users.find((u) => u.id === idOf(who));
+
+  const run = (step: DemoStep) => {
+    const person = personOf(step.who);
+    if (!person) return;
+    switchUser(person.id);
+    closeSheet();
+    if (!step.say) return;
+    const text = step.say === 'yes' ? 'Yes' : step.say === 'no' ? 'No' : line(step.say, person.lang);
+    requestSample(text);
+  };
+
+  return (
+    <Sheet title={t('demo.title')} closeLabel={t('close')} onClose={closeSheet} testId="demo-sheet">
+      <p className="sheet__text">{t('demo.intro')}</p>
+      {SECTIONS.map((section) => (
+        <section key={section.title} className="demo">
+          <h3>{t(section.title)}</h3>
+          {section.steps.map((step) => {
+            const person = personOf(step.who);
+            const ready = !!person && (step.ready ? step.ready(db) : true);
+            const said = step.say ? (step.say === 'yes' ? 'Yes' : step.say === 'no' ? 'No' : LINES[step.say][person?.lang ?? 'hinglish']) : null;
+            return (
+              <div key={step.n} className={`demo__step${ready ? '' : ' demo__step--blocked'}`}>
+                <span className="demo__n">{step.n}</span>
+                <div className="demo__text">
+                  <span className="demo__who">
+                    {person?.name ?? step.who} · {person ? t(`role.${person.role}`) : ''}
+                  </span>
+                  {said && <p className="demo__say">“{said}”</p>}
+                  {person?.lang === 'hinglish' && <p className="demo__hear">→ {step.hear}</p>}
+                  {!ready && step.after && <p className="demo__need">{t('demo.needs', { step: `#${step.after}` })}</p>}
+                </div>
+                <button type="button" className="demo__run" disabled={!ready} onClick={() => run(step)} data-testid={`demo-step-${step.n}`}>
+                  <PlayIcon size={14} />
+                  {t('demo.run')}
+                </button>
+              </div>
+            );
+          })}
+        </section>
+      ))}
+      <p className="sheet__hint">{t('demo.reset.hint')}</p>
+      <Button variant="plain" size="md" icon={<RefreshIcon size={18} />} onClick={() => openSheet({ type: 'reset' })}>
+        {t('menu.reset')}
+      </Button>
+    </Sheet>
+  );
+}

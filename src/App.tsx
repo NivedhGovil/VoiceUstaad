@@ -1,0 +1,134 @@
+import { useEffect, useMemo, useState } from 'react';
+import { currentUser, enterScreen } from './app/actions';
+import { useUi } from './app/uiState';
+import { ustaadFor } from './dialogue/core';
+import { tr, type UiKey } from './i18n/ui';
+import { ustaadQueue } from './kb/kb';
+import { shopOf } from './store/config';
+import { isPersistent, useDB } from './store/db';
+import { usePrefs } from './store/prefs';
+import { useSpeaker } from './voice/useSpeaker';
+import { DemoSheet, MenuSheet, ProfileSheet, ResetSheet, ShopSheet, UsersSheet, VoiceSheet } from './ui/appSheets';
+import { BottomNav } from './ui/BottomNav';
+import { AppCtx, type AppContext } from './ui/context';
+import { Header } from './ui/Header';
+import { AlertIcon, WifiOffIcon } from './ui/icons';
+import { Toast } from './ui/kit';
+import { RecordsScreen } from './ui/screens/RecordsScreen';
+import { TechnicianScreen } from './ui/screens/TechnicianScreen';
+import { UstaadScreen } from './ui/screens/UstaadScreen';
+import { BillSheet, DiagnosticSheet, EvidenceSheet, HisaabSheet, JobSheet, SkillSheet } from './ui/sheets';
+
+function useOnline(): boolean {
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
+  useEffect(() => {
+    const up = () => setOnline(true);
+    const down = () => setOnline(false);
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => {
+      window.removeEventListener('online', up);
+      window.removeEventListener('offline', down);
+    };
+  }, []);
+  return online;
+}
+
+const EMPTY: never[] = [];
+
+export default function App() {
+  const db = useDB();
+  const prefs = usePrefs();
+  const ui = useUi();
+  const online = useOnline();
+  const user = currentUser(db);
+  const lang = user.lang;
+
+  // Technician and Ustaad are role screens: the screen always matches the person.
+  const screen =
+    prefs.screen === 'ustaad' && user.role !== 'ustaad' ? 'technician'
+    : prefs.screen === 'technician' && user.role === 'ustaad' ? 'ustaad'
+    : prefs.screen;
+
+  const convo = db.convos[user.id];
+  const speaker = useSpeaker(db, convo?.messages ?? EMPTY, lang, prefs.muted, screen !== 'records');
+
+  const context = useMemo<AppContext>(() => {
+    const ustaad = user.role === 'ustaad' ? user : ustaadFor(db, user);
+    return {
+      db,
+      user,
+      lang,
+      shop: shopOf(db),
+      ustaadName: ustaad?.name ?? 'Ustaad',
+      online,
+      t: (key: UiKey, vars?: Record<string, string | number>) => tr(key, lang, vars),
+    };
+  }, [db, user, lang, online]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang === 'en' ? 'en' : 'hi';
+  }, [lang]);
+
+  // Bring in whatever arrived while this person was away: a new fix or
+  // question for the Ustaad, or the Ustaad's decision for a technician.
+  const undelivered = db.notices.filter((n) => n.to === user.id && !n.delivered).length;
+  const queueWaiting = user.role === 'ustaad' && !convo?.pending ? ustaadQueue(db, user.id).length : 0;
+  useEffect(() => {
+    if ((screen === 'technician' && undelivered > 0) || (screen === 'ustaad' && queueWaiting > 0)) enterScreen();
+  }, [screen, user.id, undelivered, queueWaiting]);
+
+  const sheet = ui.sheet;
+  return (
+    <AppCtx.Provider value={context}>
+      <div className="app" data-screen={screen} data-lang={lang}>
+        <Header />
+        {(!online || !isPersistent() || (speaker.fallback && !prefs.muted) || !speaker.status.supported) && (
+          <div className="banners">
+            {!online && (
+              <p className="banner banner--warn" role="status" data-testid="offline-banner">
+                <WifiOffIcon size={18} /> {context.t('banner.offline')}
+              </p>
+            )}
+            {!isPersistent() && (
+              <p className="banner banner--bad" role="alert">
+                <AlertIcon size={18} /> {context.t('banner.storage')}
+              </p>
+            )}
+            {speaker.status.supported && speaker.fallback && !prefs.muted && (
+              <p className="banner banner--info" role="status">
+                {context.t('banner.noHindiVoice')}
+              </p>
+            )}
+            {!speaker.status.supported && (
+              <p className="banner banner--info" role="status" data-testid="no-tts-banner">
+                {context.t('banner.noTts')}
+              </p>
+            )}
+          </div>
+        )}
+
+        {screen === 'technician' && <TechnicianScreen key={user.id} speaker={speaker} />}
+        {screen === 'ustaad' && <UstaadScreen key={user.id} speaker={speaker} />}
+        {screen === 'records' && <RecordsScreen />}
+
+        <BottomNav screen={screen} />
+
+        {sheet?.type === 'menu' && <MenuSheet />}
+        {sheet?.type === 'users' && <UsersSheet />}
+        {sheet?.type === 'profile' && <ProfileSheet key={sheet.userId ?? user.id} userId={sheet.userId} />}
+        {sheet?.type === 'shop' && <ShopSheet />}
+        {sheet?.type === 'demo' && <DemoSheet />}
+        {sheet?.type === 'reset' && <ResetSheet />}
+        {sheet?.type === 'voice' && <VoiceSheet />}
+        {sheet?.type === 'bill' && <BillSheet key={sheet.jobId} jobId={sheet.jobId} />}
+        {sheet?.type === 'hisaab' && <HisaabSheet jobId={sheet.jobId} />}
+        {sheet?.type === 'skill' && <SkillSheet jobId={sheet.jobId} />}
+        {sheet?.type === 'diagnostic' && <DiagnosticSheet jobId={sheet.jobId} />}
+        {sheet?.type === 'job' && <JobSheet jobId={sheet.jobId} />}
+        {sheet?.type === 'evidence' && <EvidenceSheet jobIds={sheet.jobIds} title={sheet.title} />}
+        {ui.toast && <Toast key={ui.toast.id} text={ui.toast.text} />}
+      </div>
+    </AppCtx.Provider>
+  );
+}

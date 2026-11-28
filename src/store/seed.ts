@@ -231,7 +231,9 @@ export function createSeed(now: number = Date.now()): DB {
   return {
     version: DB_VERSION,
     seededAt: now,
-    shop: { name: 'Demo Appliance Repair', city: 'Vadodara', trade: 'appliance' },
+    // The shop name and UPI ID are never invented: they come from the server
+    // configuration or from Shop settings, and stay empty until someone sets them.
+    shop: { name: '', city: 'Vadodara', trade: 'appliance' },
     users: USERS.map((u) => ({ ...u })),
     currentUserId: IDS.rohan,
     lastTechnicianId: IDS.rohan,

@@ -169,7 +169,8 @@ function onReviewFix(ctx: Ctx, pending: Extract<UstaadPending, { kind: 'review_f
 }
 
 function onTipWindow(ctx: Ctx, pending: Extract<UstaadPending, { kind: 'tip_window' }>, parsed: Parsed): void {
-  if (ctx.turn.payload?.kind === 'next' || parsed.next || parsed.no || parsed.yes || parsed.soft) {
+  // "Next", "no", "nahi": no tip for this one.
+  if (ctx.turn.payload?.kind === 'next' || parsed.next || parsed.no || parsed.yes || parsed.soft || parsed.leading === 'no') {
     presentNext(ctx);
     return;
   }
@@ -319,4 +320,19 @@ function onConfirmWord(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_
     return;
   }
   say(ctx, M.yesOrNo, { tone: 'question', choices: yesNoChoices() });
+}
+
+/** Jump straight to one waiting item (a tap on the queue). */
+export function ustaadOpen(source: DB, userId: string, itemId: string, now: number): DB {
+  const ctx = openCtx(source, { userId, text: '', source: 'tap', now });
+  if (!ctx) return source;
+  const item = ustaadQueue(ctx.db, userId).find((entry) => idOf(entry) === itemId);
+  if (!item) return source;
+  const pending = ctx.convo.pending as AnyPending;
+  const current =
+    pending?.kind === 'review_fix' ? pending.fixRecordId : pending?.kind === 'answer_question' ? pending.questionId : undefined;
+  if (current === itemId) return source;
+  if (item.kind === 'fix') presentFix(ctx, item.record);
+  else presentQuestion(ctx, item.question);
+  return ctx.db;
 }

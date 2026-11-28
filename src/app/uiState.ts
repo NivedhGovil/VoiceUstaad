@@ -1,0 +1,92 @@
+import { useSyncExternalStore } from 'react';
+
+/** Which sheet is open, the toast on screen, and a small bus for cross-component requests. */
+
+export type SheetState =
+  | { type: 'menu' }
+  | { type: 'users' }
+  | { type: 'profile'; userId?: string }
+  | { type: 'shop' }
+  | { type: 'demo' }
+  | { type: 'reset' }
+  | { type: 'voice' }
+  | { type: 'bill'; jobId: string }
+  | { type: 'hisaab'; jobId: string }
+  | { type: 'skill'; jobId: string }
+  | { type: 'diagnostic'; jobId: string }
+  | { type: 'job'; jobId: string }
+  | { type: 'evidence'; jobIds: string[]; title: string }
+  | null;
+
+interface UiState {
+  sheet: SheetState;
+  toast: { id: number; text: string } | null;
+}
+
+let state: UiState = { sheet: null, toast: null };
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+let toastTimer: number | undefined;
+let toastSeq = 0;
+
+export function openSheet(sheet: SheetState): void {
+  state = { ...state, sheet };
+  emit();
+}
+export function closeSheet(): void {
+  if (!state.sheet) return;
+  state = { ...state, sheet: null };
+  emit();
+}
+export function showToast(text: string): void {
+  state = { ...state, toast: { id: ++toastSeq, text } };
+  emit();
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => {
+    state = { ...state, toast: null };
+    emit();
+  }, 2600);
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+const get = () => state;
+export const useUi = (): UiState => useSyncExternalStore(subscribe, get, get);
+
+/* --- requests to the composer from elsewhere on the page (demo guide, example cards) --- */
+
+type BusEvent = { kind: 'sample'; line: string } | { kind: 'mic' };
+const busListeners = new Set<(event: BusEvent) => void>();
+let queued: BusEvent | null = null;
+
+/**
+ * Ask the composer on screen to run a sample line. Delivery waits a moment so
+ * that, after switching person or screen, the new screen's composer gets it.
+ */
+export function requestSample(line: string): void {
+  queued = { kind: 'sample', line };
+  window.setTimeout(() => {
+    if (!queued || !busListeners.size) return;
+    const event = queued;
+    queued = null;
+    busListeners.forEach((l) => l(event));
+  }, 160);
+}
+export function requestMic(): void {
+  busListeners.forEach((l) => l({ kind: 'mic' }));
+}
+export function onComposerRequest(listener: (event: BusEvent) => void): () => void {
+  busListeners.add(listener);
+  const timer = window.setTimeout(() => {
+    if (!queued || !busListeners.has(listener)) return;
+    const event = queued;
+    queued = null;
+    listener(event);
+  }, 220);
+  return () => {
+    window.clearTimeout(timer);
+    busListeners.delete(listener);
+  };
+}
