@@ -2,6 +2,7 @@ import type { Customer, FixKey, Lang, LocalText } from '../domain/types';
 import { getBrand, getMachine, getPart, getSymptom } from '../lexicon';
 import { HINDI_0_99 } from '../lexicon/numbers';
 import type { Gender, Label } from '../lexicon/types';
+import { hinglishForHindiVoice, nameForHindiVoice } from './hinglishSpeech';
 
 /* ------------------------------------------------------------------ */
 /* Numbers the way people say them                                     */
@@ -84,6 +85,8 @@ export interface Fmt {
   symptom(id: string): string;
   /** Free text someone said (a tip, an answer): kept verbatim, amounts made sayable. */
   free(text: string): string;
+  /** A person's name. */
+  name(text: string): string;
   /** Text that has a variant per language, or is the same in all. */
   local(text: LocalText): string;
 }
@@ -116,7 +119,12 @@ export function makeFmt(lang: Lang, mode: Mode): Fmt {
     if (lang === 'en') return `${numberWordsEn(value)} rupees`;
     return `${Math.round(value)} rupaye`;
   };
-  const free = (text: string): string => (say ? sayAmountsIn(text, rs) : text);
+  const free = (text: string): string => {
+    if (!say) return text;
+    const spoken = sayAmountsIn(text, rs);
+    // A Hindi voice reads Roman letters with English sounds; respell everyday Hindi words for it.
+    return lang === 'hi' ? hinglishForHindiVoice(spoken) : spoken;
+  };
 
   return {
     lang,
@@ -145,6 +153,7 @@ export function makeFmt(lang: Lang, mode: Mode): Fmt {
       return def ? pick(def.label) : id;
     },
     free,
+    name: (text) => (say && lang === 'hi' ? nameForHindiVoice(text) : text),
     local: (text) => free(pickLocal(text, lang)),
   };
 }
@@ -259,7 +268,7 @@ export function fixTally(f: Fmt, key: FixKey, count: number, total: number): str
 export function customerPossessive(f: Fmt, customer: Customer | undefined, machineId?: string): string {
   if (!customer?.name) return '';
   const fem = getMachine(machineId)?.gender === 'f';
-  if (f.lang === 'hi') return `${customer.name} जी ${fem ? 'की' : 'का'}`;
+  if (f.lang === 'hi') return `${f.name(customer.name)} जी ${fem ? 'की' : 'का'}`;
   if (f.lang === 'en') return `${customer.title ? `${customer.title} ` : ''}${customer.name}'s`;
   return `${customer.name} ji ${fem ? 'ki' : 'ka'}`;
 }

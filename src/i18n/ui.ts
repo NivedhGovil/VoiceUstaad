@@ -157,6 +157,8 @@ const S = {
     'यह पिछले काम का रिकॉर्ड है, गारंटी नहीं। बदलने से पहले चेक करें।',
     'This is a record of past jobs, not a guarantee. Check before you replace anything.',
   ],
+  'diag.fix': ['Fix', 'फ़िक्स', 'Fix'],
+  'diag.record': ['Record', 'रिकॉर्ड', 'Record'],
   'diag.noJobs': ['Is par abhi koi verified job nahi hai.', 'इस पर अभी कोई वेरिफ़ाइड जॉब नहीं है।', 'No verified job on this yet.'],
 
   // --- job ---

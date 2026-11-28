@@ -279,8 +279,8 @@ export function DiagnosticSheet({ jobId }: { jobId: string }) {
         </header>
         <SafetyBox machine={job.machine} />
         <div className="rows">
-          <Row label="Fix" value={card.fix} missing={t('job.notSaid')} strong />
-          {card.evidence && <Row label={t('rec.jobs')} value={card.evidence} missing="" />}
+          <Row label={t('diag.fix')} value={card.fix} missing={t('job.notSaid')} strong />
+          {card.evidence && <Row label={t('diag.record')} value={card.evidence} missing="" />}
           {card.usualBill !== undefined && <Row label={t('diag.bill')} value={rupees(card.usualBill)} missing="" />}
         </div>
         {card.tip && (
