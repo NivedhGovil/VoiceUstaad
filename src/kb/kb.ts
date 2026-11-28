@@ -176,12 +176,24 @@ export type QueueItem =
   | { kind: 'fix'; at: number; record: FixRecord }
   | { kind: 'question'; at: number; question: Question };
 
+/**
+ * The Ustaad who reviews a person's work: their own Ustaad if they set one,
+ * themselves if they are an Ustaad, otherwise the shop's first Ustaad. Nobody's
+ * new fix is left without a reviewer.
+ */
+export function reviewerOf(db: DB, userId: string | undefined): string | undefined {
+  const user = db.users.find((u) => u.id === userId);
+  const own = user?.ustaadId ? db.users.find((u) => u.id === user.ustaadId && u.role === 'ustaad') : undefined;
+  if (own && own.id !== user?.id) return own.id;
+  if (user?.role === 'ustaad') return user.id;
+  return db.users.find((u) => u.role === 'ustaad')?.id;
+}
+
 export function ustaadQueue(db: DB, ustaadId: string): QueueItem[] {
-  const juniors = new Set(db.users.filter((u) => u.ustaadId === ustaadId).map((u) => u.id));
   const items: QueueItem[] = [];
   for (const record of db.fixes) {
     if (record.status !== 'pending') continue;
-    if (record.submittedBy && !juniors.has(record.submittedBy) && record.submittedBy !== ustaadId) continue;
+    if (reviewerOf(db, record.submittedBy) !== ustaadId) continue;
     items.push({ kind: 'fix', at: record.recheck?.at ?? record.submittedAt, record });
   }
   for (const question of db.questions) {
