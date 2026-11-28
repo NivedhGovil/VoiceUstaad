@@ -177,9 +177,9 @@ const S = {
   'job.undo': ['Galti se hua? Undo', 'ग़लती से हुआ? वापस लें', 'Saved by mistake? Undo'],
   'job.outputs': ['Ek line, chaar kaam', 'एक लाइन, चार काम', 'One line, four outputs'],
   'job.newFix': [
-    'Ye naya fix hai. {name} ko approval ke liye gaya. Aapka kaam poora: bill tayyar hai.',
-    'यह नया फ़िक्स है। {name} को अप्रूवल के लिए गया। आपका काम पूरा: बिल तैयार है।',
-    'This is a new fix. It went to {name} for approval. Your part is done: the bill is ready.',
+    'Ye fix abhi {name} ke approval ka intezaar kar raha hai. Aapka kaam poora: bill tayyar hai.',
+    'यह फ़िक्स अभी {name} के अप्रूवल का इंतज़ार कर रहा है। आपका काम पूरा: बिल तैयार है।',
+    'This fix is waiting for {name} to approve it. Your part is done: the bill is ready.',
   ],
   'job.rejectedFix': [
     'Ye fix {name} ne pehle reject kiya tha. Job save hai, par record mein verified nahi ginega.',
@@ -254,6 +254,8 @@ const S = {
   'ustaad.decided': ['Ho chuke', 'हो चुके', 'Decided'],
   'ustaad.newFix': ['Naya fix', 'नया फ़िक्स', 'New fix'],
   'ustaad.question': ['Sawaal', 'सवाल', 'Question'],
+  'ustaad.recheck': ['Dobara check', 'दोबारा चेक', 'Re-check'],
+  'ustaad.repeats': ['{n} baar customer wapas aaya', '{n} बार ग्राहक वापस आया', 'customer came back {n} times'],
   'ustaad.tipHint': [
     'Koi tip? Bol do, wapas padhkar "yes" par save hogi. Nahi toh Next.',
     'कोई टिप? बोल दें, वापस पढ़कर "yes" पर सेव होगी। नहीं तो Next।',
@@ -319,6 +321,12 @@ const S = {
   'rec.manual': ['likh kar joda', 'लिखकर जोड़ा', 'added by hand'],
   'rec.by': ['{name} ne', '{name} ने', 'by {name}'],
   'rec.repeat': ['Customer wapas aaya (30 din mein)', 'ग्राहक वापस आया (30 दिन में)', 'Customer came back (within 30 days)'],
+  'rec.recheck': ['Dobara check karwao', 'दोबारा चेक करवाएँ', 'Send back for re-check'],
+  'rec.recheck.sent': [
+    '{name} ke paas dobara check ke liye gaya. Tab tak ye verified nahi ginega.',
+    '{name} के पास दोबारा चेक के लिए गया। तब तक यह वेरिफ़ाइड नहीं गिनेगा।',
+    'Sent back to {name} for a re-check. Until then it does not count as verified.',
+  ],
   'rec.repeat.count': ['{n} repeat visit', '{n} रिपीट विज़िट', '{n} repeat visits'],
   'rec.pilot': ['Pilot ke number', 'पायलट के नंबर', 'Pilot numbers'],
   'rec.pilot.voice': ['bolkar log hue', 'बोलकर लॉग हुए', 'logged by voice'],

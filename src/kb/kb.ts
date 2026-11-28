@@ -182,7 +182,7 @@ export function ustaadQueue(db: DB, ustaadId: string): QueueItem[] {
   for (const record of db.fixes) {
     if (record.status !== 'pending') continue;
     if (record.submittedBy && !juniors.has(record.submittedBy) && record.submittedBy !== ustaadId) continue;
-    items.push({ kind: 'fix', at: record.submittedAt, record });
+    items.push({ kind: 'fix', at: record.recheck?.at ?? record.submittedAt, record });
   }
   for (const question of db.questions) {
     if (question.status === 'pending' && question.ustaadId === ustaadId) {
@@ -215,4 +215,38 @@ export function withRuledOut(db: DB, d: Diagnosis, ruledOut: FixKey[], now: numb
       )?.id
     : undefined;
   return next;
+}
+
+/* ------------------------------------------------------------------ */
+/* The main risk: a fix that was followed but did not work              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * A job counts when it is logged, not when the machine stays fixed. So
+ * repeat visits are counted against each fix, and a fix with this many new
+ * ones since the Ustaad last looked goes back to him.
+ */
+export const RECHECK_AFTER_REPEATS = 2;
+
+export function repeatVisitsOfFix(db: DB, fixRecordId: string): number {
+  return jobsOfFix(db, fixRecordId).reduce((sum, job) => sum + (job.repeatVisits ?? 0), 0);
+}
+
+/**
+ * Send a decided fix back to the Ustaad. It becomes pending, so until he
+ * says "yes" again it is not used in any answer. Changes `record` in place.
+ */
+export function sendForRecheck(db: DB, record: FixRecord, reason: 'repeat_visits' | 'manual', now: number, by?: string): void {
+  record.status = 'pending';
+  record.recheck = { reason, repeatVisits: repeatVisitsOfFix(db, record.id), at: now, by };
+}
+
+/** After a repeat visit is recorded: does this fix now need another look? Changes `db` in place. */
+export function recheckIfRepeated(db: DB, fixRecordId: string | undefined, now: number): boolean {
+  const record = fixRecordId ? db.fixes.find((f) => f.id === fixRecordId) : undefined;
+  if (!record || record.status !== 'approved') return false;
+  const fresh = repeatVisitsOfFix(db, record.id) - (record.reviewedRepeatVisits ?? 0);
+  if (fresh < RECHECK_AFTER_REPEATS) return false;
+  sendForRecheck(db, record, 'repeat_visits', now);
+  return true;
 }

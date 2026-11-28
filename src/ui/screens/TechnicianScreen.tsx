@@ -1,4 +1,4 @@
-import { sendTurn } from '../../app/actions';
+import { sendTurnAs } from '../../app/actions';
 import { openSheet, requestSample } from '../../app/uiState';
 import { machineChoices, openCtx } from '../../dialogue/core';
 import { samplesFor } from '../../dialogue/samples';
@@ -20,7 +20,12 @@ import { HelpIcon, PlayIcon, ShieldIcon, TapIcon, WrenchIcon } from '../icons';
 export function TechnicianScreen({ speaker }: { speaker: Speaker }) {
   const { db, user, lang, online, t } = useApp();
   const convo = db.convos[user.id] ?? emptyConversation();
-  const composer = useComposer({ micLang: micLangFor(user), onSend: sendTurn, onActivity: speaker.stop });
+  const composer = useComposer({
+    micLang: micLangFor(user),
+    // Bound to this person: a line is theirs even if the screen changes before it is handled.
+    onSend: (text, source, payload) => sendTurnAs(user.id, text, source, payload),
+    onActivity: speaker.stop,
+  });
   const f = makeFmt(lang, 'show');
 
   const last = convo.messages[convo.messages.length - 1];

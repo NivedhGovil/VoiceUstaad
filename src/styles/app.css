@@ -1837,6 +1837,17 @@ button:disabled {
   color: var(--muted);
   text-align: right;
 }
+.list__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.why--quiet {
+  color: var(--muted);
+  font-weight: 600;
+}
 .empty {
   padding: 22px 14px;
   text-align: center;

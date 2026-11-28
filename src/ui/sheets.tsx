@@ -309,7 +309,7 @@ export function DiagnosticSheet({ jobId }: { jobId: string }) {
 /* ------------------------------------------------------------------ */
 
 export function JobSheet({ jobId }: { jobId: string }) {
-  const { db, lang, t } = useApp();
+  const { db, lang, t, ustaadName } = useApp();
   const job = useJob(jobId);
   if (!job) return null;
   const f = makeFmt(lang, 'show');
@@ -371,7 +371,15 @@ export function JobSheet({ jobId }: { jobId: string }) {
               <button type="button" onClick={() => patchJob(job.id, { repeatVisits: Math.max(0, (job.repeatVisits ?? 0) - 1) })} aria-label="−" disabled={!job.repeatVisits}>
                 −
               </button>
-              <button type="button" onClick={() => patchJob(job.id, { repeatVisits: (job.repeatVisits ?? 0) + 1 })} aria-label="+" data-testid="repeat-plus">
+              <button
+                type="button"
+                onClick={() => {
+                  // Two repeat visits against a fix send it back to the Ustaad.
+                  if (patchJob(job.id, { repeatVisits: (job.repeatVisits ?? 0) + 1 })) showToast(t('rec.recheck.sent', { name: ustaadName }));
+                }}
+                aria-label="+"
+                data-testid="repeat-plus"
+              >
                 +
               </button>
             </div>

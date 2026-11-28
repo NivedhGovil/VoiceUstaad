@@ -26,7 +26,7 @@ export const COPULA = ['hai', 'hain', 'he', 'h', 'che', 'chhe', 'chhe', 'tha', '
  * The one confirm word. In every language only "yes" saves; it is the word
  * least likely to be misheard for something else in a noisy kitchen.
  */
-export const YES = ['yes', 'yess', 'yes yes', 'यस', 'येस', 'यैस', 'એસ', 'યસ'];
+export const YES = ['yes', 'yess', 'yes yes', 'यस', 'येस', 'यैस', 'एस', 'એસ', 'યસ'];
 export const NO = ['no', 'no no', 'नो', 'નો'];
 
 /** Things people say instead of "yes" / "no". They never save; they get "Yes ya no boliye." */

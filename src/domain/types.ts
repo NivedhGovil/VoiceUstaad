@@ -123,6 +123,14 @@ export interface FixRecord {
   decidedBy?: string;
   decidedAt?: number;
   tip?: Tip;
+  /**
+   * Set while the Ustaad is asked to look again at a fix he already decided:
+   * customers came back, or someone sent it back by hand. While it waits it
+   * is pending, so it does not count as verified.
+   */
+  recheck?: { reason: 'repeat_visits' | 'manual'; repeatVisits: number; at: number; by?: string };
+  /** Repeat visits the Ustaad's last decision already took into account. */
+  reviewedRepeatVisits?: number;
 }
 
 export interface Question {
