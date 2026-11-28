@@ -105,22 +105,16 @@ const VERIFIED: Row[] = [
   [6, IDS.rohan, 'bajaj', 'fan', ['slow_speed'], 'replace:capacitor', 180, 'Bhavsar', 'Subhanpura'],
 ];
 
-/** Rameshbhai's tips that ship with the demo. */
+/**
+ * Rameshbhai's tip that ships with the demo. It is the one the brief quotes.
+ * No other advice is put in his mouth: every further tip is one somebody
+ * records in the app and confirms with "yes".
+ */
 const SEED_TIPS: Record<string, LocalText> = {
   'microwave|replace:hv_diode': {
     hinglish: 'Magnetron se pehle ₹40 ka diode check karo.',
     hi: 'मैग्नेट्रॉन से पहले ₹40 का डायोड चेक करो।',
     en: 'Check the ₹40 HV diode before replacing the magnetron.',
-  },
-  'microwave|replace:fuse': {
-    hinglish: 'Fuse dobara ude toh door switch dekho.',
-    hi: 'फ़्यूज़ दोबारा उड़े तो डोर स्विच देखो।',
-    en: 'If the fuse blows again, look at the door switch.',
-  },
-  'ac|refill:gas': {
-    hinglish: 'Gas bharne se pehle leak dhoondho.',
-    hi: 'गैस भरने से पहले लीक ढूँढो।',
-    en: 'Find the leak before refilling the gas.',
   },
 };
 

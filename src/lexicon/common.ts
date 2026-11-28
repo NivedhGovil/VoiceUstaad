@@ -5,9 +5,13 @@
  * that is how people actually talk.
  */
 
-/** Negations. A negation is always attached to its concept before any keyword is read. */
+/**
+ * Negations. A negation is always attached to its concept before any keyword is read.
+ * A bare "no" is deliberately not one: in Gujarati "fan no avaj" means "the fan's
+ * noise". English "no cooling", "no display" and the like are listed as symptoms.
+ */
 export const NEG = [
-  'nahi', 'nahin', 'nai', 'nhi', 'nahee', 'na', 'mat', 'not', 'no', 'isnt', 'doesnt', 'dont',
+  'nahi', 'nahin', 'nai', 'nhi', 'nahee', 'na', 'mat', 'not', 'isnt', 'doesnt', 'dont',
   'wont', 'cant', 'never', 'without', 'bina', 'nathi', 'नहीं', 'नही', 'ना', 'न', 'मत', 'बिना',
   'નથી', 'ના', 'નહીં',
 ];
@@ -26,16 +30,33 @@ export const COPULA = ['hai', 'hain', 'he', 'h', 'che', 'chhe', 'chhe', 'tha', '
  * The one confirm word. In every language only "yes" saves; it is the word
  * least likely to be misheard for something else in a noisy kitchen.
  */
-export const YES = ['yes', 'yess', 'yes yes', 'यस', 'येस', 'यैस', 'एस', 'એસ', 'યસ'];
+export const YES = ['yes', 'yess', 'yes yes', 'यस', 'येस', 'यैस', 'યસ'];
 export const NO = ['no', 'no no', 'नो', 'નો'];
 
 /** Things people say instead of "yes" / "no". They never save; they get "Yes ya no boliye." */
 export const SOFT_YES = [
   'haan', 'han', 'haa', 'ha', 'haanji', 'hanji', 'ji', 'hmm', 'hm', 'hmmm', 'mm', 'mmm', 'ok',
   'okay', 'theek', 'thik', 'sahi', 'correct', 'right', 'done', 'bilkul', 'yeah', 'yep', 'yup',
-  'yah', 'sure', 'kar do', 'हाँ', 'हां', 'हा', 'जी', 'ठीक', 'सही', 'ओके', 'હા', 'હમ્મ',
+  'yah', 'sure', 'kar do', 'pakka', 'pakki', 'no problem', 'no issue', 'no issues', 'no doubt',
+  'no tension', 'koi baat nahi', 'koi dikkat nahi', 'koi problem nahi', 'हाँ', 'हां', 'हा', 'जी',
+  'ठीक', 'सही', 'ओके', 'पक्का', 'હા', 'હમ્મ', 'પાકું',
 ];
 export const SOFT_NO = ['nahi', 'nahin', 'na', 'nope', 'nah', 'mat', 'galat', 'wrong', 'नहीं', 'ना', 'ग़लत', 'गलत', 'ના'];
+
+/** Polite words that may sit next to a "no" without contradicting it: "no ji". */
+export const POLITE = ['ji', 'जी'];
+
+/** Said next to "yes", these contradict it: "yes, ye galat hai" is neither yes nor no. */
+export const WRONG = ['galat', 'ghalat', 'wrong', 'incorrect', 'khotu', 'ग़लत', 'गलत', 'ખોટું'];
+
+/** "Dono theek hain": both of the fixes just named. Also ordinary filler words. */
+export const BOTH = ['dono', 'donon', 'both', 'banne', 'दोनों', 'दोनो', 'બંને'];
+
+/** What was tried did not cure the fault: "diode badal diya phir bhi garam nahi ho raha". */
+export const STILL = [
+  'phir bhi', 'fir bhi', 'abhi bhi', 'ab bhi', 'tab bhi', 'toh bhi', 'to bhi', 'still', 'haju', 'toy pan',
+  'फिर भी', 'अभी भी', 'अब भी', 'तब भी', 'तो भी', 'હજુ', 'તોય',
+];
 
 /** "350 rupaye" */
 export const MONEY_AFTER = [
@@ -60,6 +81,11 @@ export const DURATION: Array<{ months: number; words: string[] }> = [
   { months: 12, words: ['saal', 'sal', 'year', 'years', 'varsh', 'baras', 'साल', 'वर्ष', 'વર્ષ'] },
 ];
 export const WARRANTY = ['warranty', 'warrenty', 'waranty', 'guarantee', 'garanti', 'guaranty', 'वारंटी', 'वॉरंटी', 'गारंटी', 'વોરંટી', 'ગેરંટી'];
+/** "Warranty khatam", "warranty expired": the opposite of giving one. */
+export const ENDED = [
+  'khatam', 'khatm', 'khattam', 'expire', 'expired', 'over', 'nikal gayi', 'nikal gaya', 'ho chuki', 'chali gayi',
+  'puri ho gayi', 'poori ho gayi', 'खत्म', 'ख़त्म', 'समाप्त', 'निकल गई', 'निकल गयी', 'પૂરી', 'ખતમ',
+];
 
 /** "Naya shabd: pankho matlab fan" */
 export const NEW_WORD_FIRST = ['naya', 'nayi', 'new', 'navo', 'navu', 'nava', 'नया', 'नयी', 'नई', 'નવો', 'નવું'];
@@ -102,6 +128,10 @@ export const FILLER = [
   'making', 'makes', 'make', 'gets', 'remove', 'removed', 'open', 'opened', 'close', 'closed',
   'properly', 'sometimes', 'always', 'today', 'yesterday', 'since', 'about', 'think', 'maybe',
   'machine', 'solo', 'convection', 'grill', 'liter', 'litre', 'star', 'old', 'years',
+  // Everyday words one letter away from a part or a brand: never ask "… bola?" about these.
+  'senior', 'junior', 'really', 'actually', 'time', 'times', 'volts', 'market', 'shop', 'both', 'all',
+  // A kind of fridge, not ice and not a free job.
+  'frost free', 'frostfree', 'no frost', 'nofrost',
   // Hinglish / Hindi
   'ka', 'ki', 'ke', 'ko', 'se', 'mein', 'me', 'main', 'mai', 'pe', 'ye', 'yeh', 'wo', 'woh',
   'is', 'us', 'isme', 'usme', 'iska', 'uska', 'iski', 'uski', 'mera', 'meri', 'apna', 'apni',
@@ -116,6 +146,11 @@ export const FILLER = [
   'sakta', 'sakti', 'chahiye', 'padega', 'hoon', 'hu', 'ghar', 'sheher', 'purana', 'purani',
   'naya', 'nayi', 'bilkul', 'ekdum', 'ekdam', 'poora', 'pura', 'thoda', 'kabhi', 'hamesha',
   'jaise', 'aise', 'aisa', 'waise', 'matlab', 'yaani', 'shayad', 'lagbhag', 'sirf', 'bas',
+  // Pronouns and quantity words. Listed outright so "ise" is never heard as "ice"
+  // and "bhaari" (heavy) is never heard as "bhari" (refilled).
+  'ise', 'isse', 'isey', 'isko', 'use', 'usse', 'usko', 'inko', 'unko', 'inse', 'unse', 'koi', 'sab',
+  'dono', 'donon', 'bhaari', 'bazaar', 'bazar', 'dukaan', 'dukan', 'laya', 'laaya', 'layi',
+  'इसे', 'इससे', 'इसको', 'उसे', 'उससे', 'उसको', 'कोई', 'सब', 'दोनों', 'भारी', 'बाज़ार', 'बाजार',
   'का', 'की', 'के', 'को', 'से', 'में', 'मे', 'ये', 'यह', 'वो', 'वह', 'इस', 'उस', 'कुछ',
   'भी', 'ही', 'बहुत', 'अभी', 'क्या', 'हो', 'होता', 'होती', 'हुआ', 'हुई', 'कर', 'करता',
   'करती', 'करो', 'करना', 'किया', 'रहा', 'रही', 'रहे', 'गया', 'गयी', 'गई', 'दिया', 'दी',

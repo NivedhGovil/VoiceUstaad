@@ -2,11 +2,13 @@ import type {
   Choice, DB, Diagnosis, FixKey, FixRecord, Job, JobDraft, Payload, Question, QuerySlots, TechPending, Turn,
 } from '../domain/types';
 import { capitalize, fixDone, isFault, makeFmt, rupees, splitFix } from '../i18n/format';
-import { diagnose, findFixRecord, nextFix, sharesSymptoms, usualBill, verifiedJobs, withRuledOut } from '../kb/kb';
+import {
+  diagnose, findFixRecord, nextFix, recheckOfJobs, reviewerOf, sharesSymptoms, usualBill, verifiedJobs, withRuledOut,
+} from '../kb/kb';
 import { parse, type Parsed } from '../nlu/parse';
 import {
-  clarifyChoices, learnWord, M, machineChoices, nameOf, newId, nextSeq, openCtx, parsedFromPayload, pushUser,
-  reply, say, symptomChoices, ustaadFor, word, yesNoChoices, type Ctx,
+  clarifyChoices, isStaleTap, learnWord, M, machineChoices, nameOf, newId, nextSeq, openCtx, parsedFromPayload,
+  pushUser, repeat, reply, say, symptomChoices, ustaadFor, word, yesNoChoices, type Ctx,
 } from './core';
 
 /**
@@ -31,6 +33,7 @@ const pad = (n: number, width = 4) => String(n).padStart(width, '0');
 export function technicianTurn(source: DB, turn: Turn): DB {
   const ctx = openCtx(source, turn);
   if (!ctx) return source;
+  if (isStaleTap(ctx.convo, turn)) return source;
   const pending = ctx.convo.pending as TechPending | null;
 
   const parsed = turn.payload
@@ -39,6 +42,7 @@ export function technicianTurn(source: DB, turn: Turn): DB {
         allowBareAmount: wantsAmount(pending),
         skipUnsure: !!pending && CONFIRM_KINDS.has(pending.kind),
         machineHint: machineInPlay(pending),
+        expect: expects(pending),
       });
   pushUser(ctx, parsed);
 
@@ -59,6 +63,15 @@ function machineInPlay(pending: TechPending | null): string | undefined {
   if (pending.kind === 'clarify_symptom') return pending.query.machine;
   if ('draft' in pending) return pending.draft.machine;
   return undefined;
+}
+
+/** What the open question is asking for, so a near-miss word there is worth a "… bola?". */
+function expects(pending: TechPending | null): 'part' | 'machine' | undefined {
+  if (!pending) return undefined;
+  if (pending.kind === 'ask_machine') return 'machine';
+  if (pending.kind !== 'fix_field' && pending.kind !== 'job_missing') return undefined;
+  if (pending.field === 'part' || pending.field === 'fix') return 'part';
+  return pending.field === 'machine' ? 'machine' : undefined;
 }
 
 function wantsAmount(pending: TechPending | null): boolean {
@@ -99,23 +112,43 @@ function route(ctx: Ctx, parsed: Parsed): void {
   }
 }
 
+/**
+ * "Diode badal diya phir bhi garam nahi ho raha": a part was tried and the
+ * fault is still there. That is a part ruled out, not a finished job.
+ */
+const triedInVain = (p: Parsed): string[] => (p.still && p.fix && p.amount === undefined ? [p.fix.part] : []);
+
 /** A finished repair or a bill: "HV diode badla, 350 rupaye". */
 const isJobLine = (p: Parsed): boolean =>
-  !!p.fix || !!p.doneAction || (p.amount !== undefined && (p.parts.length > 0 || !!p.machine));
+  !triedInVain(p).length && (!!p.fix || !!p.doneAction || (p.amount !== undefined && (p.parts.length > 0 || !!p.machine)));
 
 function fresh(ctx: Ctx, parsed: Parsed): void {
   if (parsed.empty) return noiseReply(ctx);
   if (parsed.newWord) return startNewWord(ctx, parsed.newWord);
   if (parsed.unsure) return startUnsure(ctx, parsed.unsure, null);
+  const last = ctx.convo.lastDiagnosis;
+  // "Dono theek hain": the two fixes just named were both checked and found fine.
+  if (last && parsed.both && parsed.approves && !parsed.negated && !parsed.parts.length && !parsed.machine && !parsed.symptoms.length) {
+    const remaining = knownFixes(ctx.db, last).filter((fix) => !last.ruledOut.includes(fix));
+    if (remaining.length >= 2) return onPartStatus(ctx, remaining.slice(0, 2).map((fix) => splitFix(fix).part));
+  }
   if (parsed.yes || parsed.no || parsed.soft) {
     say(ctx, M.nothingPending, { tone: 'info' });
     return;
   }
   if (isJobLine(parsed)) return startJob(ctx, parsed);
 
+  const tried = triedInVain(parsed);
   const hasQuery = !!parsed.machine || parsed.symptoms.length > 0;
-  const okParts = parsed.partStatus.filter((s) => s.ok).map((s) => s.part);
-  if (!hasQuery && parsed.partStatus.length && ctx.convo.lastDiagnosis) return onPartStatus(ctx, parsed);
+  const okParts = unique([...parsed.partStatus.filter((s) => s.ok).map((s) => s.part), ...tried]);
+  // A follow-up to the answer just given: the same machine and fault, with a part's state reported.
+  const followsUp =
+    !!last &&
+    (parsed.partStatus.length > 0 || tried.length > 0) &&
+    (!parsed.machine || parsed.machine === last.machine) &&
+    (!parsed.brand || parsed.brand === last.brand) &&
+    (!parsed.symptoms.length || sharesSymptoms(parsed.symptoms, last.symptoms));
+  if (followsUp) return onPartStatus(ctx, okParts);
   // Neither a machine nor a symptom: treat it as noise.
   if (!hasQuery) return noiseReply(ctx);
 
@@ -177,10 +210,30 @@ function ask(ctx: Ctx, query: QuerySlots, okParts: string[], statement: string):
     return;
   }
   let d = diagnose(ctx.db, query, [], ctx.now);
-  const ruledOut = d.fixes.filter((f) => okParts.includes(splitFix(f.fix).part)).map((f) => f.fix);
+  const ruledOut = knownFixes(ctx.db, d).filter((fix) => okParts.includes(splitFix(fix).part));
   if (ruledOut.length) d = diagnose(ctx.db, query, ruledOut, ctx.now);
   d.statement = statement;
   present(ctx, d, 'first');
+}
+
+/** The fix Rameshbhai's stored answer names for this fault, when it names one. */
+function answerFixOf(db: DB, d: Diagnosis): FixKey | undefined {
+  const question = d.answerQuestionId ? db.questions.find((q) => q.id === d.answerQuestionId) : undefined;
+  const recordId = question?.answer?.fixRecordId;
+  return recordId ? db.fixes.find((f) => f.id === recordId)?.fix : undefined;
+}
+
+/** Every fix the shop can offer for this diagnosis: from its jobs, then from his answer. */
+function knownFixes(db: DB, d: Diagnosis): FixKey[] {
+  const answerFix = answerFixOf(db, d);
+  return unique([...d.fixes.map((f) => f.fix), ...(answerFix ? [answerFix] : [])]);
+}
+
+/** Said with any fix that is back with the Ustaad for another look. */
+function recheckNote(db: DB, jobIds: string[]): { repeatVisits: number; ustaad: string } | undefined {
+  const record = recheckOfJobs(db, jobIds);
+  if (!record?.recheck) return undefined;
+  return { repeatVisits: record.recheck.repeatVisits, ustaad: nameOf(db, reviewerOf(db, record.submittedBy)) };
 }
 
 function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
@@ -193,8 +246,9 @@ function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
     convo.lastDiagnosis = d;
     convo.pending = null;
     const card = { type: 'diagnosis', diagnosis: d } as const;
+    const recheck = recheckNote(db, fix.jobIds);
     if (mode === 'next') {
-      reply(ctx, M.nextFix, { fix: fix.fix, count: fix.count, total: d.total }, { tone: 'answer', card });
+      reply(ctx, M.nextFix, { fix: fix.fix, count: fix.count, total: d.total, recheck }, { tone: 'answer', card });
     } else {
       reply(
         ctx,
@@ -209,6 +263,7 @@ function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
           fix: fix.fix,
           tip: db.fixes.find((f) => f.id === d.tipFixRecordId)?.tip?.text,
           bill: d.usualBill,
+          recheck,
         },
         { tone: 'answer', card },
       );
@@ -216,8 +271,12 @@ function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
     return;
   }
 
+  // Rameshbhai's own reply for this fault is the next thing the shop knows, whether
+  // the technician has just asked or has just ruled the recorded fixes out. It is
+  // not repeated once the part it names has been checked too.
   const answered = d.answerQuestionId ? db.questions.find((q) => q.id === d.answerQuestionId) : undefined;
-  if (answered?.answer && mode === 'first') {
+  const answerFix = answerFixOf(db, d);
+  if (answered?.answer && !(answerFix && d.ruledOut.includes(answerFix))) {
     convo.lastDiagnosis = d;
     convo.pending = null;
     reply(
@@ -289,16 +348,22 @@ function onConfirmEscalate(ctx: Ctx, pending: Extract<TechPending, { kind: 'conf
   }
 }
 
-/** "Diode theek hai." → move to the next fix the shop has seen. */
-function onPartStatus(ctx: Ctx, parsed: Parsed): void {
+/** "Diode theek hai." → move to the next fix the shop has seen. `ok` lists the parts found fine. */
+function onPartStatus(ctx: Ctx, ok: string[]): void {
   const d0 = ctx.convo.lastDiagnosis as Diagnosis;
-  const ok = parsed.partStatus.filter((s) => s.ok).map((s) => s.part);
   if (!ok.length) {
     heard(ctx);
     say(ctx, M.partFaultyAck, { tone: 'info' });
     return;
   }
-  const newly = d0.fixes.filter((f) => ok.includes(splitFix(f.fix).part) && !d0.ruledOut.includes(f.fix)).map((f) => f.fix);
+  const newly = knownFixes(ctx.db, d0).filter((fix) => ok.includes(splitFix(fix).part) && !d0.ruledOut.includes(fix));
+  if (!newly.length && !nextFix(d0)) {
+    // Every recorded fix was already ruled out and this part is not one the shop
+    // has anything on: saying the same answer again would go round in a circle.
+    heard(ctx);
+    offerEscalation(ctx, { machine: d0.machine, brand: d0.brand, symptoms: d0.symptoms }, d0.ruledOut, d0.statement ?? '');
+    return;
+  }
   present(ctx, withRuledOut(ctx.db, d0, [...d0.ruledOut, ...newly], ctx.now), 'next');
 }
 
@@ -567,7 +632,10 @@ function continueJob(ctx: Ctx, draft: JobDraft): void {
   reply(
     ctx,
     M.jobConfirm,
-    { customer: draft.customer, machine: draft.machine, brand: draft.brand, fix: draft.fix, amount: draft.amount },
+    {
+      customer: draft.customer, machine: draft.machine, brand: draft.brand, fix: draft.fix, amount: draft.amount,
+      warrantyMonths: draft.warrantyMonths,
+    },
     { tone: 'question', choices: yesNoChoices(), card: { type: 'job_draft', draft } },
   );
 }
@@ -593,11 +661,19 @@ function applyCorrection(draft: JobDraft, parsed: Parsed): boolean {
     draft.part = parsed.fix.part;
     draft.amountChecked = false;
     changed = true;
-  } else if (parsed.parts.length) {
+  } else if (parsed.parts.length && !parsed.negated && !parsed.unknown.length) {
+    // A part named on its own. "Magnetron nahi, diode" is not clear enough to act on.
     const action = draft.fix ? splitFix(draft.fix).action : 'replace';
     draft.part = parsed.parts[0];
     draft.fix = `${action}:${draft.part}`;
     draft.amountChecked = false;
+    changed = true;
+  }
+  if (parsed.warrantyMonths !== undefined) {
+    draft.warrantyMonths = parsed.warrantyMonths;
+    changed = true;
+  } else if (parsed.noWarranty && draft.warrantyMonths !== undefined) {
+    draft.warrantyMonths = undefined;
     changed = true;
   }
   if (parsed.machine) {
@@ -631,7 +707,16 @@ function onConfirmJob(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_j
 }
 
 function onFixWhat(ctx: Ctx, pending: Extract<TechPending, { kind: 'fix_what' }>, parsed: Parsed): void {
-  if (applyCorrection(pending.draft, parsed)) return continueJob(ctx, pending.draft);
+  // "Sab theek hai", "kuch galat nahi hai", or a stray "yes" after an accidental "no":
+  // nothing is wrong after all. The job is read back again; saving still takes its own "yes".
+  const nothingWrong =
+    parsed.yes ||
+    (parsed.soft && parsed.approves && !parsed.negWord && !parsed.saysWrong) ||
+    (parsed.soft && parsed.saysWrong && parsed.negWord);
+  if (nothingWrong) return continueJob(ctx, pending.draft);
+  // A fault described here is a new question, not a correction: the job is left as it is.
+  const newQuestion = parsed.symptoms.length > 0 && !parsed.fix && parsed.amount === undefined && !parsed.field;
+  if (!newQuestion && applyCorrection(pending.draft, parsed)) return continueJob(ctx, pending.draft);
   if (parsed.field) return askField(ctx, pending.draft, parsed.field === 'part' ? 'fix' : parsed.field, true);
   say(ctx, M.whatIsWrong, { tone: 'question', choices: fieldChoices(ctx) });
 }
@@ -642,10 +727,14 @@ function onJobField(ctx: Ctx, draft: JobDraft, field: JobField, parsed: Parsed, 
     draft.machine = parsed.machine;
     if (parsed.brand) draft.brand = parsed.brand;
   } else if (field === 'fix') {
-    if (parsed.fix) {
-      draft.fix = parsed.fix.key;
-      draft.part = parsed.fix.part;
-    } else if (parsed.parts.length) {
+    // "Diode badla", or the short answer "diode change".
+    const named = parsed.fix ?? (parsed.adviceNegated ? undefined : parsed.advice);
+    if (named) {
+      draft.fix = named.key;
+      draft.part = named.part;
+    } else if (parsed.parts.length && !parsed.negated && !parsed.unknown.length) {
+      // A part named on its own is taken as replaced, and read back. "Diode nahi badla"
+      // and "capacitor discharge kiya" are not: the app asks again rather than guess.
       const action = draft.fix ? splitFix(draft.fix).action : parsed.doneAction ?? 'replace';
       draft.part = parsed.parts[0];
       draft.fix = `${action}:${draft.part}`;
@@ -654,7 +743,8 @@ function onJobField(ctx: Ctx, draft: JobDraft, field: JobField, parsed: Parsed, 
     }
     draft.amountChecked = false;
   } else if (field === 'amount') {
-    const value = parsed.amount ?? (parsed.numbers.length ? parsed.numbers[parsed.numbers.length - 1] : undefined);
+    // An amount, or a number and nothing else. "Bata do" and "ek minute" are not answers.
+    const value = parsed.amount ?? parsed.bareNumber;
     if (value === undefined) {
       ctx.convo.pending = correcting ? { kind: 'fix_field', draft, field: 'amount' } : { kind: 'job_missing', draft, field: 'amount' };
       say(ctx, M.amountInvalid, { tone: 'warning', choices: amountChoices(ctx, draft) });
@@ -670,7 +760,7 @@ function onJobField(ctx: Ctx, draft: JobDraft, field: JobField, parsed: Parsed, 
 }
 
 function onConfirmAmount(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_amount' }>, parsed: Parsed): void {
-  const value = parsed.amount ?? (parsed.numbers.length ? parsed.numbers[parsed.numbers.length - 1] : undefined);
+  const value = parsed.amount ?? parsed.bareNumber;
   if (value !== undefined && value >= 0) {
     pending.draft.amount = value;
     pending.draft.amountChecked = true;
@@ -799,6 +889,11 @@ export function technicianEnter(source: DB, userId: string, now: number): DB {
   if (!ctx) return source;
   const { db } = ctx;
   const mine = db.notices.filter((n) => n.to === userId && !n.delivered).sort((a, b) => a.at - b.at);
+  // A question that is open when the news arrives is asked again afterwards, so
+  // its buttons are still the newest thing on screen and the last thing heard.
+  const lastLine = ctx.convo.messages[ctx.convo.messages.length - 1];
+  const openQuestion = ctx.convo.pending && lastLine?.from === 'app' ? lastLine : undefined;
+  const before = ctx.convo.messages.length;
   for (const notice of mine) {
     notice.delivered = true;
     if (notice.kind === 'answer') {
@@ -831,5 +926,6 @@ export function technicianEnter(source: DB, userId: string, now: number): DB {
       );
     }
   }
+  if (openQuestion && ctx.convo.messages.length > before) repeat(ctx, openQuestion);
   return db;
 }

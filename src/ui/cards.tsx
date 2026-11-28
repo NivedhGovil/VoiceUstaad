@@ -6,7 +6,7 @@ import {
   capitalize, customerName, evidenceLine, faultPhrase, fixDone, machinePhrase, makeFmt, pickLocal, rupees, splitFix,
 } from '../i18n/format';
 import { formatDate, warrantyText } from '../jobs/outputs';
-import { jobsOfFix, nextFix, verificationOf, type Verification } from '../kb/kb';
+import { jobsOfFix, nextFix, recheckOfJobs, reviewerOf, verificationOf, type Verification } from '../kb/kb';
 import { getMachine, getSymptom } from '../lexicon';
 import { useApp } from './context';
 import {
@@ -151,6 +151,8 @@ export function DiagnosisCard({ d }: { d: Diagnosis }) {
             const ruled = d.ruledOut.includes(r.fix);
             const isTop = top?.fix === r.fix;
             const price = db.prices[splitFix(r.fix).part];
+            // A fix that is back with the Ustaad still shows its counts, with the caution next to them.
+            const recheck = recheckOfJobs(db, r.jobIds);
             return (
               <li key={r.fix} className={`fix${isTop ? ' fix--top' : ''}${ruled ? ' fix--ruled' : ''}`}>
                 <div className="fix__row">
@@ -162,6 +164,16 @@ export function DiagnosisCard({ d }: { d: Diagnosis }) {
                   {evidenceLine(lang, r.count, d.total, d.group as NonNullable<Diagnosis['group']>)}
                 </div>
                 <Dots count={r.count} total={d.total} />
+                {recheck?.recheck && (
+                  <div className="fix__recheck" data-testid="fix-recheck">
+                    {[
+                      recheck.recheck.repeatVisits > 0 ? t('ustaad.repeats', { n: recheck.recheck.repeatVisits }) : '',
+                      t('diag.recheck', { name: nameOf(reviewerOf(db, recheck.submittedBy)) }),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
+                )}
                 {price !== undefined && (
                   <div className="fix__price">
                     {t('diag.part')} {rupees(price)}

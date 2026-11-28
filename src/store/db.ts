@@ -27,12 +27,26 @@ function isDB(value: unknown): value is DB {
   );
 }
 
+/** Two tips an earlier build seeded in the Ustaad's name. The brief gives him one; these are never spoken. */
+const RETIRED_SEED_TIPS = ['Fuse dobara ude toh door switch dekho.', 'Gas bharne se pehle leak dhoondho.'];
+
+/** Bring data saved by an earlier build in line with the current rules. */
+function upgrade(db: DB): DB {
+  for (const record of db.fixes) {
+    const tip = record.tip?.text;
+    if (tip && typeof tip === 'object' && RETIRED_SEED_TIPS.includes(tip.hinglish)) delete record.tip;
+    // A fix sent back after repeat visits was approved, and now stays approved while it is re-checked.
+    if (record.status === 'pending' && record.recheck?.reason === 'repeat_visits') record.status = 'approved';
+  }
+  return db;
+}
+
 function read(): DB | null {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    return isDB(parsed) ? parsed : null;
+    return isDB(parsed) ? upgrade(parsed) : null;
   } catch {
     return null;
   }

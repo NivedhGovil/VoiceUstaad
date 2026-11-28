@@ -195,7 +195,7 @@ test('two tabs stay in step: an approval in one shows up in the other', async ({
   await expect(rohan.getByTestId('ustaad-badge')).toHaveCount(0);
 });
 
-test('two repeat visits send a fix back to Rameshbhai, and it stops counting until he confirms', async ({ page }) => {
+test('two repeat visits send a fix back to Rameshbhai; until he decides, every answer says so', async ({ page }) => {
   await open(page);
   await say(page, 'fan dheere chal raha hai');
   await expectReply(page, /Fan ke aise 3 mein se 3 mein capacitor kharab nikla\./);
@@ -211,14 +211,16 @@ test('two repeat visits send a fix back to Rameshbhai, and it stops counting unt
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('ustaad-badge')).toHaveText('2');
 
-  // The app no longer answers from that fix.
+  // The fix is still named with its counts, and the caution is said and shown.
   await page.getByTestId('nav-technician').click();
   await say(page, 'fan dheere chal raha hai');
-  await expectReply(page, 'Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
-  await answer(page, 'No');
-  await expectReply(page, 'Theek hai, nahi bheja. Pakke record ke bina part mat badlo.');
+  await expectReply(
+    page,
+    'Fan, dheere chal raha hai. Main switch band karo. Fan ke aise 3 mein se 3 mein capacitor kharab nikla. Is fix ke baad 2 baar customer wapas aaya, Rameshbhai dobara check kar rahe hain. Bill lagbhag ₹180.',
+  );
+  await expect(page.getByTestId('fix-recheck').last()).toHaveText('2 baar customer wapas aaya · Rameshbhai dobara check kar rahe hain');
 
-  // Rameshbhai is asked again and confirms; the answer is back.
+  // Rameshbhai is asked again and confirms; the caution goes.
   await page.getByTestId('nav-ustaad').click();
   await page.getByTestId('queue-fix').nth(1).click();
   await expectReply(page, 'Dobara check: Fan, dheere chal raha hai, capacitor badla. Is par 2 baar customer wapas aaya. Abhi bhi pakka hai? Yes ya no?');
@@ -226,7 +228,8 @@ test('two repeat visits send a fix back to Rameshbhai, and it stops counting unt
   await expectReply(page, 'Pakka ho gaya.');
   await page.getByTestId('nav-technician').click();
   await say(page, 'fan dheere chal raha hai');
-  await expectReply(page, /Fan ke aise 3 mein se 3 mein capacitor kharab nikla\./);
+  await expectReply(page, 'Fan, dheere chal raha hai. Main switch band karo. Fan ke aise 3 mein se 3 mein capacitor kharab nikla. Bill lagbhag ₹180.');
+  await expect(page.getByTestId('fix-recheck')).toHaveCount(0);
 });
 
 test('a decided fix can be sent back by hand from Records', async ({ page }) => {
@@ -236,9 +239,23 @@ test('a decided fix can be sent back by hand from Records', async ({ page }) => 
   await page.getByTestId('records-search').fill('membrane');
   await expect(page.getByTestId('fix-row')).toHaveCount(1);
   await page.getByTestId('recheck-fix').click();
-  await expect(page.getByTestId('fix-row')).toHaveAttribute('data-status', 'pending');
+  // It stays approved while he looks, is marked, and cannot be sent twice.
+  await expect(page.getByTestId('fix-row')).toHaveAttribute('data-status', 'approved');
   await expect(page.getByTestId('fix-row')).toContainText('Dobara check');
+  await expect(page.getByTestId('recheck-fix')).toHaveCount(0);
   await expect(page.getByTestId('ustaad-badge')).toHaveText('2');
+});
+
+test('a double tap on a button answers one question, not the next one too', async ({ page }) => {
+  await open(page);
+  await say(page, 'Samsung microwave, garam nahi ho raha, megnetron badla, 2400 rupaye');
+  await expectReply(page, 'Magnetron bola?');
+  await page.getByTestId('answers').getByRole('button', { name: 'Yes', exact: true }).dblclick();
+  // The word was learned; the job is read back and still waits for its own yes.
+  await expectReply(page, 'Samsung microwave, magnetron badla, bill ₹2,400. Yes ya no?');
+  await expect(page.getByTestId('job-done-card')).toHaveCount(0);
+  await answer(page, 'Yes');
+  await expectReply(page, 'Ho gaya. Bill tayyar hai.');
 });
 
 test('an answer belongs to whoever gave it, even if the screen changes at once', async ({ page }) => {

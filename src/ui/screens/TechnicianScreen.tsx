@@ -23,7 +23,7 @@ export function TechnicianScreen({ speaker }: { speaker: Speaker }) {
   const composer = useComposer({
     micLang: micLangFor(user),
     // Bound to this person: a line is theirs even if the screen changes before it is handled.
-    onSend: (text, source, payload) => sendTurnAs(user.id, text, source, payload),
+    onSend: (text, source, payload, replyTo) => sendTurnAs(user.id, text, source, payload, replyTo),
     onActivity: speaker.stop,
   });
   const f = makeFmt(lang, 'show');
@@ -102,7 +102,15 @@ export function TechnicianScreen({ speaker }: { speaker: Speaker }) {
           </section>
         )}
       </main>
-      <Composer composer={composer} speaker={speaker} choices={live} samples={samples} hero={empty && !tapMachines} micDisabled={!online} />
+      <Composer
+        composer={composer}
+        speaker={speaker}
+        choices={live}
+        replyTo={last?.id}
+        samples={samples}
+        hero={empty && !tapMachines}
+        micDisabled={!online}
+      />
     </>
   );
 }

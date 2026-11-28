@@ -25,7 +25,7 @@ export function UstaadScreen({ speaker }: { speaker: Speaker }) {
   const composer = useComposer({
     micLang: micLangFor(user),
     // Bound to this person: a line is theirs even if the screen changes before it is handled.
-    onSend: (text, source, payload) => sendTurnAs(user.id, text, source, payload),
+    onSend: (text, source, payload, replyTo) => sendTurnAs(user.id, text, source, payload, replyTo),
     onActivity: speaker.stop,
   });
   const f = makeFmt(lang, 'show');
@@ -82,7 +82,7 @@ export function UstaadScreen({ speaker }: { speaker: Speaker }) {
           <Conversation messages={convo.messages} speaker={speaker} forUstaad thinking={composer.thinking} />
         )}
       </main>
-      <Composer composer={composer} speaker={speaker} choices={live} samples={samplesFor(db, user, convo)} />
+      <Composer composer={composer} speaker={speaker} choices={live} replyTo={last?.id} samples={samplesFor(db, user, convo)} />
     </>
   );
 }

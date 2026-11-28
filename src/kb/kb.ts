@@ -159,15 +159,18 @@ const STATUS_ORDER = { approved: 0, pending: 1, rejected: 2 } as const;
  * The knowledge record a finished job belongs to: same machine, same fix,
  * same fault. An approved record wins, so a fix the Ustaad already approved
  * for that fault counts at once.
+ *
+ * The fault has to match. A job logged with no fault is only ever grouped
+ * with other no-fault jobs: it is never vouched for by a fix approved for a
+ * known fault, and a fix approved without a fault never vouches for one.
  */
 export function findFixRecord(db: DB, machine: string, symptoms: string[], fix: FixKey): FixRecord | undefined {
+  const sameFault = (record: FixRecord): boolean =>
+    symptoms.length === 0 || record.symptoms.length === 0
+      ? symptoms.length === 0 && record.symptoms.length === 0
+      : sharesSymptoms(symptoms, record.symptoms);
   return db.fixes
-    .filter(
-      (f) =>
-        f.machine === machine &&
-        f.fix === fix &&
-        (!symptoms.length || !f.symptoms.length || sharesSymptoms(symptoms, f.symptoms)),
-    )
+    .filter((f) => f.machine === machine && f.fix === fix && sameFault(f))
     .sort((x, y) => STATUS_ORDER[x.status] - STATUS_ORDER[y.status])[0];
 }
 
@@ -192,7 +195,8 @@ export function reviewerOf(db: DB, userId: string | undefined): string | undefin
 export function ustaadQueue(db: DB, ustaadId: string): QueueItem[] {
   const items: QueueItem[] = [];
   for (const record of db.fixes) {
-    if (record.status !== 'pending') continue;
+    // New fixes, and decided ones that were sent back for another look.
+    if (record.status !== 'pending' && !record.recheck) continue;
     if (reviewerOf(db, record.submittedBy) !== ustaadId) continue;
     items.push({ kind: 'fix', at: record.recheck?.at ?? record.submittedAt, record });
   }
@@ -245,20 +249,28 @@ export function repeatVisitsOfFix(db: DB, fixRecordId: string): number {
 }
 
 /**
- * Send a decided fix back to the Ustaad. It becomes pending, so until he
- * says "yes" again it is not used in any answer. Changes `record` in place.
+ * Send a decided fix back to the Ustaad. Changes `record` in place.
+ *
+ * The fix keeps its place in answers while he looks: hiding it would push
+ * the next fix (often the costlier part) to the front on a handful of jobs.
+ * Instead every answer that names it says so aloud, and his "no" removes it.
  */
 export function sendForRecheck(db: DB, record: FixRecord, reason: 'repeat_visits' | 'manual', now: number, by?: string): void {
-  record.status = 'pending';
   record.recheck = { reason, repeatVisits: repeatVisitsOfFix(db, record.id), at: now, by };
 }
 
 /** After a repeat visit is recorded: does this fix now need another look? Changes `db` in place. */
 export function recheckIfRepeated(db: DB, fixRecordId: string | undefined, now: number): boolean {
   const record = fixRecordId ? db.fixes.find((f) => f.id === fixRecordId) : undefined;
-  if (!record || record.status !== 'approved') return false;
+  if (!record || record.status !== 'approved' || record.recheck) return false;
   const fresh = repeatVisitsOfFix(db, record.id) - (record.reviewedRepeatVisits ?? 0);
   if (fresh < RECHECK_AFTER_REPEATS) return false;
   sendForRecheck(db, record, 'repeat_visits', now);
   return true;
+}
+
+/** The re-check that is open on any of these jobs' fixes, if there is one. */
+export function recheckOfJobs(db: DB, jobIds: string[]): FixRecord | undefined {
+  const recordIds = new Set(db.jobs.filter((j) => jobIds.includes(j.id)).map((j) => j.fixRecordId));
+  return db.fixes.find((f) => recordIds.has(f.id) && f.status === 'approved' && !!f.recheck);
 }

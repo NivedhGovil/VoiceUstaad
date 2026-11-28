@@ -51,6 +51,7 @@ export function readNumber(tokens: Token[], start: number): { value: number; len
   let unit: number | null = null; // count waiting for a multiplier, or the trailing units
   let unitEnglish = false;
   let frac = 0; // "saade" (+0.5), "sava" (+0.25), "paune" (-0.25)
+  let lastMult = Infinity; // the multiplier most recently applied
   let consumed = 0;
   let i = start;
 
@@ -64,7 +65,9 @@ export function readNumber(tokens: Token[], start: number): { value: number; len
       continue;
     }
     if (nt.kind === 'digits') {
-      if (consumed) break;
+      // Digits start a phrase ("24 sau"), or finish one a multiplier began
+      // ("3 sau 50", "2 hazaar 8 sau"). Two bare numbers in a row are two numbers.
+      if (consumed && (unit !== null || frac !== 0 || nt.value >= lastMult || !Number.isInteger(nt.value))) break;
       unit = nt.value;
       unitEnglish = false;
     } else if (nt.kind === 'fracPrefix') {
@@ -100,6 +103,7 @@ export function readNumber(tokens: Token[], start: number): { value: number; len
       unit = null;
       frac = 0;
       unitEnglish = false;
+      lastMult = nt.value;
     }
     consumed = i - start + 1;
   }
@@ -110,16 +114,25 @@ export function readNumber(tokens: Token[], start: number): { value: number; len
   return { value: Math.round(value * 100) / 100, len: consumed };
 }
 
+export interface NumberPhrase {
+  value: number;
+  start: number;
+  end: number;
+  /** Written with digits ("350") or carrying a multiplier ("teen sau"): unlikely to be an ordinary word. */
+  firm: boolean;
+}
+
 /** Every number phrase in the utterance, left to right. */
-export function allNumbers(tokens: Token[]): Array<{ value: number; start: number; end: number }> {
-  const found: Array<{ value: number; start: number; end: number }> = [];
+export function allNumbers(tokens: Token[]): NumberPhrase[] {
+  const found: NumberPhrase[] = [];
   let i = 0;
   while (i < tokens.length) {
     const nt = numTok(tokens[i]);
     if (nt && nt.kind !== 'and') {
       const read = readNumber(tokens, i);
       if (read) {
-        found.push({ value: read.value, start: i, end: i + read.len });
+        const kinds = tokens.slice(i, i + read.len).map((token) => numTok(token)?.kind);
+        found.push({ value: read.value, start: i, end: i + read.len, firm: kinds.includes('digits') || kinds.includes('mult') });
         i += read.len;
         continue;
       }
@@ -138,7 +151,6 @@ export function numberEndingAt(tokens: Token[], end: number): { value: number; s
   if (end <= 0) return null;
   const lastTok = numTok(tokens[end - 1]);
   if (!lastTok || lastTok.kind === 'and' || lastTok.kind === 'fracPrefix') return null;
-  if (lastTok.kind === 'digits') return { value: lastTok.value, start: end - 1 };
   let start = end - 1;
   while (start - 1 >= 0 && numTok(tokens[start - 1])) start--;
   for (let s = start; s < end; s++) {

@@ -36,6 +36,8 @@ interface Props {
   speaker: Speaker;
   /** Tap buttons for the valid answers to the question on screen. */
   choices?: Choice[];
+  /** The message the choices belong to, so a late tap cannot answer a newer question. */
+  replyTo?: string;
   samples: string[];
   /** Big, centred Bolo button for an empty conversation. */
   hero?: boolean;
@@ -47,7 +49,7 @@ interface Props {
  * text box, and the Bolo button. Always shows whether the app is listening,
  * about to send, working, or speaking.
  */
-export function Composer({ composer, speaker, choices, samples, hero, micDisabled }: Props) {
+export function Composer({ composer, speaker, choices, replyTo, samples, hero, micDisabled }: Props) {
   const { t } = useApp();
   const prefs = usePrefs();
   const box = useRef<HTMLTextAreaElement>(null);
@@ -107,7 +109,7 @@ export function Composer({ composer, speaker, choices, samples, hero, micDisable
               key={`${choice.label}-${choice.payload.kind}`}
               type="button"
               className={`answer answer--${choice.payload.kind === 'cancel' ? 'cancel' : choice.tone ?? 'plain'}`}
-              onClick={() => composer.tap(choice)}
+              onClick={() => composer.tap(choice, replyTo)}
             >
               {choice.label}
             </button>

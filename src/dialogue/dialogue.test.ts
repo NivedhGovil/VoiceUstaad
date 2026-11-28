@@ -127,7 +127,7 @@ describe('when Rohan is stuck', () => {
     // Answering by tap works the same way.
     db = tech(db, 'Display band hai', IDS.rohan, { kind: 'symptoms', ids: ['display_off'] });
     expect(said(db)).toBe(
-      'Microwave, display band hai. Plug nikaalo, capacitor discharge karo. Microwave ke aise 4 mein se 3 mein fuse kharab nikla. Fuse dobara ude toh door switch dekho. Bill lagbhag ₹250.',
+      'Microwave, display band hai. Plug nikaalo, capacitor discharge karo. Microwave ke aise 4 mein se 3 mein fuse kharab nikla. Bill lagbhag ₹250.',
     );
   });
 
@@ -329,13 +329,15 @@ describe('when Rameshbhai is free', () => {
     expect(record().tip?.text).toBe('HV fuse bhi check karna');
   });
 
-  it('accepts "yes" and the tip in one breath', () => {
+  it('"yes" and the tip in one breath: approved at once, the tip still read back and saved on its own "yes"', () => {
     let db = enter(seed());
     db = ust(db, 'Yes, HV fuse bhi check karna');
-    expect(replies(db, IDS.ramesh)[0]).toBe('Pakka ho gaya.');
-    const record = db.fixes.find((f) => f.fix === 'replace:hv_capacitor')!;
-    expect(record.status).toBe('approved');
-    expect(record.tip?.text).toBe('HV fuse bhi check karna');
+    expect(replies(db, IDS.ramesh)).toEqual(['Pakka ho gaya.', 'Tip: HV fuse bhi check karna. Yes ya no?']);
+    const record = () => db.fixes.find((f) => f.fix === 'replace:hv_capacitor')!;
+    expect(record().status).toBe('approved');
+    expect(record().tip).toBeUndefined();
+    db = ust(db, 'yes');
+    expect(record().tip?.text).toBe('HV fuse bhi check karna');
   });
 
   it('an approved fix is available to technicians immediately', () => {
@@ -399,12 +401,12 @@ describe('when Rameshbhai is free', () => {
     // Rohan hears it.
     const rohan = technicianEnter(db, IDS.rohan, tick());
     expect(messages(rohan, IDS.rohan).map((m) => m.text)).toContain(
-      'Jawab aa gaya. IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do',
+      'Jawab aa gaya. IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do.',
     );
     // Whoever asks next hears it too, with the safety warning first.
     const imran = tech(db, 'IFB microwave mein sparking ho rahi hai', IDS.imran);
     expect(said(imran, IDS.imran)).toBe(
-      'IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do',
+      'IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do.',
     );
     // The fix he named is approved for that fault, so the job counts at once.
     let job = tech(db, 'IFB microwave, sparking, mica sheet badli, 250 rupaye');
@@ -444,7 +446,7 @@ describe('when Rameshbhai is free', () => {
 describe('the main risk: a fix that was followed but did not work', () => {
   const fanAnswer = 'Fan, dheere chal raha hai. Main switch band karo. Fan ke aise 3 mein se 3 mein capacitor kharab nikla. Bill lagbhag ₹180.';
 
-  it('two repeat visits send the fix back to Rameshbhai, and it stops counting meanwhile', () => {
+  it('two repeat visits send the fix back to Rameshbhai; until he decides it is still named, with the caution said aloud', () => {
     const db = seed();
     const fanJobs = db.jobs.filter((j) => j.machine === 'fan');
     const recordId = fanJobs[0].fixRecordId as string;
@@ -457,10 +459,14 @@ describe('the main risk: a fix that was followed but did not work', () => {
     expect(recheckIfRepeated(db, recordId, NOW)).toBe(true);
 
     const record = db.fixes.find((f) => f.id === recordId)!;
-    expect(record.status).toBe('pending');
-    expect(verifiedJobs(db)).toHaveLength(37);
-    // No verified record any more, so the app does not answer from it.
-    expect(said(tech(db, 'fan dheere chal raha hai'))).toBe('Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+    expect(record).toMatchObject({ status: 'approved', recheck: { reason: 'repeat_visits', repeatVisits: 2 } });
+    expect(verifiedJobs(db)).toHaveLength(40);
+    // The counts stay as recorded. Hiding the fix would only push the next one forward on fewer jobs.
+    expect(said(tech(db, 'fan dheere chal raha hai'))).toBe(
+      'Fan, dheere chal raha hai. Main switch band karo. Fan ke aise 3 mein se 3 mein capacitor kharab nikla. Is fix ke baad 2 baar customer wapas aaya, Rameshbhai dobara check kar rahe hain. Bill lagbhag ₹180.',
+    );
+    // The same visits do not send it twice while he has not answered.
+    expect(recheckIfRepeated(db, recordId, NOW)).toBe(false);
 
     // Rameshbhai is asked again, with the reason.
     let u = ustaadEnter(db, IDS.ramesh, tick());

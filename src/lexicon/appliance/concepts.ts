@@ -37,10 +37,16 @@ export const concepts: ConceptDef[] = [
   {
     id: 'ON',
     words: [
-      'chalu', 'on', 'start', 'shuru', 'jal rahi', 'jal raha', 'jal rahe', 'jalti', 'jalta',
-      'jalte', 'switch on', 'चालू', 'ऑन', 'ओन', 'स्टार्ट', 'शुरू', 'जल रही', 'जल रहा', 'जलती',
-      'जलता', 'ચાલુ', 'શરૂ',
+      'chalu', 'on', 'jal rahi', 'jal raha', 'jal rahe', 'jalti', 'jalta',
+      'jalte', 'switch on', 'चालू', 'ऑन', 'ओन', 'जल रही', 'जल रहा', 'जलती',
+      'जलता', 'ચાલુ',
     ],
+  },
+  {
+    // "Start nahi hota" is not the same as dead: the display may be showing the time.
+    // No symptom is built on it, so the app asks its either-or question instead of assuming.
+    id: 'START',
+    words: ['start', 'starts', 'starting', 'started', 'shuru', 'स्टार्ट', 'शुरू', 'શરૂ'],
   },
   {
     id: 'COMING',
@@ -73,7 +79,8 @@ export const concepts: ConceptDef[] = [
     id: 'NOISE',
     words: [
       'awaaz', 'awaz', 'awaj', 'aawaz', 'aawaj', 'avaj', 'avaaj', 'noise', 'noisy', 'shor',
-      'khatkhat', 'sound', 'saund', 'आवाज़', 'आवाज', 'शोर', 'साउंड', 'અવાજ', 'નોઇઝ',
+      'khatkhat', 'sound', 'saund', 'bhaari awaaz', 'bhari awaaz', 'bhaari awaz', 'bhari awaz', 'bhari avaj',
+      'आवाज़', 'आवाज', 'शोर', 'साउंड', 'भारी आवाज़', 'भारी आवाज', 'અવાજ', 'નોઇઝ',
     ],
   },
   { id: 'WATER', words: ['paani', 'pani', 'water', 'पानी', 'પાણી'] },

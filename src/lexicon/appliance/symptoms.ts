@@ -19,6 +19,7 @@ export const symptoms: SymptomDef[] = [
       // On a machine whose job is to heat, "khana thanda hi rehta hai" is the same complaint.
       { all: ['COOL'], none: ['HEAT'], machines: ['microwave', 'geyser'] },
     ],
+    words: ['no heating', 'no heat'],
   },
   {
     id: 'light_on',
@@ -37,6 +38,7 @@ export const symptoms: SymptomDef[] = [
       { all: ['LIGHT', 'ON'], neg: true },
       { all: ['LIGHT', 'OFF'] },
     ],
+    words: ['no light'],
   },
   {
     id: 'plate_rotating',
@@ -69,6 +71,7 @@ export const symptoms: SymptomDef[] = [
       { all: ['DISPLAY', 'BLANK'] },
       { all: ['DISPLAY', 'PROBLEM'] },
     ],
+    words: ['no display'],
   },
   {
     id: 'no_power',
@@ -103,6 +106,7 @@ export const symptoms: SymptomDef[] = [
     label: { hinglish: 'awaaz nahi aa rahi', hi: 'आवाज़ नहीं आ रही', en: 'no sound' },
     short: { hinglish: 'Awaaz nahi', hi: 'आवाज़ नहीं', en: 'No sound' },
     rules: [{ all: ['NOISE'], neg: true }],
+    words: ['no sound', 'no audio'],
   },
   {
     id: 'not_cooling',
@@ -110,6 +114,7 @@ export const symptoms: SymptomDef[] = [
     label: { hinglish: 'thanda nahi kar raha', hi: 'ठंडा नहीं कर रहा', en: 'not cooling' },
     short: { hinglish: 'Thanda nahi kar raha', hi: 'ठंडा नहीं कर रहा', en: 'Not cooling' },
     rules: [{ all: ['COOL'], neg: true }, { all: ['COOL', 'PROBLEM'] }, { all: ['COOL', 'LOW'] }],
+    words: ['no cooling'],
   },
   {
     id: 'water_leak',
@@ -129,6 +134,7 @@ export const symptoms: SymptomDef[] = [
       { all: ['WATER', 'EXIT'], neg: true },
       { all: ['WATER', 'STUCK'] },
     ],
+    words: ['no drain', 'no draining'],
   },
   {
     id: 'not_spinning',
@@ -141,6 +147,7 @@ export const symptoms: SymptomDef[] = [
       { all: ['DRUM'], neg: true },
       { all: ['DRUM', 'ROTATE'], neg: true },
     ],
+    words: ['no spin', 'no spinning'],
   },
   {
     id: 'no_water',
@@ -148,6 +155,7 @@ export const symptoms: SymptomDef[] = [
     label: { hinglish: 'paani nahi aa raha', hi: 'पानी नहीं आ रहा', en: 'no water coming' },
     short: { hinglish: 'Paani nahi aa raha', hi: 'पानी नहीं आ रहा', en: 'No water' },
     rules: [{ all: ['WATER'], neg: true, none: ['EXIT', 'DRAIN', 'HEAT', 'COOL'] }],
+    words: ['no water'],
   },
   {
     id: 'low_flow',
@@ -221,6 +229,7 @@ export const symptoms: SymptomDef[] = [
       { all: ['SCREEN', 'OFF'] },
       { all: ['SCREEN', 'BLANK'] },
     ],
+    words: ['no picture'],
   },
   {
     id: 'auto_off',
