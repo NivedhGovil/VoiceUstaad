@@ -50,6 +50,10 @@ export interface Parsed {
   numbers: number[];
   field?: 'machine' | 'part' | 'amount';
   next: boolean;
+  /** "Rehne do", "cancel": leave the open question without saving. */
+  cancel: boolean;
+  /** "Kuch aur": none of the offered answers fits. */
+  other: boolean;
   /** "Naya shabd: pankho matlab fan" */
   newWord?: {
     phrase: string;
@@ -387,7 +391,7 @@ export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): P
   const tokens = tokenize(text);
   const out: Parsed = {
     raw: text, tokens, empty: false, yes: false, no: false, soft: false, leading: null, rest: '',
-    symptoms: [], parts: [], adviceNegated: false, partStatus: [], numbers: [], next: false,
+    symptoms: [], parts: [], adviceNegated: false, partStatus: [], numbers: [], next: false, cancel: false, other: false,
   };
   const wordToks = tokens.filter((t) => t.norm !== ',');
   if (!wordToks.length) {
@@ -503,6 +507,8 @@ export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): P
   if (wordToks.length <= 4) {
     out.field = content.map((s) => hasTag(s, 'field')?.field).find((f) => !!f);
     out.next = content.some((s) => !!hasTag(s, 'next'));
+    out.cancel = content.some((s) => !!hasTag(s, 'cancel'));
+    out.other = content.some((s) => !!hasTag(s, 'other'));
   }
 
   /* ---- a word that is nearly a known name ---- */

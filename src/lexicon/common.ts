@@ -73,6 +73,18 @@ export const FIELD_WORDS: Array<{ field: 'machine' | 'part' | 'amount'; words: s
   { field: 'amount', words: ['paisa', 'paise', 'amount', 'bill', 'rupaye', 'daam', 'rate', 'price', 'पैसा', 'पैसे', 'बिल', 'રૂપિયા', 'પૈસા'] },
 ];
 
+/** Leave the question that is open, without saving anything. */
+export const CANCEL = [
+  'cancel', 'rehne do', 'rehne de', 'rehne dijiye', 'jaane do', 'jane do', 'chhod do', 'chod do', 'never mind',
+  'कैंसल', 'रहने दो', 'रहने दीजिए', 'जाने दो', 'छोड़ दो', 'રહેવા દો',
+];
+
+/** "Something else": none of the offered answers fits. */
+export const OTHER = [
+  'kuch aur', 'aur kuch', 'kuchh aur', 'koi aur', 'doosra', 'dusra', 'doosri', 'dusri', 'something else',
+  'none of these', 'other', 'कुछ और', 'कोई और', 'दूसरा', 'दूसरी', 'બીજું',
+];
+
 export const NEXT = ['next', 'agla', 'agli', 'aagla', 'aage', 'skip', 'chhodo', 'chodo', 'अगला', 'आगे', 'छोड़ो', 'આગળ'];
 
 /**

@@ -131,6 +131,22 @@ describe('when Rohan is stuck', () => {
     );
   });
 
+  it('every button has a spoken equivalent: "kuch aur" and "rehne do"', () => {
+    let db = tech(seed(), 'Microwave nahi chal raha');
+    db = tech(db, 'kuch aur');
+    expect(said(db)).toBe('Microwave mein kya dikkat hai?');
+    expect(last(db).choices?.map((c) => c.label)).toContain('Sparking');
+    db = tech(db, 'rehne do');
+    expect(said(db)).toBe('Theek hai.');
+    expect(db.convos[IDS.rohan].pending).toBeNull();
+    // Leaving a job that is waiting for "yes" saves nothing.
+    let job = tech(seed(), JOB);
+    job = tech(job, 'rehne do');
+    expect(said(job)).toBe('Theek hai, save nahi kiya.');
+    expect(job.jobs.filter((j) => j.status === 'done')).toHaveLength(41);
+    expect(job.jobs.some((j) => j.status === 'open')).toBe(true);
+  });
+
   it('never makes up a fix: no record means it only offers to ask Rameshbhai', () => {
     let db = tech(seed(), 'IFB microwave mein sparking');
     expect(said(db)).toBe('Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
