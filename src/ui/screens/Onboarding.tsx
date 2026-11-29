@@ -3,12 +3,14 @@ import { enterDemo, setUpShop, switchShop } from '../../app/actions';
 import type { CurrencyCode, Lang } from '../../domain/types';
 import { capitalize, CURRENCIES, makeFmt, labelText } from '../../i18n/format';
 import { tr, type UiKey } from '../../i18n/ui';
-import { HowItWorks } from '../HowItWorks';
 import { ALL_MACHINES, packOf, SHOP_TYPES, tradeName } from '../../lexicon';
 import { runtimeConfig } from '../../store/config';
 import { useShops } from '../../store/db';
 import type { PersonDraft, ShopProfile } from '../../store/newShop';
-import { ChevronRight, CrossIcon, LogoMark, PlusIcon, ShieldIcon } from '../icons';
+import { BookIcon, CheckIcon, ChevronRight, CrossIcon, GlobeIcon, LogoMark, MicIcon, PlayIcon, PlusIcon, ShieldIcon, StoreIcon, WrenchIcon } from '../icons';
+import { startStory } from '../../app/story';
+import { technicianTurn } from '../../dialogue/technician';
+import { createSeed, IDS } from '../../store/seed';
 import { Button, Field } from '../kit';
 
 /**
@@ -42,76 +44,246 @@ function LangPicker({ value, onChange, lang, testPrefix }: { value: Lang; onChan
   );
 }
 
+/** The brief's first question, as a technician says it. */
+const DEMO_LINE = 'LG solo microwave mein light chalu hai, plate ghoom rahi hai, lekin garam nahi ho raha.';
+
+/**
+ * What the app really answers to that line, worked out by the same engine
+ * the app uses, on a fresh copy of the demo shop: nothing on the landing page
+ * is a mock-up of a reply.
+ */
+function demoReply(lang: Lang): string {
+  const db = createSeed(Date.now());
+  const rohan = db.users.find((u) => u.id === IDS.rohan);
+  if (!rohan) return '';
+  rohan.lang = lang;
+  const after = technicianTurn(db, { userId: IDS.rohan, text: DEMO_LINE, source: 'typed', now: Date.now() });
+  const last = after.convos[IDS.rohan]?.messages.at(-1);
+  return last?.from === 'app' ? last.text : '';
+}
+
+/** Start the guided story in the demo shop: the "watch the demo" button. */
+function watchDemo(): void {
+  enterDemo();
+  startStory(true);
+}
+
 export function Welcome() {
   const [lang, setLang] = useState<Lang>(firstLang);
   const [setting, setSetting] = useState(false);
   const shops = useShops();
   const t = (key: UiKey, vars?: Record<string, string | number>) => tr(key, lang, vars);
+  const reply = useMemo(() => demoReply(lang), [lang]);
+  const own = shops.filter((s) => !s.demo);
 
   if (setting) return <Onboarding lang={lang} setLang={setLang} onCancel={() => setSetting(false)} />;
 
+  const start = () => setSetting(true);
+  const startLabel = own.length ? t('welcome.another') : t('lp.cta.start');
+
+  // What it does, in three plain steps.
+  const what = [
+    { icon: <MicIcon size={22} />, title: t('lp.step2.t'), body: t('lp.step2.b') },
+    { icon: <ShieldIcon size={22} />, title: t('lp.how.answer.t'), body: t('lp.how.answer.b') },
+    { icon: <CheckIcon size={22} />, title: t('lp.step3.t'), body: t('lp.step3.b') },
+  ];
+  // How a shop starts, in three plain steps.
+  const steps = [
+    { title: t('lp.step1.t'), body: t('lp.step1.b') },
+    { title: t('lp.start.2.t'), body: t('lp.start.2.b') },
+    { title: t('lp.start.3.t'), body: t('lp.start.3.b') },
+  ];
+  const tabs = [
+    { icon: <MicIcon size={18} />, name: t('nav.home'), body: t('lp.nav.home') },
+    { icon: <WrenchIcon size={18} />, name: t('nav.ustaad'), body: t('lp.nav.ustaad') },
+    { icon: <BookIcon size={18} />, name: t('nav.records'), body: t('lp.nav.records') },
+    { icon: <StoreIcon size={18} />, name: t('nav.settings'), body: t('lp.nav.settings') },
+  ];
+
   return (
-    <main className="welcome" data-testid="welcome">
-      <div className="login__brand">
-        <LogoMark size={44} />
-        <div>
+    <main className="lp" data-testid="welcome" lang={lang === 'hinglish' ? 'en-IN' : lang}>
+      <header className="lp__bar">
+        <div className="lp__brand">
+          <LogoMark size={34} />
           <strong>Voice Ustaad</strong>
         </div>
-      </div>
-      <LangPicker value={lang} onChange={setLang} lang={lang} testPrefix="welcome-lang" />
-      <h1>{t('welcome.title')}</h1>
-      <p className="login__sub">{t('welcome.sub')}</p>
-      <ul className="welcome__points" data-testid="welcome-points">
-        <li>
-          <strong>{t('welcome.who')}</strong> {t('welcome.who.body')}
-        </li>
-        <li>
-          <strong>{t('welcome.voice')}</strong> {t('welcome.voice.body')}
-        </li>
-        <li>
-          <strong>{t('welcome.verified')}</strong> {t('welcome.verified.body')}
-        </li>
-      </ul>
+        <label className="lp__lang">
+          <GlobeIcon size={16} />
+          <span className="sr-only">{t('welcome.lang')}</span>
+          <select value={lang} onChange={(e) => setLang(e.target.value as Lang)} data-testid="welcome-lang">
+            {LANGS.map((code) => (
+              <option key={code} value={code}>
+                {LANG_LABEL[code]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </header>
 
-      <button type="button" className="welcome__choice welcome__choice--main" onClick={() => setSetting(true)} data-testid="welcome-setup">
-        <span>
-          <strong>{shops.some((s) => !s.demo) ? t('welcome.another') : t('welcome.setup')}</strong>
-          <span>{t('welcome.setup.hint')}</span>
-        </span>
-        <ChevronRight size={22} />
-      </button>
-      <button type="button" className="welcome__choice" onClick={() => enterDemo()} data-testid="welcome-demo">
-        <span>
-          <strong>
-            {t('welcome.demo')} <span className="chip chip--warn">{t('welcome.sample')}</span>
-          </strong>
-          <span>{t('welcome.demo.hint')}</span>
-        </span>
-        <ChevronRight size={22} />
-      </button>
+      {/* 1. What it is, and the two ways in. */}
+      <section className="lp__hero">
+        <p className="lp__badge" data-testid="lp-free">
+          <span aria-hidden="true">₹0</span> {t('lp.free.badge')}
+        </p>
+        <h1>{t('lp.title')}</h1>
+        <p className="lp__sub">{t('lp.sub')}</p>
+        <div className="lp__ctas">
+          <button type="button" className="lp__btn lp__btn--main" onClick={start} data-testid="welcome-setup">
+            <span>{startLabel}</span>
+            <ChevronRight size={22} />
+          </button>
+          <button type="button" className="lp__btn lp__btn--watch" onClick={watchDemo} data-testid="welcome-watch">
+            <PlayIcon size={20} />
+            <span>
+              <strong>{t('lp.cta.watch')}</strong>
+              <small>{t('lp.cta.watch.hint')}</small>
+            </span>
+          </button>
+          <button type="button" className="lp__link" onClick={() => enterDemo()} data-testid="welcome-demo">
+            {t('lp.cta.explore')} <span className="chip chip--warn">{t('welcome.sample')}</span>
+          </button>
+        </div>
+        <p className="lp__trust">
+          <CheckIcon size={16} /> {t('lp.trust')}
+        </p>
+      </section>
 
-      {shops.some((s) => !s.demo) && (
-        <section className="welcome__shops">
-          <p className="sheet__label">{t('welcome.shops')}</p>
+      {own.length > 0 && (
+        <section className="lp__section lp__shops">
+          <h2>{t('lp.continue')}</h2>
           <div className="list">
-            {shops
-              .filter((s) => !s.demo)
-              .map((shop) => (
-                <button key={shop.id} type="button" className="list__item list__item--button" onClick={() => switchShop(shop.id)} data-testid={`welcome-shop-${shop.id}`}>
-                  <strong>{shop.name}</strong>
-                  <ChevronRight size={18} />
-                </button>
-              ))}
+            {own.map((shop) => (
+              <button key={shop.id} type="button" className="list__item list__item--button" onClick={() => switchShop(shop.id)} data-testid={`welcome-shop-${shop.id}`}>
+                <strong>{shop.name}</strong>
+                <ChevronRight size={18} />
+              </button>
+            ))}
           </div>
         </section>
       )}
-      <p className="hero__source">
-        <ShieldIcon size={16} /> {tr('hero.source', lang)}
-      </p>
-      <details className="welcome__how">
-        <summary data-testid="welcome-how">{t('how.title')}</summary>
-        <HowItWorks lang={lang} />
-      </details>
+
+      {/* 2. What it does, with a real example. */}
+      <section className="lp__section" data-testid="lp-what">
+        <h2>{t('lp.what.title')}</h2>
+        <p className="lp__lead">{t('lp.what.sub')}</p>
+        <div className="lp__what">
+          <ol className="lp__list">
+            {what.map((item, i) => (
+              <li key={item.title}>
+                <span className="lp__icon" aria-hidden="true">
+                  {item.icon}
+                </span>
+                <span>
+                  <strong>
+                    {i + 1}. {item.title}
+                  </strong>
+                  <span>{item.body}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <figure className="lp__phone" data-testid="lp-demo-reply">
+            <figcaption>{t('lp.demo.label')}</figcaption>
+            <div className="lp__screen">
+              <p className="lp__said">
+                <small>
+                  <MicIcon size={13} /> {t('lp.demo.said')}
+                </small>
+                {DEMO_LINE}
+              </p>
+              <p className="lp__reply">
+                <span className="lp__prov">
+                  <ShieldIcon size={13} /> {t('prov.shop')}
+                </span>
+                {reply}
+              </p>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      {/* 3. How a shop starts. */}
+      <section className="lp__section" data-testid="lp-steps">
+        <h2>{t('lp.start.title')}</h2>
+        <ol className="lp__steps">
+          {steps.map((step, i) => (
+            <li key={step.title}>
+              <span className="lp__num">{i + 1}</span>
+              <strong>{step.title}</strong>
+              <span>{step.body}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* 4. The price, plainly. */}
+      <section className="lp__section" data-testid="lp-price">
+        <article className="lp__price">
+          <p className="lp__price-name">{t('lp.price.title')}</p>
+          <p className="lp__price-amount">
+            ₹0 <small>{t('lp.price.per')}</small>
+          </p>
+          <ul>
+            {([1, 2, 3] as const).map((n) => (
+              <li key={n}>
+                <CheckIcon size={16} /> {t(`lp.price.${n}`)}
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="lp__btn lp__btn--main" onClick={start} data-testid="welcome-setup-price">
+            <span>{startLabel}</span>
+            <ChevronRight size={22} />
+          </button>
+          <p className="lp__note">{t('lp.price.note')}</p>
+        </article>
+      </section>
+
+      {/* 5. A few questions, folded away. */}
+      <section className="lp__section" data-testid="lp-faq">
+        <h2>{t('lp.faq.title')}</h2>
+        <div className="lp__faq">
+          <details data-testid="lp-map">
+            <summary>{t('lp.faq.nav.q')}</summary>
+            <div className="lp__faqbody">
+              <p>{t('lp.nav.sub')}</p>
+              <ul className="lp__tabs">
+                {tabs.map((tab) => (
+                  <li key={tab.name}>
+                    <span className="lp__tabicon" aria-hidden="true">
+                      {tab.icon}
+                    </span>
+                    <span>
+                      <strong>{tab.name}</strong>
+                      <small>{tab.body}</small>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </details>
+          {([1, 2, 3, 5] as const).map((n) => (
+            <details key={n}>
+              <summary>{t(`lp.faq.${n}.q`)}</summary>
+              <p>{t(`lp.faq.${n}.a`)}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className="lp__final">
+        <h2>{t('lp.final.title')}</h2>
+        <p>{t('lp.final.sub')}</p>
+        <div className="lp__ctas lp__ctas--row">
+          <button type="button" className="lp__btn lp__btn--main" onClick={start}>
+            <span>{startLabel}</span>
+            <ChevronRight size={22} />
+          </button>
+          <button type="button" className="lp__btn lp__btn--ghost" onClick={watchDemo}>
+            <PlayIcon size={20} />
+            <span>{t('lp.cta.watch')}</span>
+          </button>
+        </div>
+      </section>
     </main>
   );
 }
