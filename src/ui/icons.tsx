@@ -248,6 +248,31 @@ export const TrashIcon = (p: IconProps) => (
 );
 
 /** The app mark: a speech wave inside a nut, for "voice" and "repair". */
+/* Workshop icons for the bottom bar. */
+export const ToolboxIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="2.5" y="8" width="19" height="12" rx="2" />
+    <path d="M8.5 8V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V8M2.5 13h19M10 11.5v3M14 11.5v3" />
+  </Svg>
+);
+export const HardHatIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 17h18v2.5H3zM4.5 17a7.5 7.5 0 0 1 15 0" />
+    <path d="M10 9.7V6h4v3.7M12 6v4" />
+  </Svg>
+);
+export const ClipboardIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="5" y="4" width="14" height="17.5" rx="2" />
+    <path d="M9 2.5h6v3H9zM8.5 11h7M8.5 14.5h7M8.5 18h4" />
+  </Svg>
+);
+export const BoltIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z" />
+  </Svg>
+);
+
 export function LogoMark({ size = 36 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
