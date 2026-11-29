@@ -24,7 +24,8 @@ export const parts: PartDef[] = [
     id: 'hv_diode',
     label: { hinglish: 'HV diode', hi: 'HV डायोड', en: 'HV diode', sayHi: 'एच वी डायोड', sayEn: 'H V diode' },
     gender: 'm',
-    words: [...DIODE, ...hv(DIODE)],
+    // With "HV" in front, what a recogniser hears as "diet" or "died" can only be the diode.
+    words: [...DIODE, ...hv(DIODE), ...hv(['diet', 'died', 'dyed'])],
   },
   {
     id: 'magnetron',

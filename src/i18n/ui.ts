@@ -118,6 +118,12 @@ const S = {
   // --- composer ---
   'bolo': ['Bolo', 'बोलें', 'Speak'],
   'bolo.stop': ['Ruko', 'रुकें', 'Stop'],
+  'mic.chip': ['Mic: {lang}', 'माइक: {lang}', 'Mic: {lang}'],
+  'mic.chip.title': [
+    'Mic kis bhasha mein sune. Galat sun raha ho toh dabakar badlo.',
+    'माइक किस भाषा में सुने। ग़लत सुन रहा हो तो दबाकर बदलें।',
+    'The language the microphone listens in. Tap to change it if words are heard wrong.',
+  ],
   'composer.placeholder': ['Yahan bolo ya likho…', 'यहाँ बोलें या लिखें…', 'Speak or type here…'],
   'composer.send': ['Bhejo', 'भेजें', 'Send'],
   'composer.clear': ['Mitao', 'मिटाएँ', 'Clear'],

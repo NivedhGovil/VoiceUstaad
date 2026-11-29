@@ -37,6 +37,19 @@ export interface SttAvailability {
   reason?: Extract<SttErrorCode, 'not-supported' | 'insecure-context'>;
 }
 
+export interface SttStartOptions {
+  /** BCP-47 language the microphone listens in, e.g. "hi-IN". */
+  lang: string;
+  /**
+   * Given the engine's guesses for a finished stretch of speech, best first,
+   * return the index to keep. Lets the app prefer the guess its own word
+   * lists understand. Engines that offer one guess never call it.
+   */
+  choose?(alternatives: string[]): number;
+  /** Words to lean towards (machines, brands, parts), where the engine supports that. */
+  phrases?: string[];
+}
+
 export interface SttProvider {
   id: string;
   /** Shown to people, e.g. on the Voice status sheet. */
@@ -46,5 +59,5 @@ export interface SttProvider {
   /** True when the provider needs an API key. The shipped provider needs none. */
   requiresKey: boolean;
   availability(): SttAvailability;
-  start(options: { lang: string }, handlers: SttHandlers): SttSession;
+  start(options: SttStartOptions, handlers: SttHandlers): SttSession;
 }

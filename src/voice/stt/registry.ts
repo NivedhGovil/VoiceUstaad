@@ -15,12 +15,18 @@ export function activeSttProvider(): SttProvider | undefined {
   return STT_PROVIDERS.find((provider) => provider.availability().available);
 }
 
-/** Microphone languages offered in the profile. */
-export const MIC_LANGUAGES: Array<{ code: string; label: string }> = [
-  { code: 'hi-IN', label: 'Hindi + Hinglish (हिन्दी)' },
-  { code: 'en-IN', label: 'English (India)' },
-  { code: 'gu-IN', label: 'Gujarati (ગુજરાતી)' },
+/** Microphone languages offered in the profile and on the chip next to the Bolo button. */
+export const MIC_LANGUAGES: Array<{ code: string; label: string; short: string }> = [
+  { code: 'hi-IN', label: 'Hindi + Hinglish (हिन्दी)', short: 'हिंदी' },
+  { code: 'en-IN', label: 'English (India)', short: 'English' },
+  { code: 'gu-IN', label: 'Gujarati (ગુજરાતી)', short: 'ગુજરાતી' },
 ];
+
+/** The next microphone language, for one-tap switching. */
+export function nextMicLang(current: string): string {
+  const at = MIC_LANGUAGES.findIndex((m) => m.code === current);
+  return MIC_LANGUAGES[(at + 1) % MIC_LANGUAGES.length].code;
+}
 
 const DEFAULT_MIC: Record<Lang, string> = { hinglish: 'hi-IN', hi: 'hi-IN', en: 'en-IN' };
 

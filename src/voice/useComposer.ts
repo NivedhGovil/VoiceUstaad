@@ -37,6 +37,10 @@ export type ComposerPhase = 'idle' | 'listening' | 'countdown' | 'thinking';
 
 export interface ComposerOptions {
   micLang: string;
+  /** Picks among the speech engine's guesses; see `voice/rerank.ts`. */
+  chooseHeard?(alternatives: string[]): number;
+  /** Words the speech engine should lean towards, where it can. */
+  phrases?: string[];
   /** `replyTo` is set for a tap: the message whose button was pressed. */
   onSend(text: string, source: InputSource, payload?: Payload, replyTo?: string): void;
   /** Called the moment the person starts to speak or type, so the app stops talking. */
@@ -48,7 +52,7 @@ export interface ComposerOptions {
  * the Bolo microphone button, plain typing, and sample buttons. Whatever the
  * source, the line is sent two seconds after the text stops.
  */
-export function useComposer({ micLang, onSend, onActivity }: ComposerOptions) {
+export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases }: ComposerOptions) {
   const [text, setTextState] = useState('');
   const [source, setSourceState] = useState<InputSource>('typed');
   const [listening, setListening] = useState(false);
@@ -74,8 +78,12 @@ export function useComposer({ micLang, onSend, onActivity }: ComposerOptions) {
   const tapBusyRef = useRef(false);
   const onSendRef = useRef(onSend);
   const onActivityRef = useRef(onActivity);
+  const chooseRef = useRef(chooseHeard);
+  const phrasesRef = useRef(phrases);
   onSendRef.current = onSend;
   onActivityRef.current = onActivity;
+  chooseRef.current = chooseHeard;
+  phrasesRef.current = phrases;
 
   const setText = useCallback((value: string, from: InputSource) => {
     textRef.current = value;
@@ -222,7 +230,12 @@ export function useComposer({ micLang, onSend, onActivity }: ComposerOptions) {
     });
 
     const session = provider.start(
-      { lang: micLang },
+      {
+        lang: micLang,
+        // Read at the moment of choosing, so the guess is judged against the question now on screen.
+        choose: (alternatives) => chooseRef.current?.(alternatives) ?? 0,
+        phrases: phrasesRef.current,
+      },
       {
         onStart: () => {
           if (micTokenRef.current !== token) return;

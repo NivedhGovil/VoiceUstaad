@@ -5,6 +5,7 @@ import type { SymptomRule } from '../lexicon/types';
 import { hasTag, scan, type Lexicon, type Span, type Tag } from './lexindex';
 import { tokenize, type Token } from './normalize';
 import { allNumbers, numberEndingAt, numTok, readNumber } from './numbers';
+import { repairTokens } from './repair';
 
 export interface ParsedFix {
   action: FixAction;
@@ -497,7 +498,8 @@ export interface ParseOptions {
 }
 
 export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): Parsed {
-  const tokens = tokenize(text);
+  // Words a recogniser split, joined or spelt out are put back together first.
+  const tokens = repairTokens(tokenize(text), lex);
   const out: Parsed = {
     raw: text, tokens, empty: false, yes: false, no: false, soft: false, leading: null, rest: '',
     symptoms: [], parts: [], adviceNegated: false, partStatus: [], numbers: [], next: false, cancel: false, other: false,

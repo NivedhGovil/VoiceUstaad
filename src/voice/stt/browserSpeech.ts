@@ -14,8 +14,8 @@ interface RecognitionAlternative {
 }
 interface RecognitionResult {
   isFinal: boolean;
-  0: RecognitionAlternative;
   length: number;
+  [index: number]: RecognitionAlternative;
 }
 interface RecognitionEvent {
   resultIndex: number;
@@ -30,6 +30,8 @@ interface Recognition {
   continuous: boolean;
   interimResults: boolean;
   maxAlternatives: number;
+  /** Contextual biasing, in browsers that have it. */
+  phrases?: unknown;
   onstart: (() => void) | null;
   onresult: ((event: RecognitionEvent) => void) | null;
   onerror: ((event: RecognitionErrorEvent) => void) | null;
@@ -58,6 +60,18 @@ const ERRORS: Record<string, SttErrorCode> = {
 
 const isAndroid = (): boolean => typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
 
+/** How many guesses to ask the engine for when the app can choose among them. */
+const GUESSES = 5;
+/** How strongly to lean towards the shop's own words (the scale runs 0 to 10). */
+const PHRASE_BOOST = 3;
+
+type PhraseCtor = new (phrase: string, boost?: number) => unknown;
+const phraseCtor = (): PhraseCtor | undefined =>
+  typeof window === 'undefined' ? undefined : (window as unknown as { SpeechRecognitionPhrase?: PhraseCtor }).SpeechRecognitionPhrase;
+
+/** Set once an engine has refused a phrase list, so it is not offered one again. */
+let phrasesRefused = false;
+
 export const browserSpeech: SttProvider = {
   id: 'browser-speech',
   label: 'Browser speech recognition',
@@ -80,60 +94,115 @@ export const browserSpeech: SttProvider = {
       handlers.onEnd?.();
       return { stop() {}, abort() {} };
     }
-    const recognition = new Ctor();
-    recognition.lang = options.lang;
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
-    // Desktop: keep listening through short pauses; the composer stops it two
-    // seconds after the words stop. Android ignores this and ends by itself.
-    recognition.continuous = !isAndroid();
-
     let ended = false;
+    let retrying = false;
     const finish = () => {
       if (ended) return;
       ended = true;
       handlers.onEnd?.();
     };
 
-    recognition.onstart = () => handlers.onStart?.();
-    recognition.onresult = (event) => {
-      // Rebuild from the start every time: some Android builds re-send earlier
-      // text as "final" again, and appending would duplicate it.
-      let finalText = '';
-      let interim = '';
-      for (let i = 0; i < event.results.length; i++) {
-        const result = event.results[i];
-        const piece = result[0]?.transcript ?? '';
-        if (result.isFinal) finalText += piece.endsWith(' ') ? piece : `${piece} `;
-        else interim += piece;
+    /** Guesses already chosen for a stretch of speech, so the text does not flicker between events. */
+    const chosen = new Map<string, number>();
+    const best = (result: RecognitionResult): string => {
+      if (!options.choose || !result.isFinal || result.length < 2) return result[0]?.transcript ?? '';
+      const alternatives: string[] = [];
+      for (let j = 0; j < result.length; j++) alternatives.push(result[j]?.transcript ?? '');
+      const key = alternatives.join('\u0001');
+      let index = chosen.get(key);
+      if (index === undefined) {
+        try {
+          index = options.choose(alternatives);
+        } catch {
+          index = 0;
+        }
+        if (!(index >= 0 && index < alternatives.length)) index = 0;
+        chosen.set(key, index);
       }
-      const text = `${finalText}${interim}`.replace(/\s+/g, ' ').trim();
-      handlers.onText?.(text, interim.trim().length === 0);
+      return alternatives[index];
     };
-    recognition.onerror = (event) => {
-      const code = ERRORS[event.error] ?? 'unknown';
-      if (code !== 'aborted') handlers.onError?.(code, event.message || event.error);
-    };
-    recognition.onend = finish;
 
-    try {
-      recognition.start();
-    } catch (error) {
-      handlers.onError?.('unknown', error instanceof Error ? error.message : String(error));
-      finish();
-    }
+    const make = (withPhrases: boolean): Recognition => {
+      const recognition = new Ctor();
+      recognition.lang = options.lang;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = options.choose ? GUESSES : 1;
+      // Desktop: keep listening through short pauses; the composer stops it two
+      // seconds after the words stop. Android ignores this and ends by itself.
+      recognition.continuous = !isAndroid();
+
+      // Lean towards the shop's own words where the browser can. A browser
+      // that cannot simply ignores this, or says so and is asked again without.
+      const Phrase = phraseCtor();
+      if (withPhrases && Phrase && options.phrases?.length && 'phrases' in recognition) {
+        try {
+          recognition.phrases = options.phrases.map((phrase) => new Phrase(phrase, PHRASE_BOOST));
+        } catch {
+          phrasesRefused = true;
+        }
+      }
+
+      recognition.onstart = () => handlers.onStart?.();
+      recognition.onresult = (event) => {
+        // Rebuild from the start every time: some Android builds re-send earlier
+        // text as "final" again, and appending would duplicate it.
+        let finalText = '';
+        let interim = '';
+        for (let i = 0; i < event.results.length; i++) {
+          const result = event.results[i];
+          const piece = best(result);
+          if (result.isFinal) finalText += piece.endsWith(' ') ? piece : `${piece} `;
+          else interim += piece;
+        }
+        const text = `${finalText}${interim}`.replace(/\s+/g, ' ').trim();
+        handlers.onText?.(text, interim.trim().length === 0);
+      };
+      recognition.onerror = (event) => {
+        if (event.error === 'phrases-not-supported' && withPhrases) {
+          // This engine takes no phrase list: start again without one.
+          phrasesRefused = true;
+          retrying = true;
+          return;
+        }
+        const code = ERRORS[event.error] ?? 'unknown';
+        if (code !== 'aborted') handlers.onError?.(code, event.message || event.error);
+      };
+      recognition.onend = () => {
+        if (retrying && !ended) {
+          retrying = false;
+          current = make(false);
+          begin();
+          return;
+        }
+        finish();
+      };
+      return recognition;
+    };
+
+    const begin = () => {
+      try {
+        current.start();
+      } catch (error) {
+        handlers.onError?.('unknown', error instanceof Error ? error.message : String(error));
+        finish();
+      }
+    };
+
+    let current = make(!phrasesRefused);
+    begin();
 
     return {
       stop() {
         try {
-          recognition.stop();
+          current.stop();
         } catch {
           finish();
         }
       },
       abort() {
+        retrying = false;
         try {
-          recognition.abort();
+          current.abort();
         } catch {
           /* already stopped */
         }

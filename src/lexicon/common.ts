@@ -150,12 +150,15 @@ export const FILLER = [
   // and "bhaari" (heavy) is never heard as "bhari" (refilled).
   'ise', 'isse', 'isey', 'isko', 'use', 'usse', 'usko', 'inko', 'unko', 'inse', 'unse', 'koi', 'sab',
   'dono', 'donon', 'bhaari', 'bazaar', 'bazar', 'dukaan', 'dukan', 'laya', 'laaya', 'layi',
+  // "Wash" sounds like Gujarati "vaas" (smell) once folded; it is just a word.
+  'wash', 'washing', 'washer',
   'इसे', 'इससे', 'इसको', 'उसे', 'उससे', 'उसको', 'कोई', 'सब', 'दोनों', 'भारी', 'बाज़ार', 'बाजार',
   'का', 'की', 'के', 'को', 'से', 'में', 'मे', 'ये', 'यह', 'वो', 'वह', 'इस', 'उस', 'कुछ',
   'भी', 'ही', 'बहुत', 'अभी', 'क्या', 'हो', 'होता', 'होती', 'हुआ', 'हुई', 'कर', 'करता',
   'करती', 'करो', 'करना', 'किया', 'रहा', 'रही', 'रहे', 'गया', 'गयी', 'गई', 'दिया', 'दी',
   // Gujarati
   'nu', 'ni', 'ne', 'ma', 'thi', 'thay', 'thatu', 'thati', 'thato', 'kare', 'karu',
-  'karyu', 'gayu', 'gayo', 'hatu', 'hati', 'su', 'shu', 'kem', 'pela', 'to',
+  'karyu', 'gayu', 'gayo', 'hatu', 'hati', 'su', 'shu', 'kem', 'pela', 'to', 'kartu', 'karti', 'karto',
+  'mathi', 'manthi', 'કરતું', 'કરતી', 'કરતો', 'માંથી',
   'નું', 'ની', 'નો', 'ને', 'માં', 'થી', 'થાય', 'થતું', 'થતી', 'થતો', 'કરે', 'શું', 'કેમ',
 ];
