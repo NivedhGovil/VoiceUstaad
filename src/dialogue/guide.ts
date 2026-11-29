@@ -1,0 +1,214 @@
+import type { DB, FixKey, Job, Lang, MachineId, SymptomId, User } from '../domain/types';
+import { capitalize, faultPhrase, fixDone, labelText, machinePhrase, makeFmt, splitFix } from '../i18n/format';
+import type { Tpl } from '../i18n/messages';
+import { formatDate } from '../jobs/outputs';
+import { guideFor, type Cause, type GuideEntry } from '../kb/guide';
+import { CHECK, FIX, PROBE, six } from '../kb/guideText';
+import { isDone, jobTime } from '../kb/stats';
+import { getMachine, getPart, getSymptom } from '../lexicon';
+
+/**
+ * Guided troubleshooting, before anything goes to the Ustaad:
+ *
+ *  1. The shop's own records: jobs on this machine with this fault that are
+ *     not yet "pakka" (too few, or waiting for approval), and this customer's
+ *     own service history on this machine.
+ *  2. The two most common causes from the built-in guide (kb/guide.ts), each
+ *     with what to check and what to do: general guidance, never shown as the
+ *     shop's record.
+ *  3. Not fixed: one targeted question, and from the answer the likelier cause
+ *     and the one not yet tried.
+ *  4. Still not fixed after these two rounds: the Ustaad (or the internet first,
+ *     where it is switched on and has not been tried).
+ */
+
+export type Step = { source: 'shop' | 'history' | 'guide'; text: string; expert?: boolean; part?: string };
+
+const partName = (id: string, lang: Lang): string => {
+  const part = getPart(id);
+  if (part) return labelText(part.label, lang);
+  const machine = getMachine(id);
+  return machine ? labelText(machine.label, lang) : id;
+};
+
+/** "Coupler: look closely at the coupler…; replace the coupler if it is faulty". */
+export function causeStep(cause: Cause, lang: Lang): Step {
+  const name = partName(cause.part, lang);
+  const text = `${capitalize(name)}: ${six(CHECK[cause.check], lang, name)}; ${six(FIX[cause.fix], lang, name)}`;
+  return { source: 'guide', text, expert: cause.expert, part: cause.part };
+}
+
+export function probeText(entry: GuideEntry, lang: Lang): string {
+  return six(PROBE[entry.probe.kind], lang, entry.probe.part ? partName(entry.probe.part, lang) : '');
+}
+
+/** What the shop's own records say about this fault, short of being "pakka". */
+export function shopLeads(db: DB, user: User, machine: MachineId, symptoms: SymptomId[], ruledOut: FixKey[], lang: Lang): Step[] {
+  const f = makeFmt(lang, 'show');
+  const steps: Step[] = [];
+  // Only real faults count: "light chalu hai" says what works, and matches every heating job.
+  const faults = symptoms.filter((id) => getSymptom(id)?.kind === 'fault');
+  // Jobs on this machine with this fault, any brand, whatever their approval: the fixes that were done.
+  const same = db.jobs.filter((j) => isDone(j) && j.machine === machine && j.fix && j.symptoms.some((s) => faults.includes(s)));
+  const byFix = new Map<FixKey, number>();
+  for (const job of same) byFix.set(job.fix as FixKey, (byFix.get(job.fix as FixKey) ?? 0) + 1);
+  const top = [...byFix.entries()].filter(([fix]) => !ruledOut.includes(fix)).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  for (const [fix, count] of top) {
+    steps.push({ source: 'shop', text: LEAD[lang](capitalize(fixDone(f, fix)), count), part: splitFix(fix).part });
+  }
+  // This customer's own history on this machine: the open job's customer.
+  const open = db.jobs.find((j) => j.status === 'open' && j.technicianId === user.id && j.machine === machine && j.customer?.name);
+  if (open) {
+    const earlier = db.jobs
+      .filter((j: Job) => isDone(j) && j.machine === machine && j.customer?.name === open.customer?.name && j.id !== open.id && j.fix)
+      .sort((a, b) => jobTime(b) - jobTime(a))[0];
+    if (earlier) steps.push({ source: 'history', text: HISTORY[lang](formatDate(earlier.doneAt, lang), capitalize(fixDone(f, earlier.fix as FixKey))) });
+  }
+  return steps;
+}
+
+const LEAD: Record<Lang, (fix: string, n: number) => string> = {
+  hinglish: (fix, n) => `${fix} (shop ke ${n} milte-julte job mein; abhi pakka nahi)`,
+  hi: (fix, n) => `${fix} (दुकान के ${n} मिलते-जुलते जॉब में; अभी पक्का नहीं)`,
+  en: (fix, n) => `${fix} (in ${n} similar job${n === 1 ? '' : 's'} at this shop; not yet confirmed)`,
+  gu: (fix, n) => `${fix} (દુકાનના ${n} મળતા જોબમાં; હજી પાકું નહીં)`,
+  mr: (fix, n) => `${fix} (दुकानाच्या ${n} सारख्या कामांत; अजून पक्के नाही)`,
+  kn: (fix, n) => `${fix} (ಅಂಗಡಿಯ ${n} ಹೋಲುವ ಕೆಲಸಗಳಲ್ಲಿ; ಇನ್ನೂ ಖಚಿತವಿಲ್ಲ)`,
+};
+const HISTORY: Record<Lang, (date: string, fix: string) => string> = {
+  hinglish: (date, fix) => `Isi customer ki isi machine par pichhli baar (${date}): ${fix}`,
+  hi: (date, fix) => `इसी ग्राहक की इसी मशीन पर पिछली बार (${date}): ${fix}`,
+  en: (date, fix) => `Last time on this customer's machine (${date}): ${fix}`,
+  gu: (date, fix) => `આ જ ગ્રાહકના આ જ મશીન પર ગઈ વખતે (${date}): ${fix}`,
+  mr: (date, fix) => `याच ग्राहकाच्या याच मशीनवर मागच्या वेळी (${date}): ${fix}`,
+  kn: (date, fix) => `ಇದೇ ಗ್ರಾಹಕರ ಇದೇ ಯಂತ್ರದಲ್ಲಿ ಹಿಂದಿನ ಬಾರಿ (${date}): ${fix}`,
+};
+
+/** What a round shows: the causes given by `order` (guide indexes), after any shop records. */
+export function guideSteps(entry: GuideEntry | undefined, leads: Step[], lang: Lang, order: number[]): Step[] {
+  const fromGuide = entry ? order.map((i) => entry.causes[i]).filter(Boolean).map((cause) => causeStep(cause, lang)) : [];
+  // A guide cause on a part the shop's records already named is not repeated.
+  const named = new Set(leads.map((l) => l.part).filter(Boolean));
+  return [...leads, ...fromGuide.filter((s) => !named.has(s.part))];
+}
+
+/**
+ * Round one: the two most likely causes. The shop's own records come first
+ * (they are this shop's experience, even unconfirmed); the guide fills the
+ * rest. The customer's own history, when there is any, is shown as well.
+ * Returns the steps and which guide causes were shown.
+ */
+export function firstRound(entry: GuideEntry | undefined, leads: Step[], lang: Lang, checked: string[] = []): { steps: Step[]; shown: number[] } {
+  const shop = leads.filter((l) => l.source === 'shop').slice(0, 2);
+  const history = leads.filter((l) => l.source === 'history');
+  const named = new Set(shop.map((l) => l.part));
+  const shown: number[] = [];
+  if (entry) {
+    entry.causes.forEach((cause, i) => {
+      // A part already checked and found fine is not suggested again.
+      if (shop.length + shown.length < 2 && !named.has(cause.part) && !checked.includes(cause.part)) shown.push(i);
+    });
+  }
+  return { steps: [...guideSteps(entry, shop, lang, shown), ...history], shown };
+}
+
+export { guideFor };
+
+const join = (...parts: Array<string | false | undefined>) => parts.filter(Boolean).join(' ');
+const list = (steps: Step[]) => steps.map((s, i) => `${i + 1}) ${s.text}.`).join(' ');
+
+export const GUIDE_MSG = {
+  first: {
+    hinglish: (f, p) =>
+      join(
+        `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
+        p.safety,
+        'Iska pakka record shop mein nahi hai, isliye pehle ye do cheezein dekho (aam wajah, shop ka record nahi):',
+        list(p.steps),
+        p.expert && 'High voltage ya gas wala kaam Ustaad ke saath hi karo.',
+        'Kaam bane toh batao; na bane toh bolo.',
+      ),
+    hi: (f, p) =>
+      join(
+        `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}।`,
+        p.safety,
+        'इसका पक्का रिकॉर्ड दुकान में नहीं है, इसलिए पहले ये दो चीज़ें देखो (आम वजह, दुकान का रिकॉर्ड नहीं):',
+        list(p.steps),
+        p.expert && 'हाई वोल्टेज या गैस वाला काम उस्ताद के साथ ही करो।',
+        'काम बने तो बताओ; न बने तो बोलो।',
+      ),
+    en: (f, p) =>
+      join(
+        `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
+        p.safety,
+        "The shop has no confirmed record for this, so check these two first (common causes, not the shop's record):",
+        list(p.steps),
+        p.expert && 'Do any high-voltage or gas work only with the Ustaad.',
+        'Tell me if it works; if it does not, say so.',
+      ),
+    gu: (f, p) =>
+      join(
+        `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}.`,
+        p.safety,
+        'આનો પાકો રેકોર્ડ દુકાનમાં નથી, એટલે પહેલાં આ બે વસ્તુ જુઓ (સામાન્ય કારણ, દુકાનનો રેકોર્ડ નહીં):',
+        list(p.steps),
+        p.expert && 'હાઇ વોલ્ટેજ કે ગેસનું કામ ઉસ્તાદ સાથે જ કરો.',
+        'કામ થાય તો કહો; ન થાય તો બોલો.',
+      ),
+    mr: (f, p) =>
+      join(
+        `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}.`,
+        p.safety,
+        'याची पक्की नोंद दुकानात नाही, म्हणून आधी या दोन गोष्टी पाहा (सामान्य कारणे, दुकानाची नोंद नाही):',
+        list(p.steps),
+        p.expert && 'हाय व्होल्टेज किंवा गॅसचे काम उस्तादांसोबतच करा.',
+        'काम झाले तर सांगा; नाही झाले तर बोला.',
+      ),
+    kn: (f, p) =>
+      join(
+        `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}.`,
+        p.safety,
+        'ಇದರ ಖಚಿತ ದಾಖಲೆ ಅಂಗಡಿಯಲ್ಲಿ ಇಲ್ಲ, ಆದ್ದರಿಂದ ಮೊದಲು ಈ ಎರಡನ್ನು ನೋಡಿ (ಸಾಮಾನ್ಯ ಕಾರಣಗಳು, ಅಂಗಡಿಯ ದಾಖಲೆ ಅಲ್ಲ):',
+        list(p.steps),
+        p.expert && 'ಹೈ ವೋಲ್ಟೇಜ್ ಅಥವಾ ಗ್ಯಾಸ್ ಕೆಲಸವನ್ನು ಉಸ್ತಾದ್ ಜೊತೆಗೇ ಮಾಡಿ.',
+        'ಕೆಲಸ ಆದರೆ ಹೇಳಿ; ಆಗದಿದ್ದರೆ ತಿಳಿಸಿ.',
+      ),
+  } as Tpl<{ machine: string; brand?: string; symptoms: string[]; safety: string; steps: Step[]; expert: boolean }>,
+  probe: {
+    hinglish: (_f, p) => `Theek hai, ek sawaal se wajah chhoti karte hain: ${p.question}`,
+    hi: (_f, p) => `ठीक है, एक सवाल से वजह छोटी करते हैं: ${p.question}`,
+    en: (_f, p) => `All right, one question to narrow it down: ${p.question}`,
+    gu: (_f, p) => `બરાબર, એક સવાલથી કારણ નાનું કરીએ: ${p.question}`,
+    mr: (_f, p) => `ठीक आहे, एका प्रश्नाने कारण शोधूया: ${p.question}`,
+    kn: (_f, p) => `ಸರಿ, ಒಂದು ಪ್ರಶ್ನೆಯಿಂದ ಕಾರಣ ಕಿರಿದು ಮಾಡೋಣ: ${p.question}`,
+  } as Tpl<{ question: string }>,
+  second: {
+    hinglish: (_f, p) => join('Aapke jawab se ab ye dekho:', list(p.steps), p.expert && 'High voltage ya gas wala kaam Ustaad ke saath hi karo.', 'Kaam bane toh batao; na bane toh bolo.'),
+    hi: (_f, p) => join('आपके जवाब से अब ये देखो:', list(p.steps), p.expert && 'हाई वोल्टेज या गैस वाला काम उस्ताद के साथ ही करो।', 'काम बने तो बताओ; न बने तो बोलो।'),
+    en: (_f, p) => join('From your answer, check these next:', list(p.steps), p.expert && 'Do any high-voltage or gas work only with the Ustaad.', 'Tell me if it works; if it does not, say so.'),
+    gu: (_f, p) => join('તમારા જવાબ પરથી હવે આ જુઓ:', list(p.steps), p.expert && 'હાઇ વોલ્ટેજ કે ગેસનું કામ ઉસ્તાદ સાથે જ કરો.', 'કામ થાય તો કહો; ન થાય તો બોલો.'),
+    mr: (_f, p) => join('तुमच्या उत्तरावरून आता हे पाहा:', list(p.steps), p.expert && 'हाय व्होल्टेज किंवा गॅसचे काम उस्तादांसोबतच करा.', 'काम झाले तर सांगा; नाही झाले तर बोला.'),
+    kn: (_f, p) => join('ನಿಮ್ಮ ಉತ್ತರದಿಂದ ಈಗ ಇವುಗಳನ್ನು ನೋಡಿ:', list(p.steps), p.expert && 'ಹೈ ವೋಲ್ಟೇಜ್ ಅಥವಾ ಗ್ಯಾಸ್ ಕೆಲಸವನ್ನು ಉಸ್ತಾದ್ ಜೊತೆಗೇ ಮಾಡಿ.', 'ಕೆಲಸ ಆದರೆ ಹೇಳಿ; ಆಗದಿದ್ದರೆ ತಿಳಿಸಿ.'),
+  } as Tpl<{ steps: Step[]; expert: boolean }>,
+  worked: {
+    hinglish: () => 'Badhiya! Ab job likhwao: kya badla aur kitna paisa.',
+    hi: () => 'बढ़िया! अब जॉब लिखवाओ: क्या बदला और कितना पैसा।',
+    en: () => 'Good. Now log the job: what you replaced and the amount.',
+    gu: () => 'સરસ! હવે જોબ લખાવો: શું બદલ્યું અને કેટલા પૈસા.',
+    mr: () => 'छान! आता काम नोंदवा: काय बदलले आणि किती पैसे.',
+    kn: () => 'ಒಳ್ಳೆಯದು! ಈಗ ಕೆಲಸ ದಾಖಲಿಸಿ: ಏನು ಬದಲಿಸಿದಿರಿ ಮತ್ತು ಎಷ್ಟು ಹಣ.',
+  } as Tpl<void>,
+  exhausted: {
+    hinglish: () => 'Do round dekh liye, wajah nahi mili. Ab Ustaad ki madad lete hain.',
+    hi: () => 'दो राउंड देख लिए, वजह नहीं मिली। अब उस्ताद की मदद लेते हैं।',
+    en: () => 'That is two rounds without finding the cause. Time to ask the Ustaad.',
+    gu: () => 'બે રાઉન્ડ જોઈ લીધા, કારણ ન મળ્યું. હવે ઉસ્તાદની મદદ લઈએ.',
+    mr: () => 'दोन फेऱ्या पाहिल्या, कारण सापडले नाही. आता उस्तादांची मदत घेऊ.',
+    kn: () => 'ಎರಡು ಸುತ್ತು ನೋಡಿದೆವು, ಕಾರಣ ಸಿಗಲಿಲ್ಲ. ಈಗ ಉಸ್ತಾದ್ ಸಹಾಯ ಪಡೆಯೋಣ.',
+  } as Tpl<void>,
+};
+
+export const machineSafety = (machine: MachineId, lang: Lang): string => {
+  const def = getMachine(machine);
+  return def ? labelText(def.safety, lang) : '';
+};

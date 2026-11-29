@@ -4,6 +4,7 @@ import { diagnose, recheckIfRepeated, repeatVisitsOfFix, ustaadQueue, usualBill,
 import { createSeed, IDS } from '../store/seed';
 import { technicianEnter, technicianTurn, undoLastJob } from './technician';
 import { ustaadEnter, ustaadTurn } from './ustaad';
+import { pastGuide } from './testkit';
 
 /**
  * Acceptance tests. Every quoted line in the brief is asserted here, word for
@@ -14,8 +15,9 @@ const NOW = Date.UTC(2026, 10, 28, 9, 0, 0);
 let clock = NOW;
 const tick = () => (clock += 1000);
 
+// Through the guided troubleshooting to the Ustaad offer, as before it existed (testkit.ts).
 const tech = (db: DB, text: string, userId: string = IDS.rohan, payload?: Payload): DB =>
-  technicianTurn(db, { userId, text, source: payload ? 'tap' : 'typed', payload, now: tick() });
+  pastGuide(technicianTurn(db, { userId, text, source: payload ? 'tap' : 'typed', payload, now: tick() }), userId, tick);
 /** A line from the microphone, with what was measured. `audio` absent = not measured. */
 const spoken = (db: DB, text: string, audio?: AudioVerdict, userId: string = IDS.rohan): DB =>
   technicianTurn(db, { userId, text, source: 'mic', heard: { engine: 'sarvam', raw: text, shown: text, audio }, now: tick() });
@@ -395,7 +397,8 @@ describe('when Rameshbhai is free', () => {
     db = enter(db);
     db = ust(db, 'yes'); // the pending Samsung fix comes first
     db = ust(db, 'next');
-    expect(said(db, IDS.ramesh)).toBe('Rohan ka sawaal: IFB microwave mein sparking.');
+    // What the guide had him check comes with the question.
+    expect(said(db, IDS.ramesh)).toBe('Rohan ka sawaal: IFB microwave mein sparking. mica sheet, andar ki body (cavity) check ho chuka hai.');
 
     db = ust(db, 'Mica sheet jal gayi hogi, badal do');
     expect(said(db, IDS.ramesh)).toBe('Jawab: Mica sheet jal gayi hogi, badal do. Yes ya no?');

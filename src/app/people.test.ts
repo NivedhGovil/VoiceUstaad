@@ -5,6 +5,7 @@ import { canSetUp, ustaadIdFor, ustaadQueue, verifiedJobs } from '../kb/kb';
 import { getDB, upgrade } from '../store/db';
 import { createSeed, IDS } from '../store/seed';
 import { login, removePerson, resetEverything, savePerson, sendTurnAs, setMachineUstaad } from './actions';
+import { pastGuide } from '../dialogue/testkit';
 
 /**
  * People, and who answers what: the owner's changes on the Setup page, a
@@ -40,6 +41,7 @@ describe('the shop always keeps an Ustaad and a technician', () => {
 
   it('an Ustaad who becomes a technician hands on his machines and his waiting questions', () => {
     sendTurnAs(IDS.rohan, FRIDGE_Q, 'typed');
+    throughGuide(IDS.rohan);
     sendTurnAs(IDS.rohan, 'yes', 'typed');
     expect(waiting(getDB(), IDS.mukesh)).toEqual(['question:fridge']);
     expect(edit(IDS.mukesh, { role: 'technician' })).toBe('ok');
@@ -69,6 +71,7 @@ describe('unticking a machine on an Ustaad', () => {
 describe('a waiting question is with the Ustaad who would be asked today', () => {
   it('moves when the owner changes who covers the machine, as waiting fixes do', () => {
     sendTurnAs(IDS.rohan, FRIDGE_Q, 'typed');
+    throughGuide(IDS.rohan);
     sendTurnAs(IDS.rohan, 'yes', 'typed');
     sendTurnAs(IDS.imran, 'LG fridge, thanda nahi kar raha, compressor badla, 4500 rupaye', 'typed');
     sendTurnAs(IDS.imran, 'yes', 'typed');
@@ -80,6 +83,7 @@ describe('a waiting question is with the Ustaad who would be asked today', () =>
 
   it('moves when the technician chooses another Ustaad for that machine at login', () => {
     sendTurnAs(IDS.rohan, FRIDGE_Q, 'typed');
+    throughGuide(IDS.rohan);
     sendTurnAs(IDS.rohan, 'yes', 'typed');
     login(IDS.rohan, { ...getDB().shop.ustaadByMachine, fridge: IDS.ramesh });
     expect(waiting(getDB(), IDS.ramesh)).toContain('question:fridge');
@@ -104,7 +108,18 @@ function firstBuildData(): DB {
   return db;
 }
 let clock = NOW;
-const say = (db: DB, userId: string, text: string): DB => technicianTurn(db, { userId, text, source: 'typed', now: (clock += 1000) });
+// Through the guided troubleshooting to the Ustaad offer, as before it existed (testkit.ts).
+/** Through the guided troubleshooting, by the app's own actions: "Nahi bana", "No", "Nahi bana". */
+function throughGuide(userId: string): void {
+  for (let i = 0; i < 4; i++) {
+    const pending = getDB().convos[userId]?.pending as { kind?: string; stage?: string } | null;
+    if (pending?.kind !== 'guide') return;
+    if (pending.stage === 'probe') sendTurnAs(userId, 'No', 'tap', { kind: 'no' });
+    else sendTurnAs(userId, 'Nahi bana', 'tap', { kind: 'web_failed' });
+  }
+}
+
+const say = (db: DB, userId: string, text: string): DB => pastGuide(technicianTurn(db, { userId, text, source: 'typed', now: (clock += 1000) }), userId, () => (clock += 1000));
 /** Rohan has a fridge question waiting, and Imran a new fridge fix. */
 function withWaitingFridgeWork(db: DB): DB {
   let next = say(say(db, IDS.rohan, FRIDGE_Q), IDS.rohan, 'yes');

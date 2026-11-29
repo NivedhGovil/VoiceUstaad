@@ -4,6 +4,7 @@ import { recheckIfRepeated, ustaadIdFor, ustaadQueue, verificationOf } from '../
 import { createSeed, IDS } from '../store/seed';
 import { technicianEnter, technicianTurn } from './technician';
 import { ustaadEnter, ustaadTurn } from './ustaad';
+import { pastGuide } from './testkit';
 
 /**
  * The Ustaad varies by product. Microwave questions go to Rameshbhai, fridge
@@ -15,7 +16,8 @@ const NOW = Date.UTC(2026, 10, 29, 9, 0, 0);
 let clock = NOW;
 const tick = () => (clock += 1000);
 
-const tech = (db: DB, text: string, userId: string = IDS.rohan): DB => technicianTurn(db, { userId, text, source: 'typed', now: tick() });
+// Through the guided troubleshooting to the Ustaad offer, as before it existed (testkit.ts).
+const tech = (db: DB, text: string, userId: string = IDS.rohan): DB => pastGuide(technicianTurn(db, { userId, text, source: 'typed', now: tick() }), userId, tick);
 const as = (db: DB, ustaadId: string, text: string): DB =>
   ustaadTurn(ustaadEnter(db, ustaadId, tick()), { userId: ustaadId, text, source: 'typed', now: tick() });
 const last = (db: DB, userId: string): Message => db.convos[userId].messages.at(-1) as Message;
@@ -40,7 +42,7 @@ describe('the Ustaad varies by product', () => {
     expect(waiting(db, IDS.ramesh)).toEqual(['fix:microwave:replace:hv_capacitor']);
 
     db = ustaadEnter(db, IDS.mukesh, tick());
-    expect(said(db, IDS.mukesh)).toBe('Rohan ka sawaal: Samsung fridge mein awaaz aa rahi hai.');
+    expect(said(db, IDS.mukesh)).toBe('Rohan ka sawaal: Samsung fridge mein awaaz aa rahi hai. fan motor, mounting aur screw, drip tray check ho chuka hai.');
     db = as(db, IDS.mukesh, 'Condenser fan check karo, blade ghis gayi hogi');
     db = as(db, IDS.mukesh, 'yes');
     db = technicianEnter(db, IDS.rohan, tick());

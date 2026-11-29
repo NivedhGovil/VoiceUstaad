@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { answer, expectReply, JOB, open, openMenu, say } from './helpers';
+import { answer, expectReply, JOB, open, openMenu, say, throughGuide } from './helpers';
 
 /** Records, the four job outputs, and that they all come from one job record. */
 
@@ -130,6 +130,8 @@ test('records: every job, searchable and filterable', async ({ page }) => {
 test('records: fixes, questions, skill log and the shop word list', async ({ page }) => {
   await open(page);
   await say(page, 'IFB microwave mein sparking');
+  // Two rounds of guided troubleshooting first, then the offer.
+  await throughGuide(page);
   await answer(page, 'Yes');
   await page.getByTestId('nav-records').click();
 

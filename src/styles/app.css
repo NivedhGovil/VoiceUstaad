@@ -4944,3 +4944,24 @@ textarea[data-review='unsure'] {
   font-weight: 700;
   text-underline-offset: 3px;
 }
+.guide__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 0;
+  list-style: none;
+  margin: 8px 0;
+}
+.guide__steps li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1.45;
+}
+.guide__steps .chip {
+  align-self: flex-start;
+}
+.guide__expert {
+  color: var(--bad);
+  font-weight: 700;
+}

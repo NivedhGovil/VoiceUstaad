@@ -102,6 +102,9 @@ export type Move =
   | { kind: 'say'; text: string }
   | { kind: 'records' };
 
+/** "It did not work", in the chosen language: a guided-troubleshooting round that did not fix it. */
+const NOT_FIXED: Record<Lang, string> = { hinglish: 'Nahi bana', hi: 'नहीं बना', en: 'It did not work', gu: 'નથી થયું', mr: 'झाले नाही', kn: 'ಆಗಲಿಲ್ಲ' };
+
 export function nextMove(db: DB, act: Act, since: number, lang: Lang): Move | null {
   if (actDone(db, act, since)) return null;
   const say = (key: LineKey): Move => ({ kind: 'say', text: line(key, lang) });
@@ -115,6 +118,11 @@ export function nextMove(db: DB, act: Act, since: number, lang: Lang): Move | nu
       return as(IDS.rohan) ?? say('ask');
     case 'gap':
       if (as(IDS.rohan)) return as(IDS.rohan);
+      // No record: two rounds of guided troubleshooting that do not fix it, then the offer to ask the Ustaad.
+      if (pending(IDS.rohan) === 'guide') {
+        const stage = (db.convos[IDS.rohan]?.pending as { stage?: string } | null)?.stage;
+        return { kind: 'say', text: stage === 'probe' ? 'No' : NOT_FIXED[lang] };
+      }
       return pending(IDS.rohan) === 'confirm_escalate' ? { kind: 'say', text: 'Yes' } : say('sparking');
     case 'review': {
       if (as(IDS.ramesh)) return as(IDS.ramesh);
