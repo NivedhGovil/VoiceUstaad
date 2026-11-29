@@ -17,6 +17,8 @@ export interface RuntimeConfig {
   stt?: { provider: 'sarvam'; model: string };
   /** The server can send WhatsApp messages (WhatsApp Cloud API). Only the provider reaches the page. */
   messaging?: 'whatsapp';
+  /** The server keeps real shops (shops.mjs), reached with each shop's own key. */
+  storage?: boolean;
 }
 
 declare global {
@@ -32,7 +34,7 @@ export function runtimeConfig(): RuntimeConfig {
   const raw = window.__VU_CONFIG__ ?? {};
   const clean = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
   const stt = raw.stt && raw.stt.provider === 'sarvam' ? { provider: 'sarvam' as const, model: clean(raw.stt.model) ?? 'saaras:v4' } : undefined;
-  return { shopName: clean(raw.shopName), upiId: clean(raw.upiId), upiName: clean(raw.upiName), assist: raw.assist === true, stt, messaging: raw.messaging === 'whatsapp' ? 'whatsapp' : undefined };
+  return { shopName: clean(raw.shopName), upiId: clean(raw.upiId), upiName: clean(raw.upiName), assist: raw.assist === true, stt, messaging: raw.messaging === 'whatsapp' ? 'whatsapp' : undefined, storage: raw.storage === true };
 }
 
 /** A UPI ID looks like name@bank. Anything else is treated as not set. */

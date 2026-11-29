@@ -357,4 +357,15 @@ export const LP = {
     'ಪ್ರತಿ ಕೆಲಸದ ಬಿಲ್, ಲೆಕ್ಕ ಮತ್ತು ವಾರಂಟಿ ದಾಖಲೆಗಳಲ್ಲಿ. ಮಾಲೀಕರು ಎಲ್ಲವನ್ನೂ ನೋಡಬಹುದು.',
   ],
   'lp.faq.nav.q': ['App mein kya kahan milega?', 'ऐप में क्या कहाँ मिलेगा?', 'Where do I find things in the app?', 'એપમાં શું ક્યાં મળશે?', 'अ‍ॅपमध्ये काय कुठे मिळेल?', 'ಆ್ಯಪ್‌ನಲ್ಲಿ ಏನು ಎಲ್ಲಿ ಸಿಗುತ್ತದೆ?'],
+  'lp.founders.title': ['Founders se miliye', 'संस्थापकों से मिलिए', 'Meet the founders', 'સ્થાપકોને મળો', 'संस्थापकांना भेटा', 'ಸ್ಥಾಪಕರನ್ನು ಭೇಟಿ ಮಾಡಿ'],
+  'lp.founder.role': ['Co-founder, Voice Ustaad', 'सह-संस्थापक, Voice Ustaad', 'Co-founder, Voice Ustaad', 'સહ-સ્થાપક, Voice Ustaad', 'सह-संस्थापक, Voice Ustaad', 'ಸಹ-ಸಂಸ್ಥಾಪಕ, Voice Ustaad'],
+  'lp.founder.nivedh': [
+    'Student, writer aur researcher; history, culture aur mathematics mein dilchaspi. Haath se technology projects banate hain: 3D-printed robotic arm, ESP32 synthesizer, graph aur statistics ke Python tools. Voice Ustaad unhone GitHub par shuru kiya.',
+    'छात्र, लेखक और शोधकर्ता; इतिहास, संस्कृति और गणित में रुचि। हाथ से तकनीकी प्रोजेक्ट बनाते हैं: 3D-प्रिंटेड रोबोटिक आर्म, ESP32 सिंथेसाइज़र, ग्राफ़ और सांख्यिकी के Python टूल। Voice Ustaad उन्होंने GitHub पर शुरू किया।',
+    'A student, writer and researcher whose interests span history, culture and mathematics. He builds hands-on technology projects, from a 3D-printed robotic arm and an ESP32 synthesizer to Python tools for graphs and statistics, and started Voice Ustaad on GitHub.',
+    'વિદ્યાર્થી, લેખક અને સંશોધક; ઇતિહાસ, સંસ્કૃતિ અને ગણિતમાં રસ. હાથે ટેક્નોલોજી પ્રોજેક્ટ બનાવે છે: 3D-પ્રિન્ટેડ રોબોટિક આર્મ, ESP32 સિન્થેસાઇઝર, ગ્રાફ અને આંકડાશાસ્ત્રના Python ટૂલ. Voice Ustaad તેમણે GitHub પર શરૂ કર્યું.',
+    'विद्यार्थी, लेखक आणि संशोधक; इतिहास, संस्कृती आणि गणितात रस. हाताने तंत्रज्ञान प्रकल्प बनवतात: 3D-प्रिंटेड रोबोटिक आर्म, ESP32 सिंथेसायझर, आलेख आणि सांख्यिकीसाठी Python साधने. Voice Ustaad त्यांनी GitHub वर सुरू केले.',
+    'ವಿದ್ಯಾರ್ಥಿ, ಬರಹಗಾರ ಮತ್ತು ಸಂಶೋಧಕ; ಇತಿಹಾಸ, ಸಂಸ್ಕೃತಿ ಮತ್ತು ಗಣಿತದಲ್ಲಿ ಆಸಕ್ತಿ. ಕೈಯಾರೆ ತಂತ್ರಜ್ಞಾನ ಯೋಜನೆಗಳನ್ನು ನಿರ್ಮಿಸುತ್ತಾರೆ: 3D-ಮುದ್ರಿತ ರೋಬೋಟಿಕ್ ತೋಳು, ESP32 ಸಿಂಥಸೈಸರ್, ಗ್ರಾಫ್ ಮತ್ತು ಅಂಕಿಅಂಶಗಳ Python ಉಪಕರಣಗಳು. Voice Ustaad ಅನ್ನು ಅವರು GitHub ನಲ್ಲಿ ಆರಂಭಿಸಿದರು.',
+  ],
+  'lp.founder.website': ['Website', 'वेबसाइट', 'Website', 'વેબસાઇટ', 'वेबसाइट', 'ವೆಬ್‌ಸೈಟ್'],
 } as const satisfies Record<string, Six>;

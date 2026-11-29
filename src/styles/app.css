@@ -4837,3 +4837,110 @@ textarea[data-review='unsure'] {
 .lp__resume small {
   color: var(--muted);
 }
+.shopkey {
+  display: block;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  border: 1px dashed var(--line);
+  font-size: 12px;
+  word-break: break-all;
+  user-select: all;
+}
+.shopkey__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.shopkey__status {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.shopkey__status--saved {
+  color: var(--ok);
+}
+.shopkey__status--error {
+  color: var(--bad);
+}
+.lp__keybox {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0 16px;
+}
+.lp__keybox summary {
+  cursor: pointer;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+}
+.lp__keyrow {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 14px;
+  margin-top: 8px;
+}
+.lp__keyrow input {
+  flex: 1;
+  min-width: 0;
+}
+.lp__btn--small {
+  width: auto;
+  min-height: 46px;
+  font-size: 16px;
+}
+.lp__founders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+}
+.lp__founder {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.lp__founder h3 {
+  font-size: 19px;
+  font-weight: 800;
+}
+.lp__founder p {
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.lp__role {
+  color: var(--brand-2) !important;
+  font-weight: 700;
+  font-size: 14px;
+}
+.lp__avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: var(--brand);
+  font-weight: 800;
+  font-size: 18px;
+}
+.lp__links {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.lp__links a {
+  color: var(--info);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}

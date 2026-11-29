@@ -14,6 +14,7 @@ import { activeShopId, useShops } from '../../store/db';
 import { useApp } from '../context';
 import { CrossIcon, PlusIcon } from '../icons';
 import { missingSetup, type SetupGap } from '../../store/newShop';
+import { shopKeyOf, storageOn, useSyncState } from '../../store/sync';
 import { Button, Field } from '../kit';
 import { UstaadPicker } from '../UstaadPicker';
 
@@ -63,9 +64,49 @@ export function SetupScreen() {
           {t('set.dictionary.open')}
         </Button>
       </section>
+      <ShopKey />
       <DemoData />
       <Shops />
     </main>
+  );
+}
+
+/** Where the shop is kept, and the key that opens it on another phone or after the browser is cleared. */
+function ShopKey() {
+  const { db, t } = useApp();
+  const sync = useSyncState();
+  if (db.shop.demo || !db.shop.id) return null;
+  if (!storageOn()) {
+    return (
+      <section className="setup__section" data-testid="setup-key">
+        <h2>{t('key.title')}</h2>
+        <p className="setup__hint" data-testid="setup-key-off">{t('key.off')}</p>
+      </section>
+    );
+  }
+  const key = shopKeyOf(db.shop.id);
+  const status = sync.state === 'off' ? 'saving' : sync.state;
+  return (
+    <section className="setup__section" data-testid="setup-key">
+      <h2>{t('key.title')}</h2>
+      <p className="setup__hint">{t('key.body')}</p>
+      <code className="shopkey" data-testid="setup-key-value">{key}</code>
+      <div className="shopkey__row">
+        <Button
+          variant="plain"
+          size="md"
+          onClick={() => {
+            void navigator.clipboard?.writeText(key).then(() => showToast(t('key.copied')));
+          }}
+          data-testid="setup-key-copy"
+        >
+          {t('key.copy')}
+        </Button>
+        <span className={`shopkey__status shopkey__status--${status}`} data-testid="sync-status" data-state={status}>
+          {t(`sync.${status}`)}
+        </span>
+      </div>
+    </section>
   );
 }
 
