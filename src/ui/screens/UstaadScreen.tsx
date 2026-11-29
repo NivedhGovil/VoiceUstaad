@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { openQueueItem, sendTurnAs } from '../../app/actions';
 import { word } from '../../dialogue/core';
 import { samplesFor } from '../../dialogue/samples';
@@ -10,8 +11,9 @@ import { useHearing } from '../../voice/useHearing';
 import type { Speaker } from '../../voice/useSpeaker';
 import { Composer } from '../Composer';
 import { Conversation } from '../Conversation';
+import { UstaadDashboard } from '../UstaadDashboard';
 import { useApp } from '../context';
-import { ChatIcon, CheckIcon, WrenchIcon } from '../icons';
+import { ChatIcon, CheckIcon, HelpIcon, WrenchIcon } from '../icons';
 import { StatusChip } from '../kit';
 
 /**
@@ -34,6 +36,8 @@ export function UstaadScreen({ speaker }: { speaker: Speaker }) {
   const currentId =
     pending && 'fixRecordId' in pending ? pending.fixRecordId : pending && 'questionId' in pending ? pending.questionId : undefined;
 
+  // The desk is open when nothing is being reviewed; during a review the conversation has the space.
+  const [desk, setDesk] = useState(!pending);
   const last = convo.messages[convo.messages.length - 1];
   const live: Choice[] = last?.from === 'app' && pending && last.choices ? [...last.choices] : [];
   // A question can be left for later when something else is waiting.
@@ -76,6 +80,13 @@ export function UstaadScreen({ speaker }: { speaker: Speaker }) {
             })}
           </div>
         </div>
+        {desk ? (
+          <UstaadDashboard onHide={() => setDesk(false)} />
+        ) : (
+          <button type="button" className="dashbar" onClick={() => setDesk(true)} data-testid="ustaad-desk-open">
+            <HelpIcon size={16} /> {t('ust.show')}
+          </button>
+        )}
         {convo.messages.length === 0 ? (
           <div className="hero hero--quiet">
             <h1>{t('ustaad.empty.title')}</h1>

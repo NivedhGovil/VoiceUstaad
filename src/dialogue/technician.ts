@@ -13,8 +13,9 @@ import { tokenize } from '../nlu/normalize';
 import { parse, type Parsed } from '../nlu/parse';
 import {
   clarifyChoices, isStaleTap, learnWord, M, machineChoices, nameOf, newId, nextSeq, openCtx, parsedFromPayload,
-  pushUser, repeat, reply, say, sayUnclear, symptomChoices, ustaadFor, word, yesNoChoices, type Ctx,
+  logAnswer, pushUser, repeat, reply, say, sayUnclear, symptomChoices, ustaadFor, word, yesNoChoices, type Ctx,
 } from './core';
+import { answerCommand, askToConfirm, commandCancelled, detectCommand, paymentSaved, refuseCommand } from './commands';
 
 /**
  * The technician's side of the conversation.
@@ -96,6 +97,12 @@ function route(ctx: Ctx, parsed: Parsed): void {
   switch (pending?.kind) {
     case 'confirm_word':
       return onConfirmWord(ctx, pending, parsed);
+    case 'confirm_command':
+      return onConfirmCommand(ctx, pending, parsed);
+    case 'info_reply':
+      return onInfoReply(ctx, pending, parsed);
+    case 'info_reply_confirm':
+      return onInfoReplyConfirm(ctx, pending, parsed);
     case 'confirm_escalate':
       return onConfirmEscalate(ctx, pending, parsed);
     case 'confirm_job':
@@ -121,6 +128,83 @@ function route(ctx: Ctx, parsed: Parsed): void {
     default:
       return fresh(ctx, parsed);
   }
+}
+
+/** The technician's reply to the Ustaad's question about their fix. */
+function onInfoReply(ctx: Ctx, pending: Extract<TechPending, { kind: 'info_reply' }>, parsed: Parsed): void {
+  const record = ctx.db.fixes.find((f) => f.id === pending.fixRecordId);
+  const text = ctx.turn.text.trim().replace(/\s+/g, ' ');
+  if (!record || parsed.cancel) {
+    ctx.convo.pending = null;
+    commandCancelled(ctx);
+    return;
+  }
+  if (parsed.empty || !text) {
+    sayUnclear(ctx);
+    return;
+  }
+  ctx.convo.pending = { kind: 'info_reply_confirm', fixRecordId: record.id, text };
+  reply(ctx, M.infoReplyConfirm, { ustaad: nameOf(ctx.db, record.infoRequest?.by), text }, { tone: 'question', choices: yesNoChoices() });
+}
+
+function onInfoReplyConfirm(ctx: Ctx, pending: Extract<TechPending, { kind: 'info_reply_confirm' }>, parsed: Parsed): void {
+  const record = ctx.db.fixes.find((f) => f.id === pending.fixRecordId);
+  if (!record?.infoRequest) {
+    ctx.convo.pending = null;
+    commandCancelled(ctx);
+    return;
+  }
+  if (parsed.yes) {
+    record.infoRequest.reply = { text: pending.text, at: ctx.now };
+    ctx.convo.pending = null;
+    reply(ctx, M.infoReplySent, { ustaad: nameOf(ctx.db, record.infoRequest.by) }, { tone: 'success', card: { type: 'fix_decided', fixRecordId: record.id } });
+    return;
+  }
+  if (parsed.no) {
+    ctx.convo.pending = { kind: 'info_reply', fixRecordId: record.id };
+    say(ctx, M.infoReplyAgain, { tone: 'question' });
+    return;
+  }
+  say(ctx, M.yesOrNo, { tone: 'question', choices: yesNoChoices() });
+}
+
+/** A spoken command: refuse, read a change back, or answer from the records. */
+function runCommand(ctx: Ctx, command: NonNullable<ReturnType<typeof detectCommand>>): void {
+  if (typeof command === 'string') return refuseCommand(ctx, command);
+  if (command.kind === 'complete_job' || command.kind === 'record_payment') return askToConfirm(ctx, command);
+  answerCommand(ctx, command);
+}
+
+/** "Yes" to a change asked for by voice. Anything else changes nothing. */
+function onConfirmCommand(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_command' }>, parsed: Parsed): void {
+  const job = ctx.db.jobs.find((j) => j.id === pending.command.jobId);
+  if (parsed.no || !job) {
+    ctx.convo.pending = null;
+    commandCancelled(ctx);
+    return;
+  }
+  if (!parsed.yes) {
+    say(ctx, M.yesOrNo, { tone: 'question', choices: yesNoChoices() });
+    return;
+  }
+  ctx.convo.pending = null;
+  if (pending.command.kind === 'record_payment') {
+    job.payment = pending.command.mode;
+    paymentSaved(ctx, job);
+    return;
+  }
+  // Completing a job means saying what was done: the usual job flow asks for
+  // the fix and the amount, reads the whole job back, and saves it on "yes".
+  continueJob(ctx, {
+    technicianId: ctx.user.id,
+    openJobId: job.id,
+    customer: job.customer,
+    machine: job.machine,
+    brand: job.brand,
+    symptoms: [...job.symptoms],
+    statement: ctx.turn.text.trim(),
+    source: ctx.turn.source,
+  });
 }
 
 /**
@@ -170,6 +254,9 @@ function fresh(ctx: Ctx, parsed: Parsed): void {
     say(ctx, M.nothingPending, { tone: 'info' });
     return;
   }
+  // "Mere khule job dikhao", "is mahine kitne job hue", "is job ko complete mark karo".
+  const command = detectCommand(ctx, parsed);
+  if (command) return runCommand(ctx, command);
   if (isJobLine(parsed)) return startJob(ctx, parsed);
 
   const tried = triedInVain(parsed);
@@ -282,6 +369,7 @@ function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
     convo.pending = null;
     const card = { type: 'diagnosis', diagnosis: d } as const;
     const recheck = recheckNote(db, fix.jobIds);
+    if (mode === 'first') logAnswer(ctx, d.machine, d.symptoms, 'shop');
     if (mode === 'next') {
       reply(ctx, M.nextFix, { fix: fix.fix, count: fix.count, total: d.total, recheck }, { tone: 'answer', card });
     } else {
@@ -314,6 +402,7 @@ function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
   if (answered?.answer && !(answerFix && d.ruledOut.includes(answerFix))) {
     convo.lastDiagnosis = d;
     convo.pending = null;
+    logAnswer(ctx, d.machine, d.symptoms, 'ustaad');
     reply(
       ctx,
       M.ustaadAnswer,
@@ -354,7 +443,12 @@ function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statem
     return;
   }
   convo.pending = { kind: 'confirm_escalate', query, statement, ruledOut, web: web?.text ? web : undefined };
-  reply(ctx, M.noRecord, { ustaad: ustaad.name }, { tone: 'question', choices: yesNoChoices() });
+  if (!web) logAnswer(ctx, query.machine, query.symptoms, 'none');
+  reply(ctx, M.noRecord, { ustaad: ustaad.name }, {
+    tone: 'question',
+    choices: yesNoChoices(),
+    card: query.machine ? { type: 'no_record', machine: query.machine, symptoms: [...query.symptoms] } : undefined,
+  });
 }
 
 /** A question on this fault that is already with an Ustaad. */
@@ -455,6 +549,7 @@ export function technicianWebResult(source: DB, userId: string, lookupId: string
       machine, brand: query.brand, symptoms: [...query.symptoms], group: null, total: 0, fixes: [], ruledOut: [...ruledOut], statement,
       fromWeb: true, webTurns: [...said], webSources: [...sources], at: now,
     };
+    if (webAnswers(turns) === 0) logAnswer(ctx, machine, query.symptoms, 'internet');
     reply(
       ctx,
       M.webAnswer,
@@ -1136,7 +1231,22 @@ export function technicianEnter(source: DB, userId: string, now: number): DB {
   const openQuestion = ctx.convo.pending && lastLine?.from === 'app' ? lastLine : undefined;
   const before = ctx.convo.messages.length;
   for (const notice of mine) {
+    // A question from the Ustaad needs the technician's reply next, so it waits
+    // while another question is open on their screen.
+    if (notice.kind === 'info_requested' && ctx.convo.pending) continue;
     notice.delivered = true;
+    if (notice.kind === 'info_requested') {
+      const asked = db.fixes.find((f) => f.id === notice.fixRecordId);
+      if (!asked?.infoRequest || asked.infoRequest.reply || asked.status !== 'pending') continue;
+      ctx.convo.pending = { kind: 'info_reply', fixRecordId: asked.id };
+      reply(
+        ctx,
+        M.infoRequested,
+        { ustaad: nameOf(db, asked.infoRequest.by), machine: asked.machine, brand: asked.brand, fix: asked.fix, text: asked.infoRequest.text },
+        { tone: 'question', card: { type: 'fix_decided', fixRecordId: asked.id } },
+      );
+      continue;
+    }
     if (notice.kind === 'answer') {
       const q = db.questions.find((item) => item.id === notice.questionId);
       if (!q?.answer) continue;

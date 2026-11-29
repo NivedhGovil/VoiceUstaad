@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { addSpeechTerm, addWord, canEditWords, editWord, goScreen, openQueueItem, recheckFix, removeSpeechTerm, removeWord, reviewFromRecords } from '../../app/actions';
-import { openSheet, showToast, takeRecordsSection } from '../../app/uiState';
+import { openSheet, showToast, takeRecordsQuery, takeRecordsSection } from '../../app/uiState';
 import type { DB, FixRecord, Job, Lang, LearnedWord, Question, User } from '../../domain/types';
 import { capitalize, customerName, fixDone, machinePhrase, makeFmt, pickLocal, rupees } from '../../i18n/format';
 import type { UiKey } from '../../i18n/ui';
 import { buildHisaab, formatDate } from '../../jobs/outputs';
-import { jobsOfFix, reviewerOfFix, ustaadQueue, verificationOf, type Verification } from '../../kb/kb';
+import { awaitingInfo, jobsOfFix, reviewerOfFix, ustaadQueue, verificationOf, type Verification } from '../../kb/kb';
+import { jobStats } from '../../kb/stats';
 import { getBrand, getMachine, getPart, getSymptom, tradeOf } from '../../lexicon';
 import { foldKey } from '../../nlu/normalize';
 import { SourceBadge } from '../Conversation';
@@ -99,7 +100,7 @@ export function RecordsScreen() {
   const { db, shop, t } = useApp();
   const [section, setSection] = useState<Section>(() => (takeRecordsSection() as Section | null) ?? 'jobs');
   const [detail, setDetail] = useState<Detail>(null);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => takeRecordsQuery() ?? '');
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const set: SetFilters = (patch) => setFilters((current) => ({ ...current, ...patch }));
   const reset = () => {
@@ -319,35 +320,39 @@ function Jobs({ query, filters, set, reset, open }: { query: string; filters: Fi
         .sort((a, b) => (b.doneAt ?? b.openedAt) - (a.doneAt ?? a.openedAt)),
     [db, filters, query, haystacks],
   );
-  const done = db.jobs.filter((j) => j.status === 'done');
-  const logged = done.filter((j) => j.source !== 'seed');
-  const byVoice = logged.filter((j) => j.source === 'mic' || j.source === 'dictation').length;
-  const repeats = done.reduce((sum, j) => sum + (j.repeatVisits ?? 0), 0);
+  // The figures follow the search and filters: they describe the jobs listed below.
+  const st = jobStats(db, jobs);
+  const filtered = anyFilter(filters, query);
   return (
     <>
       <section className="pilot portal__stats" data-testid="pilot" title={t('rec.pilot.note')}>
-        <div>
-          <strong>{done.length}</strong>
+        <div data-testid="stat-done">
+          <strong>{st.done}</strong>
           <span>{t('stat.jobs')}</span>
         </div>
-        <div>
-          <strong>{db.jobs.length - done.length}</strong>
+        <div data-testid="stat-open">
+          <strong>{st.open}</strong>
           <span>{t('stat.open')}</span>
         </div>
-        <div>
-          <strong>{done.filter((j) => verificationOf(db, j) === 'verified').length}</strong>
+        <div data-testid="stat-verified">
+          <strong>{st.verified}</strong>
           <span>{t('stat.verified')}</span>
         </div>
+        <div data-testid="stat-pending">
+          <strong>{st.pending}</strong>
+          <span>{t('stat.pending')}</span>
+        </div>
         <div>
-          <strong>{logged.length ? `${byVoice}/${logged.length}` : '—'}</strong>
+          <strong>{st.logged ? `${st.byVoice}/${st.logged}` : '—'}</strong>
           <span>{t('rec.pilot.voice')}</span>
         </div>
         <div>
           {/* The count first; the rate is the pilot's own signal, in the brief's words. */}
-          <strong>{done.length ? repeats : '—'}</strong>
-          <span>{t('rec.pilot.repeat', { rate: done.length ? ((repeats / done.length) * 100).toFixed(1).replace(/\.0$/, '') : '—' })}</span>
+          <strong>{st.done ? st.repeatVisits : '—'}</strong>
+          <span>{t('rec.pilot.repeat', { rate: st.done ? ((st.repeatVisits / st.done) * 100).toFixed(1).replace(/\.0$/, '') : '—' })}</span>
         </div>
       </section>
+      {filtered && <p className="portal__of" data-testid="stats-of">{t('stat.of', { n: st.total, total: db.jobs.length })}</p>}
       <FilterBar
         filters={filters}
         set={set}
@@ -690,7 +695,14 @@ function Approvals({ query, open }: { query: string; open: Open }) {
                     <Button variant="no" size="sm" onClick={() => reviewFromRecords(record.id, 'no') && showToast(t('ap.rejectedDone'))} data-testid="reject-fix">
                       {t('ap.reject')}
                     </Button>
+                    {record.submittedBy && !record.infoRequest?.reply && (
+                      <Button variant="plain" size="sm" onClick={() => reviewFromRecords(record.id, 'info')} data-testid="info-fix">
+                        {t('ap.askInfo')}
+                      </Button>
+                    )}
                   </>
+                ) : awaitingInfo(record) ? (
+                  <span className="list__meta" data-testid="approval-awaiting-reply">{t('info.waiting', { name: nameOf(record.submittedBy) })}</span>
                 ) : (
                   <span className="list__meta">{t('ap.only', { name: nameOf(reviewer) })}</span>
                 )}
@@ -772,7 +784,7 @@ function Technicians({ open }: { open: Open }) {
   const f = makeFmt(lang, 'show');
   return (
     <>
-      <Stats items={[[t('stat.team'), db.users.filter((u) => u.role === 'technician' && u.active !== false).length], [t('stat.jobs'), db.jobs.filter((j) => j.status === 'done').length]]} />
+      <Stats items={[[t('stat.team'), db.users.filter((u) => u.role === 'technician' && u.active !== false).length], [t('stat.jobs'), jobStats(db).done]]} />
       <div className="list">
         {people.map((person) => {
           const { jobs, verified, pending } = techFigures(db, person);
@@ -955,16 +967,16 @@ function Finance({ query, filters, set, reset, open }: { query: string; filters:
       return matches(haystacks.get(job.id) ?? '', query);
     })
     .sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
-  const billed = done.reduce((sum, j) => sum + (j.amount ?? 0), 0);
-  const due = done.filter((j) => j.payment === 'due').reduce((sum, j) => sum + (j.amount ?? 0), 0);
-  const warranties = done.filter((j) => (j.warrantyMonths ?? 0) > 0).length;
+  const st = jobStats(db, done);
   return (
     <>
       <Stats
         items={[
-          [t('stat.billed'), rupees(billed)],
-          [t('stat.due'), rupees(due)],
-          [t('fin.warranties'), warranties],
+          [t('stat.billed'), rupees(st.billed)],
+          [t('stat.received'), rupees(st.received)],
+          [t('stat.due'), rupees(st.due)],
+          [t('fin.unrecorded'), st.paymentUnrecorded],
+          [t('fin.warranties'), st.warranties],
         ]}
       />
       <FilterBar
@@ -982,7 +994,7 @@ function Finance({ query, filters, set, reset, open }: { query: string; filters:
         ]}
       />
       <p className="count">
-        {t('fin.withAmount', { n: done.length, m: done.filter((j) => j.amount !== undefined).length })} · {t('rec.total')} <strong>{rupees(billed)}</strong>
+        {t('fin.withAmount', { n: done.length, m: done.filter((j) => j.amount !== undefined).length })} · {t('rec.total')} <strong>{rupees(st.billed)}</strong>
       </p>
       <div className="list">
         {done.map((job) => {

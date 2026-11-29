@@ -157,7 +157,8 @@ describe('when Rohan is stuck', () => {
   it('never makes up a fix: no record means it only offers to ask Rameshbhai', () => {
     let db = tech(seed(), 'IFB microwave mein sparking');
     expect(said(db)).toBe('Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
-    expect(last(db).card).toBeUndefined();
+    // No fix is offered: only a card saying the shop has no verified record.
+    expect(last(db).card).toMatchObject({ type: 'no_record' });
     db = tech(db, 'yes');
     expect(said(db)).toBe('Bhej diya. Jawab aane tak part mat badlo.');
     expect(db.questions).toHaveLength(1);
@@ -317,7 +318,7 @@ describe('when Rameshbhai is free', () => {
   it('step 8: new fixes only, approved with "yes", tip saved on "yes"', () => {
     let db = enter(seed());
     expect(said(db, IDS.ramesh)).toBe('Rohan ka naya fix: Samsung microwave, garam nahi ho raha, HV capacitor badla. Yes ya no?');
-    expect(last(db, IDS.ramesh).choices?.map((c) => c.label)).toEqual(['Yes', 'No']);
+    expect(last(db, IDS.ramesh).choices?.map((c) => c.label)).toEqual(['Yes', 'No', 'Aur jaankari maango']);
 
     db = ust(db, 'haan');
     expect(said(db, IDS.ramesh)).toBe('Yes ya no boliye.');
