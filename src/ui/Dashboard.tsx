@@ -5,7 +5,9 @@ import { capitalize, makeFmt } from '../i18n/format';
 import { activeUstaads, ustaadIdFor, ustaadQueue } from '../kb/kb';
 import { getSymptom, tradeName, tradeOf } from '../lexicon';
 import { JobLine, Slots } from './cards';
+import { canSetUp } from '../kb/kb';
 import { useApp } from './context';
+import { Impact } from './Impact';
 import { ChevronRight, ClockIcon, ShieldIcon } from './icons';
 import { StatusChip } from './kit';
 
@@ -38,7 +40,7 @@ export function examplesFor(db: DB, lang: Lang): string[] {
   return out;
 }
 
-export function Dashboard({ compact, onToggle }: { compact: boolean; onToggle(): void }) {
+export function Dashboard({ compact, onToggle }: { compact: boolean; onToggle?(): void }) {
   const { db, user, lang, shop, t } = useApp();
   const f = makeFmt(lang, 'show');
   const nameOf = (id?: string) => db.users.find((u) => u.id === id)?.name ?? '';
@@ -69,7 +71,7 @@ export function Dashboard({ compact, onToggle }: { compact: boolean; onToggle():
 
   if (compact) {
     return (
-      <button type="button" className="dashbar" onClick={onToggle} data-testid="dashboard-bar">
+      <button type="button" className="dashbar" onClick={onToggle} disabled={!onToggle} data-testid="dashboard-bar">
         <span>
           <strong>{shop.name}</strong>
           {myUstaads[0] && ` · ${t('dash.ustaad')} ${nameOf(myUstaads[0][0])}`}
@@ -94,9 +96,11 @@ export function Dashboard({ compact, onToggle }: { compact: boolean; onToggle():
           <h1 data-testid="dash-greet">{t('dash.greet', { name: user.name })}</h1>
           <p className="dash__role">{role}</p>
         </div>
-        <button type="button" className="why why--quiet" onClick={onToggle} data-testid="dashboard-hide">
-          {t('dash.hide')}
-        </button>
+        {onToggle && (
+          <button type="button" className="why why--quiet" onClick={onToggle} data-testid="dashboard-hide">
+            {t('dash.hide')}
+          </button>
+        )}
       </header>
 
       <div className="dash__grid">
@@ -178,6 +182,8 @@ export function Dashboard({ compact, onToggle }: { compact: boolean; onToggle():
           ))}
         </div>
       )}
+      {/* The owner sees what the shop got done, counted from the records. */}
+      {canSetUp(db, user) && <Impact />}
       <p className="hero__source">
         <ShieldIcon size={16} /> {t('hero.source')}
       </p>

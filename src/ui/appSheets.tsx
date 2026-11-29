@@ -19,6 +19,7 @@ import {
 } from './icons';
 import { Button, Field, Sheet, StatusChip } from './kit';
 import { UstaadPicker } from './UstaadPicker';
+import { HowItWorks } from './HowItWorks';
 
 const LANGS: Lang[] = ['hinglish', 'hi', 'en'];
 
@@ -39,6 +40,7 @@ export function MenuSheet() {
       ? [{ key: 'menu.shop' as const, icon: <StoreIcon size={20} />, open: () => (demo ? openSheet({ type: 'shop' }) : (closeSheet(), goScreen('setup'))) }]
       : []),
     { key: 'menu.voice', icon: <MicIcon size={20} />, open: () => openSheet({ type: 'voice' }) },
+    { key: 'menu.how', icon: <HelpIcon size={20} />, open: () => openSheet({ type: 'how' }) },
     ...(demo ? [{ key: 'menu.reset' as const, icon: <RefreshIcon size={20} />, open: () => openSheet({ type: 'reset' }) }] : []),
     {
       key: 'menu.leave',
@@ -620,6 +622,15 @@ export function DemoSheet() {
       <Button variant="plain" size="md" icon={<RefreshIcon size={18} />} onClick={() => openSheet({ type: 'reset' })}>
         {t('menu.reset')}
       </Button>
+    </Sheet>
+  );
+}
+
+export function HowSheet() {
+  const { t } = useApp();
+  return (
+    <Sheet title={t('how.short')} closeLabel={t('close')} onClose={closeSheet} testId="how-sheet">
+      <HowItWorks />
     </Sheet>
   );
 }

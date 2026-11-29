@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { openSheet, requestRecords } from '../app/uiState';
 import { goScreen, undoJob } from '../app/actions';
-import type { Card, Diagnosis, FixKey, Job, JobDraft, Message, ResultRow, WebSource } from '../domain/types';
+import type { Card, Diagnosis, FixKey, Job, JobDraft, Lang, Message, ResultRow, WebSource } from '../domain/types';
 import {
   capitalize, customerName, evidenceLine, faultPhrase, fixDone, machinePhrase, makeFmt, pickLocal, rupees, splitFix,
 } from '../i18n/format';
 import { formatDate, warrantyText } from '../jobs/outputs';
 import { jobsOfFix, nextFix, recheckOfJobs, reviewerOfFix, verificationOf, type Verification } from '../kb/kb';
 import { getMachine, getSymptom } from '../lexicon';
-import { useApp } from './context';
+import { useApp, useText } from './context';
 import {
   AlertIcon, BadgeIcon, CardIcon, ChatIcon, CheckIcon, ChevronRight, ClockIcon, CrossIcon, GlobeIcon, RupeeIcon,
   ShieldIcon, UndoIcon,
@@ -245,7 +245,7 @@ export function DiagnosisCard({ d }: { d: Diagnosis }) {
 function approverLine(db: ReturnType<typeof useApp>['db'], d: Diagnosis, fix: FixKey, t: ReturnType<typeof useApp>['t']): string {
   const record = db.fixes.find((r) => r.status === 'approved' && r.machine === d.machine && r.fix === fix && r.symptoms.some((s) => d.symptoms.includes(s)));
   const name = db.users.find((u) => u.id === record?.decidedBy)?.name;
-  return name ? t('prov.ustaad', { name }) + '.' : '';
+  return name ? t('prov.approvedBy', { name }) : '';
 }
 
 type Stage = 'ask' | 'search' | 'escalate' | 'review' | 'decided' | 'shared';
@@ -256,8 +256,8 @@ const STAGES: Stage[] = ['ask', 'search', 'escalate', 'review', 'decided', 'shar
  * record, sent to the Ustaad, reviewed, approved (or rejected), and then
  * available to every technician. Nothing skips the Ustaad.
  */
-export function Lifecycle({ at, rejected }: { at: Stage; rejected?: boolean }) {
-  const { t } = useApp();
+export function Lifecycle({ at, rejected, lang }: { at: Stage; rejected?: boolean; lang?: Lang }) {
+  const t = useText(lang);
   const now = STAGES.indexOf(at);
   const label: Record<Stage, string> = {
     ask: t('life.ask'),

@@ -119,7 +119,11 @@ export const S2 = {
   'exp.5plus': ['5 saal se zyada', '5 साल से ज़्यादा', 'Over 5 years'],
 
   // --- the demo ---
-  'demo.banner': ['Demo dukaan · yahan sab sample data hai', 'डेमो दुकान · यहाँ सब सैंपल डेटा है', 'Demo shop · everything here is sample data'],
+  'demo.banner': [
+    'DEMO MODE · yahan ke sab log, job aur record sample data hain',
+    'डेमो मोड · यहाँ के सब लोग, जॉब और रिकॉर्ड सैंपल डेटा हैं',
+    'DEMO MODE · All people, jobs and records shown here are sample data',
+  ],
   'demo.leave': ['Demo band karo', 'डेमो बंद करें', 'Leave demo'],
   'login.switchShop': ['Doosri dukaan', 'दूसरी दुकान', 'Another shop'],
   'menu.leave': ['Dukaan badlo / nayi dukaan', 'दुकान बदलें / नई दुकान', 'Switch or add a shop'],
