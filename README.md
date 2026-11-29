@@ -383,7 +383,17 @@ Off by default. The project owner asked for this after the first version: when t
 
 - **The key was the problem.** On the deployment where search "did not work at all", no `INTERNET_ANSWERS_API_KEY` was set, so search was off; the app now says so on the "no confirmed record" card in every language, and offers the Ustaad.
 - **Pages are read, not only listed.** The request now has two server tools: web search, then web fetch, which opens the one or two most useful results so the answer rests on what the pages say. Pages that were opened are listed as sources right after the cited ones; a page that could not be opened is not a source.
-- **Two answers, then the Ustaad.** After two internet answers on one fault that did not fix it, the app says so and offers to send the question to the Ustaad for that machine (*Internet par do baar dekh liya… Rameshbhai ko bhejun?*).
+- **Two answers, then the Ustaad.** "Nahi bana" after the first internet answer sends it back to the internet once more, saying the first suggestion did not fix it. After the second answer the app says so and offers to send the question to the Ustaad for that machine (*Internet par do baar dekh liya… Rameshbhai ko bhejun?*). "Send it to Rameshbhai" works at any point.
+
+### When the app is not sure: guess, ask, then search
+
+The app no longer says it "could not tell the machine or the fault" when it heard one of them (`src/dialogue/guess.ts`):
+
+- **Machine heard, fault not** ("microwave kharab hai", then "microwave mein dikkat hai" or "pata nahi"): it guesses the commonest fault for that machine in the shop's own records and asks: *Microwave samajh gaya, par dikkat pakki nahi samjhi. Mera andaaza: garam nahi ho raha (shop mein microwave ki sabse aam dikkat). Yahi hai?* with Yes/No and the machine's faults as buttons.
+- **Nothing placed:** a word that sounds like a machine is guessed and asked about (*Kya aap microwave ki baat kar rahe ho?*); a fault heard without a machine asks only for the machine.
+- **Asked twice and still not sure:** with internet answers on, it stops asking and searches with what it has: the machine if known, and his own words, with the names of the shop's people and customers and anything like a phone number taken out (*Do baar poochh kar bhi pakka nahi samjha, isliye jo bola usse internet par dhoondh raha hoon*). Two internet answers that do not help lead to the Ustaad. With internet answers off, it says so and shows the machine's faults as buttons, with a button to send it to the Ustaad.
+- **Machine buttons** list the commonest first: AC, Fridge, Microwave, TV, RO, Washing machine, Vacuum cleaner, Laptop, Mobile (after the machine of the job in hand). Appliance shops now also understand the vacuum cleaner (weak suction) and the laptop and mobile with their own faults (not charging, hanging, screen, network…); a bare "phone" stays a phone call.
+- **Internet search needs `INTERNET_ANSWERS_API_KEY`.** Without it, none of the searching above happens, and the app says so.
 - **Every answer** names its sources as clickable links, is marked as internet and never as shop knowledge, gives a number only when a page publishes it from real data (whose figure, how many cases), and ends with what is uncertain.
 - **Not tested against the real API.** No Anthropic key was available in the build environment, so a real search was never run; the whole chain is tested against a stand-in that answers in the API's real format, web fetch results included (`server/assist.test.ts`, `e2e/web-chain.spec.ts`). Treat the first real lookup as the test.
 
@@ -715,7 +725,7 @@ No other network calls are made. There is no analytics and no font CDN, and the 
 npm test
 ```
 
-813 unit and acceptance tests (Vitest). They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
+828 unit and acceptance tests (Vitest). They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
 
 Two independent reviews shaped them. The first, of the conversation logic, found twenty ways the app could save, approve or say something nobody meant; each is fixed and has its test in `src/dialogue/hardening.test.ts` (107 tests). The second, of the login page, Ustaads by product, the speech changes and internet answers, found a dozen more, among them a speech guess that could become "yes" and a demo step that could speak as the wrong person; those fixes are tested in `src/voice/rerank.test.ts`, `src/app/people.test.ts`, `src/dialogue/web.test.ts` and `server/assist.test.ts`.
 
@@ -731,7 +741,7 @@ The rest cover who a question goes to (`routing.test.ts`), the owner's changes a
 npm run e2e
 ```
 
-132 browser tests (Playwright), including the landing page and founders (`e2e/landing.spec.ts`, `e2e/later.spec.ts`), language chosen once and kept everywhere (`e2e/languages.spec.ts`), starting a shop now and finishing later, restoring it with its key, Home from every section (`e2e/later.spec.ts`), sending by itself after 3 s of quiet (`e2e/speech.spec.ts`), including the 13 for the Sarvam recording path (`e2e/speech.spec.ts`), 12 for the six languages (`e2e/languages.spec.ts`) and 4 for sending by WhatsApp (`e2e/send.spec.ts`): builds the app, serves it, and drives it in Chromium. Three of them (`e2e/web-chain.spec.ts`) run internet answers as a whole chain: the real page, the app's real server and the official SDK, with only the Anthropic API itself replaced by a stand-in (`e2e/fake-anthropic.mjs`). They also read what went over the wire and check that no customer name, amount, person or key is in it.
+133 browser tests (Playwright), including the landing page and founders (`e2e/landing.spec.ts`, `e2e/later.spec.ts`), language chosen once and kept everywhere (`e2e/languages.spec.ts`), starting a shop now and finishing later, restoring it with its key, Home from every section (`e2e/later.spec.ts`), sending by itself after 3 s of quiet (`e2e/speech.spec.ts`), including the 13 for the Sarvam recording path (`e2e/speech.spec.ts`), 12 for the six languages (`e2e/languages.spec.ts`) and 4 for sending by WhatsApp (`e2e/send.spec.ts`): builds the app, serves it, and drives it in Chromium. Three of them (`e2e/web-chain.spec.ts`) run internet answers as a whole chain: the real page, the app's real server and the official SDK, with only the Anthropic API itself replaced by a stand-in (`e2e/fake-anthropic.mjs`). They also read what went over the wire and check that no customer name, amount, person or key is in it.
 
 To test a running copy instead, for example the Docker container:
 

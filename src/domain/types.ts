@@ -528,8 +528,10 @@ export interface Message {
 }
 
 export type TechPending =
-  | { kind: 'clarify_symptom'; query: QuerySlots; statement: string; full?: boolean }
-  | { kind: 'ask_machine'; query: QuerySlots; statement: string }
+  | { kind: 'clarify_symptom'; query: QuerySlots; statement: string; full?: boolean; tries?: number }
+  | { kind: 'ask_machine'; query: QuerySlots; statement: string; tries?: number }
+  /** Not sure what was meant: a guess (a machine, or a fault for the machine) read back for a "yes". */
+  | { kind: 'confirm_guess'; query: QuerySlots; guess: { machine?: MachineId; symptoms: SymptomId[] }; statement: string; tries: number }
   | {
       kind: 'confirm_escalate';
       query: QuerySlots;

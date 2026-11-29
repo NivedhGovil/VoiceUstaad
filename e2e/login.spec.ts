@@ -24,7 +24,8 @@ test('in the demo shop, the login portal: name from a list, no password', async 
   // The Ustaad varies by product, and the technician sees who it is for each machine.
   await expect(page.getByTestId('login-ustaad-microwave')).toHaveValue('u_ramesh');
   await expect(page.getByTestId('login-ustaad-fridge')).toHaveValue('u_mukesh');
-  await expect(page.getByTestId('login-ustaad-list').locator('select')).toHaveCount(10);
+  // The original ten machines, plus the vacuum cleaner, the laptop and the mobile.
+  await expect(page.getByTestId('login-ustaad-list').locator('select')).toHaveCount(13);
 
   await page.getByTestId('login-start').click();
   await expect(page.getByTestId('screen-technician')).toBeVisible();
