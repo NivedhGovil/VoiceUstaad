@@ -9,6 +9,19 @@ import { L } from './shared';
 const p = (id: string, label: Label, gender: Gender, words: string[]): PartDef => ({ id, label, gender, words });
 
 export const extraParts: PartDef[] = [
+  /* parts the troubleshooting guide names (kb/guide.ts); no words of their own, so they never change what is understood */
+  p('roller_ring', L('roller ring', 'रोलर रिंग', 'turntable roller ring'), 'm', []),
+  p('bulb', L('bulb', 'बल्ब', 'lamp (bulb)'), 'm', []),
+  p('keypad', L('keypad', 'कीपैड', 'keypad'), 'm', []),
+  p('cavity', L('andar ki body (cavity)', 'अंदर की बॉडी (कैविटी)', 'oven cavity'), 'm', []),
+  p('mounting', L('mounting aur screw', 'माउंटिंग और स्क्रू', 'mounting and screws'), 'm', []),
+  p('drip_tray', L('drip tray', 'ड्रिप ट्रे', 'drip tray'), 'm', []),
+  p('stand', L('stand aur paaye', 'स्टैंड और पाये', 'stand and feet'), 'm', []),
+  p('tank', L('tank', 'टैंक', 'tank'), 'm', []),
+  p('safety_valve', L('safety valve', 'सेफ़्टी वाल्व', 'safety valve'), 'm', []),
+  p('blade', L('blade', 'ब्लेड', 'blade'), 'm', []),
+  p('hose', L('hose pipe', 'होज़ पाइप', 'hose'), 'm', []),
+  p('dust_bag', L('dust bag', 'डस्ट बैग', 'dust bag'), 'm', []),
   /* electronics, mobile, computer */
   p('display_panel', L('display', 'डिस्प्ले', 'display panel'), 'm', ['display panel', 'lcd', 'led panel', 'panel', 'combo', 'folder', 'display badla', 'एलसीडी', 'पैनल', 'કોમ્બો']),
   p('battery', L('battery', 'बैटरी', 'battery'), 'f', ['battery', 'betri', 'battri', 'batri', 'cell', 'बैटरी', 'बेटरी', 'બેટરી']),

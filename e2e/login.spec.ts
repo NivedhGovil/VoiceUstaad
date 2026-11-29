@@ -49,7 +49,7 @@ test('a fridge question goes to the fridge Ustaad, a microwave question to the m
   // The Ustaad tab opens whoever has the newest thing waiting: Mukeshbhai.
   await page.getByTestId('nav-ustaad').click();
   await expect(page.getByTestId('user-chip')).toContainText('Mukeshbhai');
-  await expectReply(page, 'Rohan ka sawaal: Samsung fridge mein awaaz aa rahi hai.');
+  await expectReply(page, 'Rohan ka sawaal: Samsung fridge mein awaaz aa rahi hai. fan motor, mounting aur screw, drip tray check ho chuka hai.');
   await say(page, 'Condenser fan check karo');
   await answer(page, 'Yes');
   await page.getByTestId('nav-technician').click();

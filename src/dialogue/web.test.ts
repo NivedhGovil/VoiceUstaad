@@ -6,6 +6,7 @@ import { buildLexicon } from '../nlu/lexindex';
 import { createSeed, IDS } from '../store/seed';
 import { MAX_WEB_ANSWERS, technicianTurn, technicianWebResult } from './technician';
 import { ustaadEnter, ustaadTurn } from './ustaad';
+import { pastGuide } from './testkit';
 
 /**
  * Internet answers. When the shop has no record, the app looks on the web
@@ -20,8 +21,9 @@ let clock = NOW;
 const tick = () => (clock += 1000);
 
 /** A turn with internet answers switched on (the last argument turns them off). */
+// With the internet off, through the guided troubleshooting to the Ustaad offer (testkit.ts).
 const tech = (db: DB, text: string, userId: string = IDS.rohan, payload?: Payload, web = true): DB =>
-  technicianTurn(db, { userId, text, source: payload ? 'tap' : 'typed', payload, web, now: tick() });
+  pastGuide(technicianTurn(db, { userId, text, source: payload ? 'tap' : 'typed', payload, web, now: tick() }), userId, tick);
 const lookup = (db: DB, userId: string = IDS.rohan) => db.convos[userId].pending as Extract<TechPending, { kind: 'web_lookup' }>;
 /** The internet comes back for whatever lookup is open. */
 const internet = (db: DB, result: Partial<WebResult>, userId: string = IDS.rohan): DB =>
