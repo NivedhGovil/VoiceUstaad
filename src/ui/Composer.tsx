@@ -14,6 +14,7 @@ import { END_OF_SPEECH_MS } from '../voice/stt/types';
 import type { SttErrorCode } from '../voice/stt/types';
 import { SourceBadge } from './Conversation';
 import { useApp } from './context';
+import { MachineIcon } from './machineIcons';
 import { ChevronDown, CrossIcon, MicIcon, PlayIcon, SendIcon, StopIcon } from './icons';
 
 /** Each failure has its own words: a missing permission is never "speak louder". */
@@ -176,8 +177,9 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
   const left = composer.maxMs - composer.elapsedMs;
 
   return (
-    <div className={`dock${hero ? ' dock--hero' : ''}`} data-phase={state} data-testid="dock">
-      {!!choices?.length && (
+    <div className={`dock${hero ? ' dock--hero' : ''}${listening || processing ? ' dock--slim' : ''}`} data-phase={state} data-testid="dock">
+      {/* While he speaks, the panel shrinks to the recording line and the text box, so the screen stays visible. */}
+      {!!choices?.length && !listening && !processing && (
         <div className={answersClass(choices)} role="group" aria-label={t('answer.label')} data-testid="answers">
           {choices.map((choice) => (
             <button
@@ -186,13 +188,14 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
               className={`answer answer--${choice.payload.kind === 'cancel' ? 'cancel' : choice.tone ?? 'plain'}`}
               onClick={() => composer.tap(choice, replyTo)}
             >
+              {choice.payload.kind === 'machine' && <MachineIcon id={choice.payload.id} size={22} />}
               {liveLabel(choice, lang)}
             </button>
           ))}
         </div>
       )}
 
-      {samples.length > 0 && (
+      {samples.length > 0 && !listening && !processing && (
         <div className="samples" data-testid="samples">
           <button
             type="button"

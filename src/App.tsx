@@ -72,7 +72,11 @@ function DemoBar() {
   const story = useStory();
   return (
     <div className="demobar" role="status" data-testid="demo-bar">
-      <span>{tr('demo.banner', lang)}</span>
+      {/* One short line; the full sentence is in the tooltip and for screen readers. */}
+      <span className="demobar__text" title={tr('demo.banner', lang)}>
+        <span aria-hidden="true">{tr('demo.short', lang)}</span>
+        <span className="sr-only">{tr('demo.banner', lang)}</span>
+      </span>
       <span className="demobar__actions">
         {!story && (
           <button type="button" onClick={() => startStory()} data-testid="story-start" title={tr('story.reset', lang)}>

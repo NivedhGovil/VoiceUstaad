@@ -5268,3 +5268,139 @@ textarea[data-review='unsure'] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* ---------- Workshop look: machine tiles, safety signs ---------- */
+.micon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 28%;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18);
+}
+.card__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.slot.slot--machine {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 2px 3px;
+}
+.answer .micon {
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.tappanel__grid button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+/* A safety line looks like a safety sign: black on yellow, with hazard stripes. */
+.safety {
+  align-items: flex-start;
+  background: #fff6cf;
+  border-left: 0;
+  border: 2px solid #1b1e25;
+  border-radius: 12px;
+  color: #1b1e25;
+  position: relative;
+  overflow: hidden;
+  padding-left: 22px;
+}
+.safety::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 10px;
+  background: repeating-linear-gradient(135deg, #1b1e25 0 6px, #ffc400 6px 12px);
+}
+.safety .safety__sign {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #ffc400;
+  color: #1b1e25;
+}
+.safety .safety__sign svg {
+  margin: 0;
+  color: #1b1e25;
+}
+.safety .safety__hv {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #c62828;
+  color: #fff;
+  font-weight: 700;
+}
+.safety .safety__hv svg {
+  margin: 0;
+  color: #ffd54f;
+}
+/* Status chips read like signs: a little stronger than before. */
+.chip--ok {
+  background: #d9f2e2;
+  color: #0f6b3d;
+  box-shadow: inset 0 0 0 1px rgba(15, 107, 61, 0.25);
+}
+.chip--warn {
+  background: #ffe9a8;
+  color: #6e4100;
+  box-shadow: inset 0 0 0 1px rgba(110, 65, 0, 0.25);
+}
+.chip--bad {
+  box-shadow: inset 0 0 0 1px rgba(179, 38, 30, 0.3);
+}
+.chip--info {
+  box-shadow: inset 0 0 0 1px rgba(29, 79, 191, 0.25);
+}
+
+/* ---------- A slim panel while he speaks ---------- */
+.demobar {
+  padding: 5px 14px;
+  font-size: 12.5px;
+}
+.demobar__text {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dock--slim {
+  gap: 6px;
+  padding-top: 8px;
+}
+.dock--slim .recbar {
+  width: 100%;
+  margin: 0;
+  padding: 4px 12px;
+}
+/* The recording line already says what is happening; the status line stays for screen readers. */
+.dock[data-phase='listening'] .status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.dock:not(.dock--hero) .bolo {
+  width: 64px;
+  height: 64px;
+}
+.dock--slim .bolo {
+  width: 56px;
+  height: 56px;
+}
+.dock--slim .composer__box {
+  min-height: 48px;
+}

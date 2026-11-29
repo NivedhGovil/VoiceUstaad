@@ -30,7 +30,7 @@ Three optional features are off until you switch them on, each with your own key
 6. [What it does](#what-it-does)
 7. [How the voice works](#how-the-voice-works)
 8. [How an answer is produced](#how-an-answer-is-produced)
-9. [Internet answers (optional)](#internet-answers-optional) · [Sending records by WhatsApp (optional)](#sending-records-by-whatsapp-optional) · [The landing page: proof, not promises](#the-landing-page-proof-not-promises)
+9. [Internet answers (optional)](#internet-answers-optional) · [Sending records by WhatsApp (optional)](#sending-records-by-whatsapp-optional) · [The look: built for the workbench](#the-look-built-for-the-workbench) · [The landing page: proof, not promises](#the-landing-page-proof-not-promises)
 10. [Run it](#run-it)
 11. [Environment variables](#environment-variables)
 12. [Architecture](#architecture)
@@ -96,7 +96,7 @@ Open **http://localhost:8080** (a phone-sized window, or full desktop: on a wide
 1. **Explore the demo shop** (marked *Sample data*). Every person, job and record in it is sample data, and a banner says so on every screen.
 2. Tap **Guided story** in the banner. It resets the demo (never a real shop) and walks eight acts. Each act has one button that does one visible thing in the real app: switch person, open Records, or send a sample line, which the conversation labels **Sample** (never shown as heard speech). Speak or type the line yourself instead if you like. An act is ticked only when the records show it happened.
 3. **Act 3** is the core idea: the green box says *"Shop ke 11 milte-julte verified job mein se 9 mein yahi nikla"*, who approved the fix, and **Kyun? 11 job dekho** lists the jobs.
-4. **Act 5**: Rameshbhai approves Rohan's proposed fix and answers the sparking question. **Act 7**: Imran asks the same thing later and gets Rameshbhai's answer at once. *One technician's experience becomes knowledge the whole shop can use.*
+4. **Act 4**: the IFB microwave sparking has no record, so the app does not send it straight to the Ustaad: it shows the two common causes, asks one question, and offers Rameshbhai only after two rounds that did not find it (the story's button answers "Nahi bana" for you). **Act 5**: Rameshbhai approves Rohan's proposed fix and answers the sparking question. **Act 7**: Imran asks the same thing later and gets Rameshbhai's answer at once. *One technician's experience becomes knowledge the whole shop can use.*
 5. Then try: **Records → Gyaan ka naksha** (the Knowledge Map); log in as **Owner** (Hasmukhbhai) for the impact panel; say *"is hafte kitne job poore hue"*; on the Ustaad screen tap **Aur jaankari maango**.
 6. **Demo band karo** leaves the demo; **Set up my shop** starts a real, empty shop.
 
@@ -514,6 +514,15 @@ Without `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` the app **sends nothing 
 **WhatsApp's 24-hour rule.** WhatsApp delivers free-form business messages only to someone who wrote to the shop's WhatsApp number in the last 24 hours; outside it, WhatsApp needs a pre-approved template, which this build does not use. The app reports that refusal in plain words: ask the owner to send the shop number a message, then say it again. "Accepted" means WhatsApp took the message; delivery and read receipts come by webhook, which this app does not receive, and the reply says so.
 
 **Tested how.** `server/messaging.test.ts` checks settings, number and content validation, the three calls and their order, the token header, and the error mapping; `src/dialogue/send.test.ts` the whole conversation in Hinglish and Marathi; `e2e/send.spec.ts` the real page and server against a WhatsApp stand-in (`e2e/fake-whatsapp.mjs`), including that nothing reaches WhatsApp before the "yes", a refusal, and the no-key path. **It has not met the real WhatsApp API**: no token was available while it was built.
+
+## The look: built for the workbench
+
+Chosen by the project owner ("Workshop safety"): the dark panels and safety-yellow stay, and colour goes where a technician looks.
+
+- **Every machine has its own coloured tile** (`src/ui/machineIcons.tsx`): AC blue, fridge teal, microwave orange, TV purple, RO cyan, washing machine indigo, and so on; other equipment uses its family's tile (screens, power, cooling, vehicles, plumbing). The tile is on the machine chip under what he said, on each answer card, and on the machine buttons.
+- **Safety lines look like safety signs:** black on yellow with a hazard stripe, and a red high-voltage strip when the machine needs a trained technician. Green, amber and red chips mean done, check and danger.
+- **Workshop icons** in the bottom bar: a toolbox for Home, a hard hat for the Ustaad, a clipboard for Records.
+- **A slim panel while speaking.** When he presses Bolo, the answer buttons and sample lines step aside and the panel shrinks to the recording line and the text box (about 150 px on a phone instead of about 340), so the conversation stays in view. The demo banner is one line.
 
 ## The landing page: proof, not promises
 

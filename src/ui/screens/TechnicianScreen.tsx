@@ -9,6 +9,7 @@ import { emptyConversation } from '../../store/seed';
 import { useComposer } from '../../voice/useComposer';
 import { useHearing } from '../../voice/useHearing';
 import type { Speaker } from '../../voice/useSpeaker';
+import { MachineIcon } from '../machineIcons';
 import { Composer } from '../Composer';
 import { Conversation } from '../Conversation';
 import { Dashboard } from '../Dashboard';
@@ -112,6 +113,7 @@ export function TechnicianScreen({ speaker }: { speaker: Speaker }) {
             <div className="tappanel__grid">
               {machines.map((choice) => (
                 <button key={choice.label} type="button" onClick={() => composer.tap(choice)}>
+                  {choice.payload.kind === 'machine' && <MachineIcon id={choice.payload.id} size={26} />}
                   {choice.label}
                 </button>
               ))}
