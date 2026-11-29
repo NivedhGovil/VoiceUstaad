@@ -83,3 +83,55 @@ for (const lang of LANGS) {
     if (SCRIPT[lang]) expect(text).toMatch(SCRIPT[lang] as RegExp);
   });
 }
+
+/** Interface sentences of every other language that read differently in `lang`: none may show. */
+function foreign(lang: Lang): string[] {
+  const out = new Set<string>();
+  for (const other of LANGS) {
+    if (other === lang) continue;
+    for (const key of KEYS) {
+      const own = tr(key, lang);
+      for (const piece of tr(key, other).split(/\{[^}]+\}/)) {
+        const text = piece.trim();
+        if (text.length >= 18 && /\s/.test(text) && !own.includes(text)) out.add(text);
+      }
+    }
+  }
+  return [...out];
+}
+
+for (const lang of LANGS) {
+  test(`chosen once on the landing page, ${lang} stays on every screen, for every person, after a reload`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const forbidden = foreign(lang);
+    const check = async (where: string) => {
+      const text = await shown(page);
+      expect(forbidden.filter((s) => text.includes(s)), `${where}: text from another language on the ${lang} screen`).toEqual([]);
+      if (SCRIPT[lang]) expect(text, `${where}: no ${lang} script`).toMatch(SCRIPT[lang] as RegExp);
+    };
+    await page.goto('./');
+    await page.getByTestId('welcome-lang').selectOption(lang);
+    await check('landing');
+    await page.getByTestId('welcome-demo').click();
+    await expect(page.getByTestId('login-screen')).toBeVisible();
+    await check('login');
+    await page.getByTestId('login-role-owner').click();
+    await page.getByTestId('login-name').selectOption('u_owner');
+    await page.getByTestId('login-start').click();
+    await expect(page.getByTestId('lang-select')).toHaveValue(lang);
+    for (const screen of ['technician', 'records', 'setup', 'ustaad'] as const) {
+      await page.getByTestId(`nav-${screen}`).click();
+      await page.waitForTimeout(200);
+      await check(screen);
+    }
+    // The person changed (the Ustaad tab is Rameshbhai's): the language did not.
+    await expect(page.getByTestId('lang-select')).toHaveValue(lang);
+    await page.reload();
+    await expect(page.getByTestId('lang-select')).toHaveValue(lang);
+    await check('after reload');
+    // Back on the landing page, still the same language.
+    await page.getByTestId('home-button').click();
+    await expect(page.getByTestId('welcome-lang')).toHaveValue(lang);
+    await check('landing again');
+  });
+}

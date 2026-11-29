@@ -4,6 +4,8 @@ import { useSyncExternalStore } from 'react';
 
 export type SheetState =
   | { type: 'menu' }
+  /** Going back to the main page while a recording is still running. */
+  | { type: 'home' }
   | { type: 'users' }
   | { type: 'profile' }
   | { type: 'person'; userId?: string; role?: 'technician' | 'ustaad' }
@@ -114,3 +116,10 @@ export function takeRecordsQuery(): string | null {
   recordsQuery = null;
   return query;
 }
+
+/** A recording is running or being turned into words: leaving now would lose it. */
+let voiceBusy = false;
+export const setVoiceBusy = (busy: boolean): void => {
+  voiceBusy = busy;
+};
+export const isVoiceBusy = (): boolean => voiceBusy;

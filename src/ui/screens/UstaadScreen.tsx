@@ -98,7 +98,7 @@ export function UstaadScreen({ speaker }: { speaker: Speaker }) {
           <Conversation messages={convo.messages} speaker={speaker} forUstaad thinking={composer.thinking} />
         )}
       </main>
-      <Composer composer={composer} speaker={speaker} choices={live} replyTo={last?.id} samples={db.shop.demo ? samplesFor(db, user, convo) : []} />
+      <Composer composer={composer} speaker={speaker} choices={live} replyTo={last?.id} samples={db.shop.demo ? samplesFor(db, { ...user, lang }, convo) : []} />
     </>
   );
 }

@@ -6,6 +6,7 @@ import { tokenize } from '../nlu/normalize';
 import { numTok } from '../nlu/numbers';
 import { repairTokens } from '../nlu/repair';
 import { runtimeConfig } from '../store/config';
+import { langFor } from '../store/prefs';
 
 /**
  * The browser's side of internet answers.
@@ -72,7 +73,8 @@ export function assistRequest(db: DB, user: User, lookup: Lookup) {
   const machine = getMachine(lookup.query.machine);
   const lex = buildLexicon(tradeOf(db.shop).id, db.words);
   return {
-    lang: user.lang,
+    // Internet answers come in the language the app is in on this device.
+    lang: langFor(user.lang),
     machine: machine?.label.en ?? lookup.query.machine ?? '',
     brand: getBrand(lookup.query.brand)?.name,
     fault: lookup.query.symptoms.map((id) => getSymptom(id)?.label.en ?? id).join(', '),

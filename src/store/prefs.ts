@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { Lang } from '../domain/types';
 
 /** Per-device preferences that are not shop data. */
 export interface Prefs {
@@ -15,6 +16,13 @@ export interface Prefs {
    * prefer it on. Echo cancellation and gain control are always on.
    */
   noiseFilter: boolean;
+  /**
+   * The language this device uses, everywhere: every screen, every person,
+   * every reply, bill and demo line. Chosen on the landing page, in the header
+   * or in a person's profile, and kept across visits. Unset means each
+   * person's own language, as before anyone chose one.
+   */
+  lang?: Lang;
 }
 
 const KEY = 'voice-ustaad:prefs:v1';
@@ -60,3 +68,6 @@ function subscribe(listener: () => void): () => void {
 export function usePrefs(): Prefs {
   return useSyncExternalStore(subscribe, getPrefs, getPrefs);
 }
+
+/** The language to use for this person on this device. */
+export const langFor = (personLang: Lang | undefined, chosen: Lang | undefined = getPrefs().lang): Lang => chosen ?? personLang ?? 'hinglish';

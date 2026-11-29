@@ -60,7 +60,8 @@ export interface RecorderOptions {
   pauseMs?: number;
   /** With nothing said at all, stop after this long. */
   nothingMs?: number;
-  onLevel?(level: number, elapsedMs: number, speaking: boolean): void;
+  /** `quietMs`: after speech, how long it has been quiet (0 while speaking, or before any speech). */
+  onLevel?(level: number, elapsedMs: number, speaking: boolean, quietMs: number): void;
   /** Recording has really begun (permission granted, audio flowing). */
   onStart?(): void;
 }
@@ -105,7 +106,7 @@ export interface RecorderSession {
 
 export function startRecorder(options: RecorderOptions): RecorderSession {
   const settings = options.settings ?? captureDefaults;
-  const pauseMs = options.pauseMs ?? 2500;
+  const pauseMs = options.pauseMs ?? 3000;
   const nothingMs = options.nothingMs ?? 8000;
   let stopReason: Recording['ended'] | null = null;
   let stopNow: (() => void) | null = null;
@@ -210,7 +211,9 @@ export function startRecorder(options: RecorderOptions): RecorderSession {
           spokeMs += FRAME_MS;
           lastActive = elapsed;
         }
-        options.onLevel?.(meterOf(frame.rms), elapsed, active);
+        // The quiet that counts towards sending: only after real speech (not a click or a cough).
+        const heardSpeech = spokeMs >= AUDIO_LIMITS.minActiveMs * 2;
+        options.onLevel?.(meterOf(frame.rms), elapsed, active, heardSpeech && !active ? elapsed - lastActive : 0);
         if (elapsed >= options.maxMs) requestStop('limit');
         else if (spokeMs >= AUDIO_LIMITS.minActiveMs * 2 && elapsed - lastActive >= pauseMs) requestStop('pause');
         else if (spokeMs < AUDIO_LIMITS.minActiveMs && elapsed >= nothingMs) requestStop('nothing-said');

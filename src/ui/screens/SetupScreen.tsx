@@ -13,6 +13,7 @@ import { isValidUpiId } from '../../store/config';
 import { activeShopId, useShops } from '../../store/db';
 import { useApp } from '../context';
 import { CrossIcon, PlusIcon } from '../icons';
+import { missingSetup, type SetupGap } from '../../store/newShop';
 import { Button, Field } from '../kit';
 import { UstaadPicker } from '../UstaadPicker';
 
@@ -38,6 +39,7 @@ export function SetupScreen() {
         <h1>{t('set.title')}</h1>
         <p>{t('set.sub')}</p>
       </header>
+      <SetupTodo />
       <ShopDetails key={`${db.shop.id}-${db.shop.trade}`} />
       <Team />
       <section className="setup__section">
@@ -67,6 +69,37 @@ export function SetupScreen() {
   );
 }
 
+/** What a shop started early still lacks, each with the place to fill it in. */
+function SetupTodo() {
+  const { db, t } = useApp();
+  const gaps = missingSetup(db);
+  if (!db.shop.setupIncomplete || !gaps.length) return null;
+  const toShop = () => document.querySelector('[data-testid="setup-shop"]')?.scrollIntoView({ behavior: 'smooth' });
+  const open: Record<SetupGap, () => void> = {
+    name: toShop,
+    city: toShop,
+    trade: toShop,
+    ustaad: () => openSheet({ type: 'person', role: 'ustaad' }),
+    tech: () => openSheet({ type: 'person', role: 'technician' }),
+  };
+  return (
+    <section className="setup__section setup__todo" data-testid="setup-todo">
+      <h2>{t('setup.todo.title')}</h2>
+      <p className="setup__hint">{t('setup.todo.body')}</p>
+      <ul className="list">
+        {gaps.map((gap) => (
+          <li key={gap} className="list__item" data-testid={`setup-todo-${gap}`}>
+            <span>{t(`setup.todo.${gap}`)}</span>
+            <button type="button" className="why" onClick={open[gap]}>
+              {t('setup.todo.add')}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function ShopDetails() {
   const { db, lang, t } = useApp();
   const shop = db.shop;
@@ -88,8 +121,9 @@ function ShopDetails() {
 
   const save = () => {
     const errors: Record<string, string> = {};
-    if (!form.name.trim()) errors.name = t('ob.required');
-    if (!form.city.trim()) errors.city = t('ob.required');
+    // A shop started early may save its details one at a time.
+    if (!shop.setupIncomplete && !form.name.trim()) errors.name = t('ob.required');
+    if (!shop.setupIncomplete && !form.city.trim()) errors.city = t('ob.required');
     if (form.upiId.trim() && !isValidUpiId(form.upiId)) errors.upiId = t('shop.upi.bad');
     setError(errors);
     if (Object.keys(errors).length) return;

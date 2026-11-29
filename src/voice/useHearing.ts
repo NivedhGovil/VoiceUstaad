@@ -4,7 +4,7 @@ import type { Conversation, DB, TechPending, UstaadPending, User } from '../doma
 import { buildLexicon } from '../nlu/lexindex';
 import { normalizeTranscript } from '../nlu/normalizeTranscript';
 import { tokenize, words } from '../nlu/normalize';
-import { usePrefs } from '../store/prefs';
+import { langFor, usePrefs } from '../store/prefs';
 import { captureDefaults, type CaptureSettings } from './audio/recorder';
 import { biasPhrases } from './phrases';
 import { expectFrom, pickHeard } from './rerank';
@@ -18,7 +18,7 @@ import { micLangFor } from './stt/registry';
  */
 export function useHearing(db: DB, user: User, convo: Conversation) {
   const prefs = usePrefs();
-  const micLang = micLangFor(user);
+  const micLang = micLangFor({ ...user, lang: langFor(user.lang, prefs.lang) });
   const lex = useMemo(() => buildLexicon(tradeOf(db.shop).id, db.words), [db.shop, db.words]);
   const phrases = useMemo(() => biasPhrases(db.shop, micLang, db.words), [db.shop, micLang, db.words]);
   const pending = convo.pending as TechPending | UstaadPending | null;

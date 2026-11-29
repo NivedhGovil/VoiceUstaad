@@ -5,6 +5,7 @@ import { capitalize, CURRENCIES, makeFmt, labelText } from '../../i18n/format';
 import { tr, type UiKey } from '../../i18n/ui';
 import { ALL_MACHINES, packOf, SHOP_TYPES, tradeName } from '../../lexicon';
 import { runtimeConfig } from '../../store/config';
+import { setPrefs, usePrefs } from '../../store/prefs';
 import { useShops } from '../../store/db';
 import type { PersonDraft, ShopProfile } from '../../store/newShop';
 import { BookIcon, CheckIcon, ChevronRight, CrossIcon, GlobeIcon, LogoMark, MicIcon, PlayIcon, PlusIcon, ShieldIcon, StoreIcon, WrenchIcon } from '../icons';
@@ -20,7 +21,7 @@ import { Button, Field } from '../kit';
  */
 
 const LANGS: Lang[] = ['hinglish', 'hi', 'en', 'gu', 'mr', 'kn'];
-const LANG_LABEL: Record<Lang, string> = { hinglish: 'Hinglish', hi: 'हिन्दी', en: 'English', gu: 'ગુજરાતી', mr: 'मराठी', kn: 'ಕನ್ನಡ' };
+const LANG_LABEL: Record<Lang, string> = { hinglish: 'Hinglish (Hindi, ABC)', hi: 'हिन्दी (देवनागरी)', en: 'English', gu: 'ગુજરાતી', mr: 'मराठी', kn: 'ಕನ್ನಡ' };
 const ROLES = ['junior', 'senior', 'apprentice', 'custom'] as const;
 const EXPERIENCE = ['', 'lt1', '1to3', '3to5', '5plus'] as const;
 type TechRole = (typeof ROLES)[number];
@@ -69,12 +70,17 @@ function watchDemo(): void {
 }
 
 export function Welcome() {
-  const [lang, setLang] = useState<Lang>(firstLang);
+  // The language chosen on this device is kept across visits; the whole app follows it.
+  const chosen = usePrefs().lang;
+  const lang: Lang = chosen ?? firstLang();
+  const setLang = (code: Lang) => setPrefs({ lang: code });
   const [setting, setSetting] = useState(false);
   const shops = useShops();
   const t = (key: UiKey, vars?: Record<string, string | number>) => tr(key, lang, vars);
   const reply = useMemo(() => demoReply(lang), [lang]);
   const own = shops.filter((s) => !s.demo);
+  // A setup started earlier and saved: offer to carry on, with what was entered.
+  const resume = savedDraft();
 
   if (setting) return <Onboarding lang={lang} setLang={setLang} onCancel={() => setSetting(false)} />;
 
@@ -147,6 +153,18 @@ export function Welcome() {
           <CheckIcon size={16} /> {t('lp.trust')}
         </p>
       </section>
+
+      {resume && (
+        <section className="lp__section lp__shops">
+          <button type="button" className="list__item list__item--button lp__resume" onClick={start} data-testid="welcome-resume">
+            <span>
+              <strong>{t('lp.resume')}</strong>
+              <small>{t('lp.resume.hint', { what: resume })}</small>
+            </span>
+            <ChevronRight size={18} />
+          </button>
+        </section>
+      )}
 
       {own.length > 0 && (
         <section className="lp__section lp__shops">
@@ -320,6 +338,19 @@ interface Draft {
 
 const DRAFT_KEY = 'voice-ustaad:onboarding-draft';
 
+/** A short line on what a saved, unfinished setup already holds; null when there is none. */
+function savedDraft(): string | null {
+  try {
+    const raw = window.localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const draft = JSON.parse(raw) as Partial<Draft>;
+    const parts = [draft.name, draft.ownerName, draft.city, draft.ustaad?.name].map((v) => v?.trim()).filter(Boolean) as string[];
+    return parts.length ? parts.join(' · ') : null;
+  } catch {
+    return null;
+  }
+}
+
 function loadDraft(lang: Lang): Draft {
   try {
     const raw = window.localStorage.getItem(DRAFT_KEY);
@@ -423,11 +454,27 @@ function Onboarding({ lang, setLang, onCancel }: { lang: Lang; setLang(lang: Lan
 
   const roleText = (tech: TechDraft): string => (tech.role === 'custom' ? tech.customRole.trim() : t(`trole.${tech.role}`));
 
-  const finish = () => {
-    for (let i = 0; i < 3; i++) {
-      if (!validate(i)) {
-        setStep(i);
-        return;
+  /**
+   * Start using the shop now with what has been entered, and fill in the rest
+   * later from Settings. Only the owner's name is needed: someone has to be
+   * logged in. Nothing missing is filled in for them.
+   */
+  const startNow = () => {
+    if (!draft.ownerName.trim()) {
+      setErrors({ ownerName: t('ob.required') });
+      setStep(0);
+      return;
+    }
+    finish(true);
+  };
+
+  const finish = (early = false) => {
+    if (!early) {
+      for (let i = 0; i < 3; i++) {
+        if (!validate(i)) {
+          setStep(i);
+          return;
+        }
       }
     }
     const sameAsType = pack && pack.id !== 'other' && draft.equipment.length === pack.machines.length && pack.machines.every((id) => draft.equipment.includes(id));
@@ -445,7 +492,9 @@ function Onboarding({ lang, setLang, onCancel }: { lang: Lang; setLang(lang: Lan
       equipment: sameAsType ? undefined : draft.equipment,
       ownEquipment: draft.own,
     };
-    const ustaad: PersonDraft = { name: draft.ustaad.name, lang: draft.ustaad.lang, designation: draft.ustaad.designation, phone: draft.ustaad.phone };
+    const ustaad: PersonDraft | null = draft.ustaad.name.trim()
+      ? { name: draft.ustaad.name, lang: draft.ustaad.lang, designation: draft.ustaad.designation, phone: draft.ustaad.phone }
+      : null;
     const techs: PersonDraft[] = draft.techs
       .filter((tech) => tech.name.trim())
       .map((tech) => ({ name: tech.name, lang: tech.lang, designation: roleText(tech), experience: tech.experience ? t(`exp.${tech.experience}`) : undefined }));
@@ -454,7 +503,9 @@ function Onboarding({ lang, setLang, onCancel }: { lang: Lang; setLang(lang: Lan
     } catch {
       /* nothing to clear */
     }
-    setUpShop(profile, ustaad, techs);
+    // Anything left out of the four steps is listed in Settings to finish later.
+    const incomplete = early && (!draft.name.trim() || !draft.city.trim() || !draft.trade || !ustaad || !techs.length);
+    setUpShop(profile, ustaad, techs, incomplete);
   };
 
   const addOwn = () => {
@@ -472,7 +523,7 @@ function Onboarding({ lang, setLang, onCancel }: { lang: Lang; setLang(lang: Lan
           <strong>Voice Ustaad</strong>
         </div>
         <button type="button" className="why why--quiet" onClick={onCancel} data-testid="ob-cancel">
-          {t('ob.cancel')}
+          {t('ob.saveExit')}
         </button>
       </header>
       <div className="onboard__progress" data-testid="ob-progress">
@@ -738,11 +789,19 @@ function Onboarding({ lang, setLang, onCancel }: { lang: Lang; setLang(lang: Lan
             {t('ob.next')}
           </Button>
         ) : (
-          <Button variant="primary" size="lg" block onClick={finish} data-testid="ob-finish">
+          <Button variant="primary" size="lg" block onClick={() => finish()} data-testid="ob-finish">
             {t('ob.finish')}
           </Button>
         )}
       </footer>
+      {step < 3 && (
+        <div className="onboard__later">
+          <button type="button" className="why" onClick={startNow} data-testid="ob-later">
+            {t('ob.later')}
+          </button>
+          <small>{t('ob.later.hint')}</small>
+        </div>
+      )}
     </main>
   );
 }

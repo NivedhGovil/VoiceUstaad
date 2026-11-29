@@ -27,6 +27,16 @@ export interface Ctx {
   now: number;
 }
 
+/**
+ * The language chosen for this device, if any: it wins over each person's own,
+ * so the whole app, replies included, is in one language. Set by the page from
+ * the device preferences; unset in tests and on a device where nobody chose.
+ */
+let deviceLang: Lang | undefined;
+export function setDeviceLang(lang: Lang | undefined): void {
+  deviceLang = lang;
+}
+
 export function openCtx(source: DB, turn: Turn): Ctx | null {
   const db = structuredClone(source);
   const user = db.users.find((u) => u.id === turn.userId);
@@ -38,7 +48,7 @@ export function openCtx(source: DB, turn: Turn): Ctx | null {
     db,
     user,
     convo: db.convos[user.id],
-    lang: user.lang,
+    lang: deviceLang ?? user.lang,
     lex: buildLexicon(tradeOf(db.shop).id, db.words),
     turn,
     now: turn.now,
