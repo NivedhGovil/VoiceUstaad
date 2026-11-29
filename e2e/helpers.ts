@@ -6,8 +6,19 @@ export const A1 =
 export const JOB = 'LG microwave, heating issue, HV diode badla, 350 rupaye.';
 export const JOB_CONFIRM = 'Shah ji ka LG microwave, HV diode badla, bill ₹350. Yes ya no?';
 
+/**
+ * The original scenarios run in the demonstration shop. A device with no shop
+ * open shows the welcome page first; this opens the demo from there.
+ */
+export async function enterDemo(page: Page): Promise<void> {
+  const welcome = page.getByTestId('welcome');
+  await expect(welcome.or(page.getByTestId('login-screen'))).toBeVisible();
+  if (await welcome.isVisible()) await page.getByTestId('welcome-demo').click();
+}
+
 /** The login portal: pick a role, pick a name from the list, start. There is no password. */
 export async function login(page: Page, userId: string, role: 'technician' | 'ustaad' | 'owner' = 'technician'): Promise<void> {
+  await enterDemo(page);
   await expect(page.getByTestId('login-screen')).toBeVisible();
   if (role !== 'technician') await page.getByTestId(`login-role-${role}`).click();
   await page.getByTestId('login-name').selectOption(userId);

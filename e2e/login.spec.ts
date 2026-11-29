@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { answer, expectReply, login, open, say } from './helpers';
+import { answer, enterDemo, expectReply, login, open, say } from './helpers';
 
 /**
  * The login portal, Ustaads by product, and the owner's Setup page.
@@ -8,8 +8,9 @@ import { answer, expectReply, login, open, say } from './helpers';
 
 const FRIDGE_Q = 'Samsung fridge se awaaz aa rahi hai';
 
-test('the app opens on the login portal: name from a list, no password', async ({ page }) => {
+test('in the demo shop, the login portal: name from a list, no password', async ({ page }) => {
   await page.goto('./');
+  await enterDemo(page);
   const portal = page.getByTestId('login-screen');
   await expect(portal).toBeVisible();
   await expect(page.getByTestId('composer-input')).toHaveCount(0);
@@ -56,6 +57,7 @@ test('a fridge question goes to the fridge Ustaad, a microwave question to the m
 
 test('a technician can choose a different Ustaad for a machine at login', async ({ page }) => {
   await page.goto('./');
+  await enterDemo(page);
   await page.getByTestId('login-name').selectOption('u_imran');
   await page.getByTestId('login-ustaad-fridge').selectOption('u_ramesh');
   await page.getByTestId('login-start').click();
@@ -73,6 +75,7 @@ test('a technician can choose a different Ustaad for a machine at login', async 
 
 test('an Ustaad logs in and sees the machines he covers and what is waiting for him', async ({ page }) => {
   await page.goto('./');
+  await enterDemo(page);
   await page.getByTestId('login-role-ustaad').click();
   await expect(page.getByTestId('login-name').locator('option')).toHaveText(['Naam chuniye', 'Rameshbhai', 'Mukeshbhai']);
   await page.getByTestId('login-name').selectOption('u_mukesh');

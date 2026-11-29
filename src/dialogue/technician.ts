@@ -7,6 +7,7 @@ import {
   diagnose, findFixRecord, nextFix, recheckOfJobs, reviewerOfFix, sharesSymptoms, ustaadIdFor, usualBill, verifiedJobs,
   withRuledOut,
 } from '../kb/kb';
+import { getMachine } from '../lexicon';
 import { ASK_MORE } from '../lexicon/common';
 import { tokenize } from '../nlu/normalize';
 import { parse, type Parsed } from '../nlu/parse';
@@ -233,7 +234,8 @@ function ask(ctx: Ctx, query: QuerySlots, okParts: string[], statement: string):
   }
   // No symptom named ("Microwave nahi chal raha"): ask the machine's either-or question first.
   if (!query.symptoms.some(isFault)) {
-    const full = ctx.convo.tapMode;
+    // Without an either-or question for this equipment, its faults are offered as buttons.
+    const full = ctx.convo.tapMode || !getMachine(query.machine)?.clarify;
     ctx.convo.pending = { kind: 'clarify_symptom', query, statement, full };
     if (full) {
       reply(ctx, M.askSymptom, { machine: query.machine }, { tone: 'question', choices: symptomChoices(ctx, query.machine) });

@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { tradeOf } from '../lexicon';
 import type { Conversation, DB, TechPending, UstaadPending, User } from '../domain/types';
 import { buildLexicon } from '../nlu/lexindex';
 import { tokenize, words } from '../nlu/normalize';
@@ -13,7 +14,7 @@ import { micLangFor } from './stt/registry';
  */
 export function useHearing(db: DB, user: User, convo: Conversation) {
   const micLang = micLangFor(user);
-  const lex = useMemo(() => buildLexicon(db.shop.trade, db.words), [db.shop.trade, db.words]);
+  const lex = useMemo(() => buildLexicon(tradeOf(db.shop).id, db.words), [db.shop.trade, db.words]);
   const phrases = useMemo(() => biasPhrases(db.shop.trade, micLang, db.words), [db.shop.trade, micLang, db.words]);
   const pending = convo.pending as TechPending | UstaadPending | null;
   const expect = expectFrom(pending);

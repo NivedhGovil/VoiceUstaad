@@ -41,6 +41,13 @@ export interface User {
   name: string;
   role: Role;
   lang: Lang;
+  /** What the shop calls this person's job: "Senior technician", "Apprentice", "Head mechanic". Free text. */
+  designation?: string;
+  /** How long they have done this work, as the shop recorded it. Optional. */
+  experience?: string;
+  /** Contact number, if the shop chose to keep one. Optional. */
+  phone?: string;
+  createdAt?: number;
   /** The Ustaad this person turns to for a machine that has no Ustaad of its own. */
   ustaadId?: string;
   /**
@@ -54,10 +61,55 @@ export interface User {
   active?: boolean;
 }
 
-export interface Shop {
+/**
+ * Something a shop added to its own word list of equipment, parts, brands
+ * or faults: "Gear slip" in a bike garage, "Inverter battery" in an
+ * electrical shop. Only this shop sees it.
+ */
+export interface CatalogItem {
+  id: string;
+  /** As the shop writes it. Used in replies in every language. */
   name: string;
+  /** Other ways it is said or spelt. */
+  words: string[];
+  addedBy?: string;
+  addedAt?: number;
+}
+
+export interface ShopCatalog {
+  machines?: CatalogItem[];
+  parts?: CatalogItem[];
+  brands?: CatalogItem[];
+  faults?: CatalogItem[];
+}
+
+export type CurrencyCode = 'INR' | 'NPR' | 'BDT' | 'LKR' | 'AED' | 'USD';
+
+export interface Shop {
+  /** Unique on this device; also the name of its storage slot. */
+  id?: string;
+  /** The demonstration shop with its sample records. Never a real shop. */
+  demo?: boolean;
+  name: string;
+  /** City or town. */
   city: string;
+  /** Area or address line, optional. */
+  location?: string;
+  /** Shop type: one of the packs in src/lexicon/packs ("appliance", "automobile", …, "other"). */
   trade: string;
+  /** For shop type "other", the shop's own name for its trade. */
+  tradeName?: string;
+  /** What the shop does, in its own words. Optional. */
+  services?: string;
+  phone?: string;
+  /** The shop's language: the default for new people. */
+  lang?: Lang;
+  currency?: CurrencyCode;
+  /** Built-in equipment this shop repairs. Undefined: everything its shop type lists. */
+  equipment?: string[];
+  /** What the shop added itself. */
+  catalog?: ShopCatalog;
+  createdAt?: number;
   /** UPI ID (VPA) the shop is paid on. Never invented: empty until someone sets it. */
   upiId?: string;
   /** Payee name shown in the customer's UPI app. */

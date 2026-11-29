@@ -33,8 +33,13 @@ export interface MachineDef {
   trainedOnly?: boolean;
   /** Symptoms offered as tap buttons for this machine. */
   symptoms: string[];
-  /** The either-or question asked when no symptom was named. */
-  clarify: { question: Label; options: [ClarifyOption, ClarifyOption] };
+  /**
+   * The either-or question asked when no symptom was named. Without one, the
+   * app shows the machine's symptoms as buttons instead.
+   */
+  clarify?: { question: Label; options: [ClarifyOption, ClarifyOption] };
+  /** Added by the shop itself, not shipped with the app. */
+  custom?: boolean;
 }
 
 export interface BrandDef {
@@ -43,6 +48,7 @@ export interface BrandDef {
   sayHi?: string;
   sayEn?: string;
   words: string[];
+  custom?: boolean;
 }
 
 export interface PartDef {
@@ -50,6 +56,7 @@ export interface PartDef {
   label: Label;
   gender: Gender;
   words: string[];
+  custom?: boolean;
 }
 
 /**
@@ -80,6 +87,7 @@ export interface SymptomDef {
   rules: SymptomRule[];
   /** Phrases that are this symptom outright, such as English "no cooling". */
   words?: string[];
+  custom?: boolean;
 }
 
 export interface ConceptDef {
@@ -99,6 +107,10 @@ export interface ActionDef {
 export interface Trade {
   id: string;
   label: Record<Lang, string>;
+  /** Spoken before any guidance on equipment the shop added itself. */
+  defaultSafety?: Label;
+  /** Faults offered as buttons on equipment the shop added itself. */
+  defaultSymptoms?: string[];
   machines: MachineDef[];
   brands: BrandDef[];
   parts: PartDef[];

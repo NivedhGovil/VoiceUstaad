@@ -80,7 +80,7 @@ test('one confirmed job, four working outputs that agree with each other', async
   await expect(page.getByTestId('job-row')).toHaveCount(1);
   await expect(page.getByTestId('job-row')).toContainText('LG microwave · HV diode badla');
   await expect(page.getByTestId('job-row')).toContainText('₹350');
-  await page.getByTestId('tab-hisaab').click();
+  await page.getByTestId('tab-finance').click();
   await expect(page.getByTestId('hisaab-row')).toContainText('Warranty: 3 mahine');
 });
 
@@ -121,8 +121,8 @@ test('records: every job, searchable and filterable', async ({ page }) => {
   await page.getByRole('button', { name: 'Filter hatao' }).click();
   await page.getByTestId('records-search').fill('bhavsar');
   await page.getByTestId('job-row').locator('button').click();
-  await expect(page.getByTestId('job-sheet')).toContainText('Bajaj fan');
-  await expect(page.getByTestId('job-sheet')).toContainText('Capacitor badla');
+  await expect(page.getByTestId('job-detail')).toContainText('Bajaj fan');
+  await expect(page.getByTestId('job-detail')).toContainText('Capacitor badla');
   await page.getByTestId('open-diagnostic').click();
   await expect(page.getByTestId('diagnostic-view')).toContainText('3 of 3 fan jobs');
 });
@@ -133,23 +133,26 @@ test('records: fixes, questions, skill log and the shop word list', async ({ pag
   await answer(page, 'Yes');
   await page.getByTestId('nav-records').click();
 
-  await page.getByTestId('tab-fixes').click();
+  // Verified knowledge: the approved fixes; every decision is a filter away.
+  await page.getByTestId('tab-knowledge').click();
+  await expect(page.getByTestId('fix-row')).toHaveCount(14);
+  await page.getByTestId('filter-status').selectOption('all');
   await expect(page.getByTestId('fix-row')).toHaveCount(15);
-  await page.getByTestId('filter-status').selectOption('pending');
-  await expect(page.getByTestId('fix-row')).toHaveCount(1);
-  await expect(page.getByTestId('fix-row')).toContainText('HV capacitor badla');
-  await page.getByRole('button', { name: 'Filter hatao' }).click();
 
-  await page.getByTestId('tab-questions').click();
+  // What waits for the Ustaad: the new fix and the new question.
+  await page.getByTestId('tab-approvals').click();
+  await expect(page.getByTestId('approval-row')).toHaveCount(1);
+  await expect(page.getByTestId('approval-row')).toContainText('HV capacitor badla');
+  await expect(page.getByTestId('approval-row')).toContainText('Sirf Rameshbhai faisla kar sakte hain.');
   await expect(page.getByTestId('question-row')).toHaveCount(1);
   await expect(page.getByTestId('question-row')).toContainText('IFB microwave mein sparking');
   await expect(page.getByTestId('question-row')).toContainText('Jawab baaki');
 
-  await page.getByTestId('tab-skills').click();
+  await page.getByTestId('tab-technicians').click();
   await expect(page.getByTestId('skill-person').filter({ hasText: 'Rohan' })).toContainText('Rohan: 4 job, 3 verified');
 
-  // Words can be added and removed by hand as well as by voice.
-  await page.getByTestId('tab-words').click();
+  // Words can be added by hand as well as by voice.
+  await page.getByTestId('tab-dictionary').click();
   await page.getByTestId('word-phrase').fill('tharmas');
   await page.getByTestId('word-meaning').fill('xyz');
   await page.getByTestId('word-add').click();
@@ -159,8 +162,14 @@ test('records: fixes, questions, skill log and the shop word list', async ({ pag
   await expect(page.getByTestId('word-row')).toContainText('tharmas matlab thermostat');
   await page.reload();
   await page.getByTestId('nav-records').click();
-  await page.getByTestId('tab-words').click();
+  await page.getByTestId('tab-dictionary').click();
   await expect(page.getByTestId('word-row')).toHaveCount(1);
+  // A technician cannot change or remove the shop's words; the owner can.
+  await expect(page.getByTestId('word-remove')).toHaveCount(0);
+  await page.getByTestId('user-chip').click();
+  await page.getByTestId('user-u_owner').click();
+  await page.getByTestId('nav-records').click();
+  await page.getByTestId('tab-dictionary').click();
   await page.getByTestId('word-row').getByRole('button', { name: 'Hatao' }).click();
   await expect(page.getByTestId('word-row')).toHaveCount(0);
 });
@@ -209,6 +218,7 @@ test('two repeat visits send a fix back to Rameshbhai; until he decides, every a
   await page.getByTestId('nav-records').click();
   await page.getByTestId('records-search').fill('bhavsar');
   await page.getByTestId('job-row').locator('button').click();
+  await page.getByTestId('open-job-sheet').click();
   await page.getByTestId('repeat-plus').click();
   await expect(page.getByTestId('job-sheet')).toContainText('1 repeat visit');
   await page.getByTestId('repeat-plus').click();
@@ -240,7 +250,7 @@ test('two repeat visits send a fix back to Rameshbhai; until he decides, every a
 test('a decided fix can be sent back by hand from Records', async ({ page }) => {
   await open(page);
   await page.getByTestId('nav-records').click();
-  await page.getByTestId('tab-fixes').click();
+  await page.getByTestId('tab-knowledge').click();
   await page.getByTestId('records-search').fill('membrane');
   await expect(page.getByTestId('fix-row')).toHaveCount(1);
   await page.getByTestId('recheck-fix').click();

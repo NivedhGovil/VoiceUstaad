@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { sendTurnAs } from '../../app/actions';
 import { openSheet, requestSample } from '../../app/uiState';
 import { machineChoices, openCtx } from '../../dialogue/core';
@@ -10,8 +11,9 @@ import { useHearing } from '../../voice/useHearing';
 import type { Speaker } from '../../voice/useSpeaker';
 import { Composer } from '../Composer';
 import { Conversation } from '../Conversation';
+import { Dashboard } from '../Dashboard';
 import { useApp } from '../context';
-import { HelpIcon, PlayIcon, ShieldIcon, TapIcon, WrenchIcon } from '../icons';
+import { HelpIcon, PlayIcon, TapIcon, WrenchIcon } from '../icons';
 
 /**
  * The main screen. A technician opens the app, taps Bolo and talks; the
@@ -34,7 +36,15 @@ export function TechnicianScreen({ speaker }: { speaker: Speaker }) {
 
   const openJob = db.jobs.find((j) => j.status === 'open' && j.technicianId === user.id);
   const empty = convo.messages.length === 0;
-  const samples = samplesFor(db, user, convo);
+  // Sample lines belong to the demo shop. A real shop never sends a made-up line by accident.
+  const samples = db.shop.demo ? samplesFor(db, user, convo) : [];
+  // The dashboard is the first thing on Home; once the person talks, the conversation takes the space.
+  const [dash, setDash] = useState(empty);
+  const count = convo.messages.length;
+  useEffect(() => {
+    if (count) setDash(false);
+  }, [count]);
+  const full = empty || dash;
 
   // Offline, or after two unclear tries: tap buttons instead of speech.
   const tapMachines = !convo.pending && (!online || convo.tapMode);
@@ -58,29 +68,32 @@ export function TechnicianScreen({ speaker }: { speaker: Speaker }) {
   return (
     <>
       <main className="screen" data-testid="screen-technician">
-        {empty ? (
+        {full ? (
           <div className="hero">
-            <h1>{t('hero.title')}</h1>
-            <p className="hero__sub">{t('hero.sub')}</p>
             {jobStrip}
-            <p className="hero__label">{t('samples.label')}</p>
-            <div className="hero__examples">
-              {samples.slice(0, 3).map((sample) => (
-                <button key={sample} type="button" className="example" onClick={() => requestSample(sample)}>
-                  <PlayIcon size={14} />
-                  <span>“{sample}”</span>
+            <Dashboard compact={false} onToggle={() => setDash(false)} />
+            <h2 className="hero__ask">{t('hero.title')}</h2>
+            <p className="hero__sub">{t('hero.sub')}</p>
+            {db.shop.demo && (
+              <>
+                <p className="hero__label">{t('samples.label')}</p>
+                <div className="hero__examples">
+                  {samples.slice(0, 3).map((sample) => (
+                    <button key={sample} type="button" className="example" onClick={() => requestSample(sample)}>
+                      <PlayIcon size={14} />
+                      <span>“{sample}”</span>
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="hero__guide" onClick={() => openSheet({ type: 'demo' })} data-testid="open-demo">
+                  <HelpIcon size={16} /> {t('demo.open')}
                 </button>
-              ))}
-            </div>
-            <p className="hero__source">
-              <ShieldIcon size={16} /> {t('hero.source')}
-            </p>
-            <button type="button" className="hero__guide" onClick={() => openSheet({ type: 'demo' })} data-testid="open-demo">
-              <HelpIcon size={16} /> {t('demo.open')}
-            </button>
+              </>
+            )}
           </div>
         ) : (
           <>
+            <Dashboard compact onToggle={() => setDash(true)} />
             {jobStrip}
             {/* The dots stay up while the internet is being searched. */}
             <Conversation messages={convo.messages} speaker={speaker} thinking={composer.thinking || convo.pending?.kind === 'web_lookup'} />
@@ -109,7 +122,7 @@ export function TechnicianScreen({ speaker }: { speaker: Speaker }) {
         choices={live}
         replyTo={last?.id}
         samples={samples}
-        hero={empty && !tapMachines}
+        hero={full && !tapMachines}
         micDisabled={!online}
       />
     </>

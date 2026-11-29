@@ -1,7 +1,7 @@
 import type { DB } from '../domain/types';
 import { capitalize, makeFmt } from '../i18n/format';
 import { activeUstaads } from '../kb/kb';
-import { getTrade } from '../lexicon';
+import { tradeOf } from '../lexicon';
 import { useApp } from './context';
 
 /**
@@ -30,7 +30,7 @@ export function UstaadPicker({
   const ustaads = activeUstaads(db).filter((u) => u.id !== excludeId);
   return (
     <div className="ustaadpick" data-testid={`${testPrefix}-list`}>
-      {getTrade(db.shop.trade).machines.map((machine) => (
+      {tradeOf(db.shop).machines.map((machine) => (
         <label key={machine.id} className="ustaadpick__row">
           <span className="ustaadpick__machine">{capitalize(f.machine(machine.id))}</span>
           <select

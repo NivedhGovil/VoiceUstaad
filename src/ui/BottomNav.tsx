@@ -14,11 +14,11 @@ export function BottomNav({ screen }: { screen: Prefs['screen'] }) {
   // An Ustaad sees what is waiting for him; everyone else sees what is waiting for any Ustaad.
   const waiting = (user.role === 'ustaad' ? [user] : activeUstaads(db)).reduce((sum, u) => sum + ustaadQueue(db, u.id).length, 0);
   const tabs: Array<{ id: Prefs['screen']; icon: ReactNode; label: string; badge: number }> = [
-    { id: 'technician', icon: <MicIcon size={22} />, label: t('nav.technician'), badge: 0 },
+    { id: 'technician', icon: <MicIcon size={22} />, label: t('nav.home'), badge: 0 },
     { id: 'ustaad', icon: <WrenchIcon size={22} />, label: t('nav.ustaad'), badge: waiting },
     { id: 'records', icon: <BookIcon size={22} />, label: t('nav.records'), badge: 0 },
   ];
-  if (canSetUp(db, user)) tabs.push({ id: 'setup', icon: <StoreIcon size={22} />, label: t('nav.setup'), badge: 0 });
+  if (canSetUp(db, user)) tabs.push({ id: 'setup', icon: <StoreIcon size={22} />, label: t('nav.settings'), badge: 0 });
   return (
     <nav className="tabs" aria-label="Screens">
       {tabs.map((tab) => (
