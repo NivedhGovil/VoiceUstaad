@@ -156,6 +156,8 @@ export interface Question {
   /** Fixes the technician had already ruled out when asking. */
   ruledOut?: FixKey[];
   statement: string;
+  /** What the internet suggested before the question was sent, so the Ustaad can see what was tried. */
+  web?: { text: string };
   status: 'pending' | 'answered';
   answer?: {
     text: string;
@@ -235,7 +237,32 @@ export interface Diagnosis {
   answerQuestionId?: string;
   /** The technician's own words, kept so a later question to the Ustaad can quote them. */
   statement?: string;
+  /** The last thing said on this fault came from the internet, not from the shop's records. */
+  fromWeb?: boolean;
   at: number;
+}
+
+/** A page an internet answer came from. */
+export interface WebSource {
+  title: string;
+  url: string;
+}
+
+/** One line of the back-and-forth after an internet answer. */
+export interface WebTurn {
+  role: 'technician' | 'assistant';
+  text: string;
+}
+
+/**
+ * What came back from the internet for a fault the shop has no record of.
+ * It is shown and spoken as "from the internet", never stored as a fix and
+ * never counted as verified.
+ */
+export interface WebResult {
+  status: 'found' | 'not_found' | 'ask_ustaad' | 'declined' | 'error';
+  text: string;
+  sources: WebSource[];
 }
 
 export interface JobDraft {
@@ -272,7 +299,11 @@ export type Payload =
   | { kind: 'fix'; key: FixKey }
   | { kind: 'skip' }
   | { kind: 'next' }
-  | { kind: 'cancel' };
+  | { kind: 'cancel' }
+  /** After an internet answer: it worked, it did not, or send it to the Ustaad now. */
+  | { kind: 'web_worked' }
+  | { kind: 'web_failed' }
+  | { kind: 'escalate' };
 
 export interface Choice {
   label: string;
@@ -289,9 +320,11 @@ export type Card =
   | { type: 'word'; wordId: string }
   | { type: 'review_fix'; fixRecordId: string }
   | { type: 'review_question'; questionId: string }
-  | { type: 'fix_decided'; fixRecordId: string };
+  | { type: 'fix_decided'; fixRecordId: string }
+  | { type: 'web_answer'; machine: MachineId; brand?: BrandId; symptoms: SymptomId[]; sources: WebSource[] };
 
-export type Tone = 'answer' | 'question' | 'success' | 'warning' | 'info';
+/** `web` marks a reply that came from the internet rather than the shop's own records. */
+export type Tone = 'answer' | 'question' | 'success' | 'warning' | 'info' | 'web';
 
 export interface Message {
   id: string;
@@ -316,7 +349,18 @@ export interface Message {
 export type TechPending =
   | { kind: 'clarify_symptom'; query: QuerySlots; statement: string; full?: boolean }
   | { kind: 'ask_machine'; query: QuerySlots; statement: string }
-  | { kind: 'confirm_escalate'; query: QuerySlots; statement: string; ruledOut: FixKey[] }
+  | {
+      kind: 'confirm_escalate';
+      query: QuerySlots;
+      statement: string;
+      ruledOut: FixKey[];
+      /** Set when the internet was tried first; passed on to the Ustaad with the question. */
+      web?: { text: string };
+    }
+  /** Waiting for the internet. `id` ties the answer to this lookup, so a late one is dropped. */
+  | { kind: 'web_lookup'; id: string; query: QuerySlots; statement: string; ruledOut: FixKey[]; turns: WebTurn[]; sources: WebSource[] }
+  /** An internet answer was given: did it work, is there more to ask, or should it go to the Ustaad? */
+  | { kind: 'web_followup'; query: QuerySlots; statement: string; ruledOut: FixKey[]; turns: WebTurn[]; sources: WebSource[] }
   | { kind: 'confirm_job'; draft: JobDraft }
   | { kind: 'fix_what'; draft: JobDraft }
   | { kind: 'fix_field'; draft: JobDraft; field: 'machine' | 'part' | 'amount' }
@@ -387,6 +431,8 @@ export interface Turn {
   text: string;
   source: InputSource;
   payload?: Payload;
+  /** Internet answers are switched on and the device is online, so a fault with no record may be looked up. */
+  web?: boolean;
   /**
    * For a tap: the message whose button was pressed. A tap on a question that
    * is no longer the one in front of the person (a double tap, a stale tab)

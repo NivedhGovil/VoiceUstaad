@@ -82,7 +82,8 @@ export function TechnicianScreen({ speaker }: { speaker: Speaker }) {
         ) : (
           <>
             {jobStrip}
-            <Conversation messages={convo.messages} speaker={speaker} thinking={composer.thinking} />
+            {/* The dots stay up while the internet is being searched. */}
+            <Conversation messages={convo.messages} speaker={speaker} thinking={composer.thinking || convo.pending?.kind === 'web_lookup'} />
           </>
         )}
         {tapMachines && (

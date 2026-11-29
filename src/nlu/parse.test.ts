@@ -231,3 +231,37 @@ describe('amounts and warranty', () => {
     expect(p('2 saal purana fridge thanda nahi kar raha').warrantyMonths).toBeUndefined();
   });
 });
+
+describe('"it worked", "it did not", "send it on"', () => {
+  it.each(['kaam ban gaya', 'ho gaya', 'theek ho gaya', 'chalu ho gaya', 'start ho gaya', 'chal gaya', 'it worked', 'solved', 'काम बन गया', 'चालू हो गया', 'ચાલુ થઈ ગયું'])(
+    '"%s" says it worked',
+    (line) => {
+      expect(p(line)).toMatchObject({ worked: true, bare: true, negated: false });
+    },
+  );
+  it.each(['nahi bana', 'kaam nahi bana', 'theek nahi hua', 'chalu nahi hua', 'abhi bhi nahi chal raha', 'samajh nahi aaya', 'nahi ho gaya', 'काम नहीं बना'])(
+    '"%s" says it did not, and names nothing',
+    (line) => {
+      expect(p(line)).toMatchObject({ worked: false, bare: true, negated: true });
+    },
+  );
+  it('"ho gaya" after a fault or a part is not "it worked"', () => {
+    for (const line of ['band ho gaya', 'kharab ho gaya', 'microwave garam ho gaya', 'fuse ud gaya, ho gaya', 'HV diode badla, ho gaya, 350 rupaye']) {
+      expect(p(line).worked, line).toBe(false);
+    }
+  });
+  it('these phrases take nothing away from a symptom or a job', () => {
+    // "Chalu ho gayi" is still "the light is on".
+    expect(p('LG microwave mein light chalu ho gayi par garam nahi ho raha').symptoms).toEqual(['light_on', 'not_heating']);
+    expect(p('microwave band ho gaya').symptoms).toEqual(['no_power']);
+    // "Fixed" still starts a job.
+    expect(p('microwave fixed it').doneAction).toBe('repair');
+    expect(p('HV diode badla, kaam ho gaya, 350 rupaye')).toMatchObject({ fix: { action: 'replace', part: 'hv_diode' }, amount: 350 });
+  });
+  it('"bhej do" and "Ustaad se poochho" ask for the Ustaad; neither is a yes', () => {
+    for (const line of ['bhej do', 'Rameshbhai ko bhejo', 'ustaad se poochho', 'send to ustaad', 'उस्ताद से पूछो']) {
+      expect(p(line), line).toMatchObject({ toUstaad: true, yes: false });
+    }
+    expect(p('abhi mat bhejo')).toMatchObject({ toUstaad: true, negated: true });
+  });
+});

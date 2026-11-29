@@ -49,6 +49,30 @@ export const POLITE = ['ji', 'जी'];
 /** Said next to "yes", these contradict it: "yes, ye galat hai" is neither yes nor no. */
 export const WRONG = ['galat', 'ghalat', 'wrong', 'incorrect', 'khotu', 'ग़लत', 'गलत', 'ખોટું'];
 
+/**
+ * After an internet answer: it worked. "Ho gaya" also ends "band ho gaya" and
+ * "kharab ho gaya", so the app only takes it as "it worked" when nothing else
+ * in the line says otherwise (see `Parsed.worked`).
+ *
+ * A phrase here is read as one piece, so none of them may contain a word that
+ * means something by itself elsewhere: "chalu ho gaya" is left out because
+ * "light chalu ho gayi" names a symptom, and "fixed it" because "fixed" starts
+ * a job. Both are still understood as "it worked" through "ho gaya" and the
+ * job flow.
+ */
+export const WORKED = [
+  'kaam ho gaya', 'kaam ban gaya', 'ban gaya', 'chal gaya', 'chal gayi', 'fix ho gaya',
+  'ho gaya', 'ho gayi', 'it worked', 'working now', 'solved', 'काम हो गया', 'काम बन गया', 'बन गया', 'चल गया',
+  'हो गया', 'हो गई', 'થઈ ગયું', 'થઈ ગઈ',
+];
+
+/** After an internet answer: hand it to the Ustaad. Never a "yes": the question is still asked. */
+export const TO_USTAAD = [
+  'bhej do', 'bhejo', 'bhej dijiye', 'bhej dena', 'ustaad ko bhejo', 'ustaad se poochho', 'ustaad se pucho', 'ustaad ko poochho',
+  'ustaad', 'ustad', 'send it', 'send to ustaad', 'ask ustaad', 'भेज दो', 'भेजो', 'भेज दीजिए', 'उस्ताद', 'उस्ताद से पूछो',
+  'મોકલો', 'ઉસ્તાદ',
+];
+
 /** "Dono theek hain": both of the fixes just named. Also ordinary filler words. */
 export const BOTH = ['dono', 'donon', 'both', 'banne', 'दोनों', 'दोनो', 'બંને'];
 
@@ -152,6 +176,9 @@ export const FILLER = [
   'dono', 'donon', 'bhaari', 'bazaar', 'bazar', 'dukaan', 'dukan', 'laya', 'laaya', 'layi',
   // "Wash" sounds like Gujarati "vaas" (smell) once folded; it is just a word.
   'wash', 'washing', 'washer',
+  // "Kaam nahi bana", "samajh nahi aaya": said after trying something.
+  'bana', 'bani', 'banta', 'banti', 'samajh', 'samaj', 'samjha', 'samjhi', 'samjhe', 'paya', 'payi', 'paa', 'mushkil',
+  'बना', 'बनी', 'समझ', 'समझा', 'पाया',
   'इसे', 'इससे', 'इसको', 'उसे', 'उससे', 'उसको', 'कोई', 'सब', 'दोनों', 'भारी', 'बाज़ार', 'बाजार',
   'का', 'की', 'के', 'को', 'से', 'में', 'मे', 'ये', 'यह', 'वो', 'वह', 'इस', 'उस', 'कुछ',
   'भी', 'ही', 'बहुत', 'अभी', 'क्या', 'हो', 'होता', 'होती', 'हुआ', 'हुई', 'कर', 'करता',

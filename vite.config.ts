@@ -14,7 +14,7 @@ export default defineConfig({
   // Content-Security-Policy (fonts and images only from this origin).
   build: { target: 'es2022', sourcemap: false, assetsInlineLimit: 0 },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'server/**/*.test.ts'],
     environment: 'node',
   },
 });

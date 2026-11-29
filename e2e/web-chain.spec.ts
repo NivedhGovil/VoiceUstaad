@@ -1,0 +1,99 @@
+import { expect, test } from '@playwright/test';
+import { answer, expectReply, login, openMenu, replies, say } from './helpers';
+
+/**
+ * Internet answers, the whole chain. Nothing is scripted in the browser here:
+ * the real page talks to the app's real server, which calls out through the
+ * official Anthropic SDK. Only the last hop is replaced, by a stand-in for the
+ * Anthropic API that speaks the same protocol (e2e/fake-anthropic.mjs),
+ * because the real one needs a paid key.
+ */
+
+const KEYED = process.env.E2E_KEYED_URL ?? 'http://localhost:4174';
+const API = process.env.E2E_FAKE_API_URL ?? 'http://127.0.0.1:4175';
+
+test.skip(!!process.env.E2E_BASE_URL && !process.env.E2E_KEYED_URL, 'needs a copy of the app started with a key and the stand-in API');
+test.use({ baseURL: `${KEYED}/` });
+// The stand-in keeps one list of what it was sent, so these tests take turns.
+test.describe.configure({ mode: 'serial' });
+
+const SEARCHING = 'Shop ke record mein iska pakka jawab nahi hai. Internet par dhoondh raha hoon.';
+const FIRST =
+  'IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Internet se mila, shop ka pakka record nahi: Sparking aksar jali hui mica sheet se hoti hai. Pehle andar jama khana saaf karo, phir mica sheet par jalne ka nishaan dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.';
+
+type Sent = { hasKey: boolean; beta: string; body: { model: string; system: string; messages: Array<{ role: string; content: unknown }>; tools: Array<Record<string, unknown>>; fallbacks?: string } };
+const seen = async (): Promise<Sent[]> => (await (await fetch(`${API}/__seen`)).json()) as Sent[];
+
+test.beforeEach(async () => {
+  await fetch(`${API}/__reset`, { method: 'POST' });
+});
+
+test('a real lookup: the page asks its own server, the server asks the API, and the answer comes back marked and sourced', async ({ page }) => {
+  await page.goto('./');
+  await login(page, 'u_rohan');
+  // The page was told the feature is on, and nothing more.
+  const config = await (await page.request.get('./config.js')).text();
+  expect(config).toBe('window.__VU_CONFIG__ = {"assist":true};\n');
+  await openMenu(page, 'voice');
+  await expect(page.getByTestId('web-status')).toContainText('Chalu hai');
+  await page.keyboard.press('Escape');
+
+  await say(page, 'IFB microwave mein sparking');
+  await expect(replies(page).filter({ hasText: SEARCHING })).toHaveCount(1);
+  await expectReply(page, FIRST);
+  const card = page.getByTestId('web-card').last();
+  await expect(card).toContainText('Internet se · pakka record nahi');
+  // The cited page first, then the other page the search returned.
+  await expect(card.getByTestId('web-source')).toHaveText([/Why a microwave arcs/, /IFB support: sparking inside the oven/]);
+  await expect(card.getByTestId('web-source').first()).toHaveAttribute('href', 'https://repair.example.org/microwave/arcing');
+
+  // What went over the wire for it.
+  const [first] = await seen();
+  expect(first.hasKey).toBe(true);
+  expect(first.beta).toContain('server-side-fallback-2026-07-01');
+  expect(first.body).toMatchObject({
+    model: 'claude-opus-5-5',
+    fallbacks: 'default',
+    tools: [{ type: 'web_search_20260209', name: 'web_search', max_uses: 3 }],
+    messages: [{ role: 'user', content: 'Machine: IFB microwave\nFault: sparking\nIn his words: "IFB microwave mein sparking"' }],
+  });
+  // The model is told which warning the app has already spoken, in English like the rest of what it is asked.
+  expect(first.body.system).toContain('The app speaks this warning before your reply: "Unplug it and discharge the capacitor."');
+
+  // A back-and-forth: what he found goes back with the conversation so far.
+  await say(page, 'mica sheet theek hai, ab kya dekhun');
+  await expectReply(
+    page,
+    'Internet se mila, shop ka pakka record nahi: Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
+  );
+  const second = (await seen())[1];
+  expect(second.body.messages.map((message) => message.role)).toEqual(['user', 'assistant', 'user']);
+  expect(second.body.messages[0].content).toContain('Already checked and found fine: mica sheet');
+  expect(second.body.messages[2].content).toBe('mica sheet theek hai, ab kya dekhun');
+
+  // It still does not work: the brief's own line, and nothing is sent until "yes".
+  await answer(page, 'Nahi bana');
+  await expectReply(page, 'Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+  await answer(page, 'Yes');
+  await expectReply(page, 'Bhej diya. Jawab aane tak part mat badlo.');
+  expect(await seen()).toHaveLength(2);
+});
+
+test('nothing about the customer or the shop goes with a lookup', async ({ page }) => {
+  await page.goto('./');
+  await login(page, 'u_rohan');
+  // Rohan has an open job for a named customer; a job is logged first, so there is plenty that must not travel.
+  await say(page, 'LG microwave, heating issue, HV diode badla, 350 rupaye.');
+  await expectReply(page, 'Shah ji ka LG microwave, HV diode badla, bill ₹350. Yes ya no?');
+  await answer(page, 'Yes');
+  await expectReply(page, 'Ho gaya. Bill tayyar hai.');
+
+  await say(page, 'Whirlpool fridge se smell aa rahi hai');
+  // The stand-in finds nothing for this one, so the standard line follows, naming the fridge Ustaad.
+  await expect(replies(page).filter({ hasText: 'Internet par bhi pakka jawab nahi mila.' })).toHaveCount(1);
+  await expectReply(page, 'Iska pakka record nahi hai. Mukeshbhai ko bhejoon?');
+
+  const sent = JSON.stringify((await seen()).map((request) => request.body));
+  expect(sent).toContain('Machine: Whirlpool fridge');
+  for (const secret of ['Shah', 'Vasna', 'Rohan', 'Mukesh', 'Ramesh', '350', 'upi', 'phone', 'e2e-test-key']) expect(sent, secret).not.toContain(secret);
+});

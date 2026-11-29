@@ -107,11 +107,15 @@ export function samplesFor(db: DB, user: User, convo: Conversation | undefined):
       return pickAll(['displayOff', 'litNoHeat'], lang);
     case 'ask_machine':
       return ['Microwave'];
+    case 'web_lookup':
+    case 'web_followup':
+      // The buttons under an internet answer say what can be said next.
+      return [];
     default:
       break;
   }
 
   const starters: LineKey[] = ['ask', 'vague', 'sparking', 'job', 'newWord', 'gujarati', 'english', 'jobBig', 'unsure', 'noise'];
-  if (convo?.lastDiagnosis) return pickAll(['diodeOk', 'job', ...starters.filter((k) => k !== 'job')], lang);
+  if (convo?.lastDiagnosis && !convo.lastDiagnosis.fromWeb) return pickAll(['diodeOk', 'job', ...starters.filter((k) => k !== 'job')], lang);
   return pickAll(starters, lang);
 }

@@ -160,8 +160,8 @@ export const concepts: ConceptDef[] = [
     id: 'WORK',
     aux: true,
     words: [
-      'kaam', 'work', 'working', 'works', 'worked', 'chal', 'chalta', 'chalti', 'chalte', 'chale',
-      'chaltu', 'chalto', 'run', 'running', 'runs', 'काम', 'चल', 'चलता', 'चलती', 'चलते', 'ચાલે',
+      'kaam', 'work', 'working', 'works', 'worked', 'chal', 'chalta', 'chalti', 'chalte', 'chale', 'chala', 'chali',
+      'chaltu', 'chalto', 'run', 'running', 'runs', 'काम', 'चल', 'चला', 'चली', 'चलता', 'चलती', 'चलते', 'ચાલે',
       'ચાલતું', 'ચાલતો', 'કામ',
     ],
   },

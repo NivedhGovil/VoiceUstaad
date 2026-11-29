@@ -1,5 +1,6 @@
 import type {
-  Choice, DB, Diagnosis, FixKey, FixRecord, Job, JobDraft, Payload, Question, QuerySlots, TechPending, Turn,
+  Choice, DB, Diagnosis, FixKey, FixRecord, Job, JobDraft, Payload, Question, QuerySlots, TechPending, Turn, WebResult,
+  WebSource, WebTurn,
 } from '../domain/types';
 import { capitalize, fixDone, isFault, makeFmt, rupees, splitFix } from '../i18n/format';
 import {
@@ -24,6 +25,8 @@ import {
 const MAX_AMOUNT = 500_000;
 /** A second identical job inside this window is treated as a double submission. */
 const DUPLICATE_WINDOW_MS = 10 * 60_000;
+/** How many internet answers one fault gets before the question goes to the Ustaad. */
+export const MAX_WEB_ANSWERS = 3;
 
 const CONFIRM_KINDS = new Set(['confirm_word', 'confirm_escalate', 'confirm_job', 'confirm_duplicate', 'confirm_amount']);
 const SLOT_KINDS = new Set(['clarify_symptom', 'ask_machine', 'job_missing', 'fix_field']);
@@ -108,6 +111,12 @@ function route(ctx: Ctx, parsed: Parsed): void {
       return onClarify(ctx, pending, parsed);
     case 'ask_machine':
       return onAskMachine(ctx, pending, parsed);
+    case 'web_followup':
+      return onWebFollowup(ctx, pending, parsed);
+    case 'web_lookup':
+      // Something new was said before the internet answered: that takes over, and the late answer is dropped.
+      ctx.convo.pending = null;
+      return fresh(ctx, parsed);
     default:
       return fresh(ctx, parsed);
   }
@@ -292,11 +301,29 @@ function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
   offerEscalation(ctx, { machine: d.machine, brand: d.brand, symptoms: d.symptoms }, d.ruledOut, d.statement ?? '');
 }
 
-/** Nothing verified to say: admit it, offer to ask the Ustaad, and say what not to do meanwhile. */
-function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: string): void {
+/**
+ * Nothing verified to say. Where internet answers are switched on, look
+ * there first. Otherwise, or once that has been tried, admit it, offer to
+ * ask the Ustaad, and say what not to do meanwhile.
+ *
+ * `web` is set when the internet was already tried for this fault: what it
+ * said goes to the Ustaad with the question, and it is not tried again.
+ */
+function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: string, web?: { text: string }): void {
   const { db, convo, user } = ctx;
   // The Ustaad varies by product: a fridge question goes to the fridge Ustaad.
   const ustaad = ustaadFor(db, user, query.machine);
+  const waiting = db.questions.some(
+    (q) =>
+      q.status === 'pending' &&
+      q.machine === query.machine &&
+      (q.brand ?? '') === (query.brand ?? '') &&
+      sharesSymptoms(query.symptoms, q.symptoms),
+  );
+  if (ctx.turn.web && !web && !waiting) {
+    startWebLookup(ctx, query, ruledOut, statement, [], []);
+    return;
+  }
   if (!ustaad) {
     convo.pending = null;
     say(ctx, M.noRecordNoUstaad, { tone: 'warning' });
@@ -314,8 +341,127 @@ function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statem
     reply(ctx, M.alreadySent, { ustaad: nameOf(db, already.ustaadId) || ustaad.name }, { tone: 'warning', card: { type: 'escalated', questionId: already.id } });
     return;
   }
-  convo.pending = { kind: 'confirm_escalate', query, statement, ruledOut };
+  convo.pending = { kind: 'confirm_escalate', query, statement, ruledOut, web: web?.text ? web : undefined };
   reply(ctx, M.noRecord, { ustaad: ustaad.name }, { tone: 'question', choices: yesNoChoices() });
+}
+
+/* ------------------------------------------------------------------ */
+/* The internet, when the shop has no record                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Say that the shop has nothing and that the internet is being searched.
+ * The search itself happens outside this engine (it needs the network); its
+ * answer comes back through `technicianWebResult`.
+ */
+function startWebLookup(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: string, turns: WebTurn[], sources: WebSource[]): void {
+  heard(ctx);
+  ctx.convo.tapMode = false;
+  ctx.convo.pending = { kind: 'web_lookup', id: `web-${nextSeq(ctx.db, 'web')}`, query, statement, ruledOut, turns, sources };
+  say(ctx, turns.length ? M.webSearchingMore : M.webSearching, { tone: 'info' });
+}
+
+const webAnswers = (turns: WebTurn[]): number => turns.filter((turn) => turn.role === 'assistant').length;
+const lastWebAnswer = (turns: WebTurn[]): string => [...turns].reverse().find((turn) => turn.role === 'assistant')?.text ?? '';
+
+function webChoices(ctx: Ctx, ustaadName: string | undefined): Choice[] {
+  const label = {
+    worked: { hinglish: 'Kaam ban gaya', hi: 'काम बन गया', en: 'It worked' },
+    failed: { hinglish: 'Nahi bana', hi: 'नहीं बना', en: 'It did not work' },
+    send: { hinglish: `${ustaadName} ko bhejo`, hi: `${ustaadName} को भेजो`, en: `Send to ${ustaadName}` },
+  };
+  const choices: Choice[] = [
+    { label: label.worked[ctx.lang], payload: { kind: 'web_worked' }, tone: 'yes' },
+    { label: label.failed[ctx.lang], payload: { kind: 'web_failed' }, tone: 'no' },
+  ];
+  if (ustaadName) choices.push({ label: label.send[ctx.lang], payload: { kind: 'escalate' }, tone: 'plain' });
+  return choices;
+}
+
+/**
+ * The internet answered (or could not). Called by the app once the search
+ * returns. An answer for a lookup that is no longer open is dropped.
+ *
+ * Whatever comes back is said as "from the internet, not the shop's
+ * confirmed record". Nothing here is stored as a fix or counted as verified.
+ */
+export function technicianWebResult(source: DB, userId: string, lookupId: string, result: WebResult, now: number): DB {
+  const ctx = openCtx(source, { userId, text: '', source: 'tap', now });
+  const pending = ctx?.convo.pending as TechPending | null | undefined;
+  if (!ctx || pending?.kind !== 'web_lookup' || pending.id !== lookupId) return source;
+  const { query, statement, ruledOut, turns } = pending;
+  const machine = query.machine as string;
+
+  if (result.status === 'found' && result.text.trim()) {
+    const answer = result.text.trim();
+    const sources = result.sources.length ? result.sources : pending.sources;
+    const ustaad = ustaadFor(ctx.db, ctx.user, machine);
+    ctx.convo.pending = { kind: 'web_followup', query, statement, ruledOut, turns: [...turns, { role: 'assistant', text: answer }], sources };
+    // Kept so a job logged next knows which machine and fault it was about.
+    ctx.convo.lastDiagnosis = {
+      machine, brand: query.brand, symptoms: [...query.symptoms], group: null, total: 0, fixes: [], ruledOut: [...ruledOut], statement, fromWeb: true, at: now,
+    };
+    reply(
+      ctx,
+      M.webAnswer,
+      { machine, brand: query.brand, symptoms: query.symptoms, text: answer, first: webAnswers(turns) === 0, ustaad: ustaad?.name },
+      { tone: 'web', card: { type: 'web_answer', machine, brand: query.brand, symptoms: [...query.symptoms], sources }, choices: webChoices(ctx, ustaad?.name) },
+    );
+    return ctx.db;
+  }
+
+  // Nothing usable: say so in one line, then the standard offer to send it to the Ustaad.
+  say(ctx, result.status === 'ask_ustaad' ? M.webNeedsUstaad : result.status === 'error' ? M.webFailed : M.webNothing, { tone: 'info' });
+  offerEscalation(ctx, query, ruledOut, statement, { text: lastWebAnswer(turns) });
+  return ctx.db;
+}
+
+/** After an internet answer: it worked, it did not, there is more to ask, or it goes to the Ustaad. */
+function onWebFollowup(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_followup' }>, parsed: Parsed): void {
+  const { query, statement, ruledOut, turns, sources } = pending;
+  const tapped = ctx.turn.payload?.kind;
+  const ustaad = ustaadFor(ctx.db, ctx.user, query.machine);
+  const handOver = () => offerEscalation(ctx, query, ruledOut, statement, { text: lastWebAnswer(turns) });
+
+  if (parsed.empty) return noiseReply(ctx, { choices: webChoices(ctx, ustaad?.name) });
+  if (parsed.newWord) return startNewWord(ctx, parsed.newWord);
+  if (isJobLine(parsed)) return startJob(ctx, parsed);
+  // A different machine or a different fault is a new question. A line of small
+  // words ("chalu nahi hua", "theek ho gaya") is about what was just tried.
+  const sameMachine = !parsed.machine || parsed.machine === query.machine;
+  const sameFault = parsed.bare || !parsed.symptoms.some(isFault) || sharesSymptoms(parsed.symptoms, query.symptoms);
+  if (!sameMachine || !sameFault) {
+    ctx.convo.pending = null;
+    return fresh(ctx, parsed);
+  }
+
+  if (tapped === 'web_worked' || parsed.yes || parsed.worked) {
+    heard(ctx);
+    ctx.convo.pending = null;
+    say(ctx, M.webWorked, { tone: 'success' });
+    return;
+  }
+  // "Abhi mat bhejo": he would rather keep trying.
+  if (!tapped && parsed.toUstaad && parsed.negated) {
+    heard(ctx);
+    say(ctx, M.webAck, { tone: 'info', choices: webChoices(ctx, ustaad?.name) });
+    return;
+  }
+  // "Nahi bana", "samajh nahi aaya", "Rameshbhai ko bhejo": the standard offer, which still takes a "yes".
+  if (tapped === 'web_failed' || tapped === 'escalate' || parsed.no || parsed.toUstaad || (parsed.negated && parsed.bare)) {
+    heard(ctx);
+    return handOver();
+  }
+  // "Theek hai", "haan": heard, go and try it.
+  if (parsed.soft) {
+    heard(ctx);
+    say(ctx, M.webAck, { tone: 'info', choices: webChoices(ctx, ustaad?.name) });
+    return;
+  }
+  // Anything else is more for the internet: what was checked, what happened, a question back.
+  if (!ctx.turn.web || webAnswers(turns) >= MAX_WEB_ANSWERS) return handOver();
+  const okParts = parsed.partStatus.filter((status) => status.ok).map((status) => `replace:${status.part}`);
+  startWebLookup(ctx, query, unique([...ruledOut, ...okParts]), statement, [...turns, { role: 'technician', text: ctx.turn.text.trim() }], sources);
 }
 
 function onConfirmEscalate(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_escalate' }>, parsed: Parsed): void {
@@ -337,6 +483,7 @@ function onConfirmEscalate(ctx: Ctx, pending: Extract<TechPending, { kind: 'conf
       symptoms: [...pending.query.symptoms],
       ruledOut: [...pending.ruledOut],
       statement: pending.statement,
+      ...(pending.web?.text ? { web: { text: pending.web.text } } : {}),
       status: 'pending',
     };
     db.questions.push(question);
@@ -516,7 +663,7 @@ function startJob(ctx: Ctx, parsed: Parsed): void {
     // The fault is carried over only when this job follows that answer: same
     // machine and one of the fixes it listed. Otherwise it may be a different
     // fault on a similar machine, and the app asks rather than assumes.
-    const followsAnswer = !draft.fix || last.fixes.some((ranked) => ranked.fix === draft.fix);
+    const followsAnswer = !draft.fix || !!last.fromWeb || last.fixes.some((ranked) => ranked.fix === draft.fix);
     if (!draft.symptoms.length && followsAnswer) draft.symptoms = [...last.symptoms];
   }
   if (!draft.machine && !draft.symptoms.length) return noiseReply(ctx);

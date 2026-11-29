@@ -1,7 +1,8 @@
-import { technicianEnter, technicianTurn, undoLastJob } from '../dialogue/technician';
+import { askInternet, assistRequest, webAvailable } from '../assist/client';
+import { technicianEnter, technicianTurn, technicianWebResult, undoLastJob } from '../dialogue/technician';
 import { ustaadEnter, ustaadOpen, ustaadTurn } from '../dialogue/ustaad';
 import { newId, ustaadFor } from '../dialogue/core';
-import type { DB, InputSource, Job, Lang, LearnedWord, Payload, Role, Shop, User, WordTargetKind } from '../domain/types';
+import type { DB, InputSource, Job, Lang, LearnedWord, Payload, Role, Shop, TechPending, User, WordTargetKind } from '../domain/types';
 import { activeUstaads, recheckIfRepeated, sendForRecheck, ustaadIdFor, ustaadQueue } from '../kb/kb';
 import { getTrade } from '../lexicon';
 import { buildLexicon, hasTag, scan } from '../nlu/lexindex';
@@ -29,9 +30,30 @@ export function sendTurnAs(userId: string, text: string, source: InputSource, pa
   update((db) => {
     const user = db.users.find((u) => u.id === userId);
     if (!user) return db;
-    const turn = { userId: user.id, text, source, payload, replyTo, now: Date.now() };
+    const turn = { userId: user.id, text, source, payload, replyTo, web: webAvailable(), now: Date.now() };
     return user.role === 'ustaad' ? ustaadTurn(db, turn) : technicianTurn(db, turn);
   });
+  runWebLookup(userId);
+}
+
+/** Internet lookups that are on their way, so one is never sent twice. */
+const lookupsInFlight = new Set<string>();
+
+/**
+ * If this person's conversation is waiting for the internet, go and ask.
+ * The answer is handed back to the dialogue engine, which drops it if the
+ * conversation has moved on in the meantime.
+ */
+export function runWebLookup(userId: string): void {
+  const db = getDB();
+  const user = db.users.find((u) => u.id === userId);
+  const pending = db.convos[userId]?.pending as TechPending | null | undefined;
+  if (!user || pending?.kind !== 'web_lookup' || lookupsInFlight.has(pending.id)) return;
+  const id = pending.id;
+  lookupsInFlight.add(id);
+  void askInternet(assistRequest(db, user, pending))
+    .then((result) => update((current) => technicianWebResult(current, userId, id, result, Date.now())))
+    .finally(() => lookupsInFlight.delete(id));
 }
 
 /** Deliver anything that arrived while the person was away. */
@@ -44,6 +66,8 @@ export function enterScreen(): void {
     if (screen === 'technician' && user.role !== 'ustaad') return technicianEnter(db, user.id, now);
     return db;
   });
+  // A lookup that was open when the page was closed or refreshed is asked again.
+  if (screen === 'technician') runWebLookup(currentUser(getDB()).id);
 }
 
 /** Remember who was last on each role's screen, so one tap on a tab returns there. */
