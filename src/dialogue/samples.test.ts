@@ -42,7 +42,8 @@ describe.each(['hinglish', 'hi', 'en'] as Lang[])('sample lines in %s', (lang) =
   it('sparking has no record and offers the Ustaad', () => {
     const db = tech(seedIn(lang), line('sparking', lang));
     expect(pendingKind(db)).toBe('confirm_escalate');
-    expect(last(db).card).toBeUndefined();
+    // No fix is offered: only a card saying the shop has no verified record.
+    expect(last(db).card).toMatchObject({ type: 'no_record' });
   });
 
   it('the job line is read back for Mrs Shah at ₹350', () => {

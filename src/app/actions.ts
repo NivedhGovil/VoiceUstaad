@@ -654,7 +654,7 @@ export function removeSpeechTerm(id: string): void {
  * what "yes" saves are the same wherever he decides. Only the Ustaad the
  * item is waiting for can do this.
  */
-export function reviewFromRecords(itemId: string, decision: 'yes' | 'no'): boolean {
+export function reviewFromRecords(itemId: string, decision: 'yes' | 'no' | 'info'): boolean {
   const db = getDB();
   const user = currentUser(db);
   if (user.role !== 'ustaad' || !ustaadQueue(db, user.id).some((item) => (item.kind === 'fix' ? item.record.id : item.question.id) === itemId)) return false;
@@ -662,6 +662,12 @@ export function reviewFromRecords(itemId: string, decision: 'yes' | 'no'): boole
   const opened = getDB().convos[user.id];
   const pending = opened?.pending as { kind?: string; fixRecordId?: string } | null;
   if (pending?.kind !== 'review_fix' || pending.fixRecordId !== itemId) return false;
+  if (decision === 'info') {
+    // What to ask is said on the Ustaad's own screen, by voice or typing.
+    sendTurnAs(user.id, 'Aur jaankari maango', 'tap', { kind: 'ask_info' }, opened.messages.at(-1)?.id);
+    goScreen('ustaad');
+    return true;
+  }
   sendTurnAs(user.id, decision === 'yes' ? 'Yes' : 'No', 'tap', { kind: decision }, opened.messages.at(-1)?.id);
   return true;
 }

@@ -234,12 +234,17 @@ export function reviewerOfFix(db: DB, record: FixRecord): string | undefined {
   return ustaadIdFor(db, record.submittedBy, record.machine);
 }
 
+/** The Ustaad asked the technician about this fix and no reply has come yet. */
+export const awaitingInfo = (record: FixRecord): boolean => record.status === 'pending' && !!record.infoRequest && !record.infoRequest.reply;
+
 export function ustaadQueue(db: DB, ustaadId: string): QueueItem[] {
   const items: QueueItem[] = [];
   for (const record of db.fixes) {
     // New fixes, and decided ones that were sent back for another look.
     if (record.status !== 'pending' && !record.recheck) continue;
     if (reviewerOfFix(db, record) !== ustaadId) continue;
+    // Waiting for the technician's reply to the Ustaad's question: not the Ustaad's turn yet.
+    if (awaitingInfo(record)) continue;
     items.push({ kind: 'fix', at: record.recheck?.at ?? record.submittedAt, record });
   }
   for (const question of db.questions) {

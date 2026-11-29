@@ -5,6 +5,7 @@ import {
   isStaleTap, learnWord, M, nameOf, newId, openCtx, parsedFromPayload, pushUser, reply, say, sayUnclear, word, yesNoChoices,
   type Ctx,
 } from './core';
+import { answerCommand, detectCommand } from './commands';
 
 /**
  * The Ustaad's side of the conversation.
@@ -83,6 +84,12 @@ export function ustaadTurn(source: DB, turn: Turn): DB {
     case 'confirm_word':
       onConfirmWord(ctx, pending, parsed);
       break;
+    case 'ask_info':
+      onAskInfo(ctx, pending, parsed);
+      break;
+    case 'ask_info_confirm':
+      onAskInfoConfirm(ctx, pending, parsed);
+      break;
     default:
       onIdle(ctx, parsed);
   }
@@ -108,6 +115,20 @@ function presentNext(ctx: Ctx, skipId?: string): void {
 
 const idOf = (item: QueueItem): string => (item.kind === 'fix' ? item.record.id : item.question.id);
 
+/** Yes and no decide. A new fix from a technician can also be sent back with a question first. */
+function reviewChoices(ctx: Ctx, record: FixRecord): Choice[] {
+  const choices = yesNoChoices();
+  if (record.submittedBy && record.submittedBy !== ctx.user.id && !record.infoRequest?.reply) {
+    choices.push({ label: word('askInfo', ctx.lang), payload: { kind: 'ask_info' }, tone: 'plain' });
+  }
+  return choices;
+}
+
+/** "Aur jaankari chahiye", "more information", or the button. */
+const wantsInfo = (ctx: Ctx, parsed: Parsed): boolean =>
+  ctx.turn.payload?.kind === 'ask_info' ||
+  (!parsed.yes && !parsed.no && /\b(jaankari|jankari|jaankaari|information|info|details?|જાણકારી|जानकारी)\b/i.test(ctx.turn.text));
+
 function presentFix(ctx: Ctx, record: FixRecord): void {
   ctx.convo.pending = { kind: 'review_fix', fixRecordId: record.id };
   if (record.recheck) {
@@ -126,7 +147,7 @@ function presentFix(ctx: Ctx, record: FixRecord): void {
     ctx,
     M.reviewFix,
     { tech: nameOf(ctx.db, record.submittedBy), machine: record.machine, brand: record.brand, symptoms: record.symptoms, fix: record.fix },
-    { tone: 'question', choices: yesNoChoices(), card: { type: 'review_fix', fixRecordId: record.id } },
+    { tone: 'question', choices: reviewChoices(ctx, record), card: { type: 'review_fix', fixRecordId: record.id } },
   );
 }
 
@@ -140,7 +161,7 @@ function presentQuestion(ctx: Ctx, question: Question): void {
   );
 }
 
-function notify(ctx: Ctx, to: string | undefined, kind: 'answer' | 'fix_approved' | 'fix_rejected', ref: { questionId?: string; fixRecordId?: string }): void {
+function notify(ctx: Ctx, to: string | undefined, kind: 'answer' | 'fix_approved' | 'fix_rejected' | 'info_requested', ref: { questionId?: string; fixRecordId?: string }): void {
   if (!to || to === ctx.user.id) return;
   ctx.db.notices.push({ id: newId(ctx.db, 'notice', 'N', 3), to, at: ctx.now, kind, delivered: false, ...ref });
 }
@@ -151,6 +172,11 @@ function notify(ctx: Ctx, to: string | undefined, kind: 'answer' | 'fix_approved
 
 function onReviewFix(ctx: Ctx, pending: Extract<UstaadPending, { kind: 'review_fix' }>, parsed: Parsed): void {
   const record = ctx.db.fixes.find((f) => f.id === pending.fixRecordId) as FixRecord;
+  if (record.submittedBy && record.submittedBy !== ctx.user.id && !record.recheck && wantsInfo(ctx, parsed)) {
+    ctx.convo.pending = { kind: 'ask_info', fixRecordId: record.id };
+    reply(ctx, M.askInfoWhat, { tech: nameOf(ctx.db, record.submittedBy) }, { tone: 'question', choices: [{ label: word('next', ctx.lang), payload: { kind: 'next' }, tone: 'plain' }] });
+    return;
+  }
   // Only the word decides. "Yes, HV fuse bhi check karna" is a yes with a tip
   // behind it; "No problem, sahi hai" and "yes, ye galat hai" are neither, and
   // a "no" with more words after it is asked again rather than guessed at.
@@ -234,6 +260,43 @@ function onTipConfirm(ctx: Ctx, pending: Extract<UstaadPending, { kind: 'tip_con
   if (parsed.no) {
     ctx.convo.pending = { kind: 'tip_window', fixRecordId: pending.fixRecordId };
     say(ctx, M.tipRetry, { tone: 'info', choices: nextChoice(ctx) });
+    return;
+  }
+  say(ctx, M.yesOrNo, { tone: 'question', choices: yesNoChoices() });
+}
+
+/* ------------------------------------------------------------------ */
+/* Asking the technician for more detail                               */
+/* ------------------------------------------------------------------ */
+
+function onAskInfo(ctx: Ctx, pending: Extract<UstaadPending, { kind: 'ask_info' }>, parsed: Parsed): void {
+  const record = ctx.db.fixes.find((f) => f.id === pending.fixRecordId) as FixRecord;
+  if (ctx.turn.payload?.kind === 'next' || parsed.next || parsed.cancel) {
+    presentFix(ctx, record);
+    return;
+  }
+  const text = tidy(ctx.turn.text);
+  if (parsed.empty || !text) {
+    sayUnclear(ctx, {}, true);
+    return;
+  }
+  ctx.convo.pending = { kind: 'ask_info_confirm', fixRecordId: record.id, text };
+  reply(ctx, M.askInfoConfirm, { tech: nameOf(ctx.db, record.submittedBy), text }, { tone: 'question', choices: yesNoChoices() });
+}
+
+function onAskInfoConfirm(ctx: Ctx, pending: Extract<UstaadPending, { kind: 'ask_info_confirm' }>, parsed: Parsed): void {
+  const record = ctx.db.fixes.find((f) => f.id === pending.fixRecordId) as FixRecord;
+  if (parsed.yes) {
+    // The fix stays pending: asking is not deciding.
+    record.infoRequest = { text: pending.text, by: ctx.user.id, at: ctx.now };
+    notify(ctx, record.submittedBy, 'info_requested', { fixRecordId: record.id });
+    reply(ctx, M.askInfoSent, { tech: nameOf(ctx.db, record.submittedBy) }, { tone: 'success', card: { type: 'review_fix', fixRecordId: record.id } });
+    presentNext(ctx, record.id);
+    return;
+  }
+  if (parsed.no) {
+    ctx.convo.pending = { kind: 'ask_info', fixRecordId: record.id };
+    reply(ctx, M.askInfoWhat, { tech: nameOf(ctx.db, record.submittedBy) }, { tone: 'question' });
     return;
   }
   say(ctx, M.yesOrNo, { tone: 'question', choices: yesNoChoices() });
@@ -339,6 +402,13 @@ function onIdle(ctx: Ctx, parsed: Parsed): void {
       { phrase: parsed.newWord.phrase, kind: parsed.newWord.target.kind, id: parsed.newWord.target.id },
       { tone: 'question', choices: yesNoChoices() },
     );
+    return;
+  }
+  // "Approval ke liye kya baaki hai", "Nish ne is mahine kitne job kiye", "sabse aam dikkat".
+  // An Ustaad changes no job by voice from here, so only questions are answered.
+  const command = detectCommand(ctx, parsed);
+  if (command && typeof command !== 'string' && command.kind !== 'complete_job' && command.kind !== 'record_payment') {
+    answerCommand(ctx, command);
     return;
   }
   if (ustaadQueue(ctx.db, ctx.user.id).length) {

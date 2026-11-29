@@ -3529,3 +3529,140 @@ textarea[data-review='unsure'] {
 .terms {
   margin: 16px 0;
 }
+
+/* ---------- provenance and the knowledge lifecycle ---------- */
+.provline {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.provline p {
+  margin: 0;
+  font-weight: 650;
+}
+.provline small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.card__note--quiet {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.provenance {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 650;
+  width: fit-content;
+}
+.provenance--record {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.card--results .list {
+  margin: 8px 0;
+}
+.lifecycle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 10px 0 4px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.78rem;
+}
+.lifecycle__step {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 6px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.lifecycle__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.lifecycle__step--done {
+  color: var(--ok);
+  border-color: transparent;
+  background: var(--ok-bg);
+}
+.lifecycle__step--done .lifecycle__dot {
+  background: var(--ok);
+}
+.lifecycle__step--now {
+  color: var(--brand-ink);
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  font-weight: 700;
+}
+.lifecycle__step--now .lifecycle__dot {
+  background: var(--brand-2);
+}
+.lifecycle__step--rejected {
+  color: var(--bad);
+  background: var(--bad-bg);
+  border-color: transparent;
+}
+.lifecycle__step--rejected .lifecycle__dot {
+  background: var(--bad);
+}
+.card--norecord {
+  border-left: 4px solid var(--warn);
+}
+
+/* ---------- Ustaad desk ---------- */
+.dash--ustaad .searchbar {
+  margin: 10px 0 14px;
+}
+.dash__card--wide {
+  grid-column: 1 / -1;
+}
+.minitable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.minitable th,
+.minitable td {
+  text-align: left;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.minitable th {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+.inforeq {
+  margin-top: 8px;
+}
+.reviewbox {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  font-size: 0.92rem;
+}
+.reviewbox p {
+  margin: 4px 0;
+}
+.reviewbox strong {
+  font-weight: 650;
+}
+
+.plainlist {
+  margin: 4px 0;
+  padding-left: 18px;
+}
