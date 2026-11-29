@@ -109,6 +109,7 @@ describe('the Ustaad varies by product', () => {
     for (const machine of Object.keys(db.shop.ustaadByMachine ?? {})) {
       expect(ustaadIdFor(db, IDS.rohan, machine), machine).toBeTruthy();
     }
-    expect(Object.keys(db.shop.ustaadByMachine ?? {})).toHaveLength(10);
+    // The original ten, plus the vacuum cleaner, the laptop and the mobile.
+    expect(Object.keys(db.shop.ustaadByMachine ?? {})).toHaveLength(13);
   });
 });

@@ -209,3 +209,24 @@ test('offline: no search is attempted', async ({ page, context }) => {
   await expectReply(page, NO_RECORD);
   expect(sent).toHaveLength(0);
 });
+
+test('machine said, fault not clear: a guess first, then the internet, then the Ustaad after two answers', async ({ page }) => {
+  const sent = await internet(page, [
+    { text: 'Microwave mein aksar HV fuse ya door switch kharab hota hai. Pehle door switch ki continuity dekho', sources: SOURCES },
+    { text: 'Toh HV fuse dekho, capacitor discharge karke' },
+  ]);
+  await open(page);
+  await say(page, 'microwave kharab hai');
+  await expectReply(page, 'Display band hai, ya light chalu hai par garam nahi ho raha?');
+  // Naming the machine again is not "could not tell the machine": a guess, to confirm.
+  await say(page, 'microwave mein dikkat hai');
+  await expectReply(page, /^Microwave samajh gaya, par dikkat pakki nahi samjhi\. Mera andaaza: garam nahi ho raha/);
+  await answer(page, 'No');
+  // Asked twice: it looks it up with what it has, and answers with its sources.
+  await expect(page.getByTestId('web-card')).toHaveCount(1);
+  expect(sent[0]).toMatchObject({ machine: 'microwave', fault: 'not clear (see his words)' });
+  await expect(page.getByTestId('web-card').getByTestId('web-source').first()).toHaveAttribute('href', /^https:\/\//);
+  // A second answer that does not help: the Ustaad is offered.
+  await answer(page, 'Nahi bana');
+  await expectReply(page, /^Internet par do baar dekh liya\./);
+});

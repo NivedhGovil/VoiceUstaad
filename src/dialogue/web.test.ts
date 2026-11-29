@@ -194,7 +194,10 @@ describe('talking it through', () => {
   });
 });
 
-describe('when it does not help: the standard line, then the Ustaad', () => {
+describe('when it does not help: the internet once more, then the standard line and the Ustaad', () => {
+  // Two internet answers on this fault, neither of which fixed it.
+  const answeredTwice = () => internet(tech(answered(), 'nahi bana'), { text: 'Toh waveguide ke aas-paas jala hua paint dekho' });
+
   it.each([
     ['Nahi bana', undefined],
     ['nahi hua', undefined],
@@ -204,14 +207,32 @@ describe('when it does not help: the standard line, then the Ustaad', () => {
     ['abhi bhi nahi chal raha', undefined],
     ['not working', undefined],
     ['no', undefined],
-    ['Rameshbhai ko bhejo', undefined],
-    ['bhej do', undefined],
     ['Nahi bana', { kind: 'web_failed' } as Payload],
-    ['Rameshbhai ko bhejo', { kind: 'escalate' } as Payload],
-  ])('"%s" gets the standard offer, and nothing is sent until "yes"', (line, payload) => {
+  ])('"%s" after the first answer: the internet is asked once more, saying that did not fix it', (line, payload) => {
     const db = tech(answered(), line, IDS.rohan, payload);
+    expect(said(db)).toBe('Internet par aur dekh raha hoon.');
+    expect(lookup(db).turns.at(-1)?.text).toMatch(/\(that did not fix it\)$/);
+    expect(db.questions).toHaveLength(0);
+  });
+
+  it.each([
+    ['Nahi bana', undefined],
+    ['no', undefined],
+    ['Nahi bana', { kind: 'web_failed' } as Payload],
+  ])('"%s" after the second answer: the standard offer, and nothing is sent until "yes"', (line, payload) => {
+    const db = tech(answeredTwice(), line, IDS.rohan, payload);
     expect(said(db)).toBe(NO_RECORD);
     expect(last(db).choices?.map((choice) => choice.label)).toEqual(['Yes', 'No']);
+    expect(db.questions).toHaveLength(0);
+  });
+
+  it.each([
+    ['Rameshbhai ko bhejo', undefined],
+    ['bhej do', undefined],
+    ['Rameshbhai ko bhejo', { kind: 'escalate' } as Payload],
+  ])('"%s" at any point: the standard offer at once', (line, payload) => {
+    const db = tech(answered(), line, IDS.rohan, payload);
+    expect(said(db)).toBe(NO_RECORD);
     expect(db.questions).toHaveLength(0);
   });
 
@@ -225,8 +246,8 @@ describe('when it does not help: the standard line, then the Ustaad', () => {
   });
 
   it('on "yes" the question goes with what the internet said, so the Ustaad sees what was tried', () => {
-    let db = tech(answered(), 'nahi bana');
-    db = tech(db, 'bhej do');
+    let db = tech(answered(), 'Rameshbhai ko bhejo');
+    db = tech(db, 'haan');
     expect(said(db)).toBe('Yes ya no boliye.');
     db = tech(db, 'yes');
     expect(said(db)).toBe('Bhej diya. Jawab aane tak part mat badlo.');
@@ -260,6 +281,8 @@ describe('when it does not help: the standard line, then the Ustaad', () => {
       'Samsung fridge, awaaz aa rahi hai. Plug nikaalo. Internet se mila, shop ka pakka record nahi: Condenser fan ki blade dekho. Kaam bane toh batao. Na bane toh bolo, Mukeshbhai ko bhej dunga.',
     );
     expect(last(db).choices?.at(-1)?.label).toBe('Mukeshbhai ko bhejo');
+    // The first "nahi bana" gets the internet once more; after the second answer, the fridge Ustaad.
+    db = internet(tech(db, 'nahi bana'), { text: 'Fan motor ki bearing dekho' });
     expect(said(tech(db, 'nahi bana'))).toBe('Iska pakka record nahi hai. Mukeshbhai ko bhejoon?');
   });
 });
@@ -318,12 +341,12 @@ describe('after an answer: only what is about the repair goes back to the intern
     },
   );
 
-  it('however often he is not understood, "Nahi bana" still leads to the Ustaad', () => {
+  it('however often he is not understood, "Nahi bana" still gets the next step', () => {
     let db = answered();
     for (let n = 0; n < 5; n++) db = tech(db, n % 2 ? '' : 'khrrr shhh');
     expect(db.convos[IDS.rohan].pending).toMatchObject({ kind: 'web_followup' });
     expect(last(db).choices?.map((choice) => choice.label)).toEqual(BUTTONS);
-    expect(said(tech(db, 'Nahi bana'))).toBe(NO_RECORD);
+    expect(said(tech(db, 'Nahi bana'))).toBe('Internet par aur dekh raha hoon.');
   });
 
   it.each(['mica sheet theek hai, ab kya dekhun', 'wo bhi dekh liya, aur batao', 'kaise check karun', 'mica sheet kahan hoti hai', 'phir bhi sparking ho rahi hai'])(
@@ -340,7 +363,7 @@ describe('after an answer: only what is about the repair goes back to the intern
     expect(said(db)).toBe('Pankho matlab fan?');
     db = tech(db, 'yes');
     expect(db.words.some((word) => word.phrase === 'pankho')).toBe(true);
-    expect(said(tech(db, 'nahi bana'))).toBe(NO_RECORD);
+    expect(said(tech(db, 'Rameshbhai ko bhejo'))).toBe(NO_RECORD);
     // And what he checked still goes back to the same conversation, not to a new one.
     const more = tech(db, 'mica sheet theek hai, ab kya dekhun');
     expect(lookup(more).turns).toEqual([
@@ -362,7 +385,7 @@ describe('after an answer: only what is about the repair goes back to the intern
   });
 
   it('once the question is with the Ustaad, the internet is not asked again', () => {
-    let db = tech(tech(answered(), 'nahi bana'), 'yes');
+    let db = tech(tech(answered(), 'Rameshbhai ko bhejo'), 'yes');
     expect(said(db)).toBe('Bhej diya. Jawab aane tak part mat badlo.');
     db = tech(db, 'mica sheet theek hai, ab kya dekhun');
     expect(said(db)).toBe('Ye sawaal pehle se Rameshbhai ke paas hai. Jawab aane tak part mat badlo.');
@@ -429,6 +452,9 @@ describe('replies stay in the person’s language', () => {
     expect(said(db)).toBe(
       "IFB microwave, sparking. Unplug it and discharge the capacitor. From the internet, not the shop's confirmed record: Check the mica sheet for burn marks. Tell me if it works. If it does not, say so and I will send it to Rameshbhai.",
     );
+    // The first "it did not work" gets the internet once more; after the second answer, the Ustaad.
+    expect(said(tech(db, 'it did not work'))).toBe('Looking further on the internet.');
+    db = internet(tech(db, 'it did not work'), { text: 'Check the waveguide cover.' });
     expect(said(tech(db, 'it did not work'))).toBe('There is no confirmed record for this. Shall I send it to Rameshbhai?');
   });
 });

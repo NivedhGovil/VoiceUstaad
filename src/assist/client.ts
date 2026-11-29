@@ -69,16 +69,36 @@ export function onlyKnownWords(text: string, lex: Lexicon): string {
  * so the search works; his own words go through `onlyKnownWords`. No customer
  * name, phone number or bill ever leaves the device.
  */
+/**
+ * His words, for a line the app could not place (no machine or no fault):
+ * then they are all the search has to go on, so they go as said, except
+ * names of the shop's people and customers and anything like a phone number.
+ */
+export function withoutPersonal(text: string, db: DB): string {
+  const names = new Set<string>();
+  for (const name of [...db.users.map((u) => u.name), ...db.jobs.map((j) => j.customer?.name ?? '')]) {
+    for (const token of tokenize(name)) if (token.norm.length > 1) names.add(token.fold);
+  }
+  return tokenize(text)
+    .filter((token) => !names.has(token.fold) && !/\d{5,}/.test(token.norm))
+    .map((token) => token.raw)
+    .join(' ')
+    .replace(/\s+([,.?!])/g, '$1')
+    .slice(0, 300);
+}
+
 export function assistRequest(db: DB, user: User, lookup: Lookup) {
   const machine = getMachine(lookup.query.machine);
   const lex = buildLexicon(tradeOf(db.shop).id, db.words);
+  // A line the app could not place goes with his own words; a placed one with the app's labels only.
+  const unplaced = !machine || !lookup.query.symptoms.length;
   return {
     // Internet answers come in the language the app is in on this device.
     lang: langFor(user.lang),
-    machine: machine?.label.en ?? lookup.query.machine ?? '',
+    machine: machine?.label.en ?? (lookup.query.machine || 'not identified (see his words)'),
     brand: getBrand(lookup.query.brand)?.name,
-    fault: lookup.query.symptoms.map((id) => getSymptom(id)?.label.en ?? id).join(', '),
-    statement: onlyKnownWords(lookup.statement, lex),
+    fault: lookup.query.symptoms.map((id) => getSymptom(id)?.label.en ?? id).join(', ') || 'not clear (see his words)',
+    statement: unplaced ? withoutPersonal(lookup.statement, db) : onlyKnownWords(lookup.statement, lex),
     ruledOut: lookup.ruledOut.map((key) => {
       const part = key.slice(key.indexOf(':') + 1);
       return getPart(part)?.label.en ?? part;

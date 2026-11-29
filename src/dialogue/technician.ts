@@ -11,13 +11,14 @@ import {
 } from '../kb/kb';
 import { getMachine } from '../lexicon';
 import { ASK_MORE } from '../lexicon/common';
-import { tokenize } from '../nlu/normalize';
+import { tokenize, words } from '../nlu/normalize';
 import { parse, type Parsed } from '../nlu/parse';
 import {
   clarifyChoices, isStaleTap, learnWord, M, machineChoices, nameOf, newId, nextSeq, openCtx, parsedFromPayload,
   logAnswer, pushUser, repeat, reply, say, sayUnclear, symptomChoices, ustaadFor, word, yesNoChoices, type Ctx,
 } from './core';
 import { askDrumFault, askDrumPart, readDrum, readDrumVague } from './drum';
+import { GUESS, guessFault, guessMachine } from './guess';
 import { detectSend, onConfirmSend, onSendWhichJob, sayStillSending, startSend } from './send';
 import { answerCommand, askToConfirm, commandCancelled, detectCommand, paymentSaved, refuseCommand } from './commands';
 
@@ -47,7 +48,7 @@ const WEB_LAST = {
   kn: (_f, p) => `ಇಂಟರ್ನೆಟ್‌ನಲ್ಲಿ ಎರಡು ಬಾರಿ ನೋಡಿದೆ. ಇದರಿಂದ ಕೆಲಸ ಆಗದಿದ್ದರೆ ${p.ustaad} ಅವರನ್ನು ಕೇಳುವುದೇ ಸರಿ. ಕೆಲಸ ಆಯಿತೇ, ಅಥವಾ ${p.ustaad} ಅವರಿಗೆ ಕಳುಹಿಸಲೇ?`,
 } as Tpl<{ ustaad: string }>;
 
-const CONFIRM_KINDS = new Set(['confirm_send', 'confirm_word', 'confirm_escalate', 'confirm_job', 'confirm_duplicate', 'confirm_amount']);
+const CONFIRM_KINDS = new Set(['confirm_guess', 'confirm_send', 'confirm_word', 'confirm_escalate', 'confirm_job', 'confirm_duplicate', 'confirm_amount']);
 const SLOT_KINDS = new Set(['clarify_symptom', 'ask_machine', 'job_missing', 'fix_field']);
 
 const unique = <T,>(items: T[]): T[] => Array.from(new Set(items));
@@ -150,6 +151,8 @@ function route(ctx: Ctx, parsed: Parsed): void {
       return onJobField(ctx, pending.draft, pending.field, parsed, false);
     case 'clarify_symptom':
       return onClarify(ctx, pending, parsed);
+    case 'confirm_guess':
+      return onConfirmGuess(ctx, pending, parsed);
     case 'ask_machine':
       return onAskMachine(ctx, pending, parsed);
     case 'web_followup':
@@ -320,7 +323,7 @@ function fresh(ctx: Ctx, parsed: Parsed): void {
     (!parsed.symptoms.length || sharesSymptoms(parsed.symptoms, last.symptoms));
   if (followsUp) return onPartStatus(ctx, okParts);
   // Neither a machine nor a symptom: treat it as noise.
-  if (!hasQuery) return noiseReply(ctx);
+  if (!hasQuery) return notUnderstood(ctx, parsed);
 
   ask(ctx, { machine: parsed.machine, brand: parsed.brand, symptoms: parsed.symptoms }, okParts, ctx.turn.text.trim());
 }
@@ -587,7 +590,7 @@ export function technicianWebResult(source: DB, userId: string, lookupId: string
   const pending = ctx?.convo.pending as TechPending | null | undefined;
   if (!ctx || pending?.kind !== 'web_lookup' || pending.id !== lookupId) return source;
   const { query, statement, ruledOut, turns } = pending;
-  const machine = query.machine as string;
+  const machine = query.machine ?? '';
 
   if (result.status === 'found' && result.text.trim()) {
     const answer = result.text.trim();
@@ -607,7 +610,8 @@ export function technicianWebResult(source: DB, userId: string, lookupId: string
     reply(
       ctx,
       M.webAnswer,
-      { machine, brand: query.brand, symptoms: query.symptoms, text: answer, first: webAnswers(turns) === 0, ustaad: ustaad?.name },
+      // With the machine or fault not placed, the opening line naming them is left out.
+      { machine, brand: query.brand, symptoms: query.symptoms, text: answer, first: webAnswers(turns) === 0 && !!machine && query.symptoms.length > 0, ustaad: ustaad?.name },
       { tone: 'web', card: { type: 'web_answer', machine, brand: query.brand, symptoms: [...query.symptoms], sources }, choices: last ? undefined : webChoices(ctx, ustaad?.name) },
     );
     if (last) reply(ctx, WEB_LAST, { ustaad: ustaad.name }, { tone: 'question', choices: webChoices(ctx, ustaad.name) });
@@ -682,10 +686,17 @@ function onWebFollowup(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_foll
     say(ctx, M.webAck, { tone: 'info', choices: webChoices(ctx, ustaad?.name) });
     return;
   }
-  // "Nahi bana", "samajh nahi aaya", "Rameshbhai ko bhejo": the standard offer, which still takes a "yes".
-  if (tapped === 'web_failed' || tapped === 'escalate' || parsed.no || parsed.toUstaad || (parsed.negated && parsed.bare)) {
+  // "Rameshbhai ko bhejo": the standard offer, which still takes a "yes".
+  if (tapped === 'escalate' || parsed.toUstaad) {
     heard(ctx);
     return handOver();
+  }
+  // "Nahi bana": the internet gets a second try; after two answers that did not work, the Ustaad.
+  if (tapped === 'web_failed' || parsed.no || (parsed.negated && parsed.bare)) {
+    heard(ctx);
+    if (!ctx.turn.web || webAnswers(turns) >= MAX_WEB_ANSWERS || waitingQuestion(ctx.db, query)) return handOver();
+    const said = ctx.turn.text.trim() || 'It did not work.';
+    return startWebLookup(ctx, query, ruledOut, statement, [...turns, { role: 'technician', text: `${said} (that did not fix it)` }], sources);
   }
   // "Theek hai", "haan": heard, go and try it.
   if (parsed.soft) {
@@ -765,6 +776,10 @@ function onClarify(ctx: Ctx, pending: Extract<TechPending, { kind: 'clarify_symp
   }
   if (parsed.newWord) return startNewWord(ctx, parsed.newWord);
   if (isJobLine(parsed)) return startJob(ctx, parsed);
+  // "Send it to the Ustaad", tapped or said: the offer, with nothing looked up first.
+  if (ctx.turn.payload?.kind === 'escalate' || (parsed.toUstaad && !parsed.negated)) {
+    return offerEscalation(ctx, { ...pending.query, symptoms: [] }, [], pending.statement, { text: '' });
+  }
 
   const sameMachine = !parsed.machine || parsed.machine === machine;
   const merged: QuerySlots = {
@@ -784,7 +799,100 @@ function onClarify(ctx: Ctx, pending: Extract<TechPending, { kind: 'clarify_symp
     ask(ctx, merged, [], pending.statement);
     return;
   }
-  noiseReply(ctx, { machine: ctx.convo.noiseTries >= 1 ? machine : undefined, choices });
+  // The machine is known; the fault is not. Guess the likeliest fault and ask; the second
+  // time round, stop asking and look it up (or offer the Ustaad).
+  void choices;
+  const statement = [pending.statement, ctx.turn.payload ? '' : ctx.turn.text.trim()].filter(Boolean).join(' — ');
+  const query: QuerySlots = { machine, brand: merged.brand, symptoms: [] };
+  const tries = (pending.tries ?? 0) + 1;
+  if (tries >= 2) return confused(ctx, query, statement);
+  const guess = guessFault(ctx.db, machine);
+  if (!guess) return confused(ctx, query, statement);
+  ctx.convo.pending = { kind: 'confirm_guess', query, guess: { symptoms: guess.symptoms }, statement, tries };
+  reply(ctx, GUESS.fault, { machine, symptoms: guess.symptoms, fromShop: guess.fromShop }, {
+    tone: 'question',
+    choices: [...yesNoChoices(), ...symptomChoices(ctx, machine)],
+  });
+}
+
+/**
+ * Nothing in the line named a machine or a fault. The first time, guess the
+ * machine from a word that sounds like one and ask; with no guess, ask for the
+ * machine. The second time, search the internet with what was said, if it is on.
+ */
+function notUnderstood(ctx: Ctx, parsed: Parsed): void {
+  const statement = ctx.turn.text.trim();
+  const hasWords = !parsed.bare && words(parsed.tokens).length >= 2;
+  // Second time with real words and the internet on: search with what was said.
+  if (ctx.convo.noiseTries >= 1 && hasWords && ctx.turn.web) return confused(ctx, { symptoms: [] }, statement);
+  const guess = guessMachine(parsed, ctx.lex.tradeId);
+  if (guess) {
+    ctx.convo.noiseTries += 1;
+    heard(ctx);
+    ctx.convo.pending = { kind: 'confirm_guess', query: { symptoms: [] }, guess: { machine: guess, symptoms: [] }, statement, tries: ctx.convo.noiseTries };
+    reply(ctx, GUESS.machine, { machine: guess }, { tone: 'question', choices: [...yesNoChoices(), ...machineChoices(ctx, guess).slice(1)] });
+    return;
+  }
+  noiseReply(ctx, { choices: machineChoices(ctx, openJobOf(ctx)?.machine) });
+}
+
+/** A guess read back: "yes" takes it, a fault or machine said instead is taken, "no" counts as not understood. */
+function onConfirmGuess(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_guess' }>, parsed: Parsed): void {
+  const query: QuerySlots = { ...pending.query, symptoms: [...pending.query.symptoms] };
+  if (parsed.yes) {
+    ctx.convo.noiseTries = 0;
+    const next: QuerySlots = {
+      machine: pending.guess.machine ?? query.machine,
+      brand: query.brand,
+      symptoms: unique([...query.symptoms, ...pending.guess.symptoms]),
+    };
+    return ask(ctx, next, [], pending.statement);
+  }
+  // A machine or a fault said, or tapped, in answer: that is the answer.
+  if (parsed.machine || parsed.symptoms.length) {
+    ctx.convo.noiseTries = 0;
+    const machine = parsed.machine ?? pending.guess.machine ?? query.machine;
+    const statement = [pending.statement, ctx.turn.payload ? '' : ctx.turn.text.trim()].filter(Boolean).join(' — ');
+    return ask(ctx, { machine, brand: parsed.brand ?? query.brand, symptoms: unique([...query.symptoms, ...parsed.symptoms]) }, [], statement);
+  }
+  const tries = pending.tries + 1;
+  if (tries >= 2 || !parsed.no) return confused(ctx, query, pending.statement);
+  // "No" to a machine guess: which machine, then?
+  ctx.convo.pending = { kind: 'ask_machine', query, statement: pending.statement, tries };
+  say(ctx, M.askMachine, { tone: 'question', choices: machineChoices(ctx) });
+}
+
+/**
+ * Asked twice and still not sure. With internet answers on, look it up with
+ * what is known and what was said, and advise from that; two internet answers
+ * that do not help lead to the Ustaad. With them off, say so and offer the Ustaad.
+ */
+function confused(ctx: Ctx, query: QuerySlots, statement: string): void {
+  if (ctx.turn.web && !waitingQuestion(ctx.db, query)) {
+    ctx.convo.noiseTries = 0;
+    ctx.convo.tapMode = false;
+    say(ctx, GUESS.searching, { tone: 'info' });
+    startWebLookup(ctx, query, [], statement, [], []);
+    return;
+  }
+  // Internet answers off: the buttons, as before. With the machine known, its faults; else the machines.
+  if (query.machine) {
+    ctx.convo.tapMode = true;
+    ctx.convo.pending = { kind: 'clarify_symptom', query: { ...query, symptoms: [] }, statement, full: true, tries: 2 };
+    say(ctx, GUESS.stuck, { tone: 'info' });
+    reply(ctx, M.askSymptom, { machine: query.machine }, { tone: 'question', choices: [...symptomChoices(ctx, query.machine), ...ustaadChoice(ctx, query)] });
+    return;
+  }
+  ctx.convo.noiseTries = Math.max(ctx.convo.noiseTries, 1);
+  noiseReply(ctx, { choices: machineChoices(ctx) });
+}
+
+/** "Send to the Ustaad" as a button, when there is an Ustaad for this machine. */
+function ustaadChoice(ctx: Ctx, query: QuerySlots): Choice[] {
+  const ustaad = ustaadFor(ctx.db, ctx.user, query.machine);
+  if (!ustaad) return [];
+  const label = { hinglish: `${ustaad.name} ko bhejo`, hi: `${ustaad.name} को भेजो`, en: `Send to ${ustaad.name}`, gu: `${ustaad.name} ને મોકલો`, mr: `${ustaad.name} यांना पाठवा`, kn: `${ustaad.name} ಅವರಿಗೆ ಕಳುಹಿಸಿ` };
+  return [{ label: label[ctx.lang], payload: { kind: 'escalate' }, tone: 'plain' }];
 }
 
 function onAskMachine(ctx: Ctx, pending: Extract<TechPending, { kind: 'ask_machine' }>, parsed: Parsed): void {
@@ -800,6 +908,19 @@ function onAskMachine(ctx: Ctx, pending: Extract<TechPending, { kind: 'ask_machi
   if (parsed.symptoms.length) {
     heard(ctx);
     pending.query.symptoms = symptoms;
+    say(ctx, M.askMachine, { tone: 'question', choices });
+    return;
+  }
+  // A second time with no machine: stop asking, and look it up with what was said.
+  const tries = (pending.tries ?? 0) + 1;
+  if (tries >= 2 && words(parsed.tokens).length >= 1) {
+    const statement = [pending.statement, ctx.turn.payload ? '' : ctx.turn.text.trim()].filter(Boolean).join(' — ');
+    return confused(ctx, { ...pending.query, symptoms }, statement);
+  }
+  pending.tries = tries;
+  // The fault is known: ask only for the machine, never "could not tell the machine or the fault".
+  if (pending.query.symptoms.length) {
+    heard(ctx);
     say(ctx, M.askMachine, { tone: 'question', choices });
     return;
   }
