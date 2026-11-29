@@ -131,7 +131,7 @@ The table above is the app as it starts, with no key. With [internet answers](#i
 
 - Hasmukhbhai adds a newly empanelled technician (name, language) or Ustaad (name, language, the machines he will cover). They are on the login page at once.
 - One list says which Ustaad covers which machine. Questions and new fixes follow it; a technician can still choose differently for himself at login.
-- A person can be edited or removed. Someone removed is no longer offered at login; their past jobs and approvals stay, and the machines an Ustaad covered pass to another Ustaad. The shop always keeps its owner, at least one Ustaad and at least one technician.
+- A person can be edited or removed. Someone removed is no longer offered at login; their past jobs and approvals stay, and the machines an Ustaad covered pass to another Ustaad, as does a machine unticked on his card. Waiting questions and waiting fixes move with the machine. The shop always keeps its owner, at least one Ustaad and at least one technician: the last of either cannot be removed or turned into the other.
 
 **Who a question goes to.** For a given machine: the technician's own choice at login, else the shop's list, else his general Ustaad, else any Ustaad. Every line that names an Ustaad uses that name: `Iska pakka record nahi hai. Mukeshbhai ko bhejoon?`
 
@@ -175,8 +175,8 @@ Options weighed (facts gathered on 28 November 2026; prices and model names chan
 
 The browser's engine cannot be retrained, so the app works on what it returns. All of this is free and needs no key.
 
-- **Several guesses, not one.** The engine is asked for up to five guesses for each stretch of speech (`maxAlternatives`). The app scores each against the shop's word lists (machines, brands, parts, faults, numbers, the shop's own taught words) and keeps the one it understands best. The engine's first guess stays unless another is clearly better: `algae microwave garam nahin ho raha` loses to `LG microwave garam nahi ho raha`, and at "Kitna paisa liya?" `dinner so pachas` loses to `teen sau pachaas`.
-- **"Yes" is recovered only from noise.** At a "Yes ya no?" question, if the engine's first guess is a stray syllable or a name (`यश`, `s`) and a lower guess is a plain "yes" or "no", that is used. If the engine heard "haan", "hmm", "theek hai", an amount or a part, a "yes" further down its list is never promoted: "haan" still does not save.
+- **Several guesses, not one, and only to add understanding.** The engine is asked for up to five guesses for each stretch of speech (`maxAlternatives`). A first guess made entirely of words the app knows is left alone. A lower guess replaces it only when it says the same thing with fewer unknown words: every name, number and "nahi" the first guess had must still be there, in the same order. So `algae microwave garam nahin ho raha` becomes `LG microwave garam nahi ho raha`, and at "Kitna paisa liya?" `dinner so pachas` becomes `teen sau pachaas`; but `paanch sau` is never swapped for `pump sau`, `HV diode nahi badla` never loses its "nahi", and when two lower guesses disagree (`LG…` and `IFB…`) the first one stays.
+- **"Yes" is recovered only from a sound-alike that stands alone.** A recogniser in Hindi mode sometimes writes a spoken "yes" as `यश` or `s`. At a "Yes ya no?" question that is read as "yes" only when all of this holds: it is the whole of what was said; it is a known sound-alike that is on none of the app's lists and is not the name of anyone in the shop or of a customer; and the engine itself offers a plain "yes" lower down, and no "no". A real word is never turned into "yes", whatever the engine lists under it: not `ruko`, not `ye`, not `haan`, not an amount, not a part.
 - **Broken words are put back together.** Engines split, join and spell out trade words: `micro wave`, `washingmachine`, `L G`, `h v diode`. Before anything is matched these are rejoined or split, and only when the result is a name already on the shop's lists. Nothing is guessed: `megnet ron` is still not "magnetron", and gets the "Magnetron bola?" question.
 - **The shop's words are offered to the engine.** Where an engine accepts a phrase list (`SpeechRecognition.phrases`, an experimental part of the Web Speech API: [MDN](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/phrases), [Chrome's intent to ship](https://groups.google.com/a/chromium.org/g/blink-dev/c/FAoeEf5hcTg)), the machines, brands, parts and taught words are passed to it. An engine that refuses the list is restarted without it, so nothing breaks either way.
 - **One tap changes the listening language.** The **Mic** chip beside the Bolo button cycles Hindi, English and Gujarati, for the moment a customer's phrase is being heard in the wrong language.
@@ -279,22 +279,23 @@ A fault the shop knows never goes to the internet.
 | 5 | `Yes` | `Bhej diya. Jawab aane tak part mat badlo.` |
 
 - The card under an internet answer looks different from a shop answer on purpose: a chip reading **Internet se · pakka record nahi**, the safety warning, up to three links to the pages the answer came from, no counts and no "verified".
-- Anything the technician says about the fault (what he checked, what he sees, a question) goes back to the search with the conversation so far, for up to three internet answers per fault.
+- What the technician says about the repair goes back to the search with the conversation so far, for up to three internet answers per fault: a part, what he checked, what he sees, or a question such as `aur batao` or `kaise check karun`. A stray remark (`customer aa gaya`, a phone number, noise) starts no search: it gets `Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.` and the three buttons stay, however often it happens.
+- While the search is out, `theek hai`, `haan` or a cough does not cancel it (`Abhi internet par dhoondh raha hoon. Ek pal ruko.`); only a new question, a job or `Rameshbhai ko bhejo` takes over. A reload asks the search again. An answer that comes back while the technician is on Records or logged out is held, and spoken when he is back on his screen, warning first.
 - The standard line also follows when the search finds nothing (`Internet par bhi pakka jawab nahi mila.`), fails (`Internet se jawab nahi aa paya.`), or says the job needs a senior hand (`Internet ke hisaab se ye Ustaad ke saath karne ka kaam hai.`).
 - The question still goes to the Ustaad only on "yes". It arrives with what the internet suggested, under **Internet ne ye bataya tha**, so he can see what was tried.
 
 ### What it never does
 
 - **It is never shop knowledge.** An internet answer is not stored as a fix, is not counted in any "11 mein se 9", and is never shown as verified. If it works and the technician logs the job, the fix waits for the Ustaad's approval like any other new fix.
-- **It never answers from memory.** The model must search, and an answer with no page behind it is dropped and treated as "nothing found". Only pages the search actually returned can be shown as sources.
+- **It never answers from memory.** Every answer, follow-ups included, must come with a page from a search made in that same turn; one without is dropped and treated as "nothing found". Only pages the search actually returned can be shown as sources.
 - **It does not replace the warning.** The machine's safety warning is spoken first, as always. The model is told the technician is inexperienced, told not to give step-by-step instructions for live mains, high-voltage parts, refrigerant or bypassing a safety device, and told to hand such work to the Ustaad.
 - **It can still be wrong.** These are web pages, read by a language model. That is why every such reply says where it came from and why the Ustaad stays one sentence away.
 
 ### What leaves the device
 
-For one lookup the browser sends this app's server, and the server sends the Anthropic API: the machine, the brand, the fault, the technician's own words about it, the parts already ruled out, the reply language, and the earlier turns of that one conversation. Anthropic's servers run the web search.
+For one lookup the browser sends this app's server, and the server sends the Anthropic API: the machine, the brand, the fault and the parts already ruled out (as the app's own English labels), the reply language, and, of the technician's own words in that one conversation, only those the app's lists know. A word no list knows (a name, most of an address) and any run of five or more digits are taken out in the browser before anything is sent. Anthropic's servers run the web search.
 
-Never sent: customer names, phone numbers, addresses, bills, job records, the shop's fixes, or who is asking. The key stays on the server; the page is only told whether the feature is on.
+Never sent: customer names, phone numbers, addresses, bills, job records, the shop's fixes, or who is asking. The key stays on the server; the page is only told whether the feature is on. A browser test reads what actually went over the wire and checks this, including for a name and a number said in the question itself.
 
 ### Cost and limits
 
@@ -306,7 +307,7 @@ Internet answer: found. Web searches: 2. Tokens: 18250 in, 410 out.
 
 (The numbers in that line are an example of the format, not a measurement.)
 
-Limits built in: at most 3 web searches per question, 3 internet answers per fault, 40 lookups in ten minutes from one address, and 300 lookups a day in total (`INTERNET_ANSWERS_DAILY_LIMIT`). Past a limit the app goes straight to the standard line.
+Limits built in: at most 3 web searches and 75 seconds per lookup, 3 internet answers per fault, 40 lookups in ten minutes from one address, and 300 lookups a day in total (`INTERNET_ANSWERS_DAILY_LIMIT`). Past a limit the app says the search did not come through and goes to the standard line.
 
 ### Switch it on
 
@@ -520,17 +521,19 @@ No other network calls are made. There is no analytics and no font CDN, and the 
 npm test
 ```
 
-382 unit and acceptance tests (Vitest). They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
+437 unit and acceptance tests (Vitest). They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
 
-107 of them are in `src/dialogue/hardening.test.ts`. An independent review of the conversation logic found twenty ways the app could save, approve or say something nobody meant; each is fixed and has its test there. The same file runs two 1,500-turn random conversations and checks that nothing is saved, approved, rejected, learned or sent on any line that is not a plain "yes" or "no". The second runs with internet answers switched on, between all seven people, with the internet returning good answers, nothing, errors, and text written to look like an approval; it also checks that nothing the internet said became a fix, a tip, an answer or a word, and that every question reached the Ustaad for its machine.
+Two independent reviews shaped them. The first, of the conversation logic, found twenty ways the app could save, approve or say something nobody meant; each is fixed and has its test in `src/dialogue/hardening.test.ts` (107 tests). The second, of the login page, Ustaads by product, the speech changes and internet answers, found a dozen more, among them a speech guess that could become "yes" and a demo step that could speak as the wrong person; those fixes are tested in `src/voice/rerank.test.ts`, `src/app/people.test.ts`, `src/dialogue/web.test.ts` and `server/assist.test.ts`.
 
-The rest cover who a question goes to (`routing.test.ts`), choosing among the speech engine's guesses and repairing broken words (`rerank.test.ts`), the internet conversation (`web.test.ts`), and the server's side of it (`server/assist.test.ts`). The server tests use the official Anthropic SDK against a small stand-in for the Anthropic API that speaks the same streaming protocol, so the request the app really sends and the reply it really reads are both checked without a key or a network.
+`hardening.test.ts` also runs two 1,500-turn random conversations and checks that nothing is saved, approved, rejected, learned or sent on any line that is not a plain "yes" or "no". The second runs with internet answers switched on, between all seven people, with the internet returning good answers, nothing, errors, and text written to look like an approval; it also checks that nothing the internet said became a fix, a tip, an answer or a word, and that every question reached the Ustaad for its machine.
+
+The rest cover who a question goes to (`routing.test.ts`), the owner's changes and data saved by the first build (`people.test.ts`), choosing among the speech engine's guesses and repairing broken words (`rerank.test.ts`), the internet conversation (`web.test.ts`), and the server's side of it (`server/assist.test.ts`). The server tests use the official Anthropic SDK against a small stand-in for the Anthropic API that speaks the same streaming protocol, so the request the app really sends and the reply it really reads are both checked without a key or a network.
 
 ```bash
 npm run e2e
 ```
 
-59 browser tests (Playwright): builds the app, serves it, and drives it in Chromium. Two of them (`e2e/web-chain.spec.ts`) run internet answers as a whole chain: the real page, the app's real server and the official SDK, with only the Anthropic API itself replaced by a stand-in (`e2e/fake-anthropic.mjs`). They also read what went over the wire and check that no customer name, amount, person or key is in it.
+68 browser tests (Playwright): builds the app, serves it, and drives it in Chromium. Three of them (`e2e/web-chain.spec.ts`) run internet answers as a whole chain: the real page, the app's real server and the official SDK, with only the Anthropic API itself replaced by a stand-in (`e2e/fake-anthropic.mjs`). They also read what went over the wire and check that no customer name, amount, person or key is in it.
 
 To test a running copy instead, for example the Docker container:
 
@@ -574,8 +577,8 @@ Added after the first version, at the project owner's request:
 |---|------|-------------|
 | A | Login page: a name from a list, an Ustaad per machine that the technician can change, no password | Browser tests |
 | B | The Ustaad varies by product: questions, new fixes and re-checks go to the Ustaad for that machine | Unit and browser tests |
-| C | The owner's Setup page: add a technician and an Ustaad, change who covers a machine, remove a person | Browser tests |
-| D | Of the speech engine's guesses, the one the word lists understand is kept; "haan" is never turned into "yes" | Unit tests, and browser tests with a scripted engine |
+| C | The owner's Setup page: add a technician and an Ustaad, change who covers a machine, remove a person; the last Ustaad cannot be lost; data from the first build keeps its people | Unit and browser tests |
+| D | A lower speech guess is used only when it says the same thing in words the app knows; no real word is ever turned into "yes", no amount changed, no "nahi" dropped | Unit tests, and browser tests with a scripted engine |
 | E | Internet answers: asked only when the shop has nothing; said and shown as from the internet, with sources; a back-and-forth; then the standard line; never verified | Unit tests; server tests through the official SDK against a stand-in API; browser tests, two of which run the whole chain against that stand-in. **Not against the live API.** See below. |
 | F | With no key the app is unchanged, and says the feature is off | Unit, server and browser tests; the container was run with no key |
 
@@ -616,7 +619,8 @@ Added after the first version, at the project owner's request:
 - **The login is not security.** It is a list of names with no password, because the brief rules out a login wall. Anyone holding the phone can be anyone, the owner included. It decides whose jobs and questions these are; it protects nothing.
 - **Internet answers have never met the real API.** They were built and tested without a key ([details](#what-was-verified-and-how)). Treat the first real lookup as the test.
 - **Internet answers are only as good as the web.** They are pages found by a search and summarised by a language model. They can be wrong, out of date, or about a different model of the same machine. The app says where each one came from and never treats it as the shop's knowledge, but it cannot check it.
-- **A keyed server is open to whoever can reach it.** There are no accounts, so the lookup route cannot tell a technician from a stranger. It accepts requests only from the app's own pages and is rate-limited, with a daily ceiling; that bounds the cost, it does not stop the use.
+- **A keyed server is open to whoever can reach it.** There are no accounts, so the lookup route cannot tell a technician from a stranger. It accepts requests only from the app's own pages and is rate-limited, with a daily ceiling; that bounds the cost, it does not stop the use. It does not check which address the browser used to reach it, so a hostile website that manages to point its own name at the shop's server could spend lookups too, within the same limits.
+- **Data from an earlier version is kept as it was.** If this browser already holds a shop from the first build, nobody is added to it unless it is still the untouched demo, and everyone keeps the Ustaad they had. For the seven-person demo with Mukeshbhai, use **Menu → Demo data reset** or a fresh browser profile.
 - **Internet answers need this app's server.** They work with Docker and `npm start`. On a plain static host, or under `npm run dev`, the app runs without them.
 - **The phrase list is experimental.** Offering the shop's words to the speech engine depends on a part of the Web Speech API that not every browser has, and its effect was not measured.
 - **The Bolo button depends on the browser.** See [the limits above](#limits-of-the-chosen-stack-stated-plainly). Real-voice transcription was not exercised in the build environment.
