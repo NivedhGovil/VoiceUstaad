@@ -73,8 +73,12 @@ describe('seed data makes every number true', () => {
     expect(open).toHaveLength(1);
     expect(open[0]).toMatchObject({ technicianId: IDS.rohan, machine: 'microwave', brand: 'lg', customer: { name: 'Shah', title: 'Mrs' } });
   });
-  it('is a six-person shop', () => {
-    expect(db.users).toHaveLength(6);
+  it('is a shop of four technicians, two Ustaads (the Ustaad varies by product) and the owner', () => {
+    expect(db.users).toHaveLength(7);
+    expect(db.users.filter((u) => u.role === 'technician')).toHaveLength(4);
+    expect(db.users.filter((u) => u.role === 'ustaad').map((u) => u.name)).toEqual(['Rameshbhai', 'Mukeshbhai']);
+    expect(db.users.filter((u) => u.role === 'owner').map((u) => u.name)).toEqual(['Hasmukhbhai']);
+    expect(db.shop.ustaadByMachine).toMatchObject({ microwave: IDS.ramesh, fridge: IDS.mukesh, ac: IDS.ramesh });
   });
 });
 

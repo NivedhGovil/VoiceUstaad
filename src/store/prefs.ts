@@ -2,7 +2,9 @@ import { useSyncExternalStore } from 'react';
 
 /** Per-device preferences that are not shop data. */
 export interface Prefs {
-  screen: 'technician' | 'ustaad' | 'records';
+  /** Someone has chosen who they are on this device. Until then the login portal is shown. */
+  loggedIn: boolean;
+  screen: 'technician' | 'ustaad' | 'records' | 'setup';
   /** Spoken replies off. */
   muted: boolean;
   /** The sample row above the text box is open. */
@@ -10,7 +12,7 @@ export interface Prefs {
 }
 
 const KEY = 'voice-ustaad:prefs:v1';
-const DEFAULTS: Prefs = { screen: 'technician', muted: false, samplesOpen: true };
+const DEFAULTS: Prefs = { loggedIn: false, screen: 'technician', muted: false, samplesOpen: true };
 
 let prefs: Prefs | null = null;
 const listeners = new Set<() => void>();

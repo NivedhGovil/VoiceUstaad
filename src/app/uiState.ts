@@ -5,7 +5,8 @@ import { useSyncExternalStore } from 'react';
 export type SheetState =
   | { type: 'menu' }
   | { type: 'users' }
-  | { type: 'profile'; userId?: string }
+  | { type: 'profile' }
+  | { type: 'person'; userId?: string; role?: 'technician' | 'ustaad' }
   | { type: 'shop' }
   | { type: 'demo' }
   | { type: 'reset' }

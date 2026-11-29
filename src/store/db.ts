@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { DB } from '../domain/types';
-import { createSeed, DB_VERSION } from './seed';
+import { getTrade } from '../lexicon';
+import { createSeed, DB_VERSION, emptyConversation, IDS } from './seed';
 
 /**
  * The whole shop lives in the browser's localStorage, as the brief asks: no
@@ -37,6 +38,21 @@ function upgrade(db: DB): DB {
     if (tip && typeof tip === 'object' && RETIRED_SEED_TIPS.includes(tip.hinglish)) delete record.tip;
     // A fix sent back after repeat visits was approved, and now stays approved while it is re-checked.
     if (record.status === 'pending' && record.recheck?.reason === 'repeat_visits') record.status = 'approved';
+  }
+  // The Ustaad now varies by product. A shop saved before that gets the demo's
+  // second Ustaad for fridges, and every other machine stays with the first.
+  if (!db.shop.ustaadByMachine) {
+    const first = db.users.find((u) => u.role === 'ustaad');
+    if (first) {
+      if (db.users.filter((u) => u.role === 'ustaad').length === 1 && !db.users.some((u) => u.id === IDS.mukesh)) {
+        db.users.push({ id: IDS.mukesh, name: 'Mukeshbhai', role: 'ustaad', lang: 'hinglish' });
+        db.convos[IDS.mukesh] = emptyConversation();
+      }
+      const fridge = db.users.find((u) => u.id === IDS.mukesh && u.role === 'ustaad') ?? first;
+      db.shop.ustaadByMachine = Object.fromEntries(
+        getTrade(db.shop.trade).machines.map((m) => [m.id, m.id === 'fridge' ? fridge.id : first.id]),
+      );
+    }
   }
   return db;
 }

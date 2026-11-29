@@ -165,17 +165,20 @@ test('records: fixes, questions, skill log and the shop word list', async ({ pag
   await expect(page.getByTestId('word-row')).toHaveCount(0);
 });
 
-test('people: switch without a password, add a person once', async ({ page }) => {
+test('people: switch without a password; a profile is set once', async ({ page }) => {
   await open(page);
   await page.getByTestId('user-chip').click();
-  await expect(page.getByTestId('users-sheet').locator('.person')).toHaveCount(6);
-  await page.getByTestId('add-person').click();
+  await expect(page.getByTestId('users-sheet').locator('.person')).toHaveCount(7);
+  await page.getByTestId('user-u_imran').click();
+  await expect(page.getByTestId('user-chip')).toContainText('Imran');
+  await openMenu(page, 'profile');
+  await page.getByTestId('profile-name').fill('');
   await page.getByTestId('profile-save').click();
   await expect(page.getByTestId('profile-sheet')).toContainText('Naam likho.');
-  await page.getByTestId('profile-name').fill('Farhan');
+  await page.getByTestId('profile-name').fill('Imran Sheikh');
   await page.getByTestId('lang-en').click();
   await page.getByTestId('profile-save').click();
-  await expect(page.getByTestId('user-chip')).toContainText('Farhan');
+  await expect(page.getByTestId('user-chip')).toContainText('Imran Sheikh');
   await expect(page.getByTestId('bolo')).toContainText('Speak');
   await say(page, 'IFB microwave is sparking');
   await expectReply(page, 'There is no confirmed record for this. Shall I send it to Rameshbhai?');
@@ -184,8 +187,10 @@ test('people: switch without a password, add a person once', async ({ page }) =>
 test('two tabs stay in step: an approval in one shows up in the other', async ({ context }) => {
   const rohan = await context.newPage();
   await open(rohan);
+  // The second tab shares the device, so it is already logged in.
   const ramesh = await context.newPage();
-  await open(ramesh);
+  await ramesh.goto('./');
+  await expect(ramesh.getByTestId('screen-technician')).toBeVisible();
   await ramesh.getByTestId('nav-ustaad').click();
   await answer(ramesh, 'Yes');
   await expectReply(ramesh, 'Pakka ho gaya.');

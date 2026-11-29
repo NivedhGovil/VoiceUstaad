@@ -8,8 +8,10 @@ export interface AppContext {
   user: User;
   lang: Lang;
   shop: EffectiveShop;
-  /** Name of the Ustaad this person's questions go to. */
+  /** Name of the Ustaad this person's questions go to when no machine is in play. */
   ustaadName: string;
+  /** The Ustaad for a machine, as this person has it set. The Ustaad varies by product. */
+  ustaadNameFor(machine?: string): string;
   online: boolean;
   t(key: UiKey, vars?: Record<string, string | number>): string;
 }

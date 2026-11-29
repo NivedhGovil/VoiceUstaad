@@ -5,7 +5,7 @@ import type { DB, FixRecord, Job, Lang, Question } from '../../domain/types';
 import { capitalize, fixDone, makeFmt, pickLocal, rupees } from '../../i18n/format';
 import type { UiKey } from '../../i18n/ui';
 import { buildHisaab, buildSkill, formatDate } from '../../jobs/outputs';
-import { jobsOfFix, verificationOf, type Verification } from '../../kb/kb';
+import { jobsOfFix, verificationOf, type Verification, reviewerOfFix } from '../../kb/kb';
 import { getBrand, getMachine, getPart, getSymptom, getTrade } from '../../lexicon';
 import { foldKey } from '../../nlu/normalize';
 import { JobLine, Slots, VerifyChip } from '../cards';
@@ -303,9 +303,11 @@ function JobStatusChip({ status }: { status: JobStatus }) {
 }
 
 function FixRow({ record }: { record: FixRecord }) {
-  const { db, lang, t, ustaadName } = useApp();
+  const { db, lang, t } = useApp();
   const nameOf = (id?: string) => db.users.find((u) => u.id === id)?.name ?? '';
   const linked = jobsOfFix(db, record.id);
+  // A fix goes back to the Ustaad for its machine.
+  const ustaadName = nameOf(reviewerOfFix(db, record));
   const tone = record.status === 'approved' ? 'ok' : record.status === 'rejected' ? 'bad' : 'warn';
   return (
     <div className="list__item list__item--stack" data-testid="fix-row" data-status={record.status}>

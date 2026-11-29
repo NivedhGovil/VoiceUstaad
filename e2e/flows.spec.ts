@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { A1, answer, expectReply, JOB, JOB_CONFIRM, open, openMenu, Q1, replies, sample, say, switchTo } from './helpers';
+import { A1, answer, expectReply, JOB, JOB_CONFIRM, login, open, openMenu, Q1, replies, sample, say, switchTo } from './helpers';
 
 /**
  * The scripted voice flow, step by step, in a real browser against the built
@@ -268,6 +268,8 @@ test('reset restores the seeded demo and says what it will erase', async ({ page
   await expect(page.getByTestId('reset-sheet')).toContainText('40 verified job');
   await expect(page.getByTestId('reset-sheet')).toContainText('sab kuch mit jayega');
   await page.getByTestId('reset-confirm').click();
+  // A reset also logs this device out: the portal comes first again.
+  await login(page, 'u_rohan');
   await expect(page.getByTestId('open-job')).toContainText('Shah ji · LG microwave');
   await say(page, Q1);
   await expectReply(page, A1);

@@ -1586,7 +1586,9 @@ button:disabled {
 .tabs {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Three tabs for most people, four for the owner. */
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   padding: 2px 8px max(4px, env(safe-area-inset-bottom));
   background: var(--ink);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -2582,4 +2584,168 @@ button:disabled {
   .ring circle {
     animation: none;
   }
+}
+
+/* --------------------------------------------------------------------------
+   Login portal
+   -------------------------------------------------------------------------- */
+
+.login {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 18px 26px;
+  background: var(--paper);
+}
+.login > * {
+  flex-shrink: 0;
+}
+.login__brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.login__brand strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+.login__brand span {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.login h1 {
+  margin-top: 6px;
+  font-size: clamp(30px, 8.5vw, 38px);
+  line-height: 1.05;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.login__sub {
+  font-size: 17px;
+  color: #454b59;
+}
+.login__ustaads {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.login__hint,
+.setup__hint {
+  font-size: 14px;
+  color: var(--muted);
+}
+.login__covers {
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+}
+.login__foot {
+  font-size: 13.5px;
+  color: var(--muted);
+  text-align: center;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* One row per machine: the machine, then the Ustaad who covers it. */
+.ustaadpick {
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.ustaadpick__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 8px 6px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.ustaadpick__row:last-child {
+  border-bottom: 0;
+}
+.ustaadpick__machine {
+  font-weight: 650;
+  min-width: 0;
+}
+.ustaadpick__row select {
+  flex: none;
+  max-width: 58%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+}
+.ustaadpick__row select:focus {
+  outline: 2px solid var(--brand-2);
+  outline-offset: 1px;
+}
+
+/* --------------------------------------------------------------------------
+   Owner's setup page
+   -------------------------------------------------------------------------- */
+
+.setup__head h1 {
+  font-size: 26px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+.setup__head p {
+  margin-top: 4px;
+  color: #454b59;
+}
+.setup__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.setup__section h2 {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.setup__person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.why--danger {
+  color: var(--bad);
+}
+.chipgrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chipbtn {
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  font-weight: 600;
+}
+.chipbtn.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
 }

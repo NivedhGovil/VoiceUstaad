@@ -41,10 +41,17 @@ export interface User {
   name: string;
   role: Role;
   lang: Lang;
-  /** The Ustaad this person's unanswered questions and new fixes go to. */
+  /** The Ustaad this person turns to for a machine that has no Ustaad of its own. */
   ustaadId?: string;
+  /**
+   * This person's own choice of Ustaad for a machine, made at login. It wins
+   * over the shop's list, so only choices that differ from that list are kept.
+   */
+  ustaadByMachine?: Record<MachineId, string>;
   /** Optional override for the microphone language (BCP-47), e.g. "gu-IN". */
   micLang?: string;
+  /** False once someone has left the shop: their history stays, but they are not offered at login. */
+  active?: boolean;
 }
 
 export interface Shop {
@@ -55,6 +62,11 @@ export interface Shop {
   upiId?: string;
   /** Payee name shown in the customer's UPI app. */
   upiName?: string;
+  /**
+   * Which Ustaad covers which machine, set by the owner. The Ustaad varies by
+   * product: one person knows microwaves, another knows fridges.
+   */
+  ustaadByMachine?: Record<MachineId, string>;
 }
 
 export interface Customer {
@@ -357,6 +369,8 @@ export interface DB {
   currentUserId: string;
   /** Last person who used the Technician screen, so one tap returns there. */
   lastTechnicianId: string;
+  /** Last Ustaad whose screen was open, for the same reason. */
+  lastUstaadId?: string;
   jobs: Job[];
   fixes: FixRecord[];
   questions: Question[];
