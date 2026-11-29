@@ -31,7 +31,7 @@
   --radius: 18px;
   --radius-sm: 12px;
   --shadow: 0 1px 2px rgba(21, 23, 28, 0.06), 0 8px 24px rgba(21, 23, 28, 0.07);
-  --font: 'Anek Latin Variable', 'Anek Devanagari Variable', 'Anek Gujarati Variable', system-ui, -apple-system,
+  --font: 'Anek Latin Variable', 'Anek Devanagari Variable', 'Anek Gujarati Variable', 'Anek Kannada Variable', system-ui, -apple-system,
     'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Gujarati', sans-serif;
 }
 
@@ -4080,4 +4080,18 @@ textarea[data-review='unsure'] {
   font-size: 0.85rem;
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* A record sent by WhatsApp: the exact text, as it goes. */
+.send__preview {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font: inherit;
+  font-size: 0.9rem;
+  background: var(--surface-2, rgba(127, 127, 127, 0.08));
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 6px 0;
+  max-height: 240px;
+  overflow: auto;
 }

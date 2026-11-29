@@ -1,8 +1,9 @@
-import type { CurrencyCode, Customer, FixKey, Lang, LocalText } from '../domain/types';
+import { isExtraLang, type BaseLang, type CurrencyCode, type Customer, type FixKey, type Lang, type LocalText } from '../domain/types';
 import { getBrand, getMachine, getPart, getSymptom } from '../lexicon';
 import { HINDI_0_99 } from '../lexicon/numbers';
 import type { Gender, Label } from '../lexicon/types';
 import { hinglishForHindiVoice, nameForHindiVoice } from './hinglishSpeech';
+import { LANG_INFO, LOCALE_LABELS } from './locales/registry';
 
 /* ------------------------------------------------------------------ */
 /* Numbers the way people say them                                     */
@@ -60,7 +61,7 @@ export interface Currency {
   symbol: string;
   /** Digit grouping: 1,00,000 in India and Nepal, 100,000 elsewhere. */
   locale: string;
-  say: Record<Lang, string>;
+  say: Record<BaseLang, string>;
 }
 
 export const CURRENCIES: Record<CurrencyCode, Currency> = {
@@ -122,7 +123,7 @@ export interface Fmt {
 }
 
 export function pickLocal(text: LocalText, lang: Lang): string {
-  return typeof text === 'string' ? text : text[lang];
+  return typeof text === 'string' ? text : isExtraLang(lang) ? (text[lang] ?? text.en) : text[lang];
 }
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -132,9 +133,17 @@ function sayAmountsIn(text: string, toWords: (n: number) => string): string {
   return text.replace(new RegExp(`(?:${symbols})\\s?([\\d,]+)`, 'g'), (_m, digits: string) => toWords(Number(digits.replace(/,/g, ''))));
 }
 
+/** A catalogue label as shown in a language: the base forms, or the added language's translation (English for a kept technical term). */
+export function labelText(label: Label, lang: Lang): string {
+  if (isExtraLang(lang)) return LOCALE_LABELS[lang]?.[label.en] ?? label.en;
+  return label[lang];
+}
+
 export function makeFmt(lang: Lang, mode: Mode): Fmt {
   const say = mode === 'say';
   const pick = (label: Label): string => {
+    // Added languages: the label's translation, or the English term where a technical word is kept.
+    if (isExtraLang(lang)) return LOCALE_LABELS[lang]?.[label.en] ?? label.en;
     if (!say) return label[lang];
     if (lang === 'hi') return label.sayHi ?? label.hi;
     if (lang === 'en') return label.sayEn ?? label.en;
@@ -148,6 +157,7 @@ export function makeFmt(lang: Lang, mode: Mode): Fmt {
   };
   const rs = (value: number): string => {
     if (!say) return rupees(value);
+    if (isExtraLang(lang)) return `${Math.round(value)} ${currency.code === 'INR' ? LANG_INFO[lang].currencyWord : currency.say.en}`;
     if (lang === 'hi') return `${numberWordsHi(value)} ${currency.say.hi}`;
     if (lang === 'en') return `${numberWordsEn(value)} ${currency.say.en}`;
     return `${Math.round(value)} ${currency.say.hinglish}`;

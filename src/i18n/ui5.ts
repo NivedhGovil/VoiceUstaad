@@ -67,9 +67,9 @@ export const S5 = {
   ],
   'welcome.voice': ['Bolkar kyun:', 'बोलकर क्यों:', 'Why voice:'],
   'welcome.voice.body': [
-    'machine khuli hai, haath mein multimeter: likhna mushkil, bolna aasaan. Hinglish, Hindi, Gujarati, English.',
-    'मशीन खुली है, हाथ में मल्टीमीटर: लिखना मुश्किल, बोलना आसान। हिंग्लिश, हिन्दी, गुजराती, अंग्रेज़ी।',
-    'the machine is open and a multimeter is in hand: typing is hard, speaking is easy. In Hinglish, Hindi, Gujarati or English.',
+    'machine khuli hai, haath mein multimeter: likhna mushkil, bolna aasaan. Hinglish, Hindi, English, Gujarati, Marathi, Kannada.',
+    'मशीन खुली है, हाथ में मल्टीमीटर: लिखना मुश्किल, बोलना आसान। हिंग्लिश, हिन्दी, अंग्रेज़ी, गुजराती, मराठी, कन्नड़।',
+    'the machine is open and a multimeter is in hand: typing is hard, speaking is easy. In Hinglish, Hindi, English, Gujarati, Marathi or Kannada.',
   ],
   'welcome.verified': ['Pakka gyaan kyun:', 'पक्का ज्ञान क्यों:', 'Why verified knowledge:'],
   'welcome.verified.body': [
@@ -87,7 +87,7 @@ export const S5 = {
     "A repair shop's real knowledge lives in its senior technician's head. When they are away, a junior guesses, and the shop pays for the wrong part.",
   ],
   'how.1.title': ['Bolkar poochho', 'बोलकर पूछें', 'Ask by voice'],
-  'how.1.body': ['Haath gande, mic band: technician Hinglish, Hindi, Gujarati ya English mein seedha bolta hai.', 'हाथ गंदे, टाइप करना मुश्किल: टेक्नीशियन हिंग्लिश, हिन्दी, गुजराती या अंग्रेज़ी में सीधे बोलता है।', 'Hands full, no time to type: the technician just speaks, in Hinglish, Hindi, Gujarati or English.'],
+  'how.1.body': ['Haath gande, mic band: technician Hinglish, Hindi, English, Gujarati, Marathi ya Kannada mein seedha bolta hai.', 'हाथ गंदे, टाइप करना मुश्किल: टेक्नीशियन हिंग्लिश, हिन्दी, अंग्रेज़ी, गुजराती, मराठी या कन्नड़ में सीधे बोलता है।', 'Hands full, no time to type: the technician just speaks, in Hinglish, Hindi, English, Gujarati, Marathi or Kannada.'],
   'how.2.title': ['Dukaan ke anubhav se jawab', 'दुकान के अनुभव से जवाब', "Answers from the shop's experience"],
   'how.2.body': ['Jawab dukaan ke apne verified job se aata hai, ginti ke saath: "11 mein se 9 mein HV diode". Internet ki aam list nahi.', 'जवाब दुकान के अपने वेरिफ़ाइड जॉब से आता है, गिनती के साथ: "11 में से 9 में HV diode"। इंटरनेट की आम सूची नहीं।', 'Answers come from the shop\'s own verified jobs, with the count behind them: "9 of 11 LG jobs: HV diode". Not a generic list from the internet.'],
   'how.3.title': ['Ustaad gyaan bachate hain', 'उस्ताद ज्ञान बचाते हैं', 'The Ustaad preserves expertise'],

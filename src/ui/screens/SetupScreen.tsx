@@ -5,7 +5,7 @@ import {
 } from '../../app/actions';
 import { openSheet, requestRecords, showToast } from '../../app/uiState';
 import type { CurrencyCode, Lang, User } from '../../domain/types';
-import { capitalize, CURRENCIES, makeFmt } from '../../i18n/format';
+import { capitalize, CURRENCIES, makeFmt, labelText } from '../../i18n/format';
 import type { UiKey } from '../../i18n/ui';
 import { activeUstaads } from '../../kb/kb';
 import { ALL_MACHINES, packOf, SHOP_TYPES, tradeOf } from '../../lexicon';
@@ -21,7 +21,7 @@ const REMOVE_ERRORS: Record<Exclude<RemoveResult, 'ok'>, UiKey> = {
   'last-technician': 'setup.remove.lastTechnician',
   owner: 'setup.remove.owner',
 };
-const LANGS: Lang[] = ['hinglish', 'hi', 'en'];
+const LANGS: Lang[] = ['hinglish', 'hi', 'en', 'gu', 'mr', 'kn'];
 const KINDS: CatalogKind[] = ['machines', 'parts', 'brands', 'faults'];
 
 /**
@@ -115,7 +115,7 @@ function ShopDetails() {
         <select value={form.trade} onChange={(e) => set({ trade: e.target.value })} data-testid="set-shop-type">
           {SHOP_TYPES.map((type) => (
             <option key={type.id} value={type.id}>
-              {type.label[lang]}
+              {labelText(type.label, lang)}
             </option>
           ))}
         </select>

@@ -3,8 +3,7 @@ import { openSheet, requestRecords } from '../app/uiState';
 import { goScreen, undoJob } from '../app/actions';
 import type { Card, Diagnosis, FixKey, Job, JobDraft, Lang, Message, ResultRow, WebSource } from '../domain/types';
 import {
-  capitalize, customerName, evidenceLine, faultPhrase, fixDone, machinePhrase, makeFmt, pickLocal, rupees, splitFix,
-} from '../i18n/format';
+  capitalize, customerName, evidenceLine, faultPhrase, fixDone, machinePhrase, makeFmt, pickLocal, rupees, splitFix, labelText } from '../i18n/format';
 import { formatDate, warrantyText } from '../jobs/outputs';
 import { jobsOfFix, nextFix, recheckOfJobs, reviewerOfFix, verificationOf, type Verification } from '../kb/kb';
 import { getMachine, getSymptom } from '../lexicon';
@@ -41,7 +40,7 @@ export function Slots({ machine, brand, symptoms = [], fix, amount }: { machine?
       {title && <span className="slot slot--machine">{capitalize(title)}</span>}
       {symptoms.map((id) => (
         <span key={id} className={`slot ${getSymptom(id)?.kind === 'observation' ? 'slot--obs' : 'slot--fault'}`}>
-          {getSymptom(id)?.short[lang] ?? id}
+          {(() => { const s = getSymptom(id); return s ? labelText(s.short, lang) : id; })()}
         </span>
       ))}
       {fix && <span className="slot slot--fix">{capitalize(fixDone(f, fix))}</span>}
@@ -107,7 +106,7 @@ export function SafetyBox({ machine }: { machine?: string }) {
       <AlertIcon size={20} />
       <div>
         <strong>{t('diag.safety')}</strong>
-        <p>{def.safety[lang]}</p>
+        <p>{labelText(def.safety, lang)}</p>
         {def.trainedOnly && <p className="safety__small">{t('diag.trained', { name: ustaadNameFor(machine) })}</p>}
       </div>
     </div>
@@ -284,7 +283,7 @@ export function Lifecycle({ at, rejected, lang }: { at: Stage; rejected?: boolea
 }
 
 /** The shop has nothing verified for this fault: say so plainly, and show where it goes next. */
-export function NoRecordCard({ machine, symptoms }: { machine: string; symptoms: string[] }) {
+export function NoRecordCard({ machine, symptoms, webOff }: { machine: string; symptoms: string[]; webOff?: 'not_set_up' | 'offline' }) {
   const { lang, t } = useApp();
   const f = makeFmt(lang, 'show');
   return (
@@ -297,6 +296,11 @@ export function NoRecordCard({ machine, symptoms }: { machine: string; symptoms:
           {capitalize(f.machine(machine))} · {faultPhrase(f, symptoms)}
         </span>
       </header>
+      {webOff && (
+        <p className="card__note card__note--warn" data-testid="web-off" data-reason={webOff}>
+          {t(webOff === 'offline' ? 'web.off.offline' : 'web.off.notSetUp')}
+        </p>
+      )}
       <SafetyBox machine={machine} />
       <Lifecycle at="escalate" />
     </section>
@@ -572,6 +576,37 @@ export function WebAnswerCard({ machine, brand, symptoms, sources }: { machine: 
   );
 }
 
+const SEND_TONE: Record<Extract<Card, { type: 'send' }>['status'], Tone> = {
+  confirm: 'info', sending: 'info', sent: 'ok', failed: 'bad', not_set_up: 'warn', no_phone: 'warn',
+};
+
+/** A record sent, or to be sent, by WhatsApp: to whom, what, and what really happened. */
+function SendCard({ card }: { card: Extract<Card, { type: 'send' }> }) {
+  const { db, t } = useApp();
+  const who = db.users.find((u) => u.id === card.to)?.name ?? '';
+  return (
+    <section className="card" data-testid="send-card" data-status={card.status}>
+      <header className="card__head">
+        <StatusChip tone={SEND_TONE[card.status]}>{t(`send.st.${card.status}`)}</StatusChip>
+        <span className="muted">{t('send.to', { name: who })}</span>
+      </header>
+      <details>
+        <summary>{t('send.preview')}</summary>
+        <pre className="send__preview" data-testid="send-preview">{card.text}</pre>
+        <p className="muted">{t('send.receipt')}</p>
+      </details>
+      {card.share && (
+        <>
+          <a className="btn btn--ghost" href={card.share} target="_blank" rel="noopener noreferrer" data-testid="send-share">
+            {t('send.share')}
+          </a>
+          <p className="card__note">{t('send.share.note')}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
 /** The structured card under a reply, if it has one. */
 export function MessageCard({ card, forUstaad }: { card: Card; message: Message; forUstaad?: boolean }) {
   switch (card.type) {
@@ -595,7 +630,9 @@ export function MessageCard({ card, forUstaad }: { card: Card; message: Message;
     case 'results':
       return <ResultsCard rows={card.rows} open={card.open} />;
     case 'no_record':
-      return <NoRecordCard machine={card.machine} symptoms={card.symptoms} />;
+      return <NoRecordCard machine={card.machine} symptoms={card.symptoms} webOff={card.webOff} />;
+    case 'send':
+      return <SendCard card={card} />;
     default:
       return null;
   }

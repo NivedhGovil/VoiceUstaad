@@ -6,6 +6,8 @@
  *   :4175  a stand-in for the Anthropic API (fake-anthropic.mjs)
  *   :4177  the same app with Sarvam speech to text switched on, pointed at
  *   :4176  a stand-in for Sarvam's API (fake-sarvam.mjs)
+ *   :4179  the same app with WhatsApp sending switched on, pointed at
+ *   :4178  a stand-in for the WhatsApp Cloud API (fake-whatsapp.mjs)
  *
  * The app with no key starts last, because that is the address Playwright
  * waits for.
@@ -53,6 +55,15 @@ start('../server/serve.mjs', {
   SARVAM_BASE_URL: 'http://127.0.0.1:4176',
 });
 await ready('http://localhost:4177/healthz');
+start('./fake-whatsapp.mjs', { PORT: '4178' });
+await ready('http://127.0.0.1:4178/__seen');
+start('../server/serve.mjs', {
+  PORT: '4179',
+  WHATSAPP_TOKEN: 'e2e-test-token-not-real',
+  WHATSAPP_PHONE_NUMBER_ID: '1234567890',
+  WHATSAPP_BASE_URL: 'http://127.0.0.1:4178',
+});
+await ready('http://localhost:4179/healthz');
 start('../server/serve.mjs', { PORT: '4173' });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

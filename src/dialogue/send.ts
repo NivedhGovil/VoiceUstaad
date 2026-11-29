@@ -1,0 +1,432 @@
+import type { DB, Job, Lang, SendDraft, SendRequest, SendResult, TechPending, User } from '../domain/types';
+import { customerName, machinePhrase, makeFmt, type Fmt } from '../i18n/format';
+import type { Tpl } from '../i18n/messages';
+import { buildBill } from '../jobs/outputs';
+import { canSetUp } from '../kb/kb';
+import { isDone, jobTime } from '../kb/stats';
+import { fold, words } from '../nlu/normalize';
+import type { Parsed } from '../nlu/parse';
+import { shopOf } from '../store/config';
+import { machineChoices, newId, openCtx, reply, yesNoChoices, type Ctx } from './core';
+
+/**
+ * "Send that record to the owner with the receipt": find the job, read it
+ * back, and send it only on "yes", through the shop's WhatsApp Cloud API
+ * number. The reply after sending says exactly what WhatsApp accepted. When
+ * the server has no WhatsApp keys nothing is sent, the reply says so, and the
+ * person gets a WhatsApp link to send it from their own phone.
+ */
+
+const set = (...list: string[]) => new Set(list.map((w) => fold(w)));
+const has = (folds: Set<string>, list: Set<string>): boolean => [...folds].some((w) => list.has(w));
+
+const SEND = set(
+  'bhejo', 'bhej', 'bhejna', 'bhejiye', 'bhejdo', 'bhejde', 'bhijwao', 'send', 'forward', 'share', 'whatsapp',
+  'mokal', 'mokalo', 'mokli', 'mokaljo', 'mokalvo', 'pathva', 'pathav', 'pathava', 'pathvaa', 'pathvun', 'kalisi', 'kalusi', 'kalsi',
+  'भेजो', 'भेज', 'भेजें', 'भेजिए', 'भेजना', 'पाठवा', 'पाठव', 'पाठवून', 'મોકલો', 'મોકલ', 'મોકલી', 'ಕಳುಹಿಸಿ', 'ಕಳಿಸಿ', 'ಕಳುಹಿಸು',
+);
+const RECEIPT = set(
+  'receipt', 'reciept', 'receipts', 'rasid', 'raseed', 'rasidi', 'bill', 'record', 'parchi', 'pavti', 'pauti', 'invoice',
+  'रसीद', 'बिल', 'रिकॉर्ड', 'पावती', 'રસીદ', 'બિલ', 'રેકોર્ડ', 'ರಸೀದಿ', 'ರಶೀದಿ', 'ಬಿಲ್',
+);
+const OWNER = set(
+  'owner', 'malik', 'maalik', 'malak', 'maalak', 'sheth', 'seth', 'boss', 'maliko',
+  'मालिक', 'मालक', 'मालकांना', 'માલિક', 'શેઠ', 'ಮಾಲೀಕ', 'ಮಾಲೀಕರು', 'ಮಾಲೀಕರಿಗೆ',
+);
+/** Words of respect people put after a name: "Nitesh bhai", "Hasmukh ji". */
+const HONORIFICS = ['bhai', 'bhaai', 'ben', 'bhen', 'ji', 'jee', 'sir', 'saheb', 'sheth', 'seth'].map((w) => fold(w));
+const HONORIFIC = new RegExp(`(${[...new Set(HONORIFICS)].sort((a, b) => b.length - a.length).join('|')})$`);
+
+const core = (text: string): string => fold(text).replace(/\s+/g, '').replace(HONORIFIC, '');
+
+/** A person named in the line, also when the name is said in two words ("Nitesh Bhai" for "Niteshbhai"). */
+function personSaid(db: DB, folds: string[], self: string): User | undefined {
+  const said = new Set<string>();
+  folds.forEach((w, i) => {
+    said.add(core(w));
+    if (folds[i + 1]) said.add(core(w + folds[i + 1]));
+  });
+  return db.users.find((u) => u.active !== false && u.id !== self && core(u.name).length > 2 && said.has(core(u.name)));
+}
+
+const ownerOf = (db: DB): User | undefined => db.users.find((u) => u.role === 'owner' && u.active !== false);
+
+/**
+ * A request to send a record, if this line is one. A line that also
+ * describes a new repair is a job: it is saved first, and sent after.
+ */
+export function detectSend(ctx: Ctx, parsed: Parsed): SendDraft | null {
+  const toks = words(parsed.tokens);
+  const list = toks.map((t) => t.fold);
+  const folds = new Set(list);
+  if (!has(folds, SEND)) return null;
+  const named = personSaid(ctx.db, list, ctx.user.id);
+  const toOwner = has(folds, OWNER);
+  // "Ustaad ko bhejo" on its own is the question flow, not a record.
+  if (!has(folds, RECEIPT) && !toOwner && !(named && named.role === 'owner')) return null;
+  const to = named ?? (toOwner ? ownerOf(ctx.db) : undefined) ?? ownerOf(ctx.db);
+  return {
+    to: to?.id,
+    // "350 wala record": with a send, a lone number is the bill's amount.
+    amount: parsed.amount ?? (parsed.numbers[0] >= 10 ? parsed.numbers[0] : undefined),
+    machine: parsed.machine,
+    brand: parsed.brand,
+    receipt: true,
+  };
+}
+
+/** Jobs this person may send: their own, or the whole shop's for the owner and the Ustaads. */
+function jobsInScope(ctx: Ctx): Job[] {
+  const all = ctx.user.role !== 'technician' || canSetUp(ctx.db, ctx.user);
+  return ctx.db.jobs.filter((j) => isDone(j) && (all || j.technicianId === ctx.user.id)).sort((a, b) => jobTime(b) - jobTime(a));
+}
+
+/** The job the line is about, or what is still needed to know it. */
+function findJob(ctx: Ctx, send: SendDraft): { job?: Job; need?: 'machine' | 'none' } {
+  if (send.jobId) return { job: ctx.db.jobs.find((j) => j.id === send.jobId) };
+  const scope = jobsInScope(ctx);
+  const matches = scope.filter(
+    (j) =>
+      (send.amount === undefined || j.amount === send.amount) &&
+      (!send.machine || j.machine === send.machine) &&
+      (!send.brand || !j.brand || j.brand === send.brand),
+  );
+  if (send.amount === undefined && !send.machine) {
+    // "Wo record malik ko bhejo": the job just saved, if there is one.
+    const last = ctx.convo.lastSave ? ctx.db.jobs.find((j) => j.id === ctx.convo.lastSave?.jobId) : undefined;
+    if (last && isDone(last)) return { job: last };
+    return { need: 'machine' };
+  }
+  if (!matches.length) return { need: send.machine ? 'none' : 'machine' };
+  // Several jobs of the same amount on different machines: ask which machine.
+  if (!send.machine && new Set(matches.map((j) => j.machine)).size > 1) return { need: 'machine' };
+  return { job: matches[0] };
+}
+
+/** Digits WhatsApp accepts: the country code and the number. A 10-digit Indian number gets 91. */
+export function whatsappNumber(phone: string | undefined, db: DB): string | undefined {
+  let digits = (phone ?? '').replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  if (digits.length === 10 && /^[6-9]/.test(digits) && (db.shop.currency ?? 'INR') === 'INR') digits = `91${digits}`;
+  return digits.length >= 10 && digits.length <= 15 ? digits : undefined;
+}
+
+/** The owner's number may be the shop's own number. */
+const phoneOf = (db: DB, user: User): string | undefined => user.phone || (user.role === 'owner' ? db.shop.phone : undefined);
+
+function jobLabel(lang: Lang, f: Fmt, job: Job): string {
+  const machine = machinePhrase(f, job.machine, job.brand);
+  const who = customerName(lang, job.customer);
+  if (!who) return machine;
+  switch (lang) {
+    case 'en':
+      return `${who}'s ${machine}`;
+    case 'hi':
+      return `${who} का ${machine}`;
+    case 'gu':
+      return `${who} નું ${machine}`;
+    case 'mr':
+      return `${who} यांचे ${machine}`;
+    case 'kn':
+      return `${who} ಅವರ ${machine}`;
+    default:
+      return `${who} ka ${machine}`;
+  }
+}
+
+/** The message and the receipt, in the language of the person who gets them. */
+export function sendRequestFor(db: DB, job: Job, sender: User, recipient: User, to: string): SendRequest {
+  const lang = recipient.lang;
+  const bill = buildBill(db, job, lang, shopOf(db));
+  const head = HEAD[lang]({ who: sender.name, shop: bill.shopName });
+  const plain = bill.text.replace(/\*/g, '');
+  return {
+    to,
+    text: `${head}\n\n${bill.text}`,
+    receipt: { filename: `receipt-${bill.billNo.replace(/[^\w.-]/g, '_')}.txt`, body: plain, caption: `${CAPTION[lang]} ${bill.billNo}` },
+  };
+}
+
+const HEAD: Record<Lang, (p: { who: string; shop: string }) => string> = {
+  hinglish: (p) => `Job record, ${p.who} ki taraf se (${p.shop}). Receipt saath mein hai.`,
+  hi: (p) => `जॉब रिकॉर्ड, ${p.who} की तरफ़ से (${p.shop})। रसीद साथ में है।`,
+  en: (p) => `Job record from ${p.who} (${p.shop}). The receipt is attached.`,
+  gu: (p) => `જોબ રેકોર્ડ, ${p.who} તરફથી (${p.shop}). રસીદ સાથે છે.`,
+  mr: (p) => `कामाची नोंद, ${p.who} यांच्याकडून (${p.shop}). पावती सोबत आहे.`,
+  kn: (p) => `ಕೆಲಸದ ದಾಖಲೆ, ${p.who} ಅವರಿಂದ (${p.shop}). ರಸೀದಿ ಜೊತೆಗಿದೆ.`,
+};
+const CAPTION: Record<Lang, string> = { hinglish: 'Receipt', hi: 'रसीद', en: 'Receipt', gu: 'રસીદ', mr: 'पावती', kn: 'ರಸೀದಿ' };
+
+/* ------------------------------------------------------------------ */
+/* Replies                                                             */
+/* ------------------------------------------------------------------ */
+
+type Reason = Extract<SendResult, { status: 'error' }>['reason'];
+
+const S = {
+  whichJob: {
+    hinglish: (f, p) => (p.amount !== undefined ? `${p.who} ko ${f.rs(p.amount)} wala record bhejna hai. Kaunsi machine thi? Baaki yaad hai.` : `${p.who} ko kaunsa record bhejun? Machine bolo.`),
+    hi: (f, p) => (p.amount !== undefined ? `${p.who} को ${f.rs(p.amount)} वाला रिकॉर्ड भेजना है। कौन-सी मशीन थी? बाक़ी याद है।` : `${p.who} को कौन-सा रिकॉर्ड भेजूँ? मशीन बोलें।`),
+    en: (f, p) => (p.amount !== undefined ? `Sending the ${f.rs(p.amount)} record to ${p.who}. Which machine was it? I have kept the rest.` : `Which record should I send to ${p.who}? Say the machine.`),
+    gu: (f, p) => (p.amount !== undefined ? `${p.who} ને ${f.rs(p.amount)} વાળો રેકોર્ડ મોકલવાનો છે. કયું મશીન હતું? બાકીનું યાદ છે.` : `${p.who} ને કયો રેકોર્ડ મોકલું? મશીન બોલો.`),
+    mr: (f, p) => (p.amount !== undefined ? `${p.who} यांना ${f.rs(p.amount)} ची नोंद पाठवायची आहे. कोणते मशीन होते? बाकी लक्षात आहे.` : `${p.who} यांना कोणती नोंद पाठवू? मशीन सांगा.`),
+    kn: (f, p) => (p.amount !== undefined ? `${p.who} ಅವರಿಗೆ ${f.rs(p.amount)} ದಾಖಲೆ ಕಳುಹಿಸಬೇಕು. ಯಾವ ಯಂತ್ರ? ಉಳಿದದ್ದು ನೆನಪಿದೆ.` : `${p.who} ಅವರಿಗೆ ಯಾವ ದಾಖಲೆ ಕಳುಹಿಸಲಿ? ಯಂತ್ರ ಹೇಳಿ.`),
+  } as Tpl<{ who: string; amount?: number }>,
+  noJob: {
+    hinglish: (f, p) => `${p.amount !== undefined ? `${f.rs(p.amount)} ka ` : ''}${p.machine} ka koi poora job nahi mila. Pehle job likhwao: machine, kya badla, kitna paisa.`,
+    hi: (f, p) => `${p.amount !== undefined ? `${f.rs(p.amount)} का ` : ''}${p.machine} का कोई पूरा जॉब नहीं मिला। पहले जॉब लिखवाएँ: मशीन, क्या बदला, कितना पैसा।`,
+    en: (f, p) => `I found no finished ${p.machine} job${p.amount !== undefined ? ` of ${f.rs(p.amount)}` : ''}. Record the job first: the machine, what you replaced, and the amount.`,
+    gu: (f, p) => `${p.amount !== undefined ? `${f.rs(p.amount)} નો ` : ''}${p.machine} નો કોઈ પૂરો જોબ મળ્યો નહીં. પહેલાં જોબ લખાવો: મશીન, શું બદલ્યું, કેટલા પૈસા.`,
+    mr: (f, p) => `${p.amount !== undefined ? `${f.rs(p.amount)} चे ` : ''}${p.machine} चे कोणतेही पूर्ण काम सापडले नाही. आधी काम नोंदवा: मशीन, काय बदलले, किती पैसे.`,
+    kn: (f, p) => `${p.amount !== undefined ? `${f.rs(p.amount)} ನ ` : ''}${p.machine} ಮುಗಿದ ಕೆಲಸ ಸಿಗಲಿಲ್ಲ. ಮೊದಲು ಕೆಲಸ ದಾಖಲಿಸಿ: ಯಂತ್ರ, ಏನು ಬದಲಾಯಿಸಿದಿರಿ, ಎಷ್ಟು ಹಣ.`,
+  } as Tpl<{ machine: string; amount?: number }>,
+  noRecipient: {
+    hinglish: () => 'Shop mein malik ka naam nahi hai, isliye kisi ko nahi bheja. Kisko bhejun, naam bolo.',
+    hi: () => 'शॉप में मालिक का नाम नहीं है, इसलिए किसी को नहीं भेजा। किसे भेजूँ, नाम बोलें।',
+    en: () => 'The shop has no owner on record, so nothing was sent. Say the name of the person to send it to.',
+    gu: () => 'શોપમાં માલિકનું નામ નથી, એટલે કોઈને મોકલ્યું નથી. કોને મોકલું, નામ બોલો.',
+    mr: () => 'दुकानात मालकाचे नाव नाही, म्हणून कोणालाही पाठवले नाही. कोणाला पाठवू, नाव सांगा.',
+    kn: () => 'ಅಂಗಡಿಯಲ್ಲಿ ಮಾಲೀಕರ ಹೆಸರಿಲ್ಲ, ಆದ್ದರಿಂದ ಯಾರಿಗೂ ಕಳುಹಿಸಿಲ್ಲ. ಯಾರಿಗೆ ಕಳುಹಿಸಲಿ, ಹೆಸರು ಹೇಳಿ.',
+  } as Tpl<void>,
+  confirm: {
+    hinglish: (f, p) => `${p.who} ko WhatsApp par bhejun: ${p.what}${p.amount !== undefined ? `, ${f.rs(p.amount)}` : ''}, bill ${p.bill}, receipt ke saath? Yes ya no?`,
+    hi: (f, p) => `${p.who} को WhatsApp पर भेजूँ: ${p.what}${p.amount !== undefined ? `, ${f.rs(p.amount)}` : ''}, बिल ${p.bill}, रसीद के साथ? हाँ या ना?`,
+    en: (f, p) => `Send this to ${p.who} on WhatsApp: ${p.what}${p.amount !== undefined ? `, ${f.rs(p.amount)}` : ''}, bill ${p.bill}, with the receipt? Yes or no?`,
+    gu: (f, p) => `${p.who} ને WhatsApp પર મોકલું: ${p.what}${p.amount !== undefined ? `, ${f.rs(p.amount)}` : ''}, બિલ ${p.bill}, રસીદ સાથે? ${f.yes} કે ${f.no}?`,
+    mr: (f, p) => `${p.who} यांना WhatsApp वर पाठवू: ${p.what}${p.amount !== undefined ? `, ${f.rs(p.amount)}` : ''}, बिल ${p.bill}, पावतीसह? ${f.yes} की ${f.no}?`,
+    kn: (f, p) => `${p.who} ಅವರಿಗೆ WhatsApp ನಲ್ಲಿ ಕಳುಹಿಸಲೇ: ${p.what}${p.amount !== undefined ? `, ${f.rs(p.amount)}` : ''}, ಬಿಲ್ ${p.bill}, ರಸೀದಿ ಜೊತೆ? ${f.yes} ಅಥವಾ ${f.no}?`,
+  } as Tpl<{ who: string; what: string; amount?: number; bill: string }>,
+  notSetUp: {
+    hinglish: (_f, p) => `${p.what} ka record mil gaya. Lekin is app se WhatsApp bhejna abhi set nahi hai, isliye maine kuch nahi bheja. Neeche WhatsApp kholkar aap khud ${p.who} ko bhej sakte ho.`,
+    hi: (_f, p) => `${p.what} का रिकॉर्ड मिल गया। लेकिन इस ऐप से WhatsApp भेजना अभी सेट नहीं है, इसलिए मैंने कुछ नहीं भेजा। नीचे WhatsApp खोलकर आप ख़ुद ${p.who} को भेज सकते हैं।`,
+    en: (_f, p) => `I found the record for ${p.what}. Sending by WhatsApp is not set up on this app, so nothing was sent. You can open WhatsApp below and send it to ${p.who} yourself.`,
+    gu: (_f, p) => `${p.what} નો રેકોર્ડ મળી ગયો. પણ આ એપથી WhatsApp મોકલવાનું હજી સેટ નથી, એટલે મેં કંઈ મોકલ્યું નથી. નીચે WhatsApp ખોલીને તમે જાતે ${p.who} ને મોકલી શકો છો.`,
+    mr: (_f, p) => `${p.what} ची नोंद सापडली. पण या अ‍ॅपमधून WhatsApp पाठवणे अजून सेट नाही, म्हणून मी काहीही पाठवले नाही. खाली WhatsApp उघडून तुम्ही स्वतः ${p.who} यांना पाठवू शकता.`,
+    kn: (_f, p) => `${p.what} ದಾಖಲೆ ಸಿಕ್ಕಿತು. ಆದರೆ ಈ ಆ್ಯಪ್‌ನಿಂದ WhatsApp ಕಳುಹಿಸುವುದು ಇನ್ನೂ ಸೆಟ್ ಆಗಿಲ್ಲ, ಆದ್ದರಿಂದ ನಾನು ಏನೂ ಕಳುಹಿಸಿಲ್ಲ. ಕೆಳಗೆ WhatsApp ತೆರೆದು ನೀವೇ ${p.who} ಅವರಿಗೆ ಕಳುಹಿಸಬಹುದು.`,
+  } as Tpl<{ who: string; what: string }>,
+  noPhone: {
+    hinglish: (_f, p) => `${p.who} ka phone number shop mein saved nahi hai, isliye kuch nahi bheja. Settings mein People par jaakar number daalo.`,
+    hi: (_f, p) => `${p.who} का फ़ोन नंबर शॉप में सेव नहीं है, इसलिए कुछ नहीं भेजा। सेटिंग्स में लोग पर जाकर नंबर डालें।`,
+    en: (_f, p) => `${p.who}'s phone number is not saved in the shop, so nothing was sent. Add it in Settings, under People.`,
+    gu: (_f, p) => `${p.who} નો ફોન નંબર શોપમાં સેવ નથી, એટલે કંઈ મોકલ્યું નથી. સેટિંગ્સમાં લોકો પર જઈને નંબર નાખો.`,
+    mr: (_f, p) => `${p.who} यांचा फोन नंबर दुकानात जतन केलेला नाही, म्हणून काहीही पाठवले नाही. सेटिंग्जमध्ये लोक येथे नंबर टाका.`,
+    kn: (_f, p) => `${p.who} ಅವರ ಫೋನ್ ಸಂಖ್ಯೆ ಅಂಗಡಿಯಲ್ಲಿ ಉಳಿಸಿಲ್ಲ, ಆದ್ದರಿಂದ ಏನೂ ಕಳುಹಿಸಿಲ್ಲ. ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ಜನರು ವಿಭಾಗದಲ್ಲಿ ಸಂಖ್ಯೆ ಸೇರಿಸಿ.`,
+  } as Tpl<{ who: string }>,
+  sending: {
+    hinglish: (_f, p) => `${p.who} ko bhej raha hoon…`,
+    hi: (_f, p) => `${p.who} को भेज रहा हूँ…`,
+    en: (_f, p) => `Sending to ${p.who}…`,
+    gu: (_f, p) => `${p.who} ને મોકલી રહ્યો છું…`,
+    mr: (_f, p) => `${p.who} यांना पाठवत आहे…`,
+    kn: (_f, p) => `${p.who} ಅವರಿಗೆ ಕಳುಹಿಸುತ್ತಿದ್ದೇನೆ…`,
+  } as Tpl<{ who: string }>,
+  stillSending: {
+    hinglish: () => 'Abhi bhej raha hoon. WhatsApp ka jawab aate hi bataunga.',
+    hi: () => 'अभी भेज रहा हूँ। WhatsApp का जवाब आते ही बताऊँगा।',
+    en: () => 'Still sending. I will tell you as soon as WhatsApp answers.',
+    gu: () => 'હજી મોકલી રહ્યો છું. WhatsApp નો જવાબ આવતાં જ કહીશ.',
+    mr: () => 'अजून पाठवत आहे. WhatsApp चे उत्तर येताच सांगतो.',
+    kn: () => 'ಇನ್ನೂ ಕಳುಹಿಸುತ್ತಿದ್ದೇನೆ. WhatsApp ಉತ್ತರ ಬಂದ ತಕ್ಷಣ ಹೇಳುತ್ತೇನೆ.',
+  } as Tpl<void>,
+  sent: {
+    hinglish: (_f, p) => `WhatsApp ne le liya: record aur receipt ${p.who} ko bheje gaye (${p.count} message). Pahuncha ya padha, ye WhatsApp alag se batata hai; ye app use nahi dekhti.`,
+    hi: (_f, p) => `WhatsApp ने ले लिया: रिकॉर्ड और रसीद ${p.who} को भेजे गए (${p.count} मैसेज)। पहुँचा या पढ़ा, यह WhatsApp अलग से बताता है; यह ऐप उसे नहीं देखता।`,
+    en: (_f, p) => `WhatsApp accepted it: the record and the receipt were sent to ${p.who} (${p.count} messages). WhatsApp reports delivery and reading separately; this app does not see that.`,
+    gu: (_f, p) => `WhatsApp એ લઈ લીધું: રેકોર્ડ અને રસીદ ${p.who} ને મોકલ્યા (${p.count} મેસેજ). પહોંચ્યું કે વાંચ્યું, એ WhatsApp અલગથી કહે છે; આ એપ એ જોતી નથી.`,
+    mr: (_f, p) => `WhatsApp ने स्वीकारले: नोंद आणि पावती ${p.who} यांना पाठवली (${p.count} संदेश). पोहोचले की वाचले, हे WhatsApp वेगळे सांगते; हे अ‍ॅप ते पाहत नाही.`,
+    kn: (_f, p) => `WhatsApp ಸ್ವೀಕರಿಸಿದೆ: ದಾಖಲೆ ಮತ್ತು ರಸೀದಿ ${p.who} ಅವರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ (${p.count} ಸಂದೇಶ). ತಲುಪಿತೇ ಅಥವಾ ಓದಿದರೇ ಎಂಬುದನ್ನು WhatsApp ಬೇರೆಯಾಗಿ ತಿಳಿಸುತ್ತದೆ; ಈ ಆ್ಯಪ್ ಅದನ್ನು ನೋಡುವುದಿಲ್ಲ.`,
+  } as Tpl<{ who: string; count: number }>,
+  failed: {
+    hinglish: (_f, p) => `Nahi bheja gaya. ${p.why}${p.partial ? ' Record wala message chala gaya, receipt nahi gayi.' : ''}`,
+    hi: (_f, p) => `नहीं भेजा गया। ${p.why}${p.partial ? ' रिकॉर्ड वाला मैसेज चला गया, रसीद नहीं गई।' : ''}`,
+    en: (_f, p) => `It was not sent. ${p.why}${p.partial ? ' The record message went through; the receipt did not.' : ''}`,
+    gu: (_f, p) => `મોકલાયું નથી. ${p.why}${p.partial ? ' રેકોર્ડનો મેસેજ ગયો, રસીદ ગઈ નથી.' : ''}`,
+    mr: (_f, p) => `पाठवले गेले नाही. ${p.why}${p.partial ? ' नोंदीचा संदेश गेला, पावती गेली नाही.' : ''}`,
+    kn: (_f, p) => `ಕಳುಹಿಸಲಾಗಲಿಲ್ಲ. ${p.why}${p.partial ? ' ದಾಖಲೆಯ ಸಂದೇಶ ಹೋಯಿತು, ರಸೀದಿ ಹೋಗಲಿಲ್ಲ.' : ''}`,
+  } as Tpl<{ why: string; partial: boolean }>,
+  unknown: {
+    hinglish: (_f, p) => p.why,
+    hi: (_f, p) => p.why,
+    en: (_f, p) => p.why,
+    gu: (_f, p) => p.why,
+    mr: (_f, p) => p.why,
+    kn: (_f, p) => p.why,
+  } as Tpl<{ why: string; partial: boolean }>,
+};
+
+const WHY: Record<Reason, Record<Lang, (who: string) => string>> = {
+  interrupted: {
+    hinglish: (who) => `Bhejte waqt page band ho gaya, isliye pata nahi ki gaya ya nahi. ${who} se poochh lo, ya dobara bolo.`,
+    hi: (who) => `भेजते समय पेज बंद हो गया, इसलिए पता नहीं कि गया या नहीं। ${who} से पूछ लें, या दोबारा बोलें।`,
+    en: (who) => `The page closed while sending, so it is not known whether it went. Ask ${who}, or say it again.`,
+    gu: (who) => `મોકલતી વખતે પેજ બંધ થઈ ગયું, એટલે ખબર નથી કે ગયું કે નહીં. ${who} ને પૂછી લો, અથવા ફરી બોલો.`,
+    mr: (who) => `पाठवताना पान बंद झाले, म्हणून गेले की नाही हे माहीत नाही. ${who} यांना विचारा, किंवा पुन्हा सांगा.`,
+    kn: (who) => `ಕಳುಹಿಸುವಾಗ ಪುಟ ಮುಚ್ಚಿತು, ಆದ್ದರಿಂದ ಹೋಯಿತೇ ಇಲ್ಲವೇ ಗೊತ್ತಿಲ್ಲ. ${who} ಅವರನ್ನು ಕೇಳಿ, ಅಥವಾ ಮತ್ತೆ ಹೇಳಿ.`,
+  },
+  not_set_up: {
+    hinglish: () => 'Server par WhatsApp set nahi hai.',
+    hi: () => 'सर्वर पर WhatsApp सेट नहीं है।',
+    en: () => 'WhatsApp is not set up on the server.',
+    gu: () => 'સર્વર પર WhatsApp સેટ નથી.',
+    mr: () => 'सर्व्हरवर WhatsApp सेट नाही.',
+    kn: () => 'ಸರ್ವರ್‌ನಲ್ಲಿ WhatsApp ಸೆಟ್ ಆಗಿಲ್ಲ.',
+  },
+  key_rejected: {
+    hinglish: () => 'WhatsApp ne shop ka token mana kar diya. Server ka WHATSAPP_TOKEN check karwao.',
+    hi: () => 'WhatsApp ने शॉप का टोकन मना कर दिया। सर्वर का WHATSAPP_TOKEN जाँचें।',
+    en: () => 'WhatsApp refused the shop token. Have the server WHATSAPP_TOKEN checked.',
+    gu: () => 'WhatsApp એ શોપનું ટોકન નકાર્યું. સર્વરનું WHATSAPP_TOKEN તપાસાવો.',
+    mr: () => 'WhatsApp ने दुकानाचा टोकन नाकारला. सर्व्हरचा WHATSAPP_TOKEN तपासा.',
+    kn: () => 'WhatsApp ಅಂಗಡಿಯ ಟೋಕನ್ ನಿರಾಕರಿಸಿದೆ. ಸರ್ವರ್‌ನ WHATSAPP_TOKEN ಪರಿಶೀಲಿಸಿ.',
+  },
+  window_closed: {
+    hinglish: (who) => `WhatsApp aise message tabhi deta hai jab ${who} ne pichhle 24 ghante mein shop ke WhatsApp number par message kiya ho. ${who} ek message bhejein, phir dobara bolo.`,
+    hi: (who) => `WhatsApp ऐसे मैसेज तभी देता है जब ${who} ने पिछले 24 घंटे में शॉप के WhatsApp नंबर पर मैसेज किया हो। ${who} एक मैसेज भेजें, फिर दोबारा बोलें।`,
+    en: (who) => `WhatsApp only delivers these messages if ${who} wrote to the shop WhatsApp number in the last 24 hours. Ask ${who} to send it a message, then try again.`,
+    gu: (who) => `WhatsApp આવા મેસેજ ત્યારે જ આપે છે જ્યારે ${who} એ છેલ્લા 24 કલાકમાં શોપના WhatsApp નંબર પર મેસેજ કર્યો હોય. ${who} એક મેસેજ મોકલે, પછી ફરી બોલો.`,
+    mr: (who) => `${who} यांनी मागील 24 तासांत दुकानाच्या WhatsApp नंबरवर संदेश पाठवला असेल तरच WhatsApp असे संदेश देते. ${who} यांनी एक संदेश पाठवावा, मग पुन्हा सांगा.`,
+    kn: (who) => `${who} ಅವರು ಕಳೆದ 24 ಗಂಟೆಗಳಲ್ಲಿ ಅಂಗಡಿಯ WhatsApp ಸಂಖ್ಯೆಗೆ ಸಂದೇಶ ಕಳುಹಿಸಿದ್ದರೆ ಮಾತ್ರ WhatsApp ಇಂತಹ ಸಂದೇಶ ತಲುಪಿಸುತ್ತದೆ. ${who} ಒಂದು ಸಂದೇಶ ಕಳುಹಿಸಲಿ, ನಂತರ ಮತ್ತೆ ಹೇಳಿ.`,
+  },
+  bad_recipient: {
+    hinglish: (who) => `${who} ka number WhatsApp par nahi mila. Settings mein number check karo.`,
+    hi: (who) => `${who} का नंबर WhatsApp पर नहीं मिला। सेटिंग्स में नंबर जाँचें।`,
+    en: (who) => `WhatsApp could not reach ${who}'s number. Check the number in Settings.`,
+    gu: (who) => `${who} નો નંબર WhatsApp પર મળ્યો નહીં. સેટિંગ્સમાં નંબર તપાસો.`,
+    mr: (who) => `${who} यांचा नंबर WhatsApp वर सापडला नाही. सेटिंग्जमध्ये नंबर तपासा.`,
+    kn: (who) => `${who} ಅವರ ಸಂಖ್ಯೆ WhatsApp ನಲ್ಲಿ ಸಿಗಲಿಲ್ಲ. ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ಸಂಖ್ಯೆ ಪರಿಶೀಲಿಸಿ.`,
+  },
+  busy: {
+    hinglish: () => 'WhatsApp abhi bahut message le raha hai. Thodi der baad dobara bolo.',
+    hi: () => 'WhatsApp अभी बहुत मैसेज ले रहा है। थोड़ी देर बाद दोबारा बोलें।',
+    en: () => 'WhatsApp is busy right now. Try again in a little while.',
+    gu: () => 'WhatsApp હમણાં વ્યસ્ત છે. થોડી વાર પછી ફરી બોલો.',
+    mr: () => 'WhatsApp सध्या व्यस्त आहे. थोड्या वेळाने पुन्हा सांगा.',
+    kn: () => 'WhatsApp ಈಗ ಕಾರ್ಯನಿರತವಾಗಿದೆ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಹೇಳಿ.',
+  },
+  unreachable: {
+    hinglish: () => 'WhatsApp tak nahi pahunch paya. Internet check karke dobara bolo.',
+    hi: () => 'WhatsApp तक नहीं पहुँच पाया। इंटरनेट जाँचकर दोबारा बोलें।',
+    en: () => 'Could not reach WhatsApp. Check the internet and try again.',
+    gu: () => 'WhatsApp સુધી પહોંચી શકાયું નહીં. ઇન્ટરનેટ તપાસીને ફરી બોલો.',
+    mr: () => 'WhatsApp पर्यंत पोहोचता आले नाही. इंटरनेट तपासून पुन्हा सांगा.',
+    kn: () => 'WhatsApp ತಲುಪಲಾಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಹೇಳಿ.',
+  },
+  error: {
+    hinglish: () => 'WhatsApp ne galti batayi. Thodi der baad dobara bolo.',
+    hi: () => 'WhatsApp ने गड़बड़ी बताई। थोड़ी देर बाद दोबारा बोलें।',
+    en: () => 'WhatsApp returned an error. Try again in a little while.',
+    gu: () => 'WhatsApp એ ભૂલ બતાવી. થોડી વાર પછી ફરી બોલો.',
+    mr: () => 'WhatsApp ने त्रुटी दाखवली. थोड्या वेळाने पुन्हा सांगा.',
+    kn: () => 'WhatsApp ದೋಷ ತೋರಿಸಿದೆ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಹೇಳಿ.',
+  },
+};
+
+/* ------------------------------------------------------------------ */
+/* Flow                                                                */
+/* ------------------------------------------------------------------ */
+
+const fmtOf = (ctx: Ctx): Fmt => makeFmt(ctx.lang, 'show');
+
+/** Start, or continue, a request to send a record. */
+export function startSend(ctx: Ctx, send: SendDraft): void {
+  const recipient = ctx.db.users.find((u) => u.id === send.to);
+  if (!recipient) {
+    ctx.convo.pending = null;
+    reply(ctx, S.noRecipient, undefined, { tone: 'info' });
+    return;
+  }
+  const found = findJob(ctx, send);
+  if (!found.job) {
+    if (found.need === 'machine') {
+      ctx.convo.pending = { kind: 'send_which_job', send };
+      reply(ctx, S.whichJob, { who: recipient.name, amount: send.amount }, { tone: 'question', choices: machineChoices(ctx) });
+      return;
+    }
+    ctx.convo.pending = null;
+    reply(ctx, S.noJob, { machine: machinePhrase(fmtOf(ctx), send.machine, send.brand), amount: send.amount }, { tone: 'info' });
+    return;
+  }
+  const job = found.job;
+  const f = fmtOf(ctx);
+  const what = jobLabel(ctx.lang, f, job);
+  const phone = phoneOf(ctx.db, recipient);
+  const to = whatsappNumber(phone, ctx.db);
+  const request = sendRequestFor(ctx.db, job, ctx.user, recipient, to ?? '');
+  if (!to) {
+    ctx.convo.pending = null;
+    reply(ctx, S.noPhone, { who: recipient.name }, { tone: 'warning', card: { type: 'send', jobId: job.id, to: recipient.id, status: 'no_phone', text: request.text } });
+    return;
+  }
+  if (!ctx.turn.messaging) {
+    ctx.convo.pending = null;
+    reply(ctx, S.notSetUp, { who: recipient.name, what }, {
+      tone: 'warning',
+      card: { type: 'send', jobId: job.id, to: recipient.id, status: 'not_set_up', text: request.text, share: `https://wa.me/${to}?text=${encodeURIComponent(request.text)}` },
+    });
+    return;
+  }
+  ctx.convo.pending = { kind: 'confirm_send', send: { ...send, jobId: job.id } };
+  reply(ctx, S.confirm, { who: recipient.name, what, amount: job.amount, bill: job.billNo ?? job.id }, {
+    tone: 'question',
+    choices: yesNoChoices(),
+    card: { type: 'send', jobId: job.id, to: recipient.id, status: 'confirm', text: request.text },
+  });
+}
+
+/** The machine, after "which machine was it?". */
+export function onSendWhichJob(ctx: Ctx, pending: Extract<TechPending, { kind: 'send_which_job' }>, parsed: Parsed): boolean {
+  if (!parsed.machine) return false;
+  startSend(ctx, { ...pending.send, machine: parsed.machine, brand: parsed.brand ?? pending.send.brand });
+  return true;
+}
+
+/** "Yes" sends; "no" sends nothing. */
+export function onConfirmSend(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_send' }>, parsed: Parsed): 'cancelled' | 'asked' | 'sending' {
+  if (parsed.no) {
+    ctx.convo.pending = null;
+    return 'cancelled';
+  }
+  if (!parsed.yes) return 'asked';
+  const job = ctx.db.jobs.find((j) => j.id === pending.send.jobId);
+  const recipient = ctx.db.users.find((u) => u.id === pending.send.to);
+  const to = recipient && whatsappNumber(phoneOf(ctx.db, recipient), ctx.db);
+  if (!job || !recipient || !to) {
+    ctx.convo.pending = null;
+    return 'cancelled';
+  }
+  const request = sendRequestFor(ctx.db, job, ctx.user, recipient, to);
+  ctx.convo.pending = { kind: 'sending', id: newId(ctx.db, 'send', 'S'), send: { ...pending.send, jobId: job.id }, request };
+  reply(ctx, S.sending, { who: recipient.name }, { tone: 'info', card: { type: 'send', jobId: job.id, to: recipient.id, status: 'sending', text: request.text } });
+  return 'sending';
+}
+
+export function sayStillSending(ctx: Ctx): void {
+  reply(ctx, S.stillSending, undefined, { tone: 'info' });
+}
+
+/** What WhatsApp answered. Only an accepted send is called sent. */
+export function technicianSendResult(source: DB, userId: string, sendId: string, result: SendResult, now: number): DB {
+  const ctx = openCtx(source, { userId, text: '', source: 'tap', now });
+  const pending = ctx?.convo.pending as TechPending | null | undefined;
+  if (!ctx || pending?.kind !== 'sending' || pending.id !== sendId) return source;
+  ctx.convo.pending = null;
+  const job = ctx.db.jobs.find((j) => j.id === pending.send.jobId);
+  const recipient = ctx.db.users.find((u) => u.id === pending.send.to);
+  const who = recipient?.name ?? '';
+  if (result.status === 'ok' && job) {
+    job.sent = [...(job.sent ?? []), { to: pending.send.to as string, by: ctx.user.id, at: now, channel: 'whatsapp', messages: result.messageIds.length }];
+    reply(ctx, S.sent, { who, count: result.messageIds.length }, {
+      tone: 'success',
+      card: { type: 'send', jobId: job.id, to: pending.send.to as string, status: 'sent', text: pending.request.text },
+    });
+    return ctx.db;
+  }
+  const reason = result.status === 'error' ? result.reason : 'error';
+  const partial = result.status === 'error' && result.sent > 0;
+  const tpl = reason === 'interrupted' ? S.unknown : S.failed;
+  reply(ctx, tpl, { why: WHY[reason][ctx.lang](who), partial }, {
+    tone: 'warning',
+    card: job ? { type: 'send', jobId: job.id, to: pending.send.to as string, status: 'failed', text: pending.request.text } : undefined,
+  });
+  return ctx.db;
+}

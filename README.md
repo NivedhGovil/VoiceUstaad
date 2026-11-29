@@ -16,7 +16,7 @@ docker compose up
 
 Then open **http://localhost:8080**. A new device opens on a welcome page: **Set up my shop** or **Explore the demo shop**. No `.env` file, no API keys and no passwords are needed, in the app or in onboarding.
 
-Two optional features are off until you switch them on, each with your own key on the server: **Sarvam AI speech to text** for the Bolo button (Hindi, Gujarati, English and mixed speech; without it the browser's own recognition is used, see [How the voice works](#how-the-voice-works)); and **internet answers** (Anthropic), see [Internet answers](#internet-answers-optional).
+Three optional features are off until you switch them on, each with your own key on the server: **Sarvam AI speech to text** for the Bolo button (Hindi, Gujarati, Marathi, Kannada, English and mixed speech; without it the browser's own recognition is used, see [How the voice works](#how-the-voice-works)); **internet answers** (Anthropic web search), see [Internet answers](#internet-answers-optional); and **sending records and receipts by WhatsApp** (WhatsApp Cloud API), see [Sending records by WhatsApp](#sending-records-by-whatsapp-optional). Without a key, each says plainly that it is not set up, and never pretends.
 
 ---
 
@@ -30,7 +30,7 @@ Two optional features are off until you switch them on, each with your own key o
 6. [What it does](#what-it-does)
 7. [How the voice works](#how-the-voice-works)
 8. [How an answer is produced](#how-an-answer-is-produced)
-9. [Internet answers (optional)](#internet-answers-optional)
+9. [Internet answers (optional)](#internet-answers-optional) · [Sending records by WhatsApp (optional)](#sending-records-by-whatsapp-optional)
 10. [Run it](#run-it)
 11. [Environment variables](#environment-variables)
 12. [Architecture](#architecture)
@@ -66,7 +66,7 @@ Speaking is not a feature here; it is the only way in. Greasy hands, a multimete
 
 **What it does.** Four things, and nothing a general assistant would add on top:
 
-1. **Ask by voice.** Hinglish, Hindi, Gujarati, English or a mix, by the Bolo button, Wispr Flow dictation, or typing.
+1. **Ask by voice.** Hinglish, Hindi, English, Gujarati, Marathi, Kannada or a mix, by the Bolo button, Wispr Flow dictation, or typing.
 2. **Answer from the shop's own experience.** Only from jobs the Ustaad has verified, with the count behind it ("9 of 11 LG jobs"), the safety line first, who approved the fix, and the jobs themselves one tap away. No record: it says so and offers the Ustaad.
 3. **Preserve expertise.** A new fix or answer becomes shop knowledge only on the Ustaad's explicit "yes". He can also send it back with a question first.
 4. **Complete work by voice.** One sentence logs the job, bill, account entry and warranty. Spoken commands show records and change them ("mark this job as completed", "Shah ji ne UPI se pay kiya"), each change read back and done only on "yes".
@@ -221,7 +221,16 @@ The pilot's own measures, recorded by the product, stay at the top of All jobs: 
 
 **Who a question goes to.** For a given machine: the technician's own choice at login, else the shop's list, else his general Ustaad, else any Ustaad. Every line that names an Ustaad uses that name: `Iska pakka record nahi hai. Mukeshbhai ko bhejoon?`
 
-**People and languages.** Each person has a name, a language (Hinglish, Hindi or English) and, for technicians, an Ustaad per machine; interface, replies, warnings and questions follow that language. Gujarati phrases are understood inside mixed speech.
+**People and languages.** Each person has a name, a language and, for technicians, an Ustaad per machine; interface, replies, warnings, questions, bills and receipts follow that language. Six languages: **Hinglish, Hindi, English, Gujarati, Marathi and Kannada**, chosen at onboarding, in Settings for each person, and in each person's profile. See [Six languages](#six-languages).
+
+### Six languages
+
+- **One translation system.** Interface text lives in `src/i18n/ui*.ts` (Hinglish, Hindi, English) and `src/i18n/locales/{gu,mr,kn}/ui.ts`; replies in `src/i18n/messages.ts` and `src/i18n/locales/*/messages.ts`; machine, fault and part names in `src/i18n/locales/*/labels.ts`. Newer strings are written in all six at once (`src/i18n/ui7.ts`). TypeScript refuses to build if a Gujarati, Marathi or Kannada table misses a key, and `src/i18n/locales/complete.test.ts` checks every string, reply and catalogue label again at run time.
+- **Technical terms stay as technicians say them.** Part and brand names such as HV diode, magnetron, PCB, UPI and WhatsApp are kept in English inside the other languages; the confirm words stay **Yes / No** in every language, as the brief asks.
+- **Every screen.** `e2e/languages.spec.ts` opens the technician screen, every Records tab, Settings and the Ustaad screen in each of the six languages, and fails if a single Hinglish interface sentence is left on screen or the language's own script is missing. A live answer button follows the person's language even if its question was asked before they switched.
+- **Speaking.** Replies are spoken with a voice for that language when the phone has one (`gu-IN`, `mr-IN`, `kn-IN`); Marathi falls back to a Hindi voice, which reads Devanagari. If no voice can read the script, the reply is shown only as text and a banner says which voice to add, rather than reading it out wrongly.
+- **Listening.** The microphone can be set to Gujarati, Marathi or Kannada too; with Sarvam, **Auto** detects the language of each recording. The rule-based parser understands commands such as sending a receipt in all six; its fault vocabulary is deepest in Hinglish, Hindi, English and Gujarati.
+- **Who wrote them.** The Gujarati, Marathi and Kannada text was written for this build and has not yet been reviewed by native-speaking technicians; corrections go in the locale files.
 
 ## How the voice works
 
@@ -289,10 +298,12 @@ The engine in use, and whether it is the primary or the fallback, is on **Menu �
 |---|---|---|
 | Hindi, Hinglish | `hi-IN`, or detected; codemix output | `hi-IN` |
 | Gujarati, Gujarati-English | `gu-IN`, or detected; codemix output | `gu-IN` |
+| Marathi | `mr-IN`, or detected | `mr-IN` |
+| Kannada | `kn-IN`, or detected | `kn-IN` |
 | English (Indian) | `en-IN`, or detected | `en-IN` |
 | Mixed in one recording | Yes: **Mic: Auto** (the default with Sarvam) detects the language of each recording | No: one language per recording; tap the **Mic** chip to change it |
 
-The interface language (Hinglish, Hindi, English) and the listening language are set separately, per person. The parser reads Roman, Devanagari and Gujarati script, so codemix output needs no translation.
+The interface language (any of the six) and the listening language are set separately, per person. The parser reads Roman, Devanagari and Gujarati script, so codemix output needs no translation.
 
 ### Setting up Sarvam
 
@@ -305,7 +316,7 @@ The key never reaches the browser; the page only learns that Sarvam is on. Each 
 ### Limits, stated plainly
 
 - **Sarvam has not been called for real.** No Sarvam key was available while this was built, so no real recording was ever transcribed by it, and no accuracy, latency or cost was measured. What was tested: the server's request against Sarvam's documented shape and every documented error, with a stand-in (`server/transcribe.test.ts`, 18 tests).
-- **The Sarvam recording path in the browser is unfinished.** Work on it was paused at the project owner's request. Its browser tests (`e2e/speech.spec.ts`, 13 tests that play WAV files into Chromium's fake microphone and check capture, upload length, review, errors and retry) are kept but marked *fixme*: the first one fails, with the recording ending without a result. Until it is finished, treat the Sarvam option as not ready; the browser fallback is what the app uses without a key, and it is fully tested.
+- **The Sarvam recording path in the browser is finished and tested end to end**, against a stand-in for Sarvam's API: `e2e/speech.spec.ts` (13 tests) plays WAV files into Chromium's fake microphone and checks capture, the full recording reaching the server (a 1.5 s pause does not cut it), review, the raw and tidied transcript, a service that is down, a rejected key, empty results, a quiet room, a muted microphone, a faint voice, a refused microphone permission, and a browser that cannot record a format Sarvam takes. What it has not met is Sarvam itself, with a real key.
 - **The level thresholds were set on synthetic speech.** The clips in `test-audio/` are espeak-ng voices (Hindi, Gujarati, English) at normal, bench (−14 dB) and faint (−34 dB) levels, over workshop-like hum and noise, made by `scripts/make-test-audio.sh`. On them, normal and bench speech is "ok", faint speech is "weak", speech in loud noise is "noisy", the quiet room is "no speech", silence is "silent" (`src/voice/audio/analyse.node.test.ts`). They are not human recordings from a real workshop.
 - **Noise suppression starts off.** Browser noise suppression is tuned for calls and can remove parts of speech, so it is a switch on **Voice status** (*Background noise filter*). Its effect on recognition was not measured.
 - **No accuracy figures.** Word or character error rates, technical-term accuracy and false "closer" prompts were not measured, because neither engine could be reached from the build environment with real speech. No improvement percentage is claimed.
@@ -395,6 +406,10 @@ A fault the shop knows never goes to the internet.
 - **It never answers from memory.** Every answer, follow-ups included, must come with a page from a search made in that same turn; one without is dropped and treated as "nothing found". Only pages the search actually returned can be shown as sources.
 - **It does not replace the warning.** The machine's safety warning is spoken first, as always. The model is told the technician is inexperienced, told not to give step-by-step instructions for live mains, high-voltage parts, refrigerant or bypassing a safety device, and told to hand such work to the Ustaad.
 - **It can still be wrong.** These are web pages, read by a language model. That is why every such reply says where it came from and why the Ustaad stays one sentence away.
+- **It invents no figures.** The model is told to give a percentage, success rate or repair frequency only when a page it found publishes one from real data, and then to say whose figure it is and how many cases it counts; otherwise no number at all. A suggestion that is its own reading, not stated by a page, must be called unconfirmed. Unclear words are asked about, not guessed. The shop's own figures ("11 mein se 9") come only from the shop's records (`src/kb/stats.ts`).
+- **When it is off, it says so.** With no key, or with the phone offline, the "no confirmed record" card says that the internet was not searched and why, and offers the Ustaad.
+
+**An unclear line is asked about, not guessed.** "Drum was not working so we change the drum loop, is solid working" is read as a fault at the washing machine's drum. "Not working" is not turned into "not spinning", and "drum loop" is not a part the catalogue knows, so it is not taken as one. The app says exactly that and asks what was replaced (belt, bearing, motor, or something else), keeping the rest of the line; a drum that is only "not working" gets *which fault: not spinning, noisy, shaking?* (`src/dialogue/drum.ts`).
 
 ### What leaves the device
 
@@ -435,6 +450,33 @@ docker compose up
 The variable has this app's own name on purpose. A key already exported in your shell for other tools (`ANTHROPIC_API_KEY`) is never picked up, so the app cannot start spending on a key by accident, and the demo script reads the same on every machine.
 
 **If you put a keyed copy on the open internet,** remember the app has no passwords: anyone who can open it can ask questions, and each unanswered one is a lookup on your key. The limits above put a ceiling on that. Keep a keyed copy on the shop's own network, or put your own access control in front of it.
+
+## Sending records by WhatsApp (optional)
+
+**"Machine and the bill came out to be 350 rupees, send that record to the owner Niteshbhai with a copy of the receipt."**
+
+### What the app does with that line
+
+1. **Reads it.** The action (*send*), the recipient (*the owner*, by role, or by name, also when the name is said in two words: "Nitesh Bhai" for Niteshbhai; the owner is the one in the shop's own people list), the amount (₹350), any machine, brand or customer, and *receipt*. Words for *send*, *receipt* and *owner* are known in all six languages (`src/dialogue/send.ts`).
+2. **Finds the job** among the finished jobs this person may see (their own; the whole shop's for the owner and the Ustaads): by amount, machine and brand. "That record" with nothing else means the job just saved.
+3. **Asks only for what is missing.** If ₹350 fits jobs on two different machines, it asks *which machine was it?* and keeps the amount and the recipient. If the line also describes a new repair ("HV diode badla 900 rupaye, receipt malik ko bhejo"), the job goes through its usual read-back and save first, and the send is offered after.
+4. **Reads it back and waits for "yes":** *Hasmukhbhai ko WhatsApp par bhejun: Shah ji ka LG microwave, ₹350, bill VU-0041, receipt ke saath? Yes ya no?* The card under it shows the exact message. "No" sends nothing.
+5. **Sends it** from the server, through Meta's WhatsApp Cloud API: the receipt is uploaded as a text document, then the record goes as a text message and the receipt as a document, in the recipient's language (`server/messaging.mjs`).
+6. **Says what really happened.** Only when WhatsApp accepts the messages does the reply say they were sent, with how many, and the job records it. A refusal is reported as a refusal with its reason: the token was rejected; the number is not on WhatsApp; WhatsApp is busy; the server could not reach it; or the 24-hour rule (below). If the page closes mid-send, the app says it cannot tell whether it went; it never sends twice on its own.
+
+### When it is not set up
+
+Without `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` the app **sends nothing and says so**: *…WhatsApp bhejna abhi set nahi hai, isliye maine kuch nahi bheja.* It offers a **wa.me** link that opens WhatsApp on the person's own phone with the message filled in, labelled *you send it; the app has sent nothing*. Without the recipient's phone number it says that the number is missing and where to add it (**Settings → People**; the owner's falls back to the shop's phone).
+
+### Switch it on
+
+1. In Meta's developer site, add the WhatsApp product to an app and note the **phone number ID** and an **access token** (a permanent system-user token for real use).
+2. Put both in `.env`: `WHATSAPP_TOKEN=…`, `WHATSAPP_PHONE_NUMBER_ID=…` (optional: `WHATSAPP_API_VERSION`, default `v21.0`). Restart. The server log says *Sending records: WhatsApp Cloud API*.
+3. Save the owner's (or anyone's) number in **Settings → People**. A 10-digit Indian number gets 91 in front.
+
+**WhatsApp's 24-hour rule.** WhatsApp delivers free-form business messages only to someone who wrote to the shop's WhatsApp number in the last 24 hours; outside it, WhatsApp needs a pre-approved template, which this build does not use. The app reports that refusal in plain words: ask the owner to send the shop number a message, then say it again. "Accepted" means WhatsApp took the message; delivery and read receipts come by webhook, which this app does not receive, and the reply says so.
+
+**Tested how.** `server/messaging.test.ts` checks settings, number and content validation, the three calls and their order, the token header, and the error mapping; `src/dialogue/send.test.ts` the whole conversation in Hinglish and Marathi; `e2e/send.spec.ts` the real page and server against a WhatsApp stand-in (`e2e/fake-whatsapp.mjs`), including that nothing reaches WhatsApp before the "yes", a refusal, and the no-key path. **It has not met the real WhatsApp API**: no token was available while it was built.
 
 ## Run it
 
@@ -504,7 +546,7 @@ docker build --secret id=npm_ca,src=/path/to/ca.crt -t voice-ustaad .
 
 ## Environment variables
 
-**None are required.** `docker compose up` works with no `.env` file. Two variables are secrets, and both are optional: the key for [internet answers](#internet-answers-optional) and the key for [Sarvam speech to text](#setting-up-sarvam). Every variable is listed in [`.env.example`](.env.example) with an empty placeholder; no real key is in this repository.
+**None are required.** `docker compose up` works with no `.env` file. Three variables are secrets, all optional: the key for [internet answers](#internet-answers-optional), the key for [Sarvam speech to text](#setting-up-sarvam) and the [WhatsApp](#sending-records-by-whatsapp-optional) token. Every variable is listed in [`.env.example`](.env.example) with an empty placeholder; no real key is in this repository.
 
 | Variable | Default | What it does |
 |----------|---------|--------------|
@@ -522,6 +564,10 @@ docker build --secret id=npm_ca,src=/path/to/ca.crt -t voice-ustaad .
 | `SARVAM_STT_MODEL` | `saaras:v4` | `saaras:v4` or `saaras:v3`. Key terms and word timings need v4. |
 | `SPEECH_DAILY_LIMIT` | `2000` | Most recordings sent to Sarvam in a day from everyone together. |
 | `SARVAM_BASE_URL` | `https://api.sarvam.ai` | Only for a gateway or a local stand-in; `https://` or `http://localhost` only. |
+| `WHATSAPP_TOKEN` | *(empty: sending off)* | **Secret.** WhatsApp Cloud API access token. With the next one, switches on sending records and receipts by WhatsApp. It stays on the server. |
+| `WHATSAPP_PHONE_NUMBER_ID` | *(empty)* | The shop's WhatsApp Business phone number ID (digits, from Meta's API Setup page). |
+| `WHATSAPP_API_VERSION` | `v21.0` | Graph API version. |
+| `WHATSAPP_BASE_URL` | `https://graph.facebook.com` | Only for a local stand-in; `https://` or `http://localhost` only. |
 
 The three shop settings can also be set per device in **Menu → Shop settings**; those win over the server's.
 
@@ -653,7 +699,7 @@ No other network calls are made. There is no analytics and no font CDN, and the 
 npm test
 ```
 
-562 unit and acceptance tests (Vitest). They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
+589 unit and acceptance tests (Vitest). They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
 
 Two independent reviews shaped them. The first, of the conversation logic, found twenty ways the app could save, approve or say something nobody meant; each is fixed and has its test in `src/dialogue/hardening.test.ts` (107 tests). The second, of the login page, Ustaads by product, the speech changes and internet answers, found a dozen more, among them a speech guess that could become "yes" and a demo step that could speak as the wrong person; those fixes are tested in `src/voice/rerank.test.ts`, `src/app/people.test.ts`, `src/dialogue/web.test.ts` and `server/assist.test.ts`.
 
@@ -669,7 +715,7 @@ The rest cover who a question goes to (`routing.test.ts`), the owner's changes a
 npm run e2e
 ```
 
-86 browser tests (Playwright), plus 13 for the Sarvam recording path that are kept but paused (`e2e/speech.spec.ts`, see [Limits](#limits-stated-plainly)),: builds the app, serves it, and drives it in Chromium. Three of them (`e2e/web-chain.spec.ts`) run internet answers as a whole chain: the real page, the app's real server and the official SDK, with only the Anthropic API itself replaced by a stand-in (`e2e/fake-anthropic.mjs`). They also read what went over the wire and check that no customer name, amount, person or key is in it.
+115 browser tests (Playwright), including the 13 for the Sarvam recording path (`e2e/speech.spec.ts`), 12 for the six languages (`e2e/languages.spec.ts`) and 4 for sending by WhatsApp (`e2e/send.spec.ts`): builds the app, serves it, and drives it in Chromium. Three of them (`e2e/web-chain.spec.ts`) run internet answers as a whole chain: the real page, the app's real server and the official SDK, with only the Anthropic API itself replaced by a stand-in (`e2e/fake-anthropic.mjs`). They also read what went over the wire and check that no customer name, amount, person or key is in it.
 
 To test a running copy instead, for example the Docker container:
 
@@ -792,7 +838,9 @@ Added for the hackathon build (Prompt 4):
 - **Data from an earlier version becomes the demo shop.** If this browser already holds records from an earlier build, they are kept as the demo shop and the device opens on the welcome page. Nobody is added to them unless they are still the untouched demo, and everyone keeps the Ustaad they had. For the seven-person demo with Mukeshbhai, use **Demo data reset** or a fresh browser profile.
 - **Internet answers need this app's server.** They work with Docker and `npm start`. On a plain static host, or under `npm run dev`, the app runs without them.
 - **The phrase list is experimental.** Offering the shop's words to the speech engine depends on a part of the Web Speech API that not every browser has, and its effect was not measured.
-- **The Bolo button.** Without a Sarvam key it depends on the browser (see [the limits above](#limits-stated-plainly)). With one, the recording path is unfinished: work on it was paused before its browser tests passed. Real-voice transcription was not exercised with either engine in the build environment.
+- **The Bolo button.** Without a Sarvam key it depends on the browser (see [the limits above](#limits-stated-plainly)). With one, the recording path is tested against a stand-in, not against Sarvam itself. Real-voice transcription was not exercised with either engine in the build environment.
+- **WhatsApp sending has not met the real API**, and free-form messages reach only someone who wrote to the shop's number in the last 24 hours (templates are not used). Delivery is not tracked.
+- **Gujarati, Marathi and Kannada** were written for this build and await review by native-speaking technicians. Spoken replies in them need a voice for that language on the phone.
 - **The parser and the commands are rule-based.** They know the words in their lists and the shop's own list. A sentence that names no machine or fault gets "I heard …, but couldn't tell the machine or the fault", with the words shown to correct, and the shop can teach new words. Commands work only in the phrasings their grammar knows (examples in [Key features](#who-it-is-for-and-what-it-does)). This is a deliberate trade: nothing in the shop's own path can invent a fix.
 - **After a shop answer, "nahi bana" is not understood as a follow-up.** Say what was checked ("diode theek hai") and the app moves to the next recorded fix. Only after an internet answer does a bare "nahi bana" or "samajh nahi aaya" lead to the Ustaad.
 - **Trade word lists are a starting point.** Appliance repair is the deepest (it carries the brief's scripted lines). The other shop types have their main equipment, parts, brands and common faults, written for this build and not tested with real shops. Words a trade uses that are missing can be taught (**Naya shabd: … matlab …**) or added in Settings; machine-specific either-or questions exist only for appliances, and other machines show the fault buttons instead.
@@ -812,7 +860,7 @@ Added for the hackathon build (Prompt 4):
 ## Data handling and privacy
 
 - **Where data lives.** Each shop's records are in its own slot in the browser's localStorage on that device. The server keeps nothing: no database, no logs of what was said. Shops on one device never see each other's records; the demo shop is a separate slot, reset on its own.
-- **What leaves the device.** Without keys: only what the browser's own speech recognition sends to its vendor (Chrome sends audio to Google). With `SARVAM_API_KEY`: each recording and the shop's speech terms, from the app's server to Sarvam. With `INTERNET_ANSWERS_API_KEY`: the machine, the fault and what was said about it, to Anthropic; no customer, amount, person or key (checked by a browser test that reads what went over the wire).
+- **What leaves the device.** Without keys: only what the browser's own speech recognition sends to its vendor (Chrome sends audio to Google). With `SARVAM_API_KEY`: each recording and the shop's speech terms, from the app's server to Sarvam. With `INTERNET_ANSWERS_API_KEY`: the machine, the fault and what was said about it, to Anthropic; no customer, amount, person or key (checked by a browser test that reads what went over the wire). With `WHATSAPP_TOKEN`: only a record someone said "yes" to sending (the bill text and the recipient's number), from the app's server to Meta's WhatsApp Cloud API. The server logs only why a send failed, never who it was for or what it said.
 - **Keys** stay on the server and are never sent to the page or committed. `.env.example` holds only empty placeholders.
 - **No invented records.** Statistics, customers and answers are computed from the shop's own records; sample data exists only in the demo shop and is labelled. Transcripts are never made up: the raw text from the engine is kept beside any correction.
 - **Changes need a "yes".** Saving a job, recording a payment, completing a job, approving or rejecting a fix, saving a tip, an answer or a word.
@@ -827,7 +875,9 @@ Wispr also documents a transcription API (REST and WebSocket, at api-docs.wisprf
 ## Future improvements
 
 - A shared backend so several phones in one shop share one record (the engine is already separate from storage).
-- Finish the Sarvam recording path in the browser (paused), then measure word and character error rates on real workshop recordings in Hindi, Gujarati and Hinglish.
+- Measure word and character error rates on real workshop recordings in Hindi, Gujarati, Marathi, Kannada and Hinglish, with a real Sarvam key.
+- WhatsApp message templates (for owners outside the 24-hour window) and delivery webhooks.
+- Native-speaker review of the Gujarati, Marathi and Kannada text.
 - Assigning open visits to technicians, and recognising a returning customer automatically.
 - More than one fix per job; a model field on jobs.
 - Export and backup of a shop's records.

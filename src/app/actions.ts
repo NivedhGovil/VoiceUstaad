@@ -1,4 +1,6 @@
-import { askInternet, assistRequest, webAvailable } from '../assist/client';
+import { askInternet, assistRequest, webAvailable, webOff } from '../assist/client';
+import { messagingAvailable, sendRecord } from '../assist/send';
+import { technicianSendResult } from '../dialogue/send';
 import { technicianEnter, technicianTurn, technicianWebResult, undoLastJob } from '../dialogue/technician';
 import { ustaadEnter, ustaadOpen, ustaadTurn } from '../dialogue/ustaad';
 import { newId, ustaadFor } from '../dialogue/core';
@@ -79,10 +81,28 @@ export function sendTurnAs(userId: string, text: string, source: InputSource, pa
   update((db) => {
     const user = db.users.find((u) => u.id === userId);
     if (!user) return db;
-    const turn = { userId: user.id, text, source, payload, replyTo, heard, web: webAvailable(), now: Date.now() };
+    const turn = { userId: user.id, text, source, payload, replyTo, heard, web: webAvailable(), webOff: webOff(), messaging: messagingAvailable(), now: Date.now() };
     return user.role === 'ustaad' ? ustaadTurn(db, turn) : technicianTurn(db, turn);
   });
   runWebLookup(userId);
+  runSend(userId);
+}
+
+/** Sends on their way, so one is never sent twice. */
+const sendsInFlight = new Set<string>();
+
+/**
+ * If this person said "yes" to sending a record, send it. The answer is
+ * given in their conversation, whatever screen they are on.
+ */
+export function runSend(userId: string): void {
+  const pending = getDB().convos[userId]?.pending as TechPending | null | undefined;
+  if (pending?.kind !== 'sending' || sendsInFlight.has(pending.id)) return;
+  const id = pending.id;
+  sendsInFlight.add(id);
+  void sendRecord(pending.request)
+    .then((result) => update((current) => technicianSendResult(current, userId, id, result, Date.now())))
+    .finally(() => sendsInFlight.delete(id));
 }
 
 /**
@@ -156,6 +176,13 @@ export function enterScreen(): void {
   // A lookup that was open when the page was closed or refreshed is asked again,
   // and an answer that was held back is given now.
   if (screen === 'technician') runWebLookup(currentUser(getDB()).id);
+  // A send that was on its way when the page closed is never sent again on its own:
+  // nobody can tell from here whether WhatsApp got it, and the reply says so.
+  const me = currentUser(getDB()).id;
+  const sending = getDB().convos[me]?.pending as TechPending | null | undefined;
+  if (sending?.kind === 'sending' && !sendsInFlight.has(sending.id)) {
+    update((db) => technicianSendResult(db, me, sending.id, { status: 'error', reason: 'interrupted', sent: 0 }, Date.now()));
+  }
 }
 
 /** Remember who was last on each role's screen, so one tap on a tab returns there. */

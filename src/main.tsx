@@ -3,7 +3,9 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/anek-latin/wght.css';
 import '@fontsource-variable/anek-devanagari/wght.css';
 import '@fontsource-variable/anek-gujarati/wght.css';
+import '@fontsource-variable/anek-kannada/wght.css';
 import './styles/app.css';
+import './i18n/locales';
 import App from './App';
 
 createRoot(document.getElementById('root') as HTMLElement).render(

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { enterDemo, setUpShop, switchShop } from '../../app/actions';
 import type { CurrencyCode, Lang } from '../../domain/types';
-import { capitalize, CURRENCIES, makeFmt } from '../../i18n/format';
+import { capitalize, CURRENCIES, makeFmt, labelText } from '../../i18n/format';
 import { tr, type UiKey } from '../../i18n/ui';
 import { HowItWorks } from '../HowItWorks';
 import { ALL_MACHINES, packOf, SHOP_TYPES, tradeName } from '../../lexicon';
@@ -17,8 +17,8 @@ import { Button, Field } from '../kit';
  * records; it never becomes anyone's real shop.
  */
 
-const LANGS: Lang[] = ['hinglish', 'hi', 'en'];
-const LANG_LABEL: Record<Lang, string> = { hinglish: 'Hinglish', hi: 'हिन्दी', en: 'English' };
+const LANGS: Lang[] = ['hinglish', 'hi', 'en', 'gu', 'mr', 'kn'];
+const LANG_LABEL: Record<Lang, string> = { hinglish: 'Hinglish', hi: 'हिन्दी', en: 'English', gu: 'ગુજરાતી', mr: 'मराठी', kn: 'ಕನ್ನಡ' };
 const ROLES = ['junior', 'senior', 'apprentice', 'custom'] as const;
 const EXPERIENCE = ['', 'lt1', '1to3', '3to5', '5plus'] as const;
 type TechRole = (typeof ROLES)[number];
@@ -348,8 +348,8 @@ function Onboarding({ lang, setLang, onCancel }: { lang: Lang; setLang(lang: Lan
                 onClick={() => chooseTrade(type.id)}
                 data-testid={`ob-type-${type.id}`}
               >
-                <strong>{type.label[lang]}</strong>
-                <span>{type.hint[lang]}</span>
+                <strong>{labelText(type.label, lang)}</strong>
+                <span>{labelText(type.hint, lang)}</span>
               </button>
             ))}
           </div>

@@ -1,4 +1,4 @@
-import type { Conversation, DB, Lang, TechPending, User, UstaadPending } from '../domain/types';
+import { isExtraLang, type BaseLang, type Conversation, type DB, type Lang, type TechPending, type User, type UstaadPending } from '../domain/types';
 import { ustaadQueue } from '../kb/kb';
 
 /**
@@ -9,7 +9,7 @@ import { ustaadQueue } from '../kb/kb';
  * labelled as one, so it can never be mistaken for a real transcription.
  */
 
-type Lines = Record<Lang, string>;
+type Lines = Record<BaseLang, string>;
 
 export const LINES = {
   ask: {
@@ -61,9 +61,15 @@ export const LINES = {
 
 export type LineKey = keyof typeof LINES;
 
-export const line = (key: LineKey, lang: Lang): string => LINES[key][lang];
+/**
+ * A sample line in the person's language. The added languages use the
+ * Hinglish line: samples are what a technician says at the bench, which the
+ * parser understands in Hinglish, Hindi, English and Gujarati words; the
+ * interface around them is fully translated.
+ */
+export const line = (key: LineKey, lang: Lang): string => (LINES[key] as Lines)[isExtraLang(lang) ? 'hinglish' : lang];
 
-const pickAll = (keys: LineKey[], lang: Lang): string[] => keys.map((key) => LINES[key][lang]);
+const pickAll = (keys: LineKey[], lang: Lang): string[] => keys.map((key) => line(key, lang));
 
 /** Samples that fit what the app is waiting for right now. */
 export function samplesFor(db: DB, user: User, convo: Conversation | undefined): string[] {

@@ -17,7 +17,7 @@
  * as a fix or counted as verified.
  */
 
-/** @typedef {'hinglish' | 'hi' | 'en'} Lang */
+/** @typedef {'hinglish' | 'hi' | 'en' | 'gu' | 'mr' | 'kn'} Lang */
 /** @typedef {{ role: 'technician' | 'assistant', text: string }} Turn */
 /**
  * @typedef {object} AssistRequest
@@ -53,7 +53,7 @@ export const DEFAULT_BASE_URL = 'https://api.anthropic.com';
 /** How long one lookup may take before it is given up: a technician is waiting. */
 const TIMEOUT_MS = 75_000;
 const EFFORTS = /** @type {const} */ (['low', 'medium', 'high', 'xhigh', 'max']);
-const LANGS = /** @type {const} */ (['hinglish', 'hi', 'en']);
+const LANGS = /** @type {const} */ (['hinglish', 'hi', 'en', 'gu', 'mr', 'kn']);
 
 /** A request the caller got wrong, or an upstream failure, with a short machine-readable reason. */
 export class AssistError extends Error {
@@ -158,6 +158,9 @@ const LANGUAGE = {
     'Hinglish: everyday Hindi written in Roman letters, with the English words technicians use for machines and parts (for example "Mica sheet jal gayi hogi, pehle use dekho").',
   hi: 'Hindi in Devanagari script. Keep machine and part names the way technicians say them.',
   en: 'simple, plain English.',
+  gu: 'Gujarati in Gujarati script. Keep machine and part names the way technicians say them (often the English word).',
+  mr: 'Marathi in Devanagari script. Keep machine and part names the way technicians say them (often the English word).',
+  kn: 'Kannada in Kannada script. Keep machine and part names the way technicians say them (often the English word).',
 };
 
 /**
@@ -178,6 +181,9 @@ export function systemPrompt(request) {
     '- Give the most likely cause or two and the first, cheapest thing to check, in the order a technician would check them.',
     '- Search the web before every reply, follow-ups included. You are not shown the pages from earlier turns, and the app discards any answer that does not come with pages found in the same turn.',
     '- Only say what the pages you found support. Give no price, part number or measurement unless a page you found gives it.',
+    '- Numbers about how often something happens (percentages, success rates, failure or repair frequencies): give one only if a page you found publishes it from real data, and then say whose figure it is and how many cases it counts. Otherwise give no number and say "often" or "sometimes" only if a page says so. Never estimate one yourself.',
+    '- If a suggestion is your own reading and not stated by a page, say plainly that it is not confirmed.',
+    '- If what he said is unclear (a word that may be a part name, or a fault that could be two different things), say which readings are possible and ask him which one he means instead of guessing.',
     '- If he tells you what he checked or that something did not work, move on to the next thing worth checking. Do not repeat what he has ruled out.',
     '',
     'Safety',

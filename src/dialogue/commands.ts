@@ -1,5 +1,6 @@
 import type { Command, CommandPeriod, Job, Lang, ResultRow, User } from '../domain/types';
 import { customerName, fixDone, machinePhrase, makeFmt, type Fmt } from '../i18n/format';
+import type { Tpl } from '../i18n/messages';
 import { formatDate } from '../jobs/outputs';
 import { canSetUp, ustaadQueue, verificationOf } from '../kb/kb';
 import {
@@ -156,13 +157,21 @@ export function detectCommand(ctx: Ctx, parsed: Parsed): Command | 'not_allowed'
 /* Replies                                                             */
 /* ------------------------------------------------------------------ */
 
-type T<P> = Record<Lang, (f: Fmt, p: P) => string>;
+type T<P> = Tpl<P>;
 
 const PERIOD: Record<CommandPeriod, Record<Lang, string>> = {
-  today: { hinglish: 'Aaj', hi: 'आज', en: 'Today' },
-  week: { hinglish: 'Is hafte', hi: 'इस हफ़्ते', en: 'This week' },
-  month: { hinglish: 'Is mahine', hi: 'इस महीने', en: 'This month' },
-  all: { hinglish: 'Ab tak', hi: 'अब तक', en: 'So far' },
+  today: { hinglish: 'Aaj', hi: 'आज', en: 'Today', gu: 'આજે', mr: 'आज', kn: 'ಇಂದು' },
+  week: { hinglish: 'Is hafte', hi: 'इस हफ़्ते', en: 'This week', gu: 'આ અઠવાડિયે', mr: 'या आठवड्यात', kn: 'ಈ ವಾರ' },
+  month: { hinglish: 'Is mahine', hi: 'इस महीने', en: 'This month', gu: 'આ મહિને', mr: 'या महिन्यात', kn: 'ಈ ತಿಂಗಳು' },
+  all: { hinglish: 'Ab tak', hi: 'अब तक', en: 'So far', gu: 'અત્યાર સુધી', mr: 'आतापर्यंत', kn: 'ಇಲ್ಲಿಯವರೆಗೆ' },
+};
+/** Small words used inside command replies, in every language. */
+const W: Record<'history' | 'shop' | 'you' | 'cash' | 'due', Record<Lang, string>> = {
+  history: { hinglish: 'Shop ka repair record', hi: 'दुकान का रिपेयर रिकॉर्ड', en: "The shop's repair history", gu: 'દુકાનનો રિપેર રેકોર્ડ', mr: 'दुकानाचा दुरुस्ती रेकॉर्ड', kn: 'ಅಂಗಡಿಯ ರಿಪೇರಿ ದಾಖಲೆ' },
+  shop: { hinglish: 'Shop', hi: 'दुकान', en: 'the shop', gu: 'દુકાન', mr: 'दुकान', kn: 'ಅಂಗಡಿ' },
+  you: { hinglish: 'Aap', hi: 'आप', en: 'You', gu: 'તમે', mr: 'तुम्ही', kn: 'ನೀವು' },
+  cash: { hinglish: 'cash', hi: 'नक़द', en: 'cash', gu: 'રોકડ', mr: 'रोख', kn: 'ನಗದು' },
+  due: { hinglish: 'paisa baaki', hi: 'पैसा बाक़ी', en: 'payment due', gu: 'પૈસા બાકી', mr: 'पैसे बाकी', kn: 'ಹಣ ಬಾಕಿ' },
 };
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
@@ -171,56 +180,89 @@ const M = {
     hinglish: () => 'Ye jaankari malik aur Ustaad ke liye hai. Apne job ke baare mein poochho.',
     hi: () => 'यह जानकारी मालिक और उस्ताद के लिए है। अपने जॉब के बारे में पूछें।',
     en: () => 'That is for the owner and the Ustaads. You can ask about your own jobs.',
+    gu: () => 'આ માહિતી માલિક અને ઉસ્તાદ માટે છે. તમારા પોતાના જોબ વિશે પૂછો.',
+    mr: () => 'ही माहिती मालक आणि उस्तादांसाठी आहे. तुमच्या स्वतःच्या कामांबद्दल विचारा.',
+    kn: () => 'ಈ ಮಾಹಿತಿ ಮಾಲೀಕರು ಮತ್ತು ಉಸ್ತಾದ್‌ಗೆ ಮಾತ್ರ. ನಿಮ್ಮ ಸ್ವಂತ ಕೆಲಸಗಳ ಬಗ್ಗೆ ಕೇಳಿ.',
   } as T<void>,
   noOpenJob: {
     hinglish: () => 'Aapka koi khula job nahi hai. Kaam ho gaya toh ek line mein bolo: machine, kya badla, kitna paisa.',
     hi: () => 'आपका कोई खुला जॉब नहीं है। काम हो गया तो एक लाइन में बोलें: मशीन, क्या बदला, कितना पैसा।',
     en: () => 'You have no open job. If you finished a repair, say it in one line: the machine, what you replaced, and the amount.',
+    gu: () => 'તમારો કોઈ ખુલ્લો જોબ નથી. કામ થઈ ગયું હોય તો એક લાઇનમાં બોલો: મશીન, શું બદલ્યું, કેટલા પૈસા.',
+    mr: () => 'तुमचे कोणतेही उघडे काम नाही. काम झाले असेल तर एका ओळीत सांगा: मशीन, काय बदलले, किती पैसे.',
+    kn: () => 'ನಿಮಗೆ ತೆರೆದ ಕೆಲಸ ಇಲ್ಲ. ಕೆಲಸ ಮುಗಿದಿದ್ದರೆ ಒಂದೇ ಸಾಲಿನಲ್ಲಿ ಹೇಳಿ: ಯಂತ್ರ, ಏನು ಬದಲಾಯಿಸಿದಿರಿ, ಎಷ್ಟು ಹಣ.',
   } as T<void>,
   noPaymentJob: {
     hinglish: () => 'Aapka koi bill nahi jiska paisa baaki ho. Pehle job poora karo.',
     hi: () => 'आपका कोई बिल नहीं जिसका पैसा बाक़ी हो। पहले जॉब पूरा करें।',
     en: () => 'You have no bill waiting for payment. Finish the job first.',
+    gu: () => 'તમારું કોઈ બિલ નથી જેના પૈસા બાકી હોય. પહેલાં જોબ પૂરો કરો.',
+    mr: () => 'तुमचे असे कोणतेही बिल नाही ज्याचे पैसे बाकी आहेत. आधी काम पूर्ण करा.',
+    kn: () => 'ಪಾವತಿ ಬಾಕಿ ಇರುವ ಯಾವುದೇ ಬಿಲ್ ನಿಮ್ಮದಿಲ್ಲ. ಮೊದಲು ಕೆಲಸ ಮುಗಿಸಿ.',
   } as T<void>,
   myOpenJobs: {
     hinglish: (_f, p) => (p.n ? `Aapke ${p.n} khule job. Sabse naya: ${p.first}.` : 'Aapka koi khula job nahi hai.'),
     hi: (_f, p) => (p.n ? `आपके ${p.n} खुले जॉब। सबसे नया: ${p.first}।` : 'आपका कोई खुला जॉब नहीं है।'),
     en: (_f, p) => (p.n ? `You have ${p.n} open ${p.n === 1 ? 'job' : 'jobs'}. Newest: ${p.first}.` : 'You have no open jobs.'),
+    gu: (_f, p) => (p.n ? `તમારા ${p.n} ખુલ્લા જોબ. સૌથી નવો: ${p.first}.` : 'તમારો કોઈ ખુલ્લો જોબ નથી.'),
+    mr: (_f, p) => (p.n ? `तुमची ${p.n} उघडी कामे. सर्वात नवे: ${p.first}.` : 'तुमचे कोणतेही उघडे काम नाही.'),
+    kn: (_f, p) => (p.n ? `ನಿಮ್ಮ ${p.n} ತೆರೆದ ಕೆಲಸಗಳು. ಹೊಸದು: ${p.first}.` : 'ನಿಮಗೆ ತೆರೆದ ಕೆಲಸ ಇಲ್ಲ.'),
   } as T<{ n: number; first: string }>,
   previous: {
     hinglish: (_f, p) => (p.n ? `${p.what}: ${p.n} poore job. Sabse naya ${p.date}: ${p.last}.` : `${p.what}: shop mein abhi koi poora job nahi.`),
     hi: (_f, p) => (p.n ? `${p.what}: ${p.n} पूरे जॉब। सबसे नया ${p.date}: ${p.last}।` : `${p.what}: दुकान में अभी कोई पूरा जॉब नहीं।`),
     en: (_f, p) => (p.n ? `${p.what}: ${p.n} completed ${p.n === 1 ? 'job' : 'jobs'}. Most recent, ${p.date}: ${p.last}.` : `${p.what}: no completed jobs in the shop yet.`),
+    gu: (_f, p) => (p.n ? `${p.what}: ${p.n} પૂરા જોબ. સૌથી નવો ${p.date}: ${p.last}.` : `${p.what}: દુકાનમાં હજી કોઈ પૂરો જોબ નથી.`),
+    mr: (_f, p) => (p.n ? `${p.what}: ${p.n} पूर्ण कामे. सर्वात नवे ${p.date}: ${p.last}.` : `${p.what}: दुकानात अजून एकही पूर्ण काम नाही.`),
+    kn: (_f, p) => (p.n ? `${p.what}: ${p.n} ಮುಗಿದ ಕೆಲಸಗಳು. ಇತ್ತೀಚಿನದು ${p.date}: ${p.last}.` : `${p.what}: ಅಂಗಡಿಯಲ್ಲಿ ಇನ್ನೂ ಮುಗಿದ ಕೆಲಸ ಇಲ್ಲ.`),
   } as T<{ what: string; n: number; date: string; last: string }>,
   commonFault: {
     hinglish: (_f, p) => (p.n ? `${p.what} mein sabse aam dikkat: ${p.fault}, ${p.n} job mein. Unmein ${p.v} verified.` : `${p.what}: abhi itne job nahi ki koi aam dikkat bata sakun.`),
     hi: (_f, p) => (p.n ? `${p.what} में सबसे आम दिक्कत: ${p.fault}, ${p.n} जॉब में। उनमें ${p.v} वेरिफ़ाइड।` : `${p.what}: अभी इतने जॉब नहीं कि कोई आम दिक्कत बता सकूँ।`),
     en: (_f, p) => (p.n ? `Most common fault on ${p.what}: ${p.fault}, in ${p.n} jobs, ${p.v} of them verified.` : `${p.what}: not enough jobs yet to name a common fault.`),
+    gu: (_f, p) => (p.n ? `${p.what} માં સૌથી સામાન્ય ખામી: ${p.fault}, ${p.n} જોબમાં. તેમાંથી ${p.v} વેરિફાઇડ.` : `${p.what}: હજી એટલા જોબ નથી કે સામાન્ય ખામી કહી શકાય.`),
+    mr: (_f, p) => (p.n ? `${p.what} मधला सर्वात सामान्य बिघाड: ${p.fault}, ${p.n} कामांमध्ये. त्यापैकी ${p.v} व्हेरिफाइड.` : `${p.what}: सामान्य बिघाड सांगण्याइतकी कामे अजून नाहीत.`),
+    kn: (_f, p) => (p.n ? `${p.what} ನಲ್ಲಿ ಸಾಮಾನ್ಯ ದೋಷ: ${p.fault}, ${p.n} ಕೆಲಸಗಳಲ್ಲಿ. ಅವುಗಳಲ್ಲಿ ${p.v} ಪರಿಶೀಲಿತ.` : `${p.what}: ಸಾಮಾನ್ಯ ದೋಷ ಹೇಳುವಷ್ಟು ಕೆಲಸಗಳು ಇನ್ನೂ ಇಲ್ಲ.`),
   } as T<{ what: string; fault: string; n: number; v: number }>,
   countShop: {
     hinglish: (_f, p) => `${p.period} ${p.n} job poore hue, ${p.v} verified. ${p.open} khule hain.`,
     hi: (_f, p) => `${p.period} ${p.n} जॉब पूरे हुए, ${p.v} वेरिफ़ाइड। ${p.open} खुले हैं।`,
     en: (_f, p) => `${p.period}, ${p.n} ${p.n === 1 ? 'job was' : 'jobs were'} completed, ${p.v} verified. ${p.open} still open.`,
+    gu: (_f, p) => `${p.period} ${p.n} જોબ પૂરા થયા, ${p.v} વેરિફાઇડ. ${p.open} ખુલ્લા છે.`,
+    mr: (_f, p) => `${p.period} ${p.n} कामे पूर्ण झाली, ${p.v} व्हेरिफाइड. ${p.open} उघडी आहेत.`,
+    kn: (_f, p) => `${p.period} ${p.n} ಕೆಲಸಗಳು ಮುಗಿದಿವೆ, ${p.v} ಪರಿಶೀಲಿತ. ${p.open} ತೆರೆದಿವೆ.`,
   } as T<{ period: string; n: number; v: number; open: number }>,
   countPerson: {
     hinglish: (_f, p) => `${p.name} ne ${lower(p.period)} ${p.n} job poore kiye, ${p.v} verified.`,
     hi: (_f, p) => `${p.name} ने ${p.period} ${p.n} जॉब पूरे किए, ${p.v} वेरिफ़ाइड।`,
     en: (_f, p) => `${p.period}, ${p.name} completed ${p.n} ${p.n === 1 ? 'job' : 'jobs'}, ${p.v} verified.`,
+    gu: (_f, p) => `${p.name} એ ${p.period} ${p.n} જોબ પૂરા કર્યા, ${p.v} વેરિફાઇડ.`,
+    mr: (_f, p) => `${p.name} यांनी ${p.period} ${p.n} कामे पूर्ण केली, ${p.v} व्हेरिफाइड.`,
+    kn: (_f, p) => `${p.name} ${p.period} ${p.n} ಕೆಲಸಗಳನ್ನು ಮುಗಿಸಿದ್ದಾರೆ, ${p.v} ಪರಿಶೀಲಿತ.`,
   } as T<{ name: string; period: string; n: number; v: number }>,
   top: {
     hinglish: (_f, p) => (p.n ? `${p.period} sabse zyada job: ${p.name}, ${p.n} poore, ${p.v} verified.` : `${p.period} koi job poora nahi hua.`),
     hi: (_f, p) => (p.n ? `${p.period} सबसे ज़्यादा जॉब: ${p.name}, ${p.n} पूरे, ${p.v} वेरिफ़ाइड।` : `${p.period} कोई जॉब पूरा नहीं हुआ।`),
     en: (_f, p) => (p.n ? `${p.period}, the most jobs: ${p.name}, ${p.n} completed, ${p.v} verified.` : `${p.period}, no jobs were completed.`),
+    gu: (_f, p) => (p.n ? `${p.period} સૌથી વધુ જોબ: ${p.name}, ${p.n} પૂરા, ${p.v} વેરિફાઇડ.` : `${p.period} કોઈ જોબ પૂરો થયો નથી.`),
+    mr: (_f, p) => (p.n ? `${p.period} सर्वाधिक कामे: ${p.name}, ${p.n} पूर्ण, ${p.v} व्हेरिफाइड.` : `${p.period} एकही काम पूर्ण झाले नाही.`),
+    kn: (_f, p) => (p.n ? `${p.period} ಹೆಚ್ಚು ಕೆಲಸ: ${p.name}, ${p.n} ಮುಗಿದಿವೆ, ${p.v} ಪರಿಶೀಲಿತ.` : `${p.period} ಯಾವ ಕೆಲಸವೂ ಮುಗಿದಿಲ್ಲ.`),
   } as T<{ period: string; name: string; n: number; v: number }>,
   payments: {
     hinglish: (f, p) => (p.n ? `${p.n} bill ka paisa baaki hai, kul ${f.rs(p.total)}.` : 'Koi paisa baaki nahi likha hai.'),
     hi: (f, p) => (p.n ? `${p.n} बिल का पैसा बाक़ी है, कुल ${f.rs(p.total)}।` : 'कोई पैसा बाक़ी नहीं लिखा है।'),
     en: (f, p) => (p.n ? `${p.n} ${p.n === 1 ? 'bill is' : 'bills are'} unpaid, ${f.rs(p.total)} in all.` : 'No payment is recorded as due.'),
+    gu: (f, p) => (p.n ? `${p.n} બિલના પૈસા બાકી છે, કુલ ${f.rs(p.total)}.` : 'કોઈ પૈસા બાકી લખાયેલા નથી.'),
+    mr: (f, p) => (p.n ? `${p.n} बिलांचे पैसे बाकी आहेत, एकूण ${f.rs(p.total)}.` : 'कोणतेही पैसे बाकी नोंदवलेले नाहीत.'),
+    kn: (f, p) => (p.n ? `${p.n} ಬಿಲ್‌ಗಳ ಹಣ ಬಾಕಿ ಇದೆ, ಒಟ್ಟು ${f.rs(p.total)}.` : 'ಯಾವುದೇ ಬಾಕಿ ಹಣ ದಾಖಲಾಗಿಲ್ಲ.'),
   } as T<{ n: number; total: number }>,
   approvals: {
     hinglish: (_f, p) => (p.fixes || p.questions ? `Aapke paas ${p.fixes} naye fix aur ${p.questions} sawaal baaki.` : 'Abhi kuch baaki nahi.'),
     hi: (_f, p) => (p.fixes || p.questions ? `आपके पास ${p.fixes} नए फ़िक्स और ${p.questions} सवाल बाक़ी।` : 'अभी कुछ बाक़ी नहीं।'),
     en: (_f, p) => (p.fixes || p.questions ? `You have ${p.fixes} new ${p.fixes === 1 ? 'fix' : 'fixes'} and ${p.questions} ${p.questions === 1 ? 'question' : 'questions'} waiting.` : 'Nothing is waiting.'),
+    gu: (_f, p) => (p.fixes || p.questions ? `તમારી પાસે ${p.fixes} નવા ફિક્સ અને ${p.questions} સવાલ બાકી છે.` : 'હમણાં કંઈ બાકી નથી.'),
+    mr: (_f, p) => (p.fixes || p.questions ? `तुमच्याकडे ${p.fixes} नवीन फिक्स आणि ${p.questions} प्रश्न बाकी आहेत.` : 'सध्या काहीही बाकी नाही.'),
+    kn: (_f, p) => (p.fixes || p.questions ? `ನಿಮ್ಮ ಬಳಿ ${p.fixes} ಹೊಸ ಫಿಕ್ಸ್‌ಗಳು ಮತ್ತು ${p.questions} ಪ್ರಶ್ನೆಗಳು ಬಾಕಿ ಇವೆ.` : 'ಈಗ ಏನೂ ಬಾಕಿ ಇಲ್ಲ.'),
   } as T<{ fixes: number; questions: number }>,
   fixStatus: {
     hinglish: (_f, p) =>
@@ -238,16 +280,37 @@ const M = {
       : p.state === 'pending' ? `Your fix, ${p.what}, is with ${p.ustaad}, waiting for approval.`
       : p.state === 'verified' ? `Your fix, ${p.what}, is approved.`
       : `Your fix, ${p.what}, was rejected by ${p.ustaad}. It is not in the record.`,
+    gu: (_f, p) =>
+      p.state === 'none' ? 'તમારો કોઈ ફિક્સ મંજૂરી માટે ગયો નથી.'
+      : p.state === 'pending' ? `તમારો ફિક્સ, ${p.what}, હમણાં ${p.ustaad} પાસે છે. મંજૂરી બાકી.`
+      : p.state === 'verified' ? `તમારો ફિક્સ, ${p.what}, પાકો છે.`
+      : `તમારો ફિક્સ, ${p.what}, ${p.ustaad} એ રિજેક્ટ કર્યો. તે રેકોર્ડમાં ગયો નથી.`,
+    mr: (_f, p) =>
+      p.state === 'none' ? 'तुमचा कोणताही फिक्स मंजुरीसाठी गेलेला नाही.'
+      : p.state === 'pending' ? `तुमचा फिक्स, ${p.what}, सध्या ${p.ustaad} यांच्याकडे आहे. मंजुरी बाकी.`
+      : p.state === 'verified' ? `तुमचा फिक्स, ${p.what}, पक्का आहे.`
+      : `तुमचा फिक्स, ${p.what}, ${p.ustaad} यांनी नाकारला. तो रेकॉर्डमध्ये गेला नाही.`,
+    kn: (_f, p) =>
+      p.state === 'none' ? 'ನಿಮ್ಮ ಯಾವ ಫಿಕ್ಸ್ ಕೂಡ ಅನುಮೋದನೆಗೆ ಹೋಗಿಲ್ಲ.'
+      : p.state === 'pending' ? `ನಿಮ್ಮ ಫಿಕ್ಸ್, ${p.what}, ಈಗ ${p.ustaad} ಅವರ ಬಳಿ ಇದೆ. ಅನುಮೋದನೆ ಬಾಕಿ.`
+      : p.state === 'verified' ? `ನಿಮ್ಮ ಫಿಕ್ಸ್, ${p.what}, ಖಚಿತವಾಗಿದೆ.`
+      : `ನಿಮ್ಮ ಫಿಕ್ಸ್, ${p.what}, ಅನ್ನು ${p.ustaad} ತಿರಸ್ಕರಿಸಿದ್ದಾರೆ. ಇದು ದಾಖಲೆಗೆ ಸೇರಿಲ್ಲ.`,
   } as T<{ state: 'none' | 'pending' | 'verified' | 'rejected'; what: string; ustaad: string }>,
   confirmComplete: {
     hinglish: (_f, p) => `${p.what} ka kaam poora mark karun? Yes ya no?`,
     hi: (_f, p) => `${p.what} का काम पूरा मार्क करूँ? हाँ या ना?`,
     en: (_f, p) => `Mark ${p.what} as completed? Yes or no?`,
+    gu: (f, p) => `${p.what} નું કામ પૂરું માર્ક કરું? ${f.yes} કે ${f.no}?`,
+    mr: (f, p) => `${p.what} चे काम पूर्ण म्हणून नोंदवू? ${f.yes} की ${f.no}?`,
+    kn: (f, p) => `${p.what} ಕೆಲಸವನ್ನು ಮುಗಿದಿದೆ ಎಂದು ಗುರುತಿಸಲೇ? ${f.yes} ಅಥವಾ ${f.no}?`,
   } as T<{ what: string }>,
   confirmPayment: {
     hinglish: (f, p) => `${p.what}, ${f.rs(p.amount)}: ${p.mode === 'due' ? 'paisa baaki' : `${p.modeLabel} se mila`}, likh doon? Yes ya no?`,
     hi: (f, p) => `${p.what}, ${f.rs(p.amount)}: ${p.mode === 'due' ? 'पैसा बाक़ी' : `${p.modeLabel} से मिला`}, लिख दूँ? हाँ या ना?`,
     en: (f, p) => `${p.what}, ${f.rs(p.amount)}: ${p.mode === 'due' ? 'payment still due' : `paid by ${p.modeLabel}`}. Record it? Yes or no?`,
+    gu: (f, p) => `${p.what}, ${f.rs(p.amount)}: ${p.mode === 'due' ? 'પૈસા બાકી' : `${p.modeLabel} થી મળ્યા`}, લખી દઉં? ${f.yes} કે ${f.no}?`,
+    mr: (f, p) => `${p.what}, ${f.rs(p.amount)}: ${p.mode === 'due' ? 'पैसे बाकी' : `${p.modeLabel} ने मिळाले`}, नोंदवू? ${f.yes} की ${f.no}?`,
+    kn: (f, p) => `${p.what}, ${f.rs(p.amount)}: ${p.mode === 'due' ? 'ಹಣ ಬಾಕಿ' : `${p.modeLabel} ಮೂಲಕ ಬಂದಿದೆ`}, ದಾಖಲಿಸಲೇ? ${f.yes} ಅಥವಾ ${f.no}?`,
   } as T<{ what: string; amount: number; mode: 'cash' | 'upi' | 'due'; modeLabel: string }>,
 };
 
@@ -256,7 +319,20 @@ function jobLabel(ctx: Ctx, f: Fmt, job: Job): string {
   const machine = machinePhrase(f, job.machine, job.brand);
   const who = customerName(ctx.lang, job.customer);
   if (!who) return machine;
-  return ctx.lang === 'en' ? `${who}'s ${machine}` : ctx.lang === 'hi' ? `${who} का ${machine}` : `${who} ka ${machine}`;
+  switch (ctx.lang) {
+    case 'en':
+      return `${who}'s ${machine}`;
+    case 'hi':
+      return `${who} का ${machine}`;
+    case 'gu':
+      return `${who} નું ${machine}`;
+    case 'mr':
+      return `${who} यांचे ${machine}`;
+    case 'kn':
+      return `${who} ಅವರ ${machine}`;
+    default:
+      return `${who} ka ${machine}`;
+  }
 }
 
 /** Names and labels put into a reply are written in the person's language. */
@@ -283,7 +359,7 @@ export function answerCommand(ctx: Ctx, command: Command): void {
         .filter((j) => isDone(j) && (!command.machine || j.machine === command.machine) && (!command.brand || j.brand === command.brand))
         .filter((j) => !command.symptoms.length || command.symptoms.some((s) => j.symptoms.includes(s)))
         .sort((a, b) => jobTime(b) - jobTime(a));
-      const what = command.machine ? machinePhrase(f, command.machine, command.brand) : { hinglish: 'Shop ka repair record', hi: 'दुकान का रिपेयर रिकॉर्ड', en: "The shop's repair history" }[lang];
+      const what = command.machine ? machinePhrase(f, command.machine, command.brand) : W.history[lang];
       const last = done[0];
       reply(
         ctx,
@@ -302,7 +378,7 @@ export function answerCommand(ctx: Ctx, command: Command): void {
           }).filter((x) => x.count > 0).sort((a, b) => b.count - a.count)
         : all;
       const top = scoped[0];
-      const what = command.machine ? machinePhrase(f, command.machine, command.brand) : { hinglish: 'Shop', hi: 'दुकान', en: 'the shop' }[lang];
+      const what = command.machine ? machinePhrase(f, command.machine, command.brand) : W.shop[lang];
       reply(ctx, M.commonFault, { what, fault: top ? f.symptom(top.symptom) : '', n: top?.count ?? 0, v: top?.verified ?? 0 }, {
         tone: 'info',
         card: { type: 'results', rows: rows(scoped.slice(0, 5).map((x) => ({ kind: 'fault', machine: x.machine, symptom: x.symptom, count: x.count, verified: x.verified }))), open: { section: 'knowledge' } },
@@ -315,7 +391,7 @@ export function answerCommand(ctx: Ctx, command: Command): void {
       if (command.userId) {
         const person = db.users.find((u) => u.id === command.userId) as User;
         const s = technicianStats(db, person, since);
-        const name = person.id === ctx.user.id ? { hinglish: 'Aap', hi: 'आप', en: 'You' }[lang] : person.name;
+        const name = person.id === ctx.user.id ? W.you[lang] : person.name;
         reply(ctx, M.countPerson, { name, period, n: s.done, v: s.verified }, {
           tone: 'info',
           card: { type: 'results', rows: [{ kind: 'person', userId: person.id, done: s.done, verified: s.verified }], open: { section: 'technicians' } },
@@ -394,7 +470,7 @@ export function askToConfirm(ctx: Ctx, command: Extract<Command, { kind: 'comple
     reply(ctx, M.confirmComplete, { what: jobLabel(ctx, f, job) }, { tone: 'question', choices: yesNoChoices(), card: { type: 'results', rows: [{ kind: 'job', jobId: job.id }] } });
     return;
   }
-  const modeLabel = command.mode === 'upi' ? 'UPI' : { hinglish: 'cash', hi: 'नक़द', en: 'cash' }[ctx.lang];
+  const modeLabel = command.mode === 'upi' ? 'UPI' : W.cash[ctx.lang];
   reply(ctx, M.confirmPayment, { what: jobLabel(ctx, f, job), amount: job.amount ?? 0, mode: command.mode, modeLabel }, {
     tone: 'question',
     choices: yesNoChoices(),
@@ -407,11 +483,17 @@ const DONE = {
     hinglish: () => 'Theek hai, kuch nahi badla.',
     hi: () => 'ठीक है, कुछ नहीं बदला।',
     en: () => 'Okay, nothing was changed.',
+    gu: () => 'બરાબર, કંઈ બદલ્યું નથી.',
+    mr: () => 'ठीक आहे, काहीही बदलले नाही.',
+    kn: () => 'ಸರಿ, ಏನೂ ಬದಲಾಗಿಲ್ಲ.',
   } as T<void>,
   paid: {
     hinglish: (f, p) => `Likh diya: ${p.what}, ${f.rs(p.amount)}, ${p.mode}.`,
     hi: (f, p) => `लिख दिया: ${p.what}, ${f.rs(p.amount)}, ${p.mode}।`,
     en: (f, p) => `Recorded: ${p.what}, ${f.rs(p.amount)}, ${p.mode}.`,
+    gu: (f, p) => `લખી દીધું: ${p.what}, ${f.rs(p.amount)}, ${p.mode}.`,
+    mr: (f, p) => `नोंदवले: ${p.what}, ${f.rs(p.amount)}, ${p.mode}.`,
+    kn: (f, p) => `ದಾಖಲಿಸಲಾಗಿದೆ: ${p.what}, ${f.rs(p.amount)}, ${p.mode}.`,
   } as T<{ what: string; amount: number; mode: string }>,
 };
 
@@ -420,7 +502,7 @@ export function commandCancelled(ctx: Ctx): void {
 }
 
 export function paymentSaved(ctx: Ctx, job: Job): void {
-  const mode = job.payment === 'upi' ? 'UPI' : job.payment === 'cash' ? { hinglish: 'cash', hi: 'नक़द', en: 'cash' }[ctx.lang] : { hinglish: 'paisa baaki', hi: 'पैसा बाक़ी', en: 'payment due' }[ctx.lang];
+  const mode = job.payment === 'upi' ? 'UPI' : job.payment === 'cash' ? W.cash[ctx.lang] : W.due[ctx.lang];
   reply(ctx, DONE.paid, { what: jobLabel(ctx, fmtOf(ctx), job), amount: job.amount ?? 0, mode }, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
 }
 

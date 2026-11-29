@@ -22,6 +22,12 @@ export function webAvailable(): boolean {
   return typeof navigator === 'undefined' || navigator.onLine !== false;
 }
 
+/** Why the internet cannot be searched now, if it cannot. */
+export function webOff(): 'not_set_up' | 'offline' | undefined {
+  if (!runtimeConfig().assist) return 'not_set_up';
+  return typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : undefined;
+}
+
 /** Longer than the server's own limit, so the server's answer (or error) always arrives first. */
 const CLIENT_TIMEOUT_MS = 90_000;
 
