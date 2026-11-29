@@ -307,6 +307,40 @@ export const unclearForUstaad = fixed(
   "I couldn't make out the words. Please say it again, or type it.",
 );
 
+/* ---- The Ustaad asks for more detail before deciding ---- */
+
+export const askInfoWhat: Tpl<{ tech: string }> = {
+  hinglish: (_f, p) => `${p.tech} se kya poochhna hai? Bolo.`,
+  hi: (f, p) => `${f.name(p.tech)} से क्या पूछना है? बोलिए।`,
+  en: (_f, p) => `What should I ask ${p.tech}? Say it.`,
+};
+export const askInfoConfirm: Tpl<{ tech: string; text: string }> = {
+  hinglish: (f, p) => `${p.tech} se poochhun: "${f.free(p.text)}"? Yes ya no?`,
+  hi: (f, p) => `${f.name(p.tech)} से पूछूँ: "${f.free(p.text)}"? ${f.yes} या ${f.no}?`,
+  en: (f, p) => `Ask ${p.tech}: "${f.free(p.text)}"? Yes or no?`,
+};
+export const askInfoSent: Tpl<{ tech: string }> = {
+  hinglish: (_f, p) => `Poochh liya. ${p.tech} ka jawab aane par ye fix phir aapke saamne aayega.`,
+  hi: (f, p) => `पूछ लिया। ${f.name(p.tech)} का जवाब आने पर यह फ़िक्स फिर आपके सामने आएगा।`,
+  en: (_f, p) => `Asked. When ${p.tech} replies, this fix comes back to you.`,
+};
+export const infoRequested: Tpl<{ ustaad: string; machine: string; brand?: string; fix: FixKey; text: string }> = {
+  hinglish: (f, p) => `${p.ustaad} ne aapke fix ke baare mein poochha (${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}): "${f.free(p.text)}". Jawab bolo.`,
+  hi: (f, p) => `${f.name(p.ustaad)} ने आपके फ़िक्स के बारे में पूछा (${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}): "${f.free(p.text)}"। जवाब बोलिए।`,
+  en: (f, p) => `${p.ustaad} asked about your fix (${machinePhrase(f, p.machine, p.brand)}, ${fixDone(f, p.fix)}): "${f.free(p.text)}". Say your reply.`,
+};
+export const infoReplyConfirm: Tpl<{ ustaad: string; text: string }> = {
+  hinglish: (f, p) => `${p.ustaad} ko ye jawab bhejun: "${f.free(p.text)}"? Yes ya no?`,
+  hi: (f, p) => `${f.name(p.ustaad)} को यह जवाब भेजूँ: "${f.free(p.text)}"? ${f.yes} या ${f.no}?`,
+  en: (f, p) => `Send ${p.ustaad} this reply: "${f.free(p.text)}"? Yes or no?`,
+};
+export const infoReplySent: Tpl<{ ustaad: string }> = {
+  hinglish: (_f, p) => `Bhej diya. Ab ${p.ustaad} is fix par faisla karenge. Tab tak ye pakka nahi hai.`,
+  hi: (f, p) => `भेज दिया। अब ${f.name(p.ustaad)} इस फ़िक्स पर फ़ैसला करेंगे। तब तक यह पक्का नहीं है।`,
+  en: (_f, p) => `Sent. ${p.ustaad} will now decide on this fix. Until then it is not verified.`,
+};
+export const infoReplyAgain = fixed('Theek hai. Jawab dobara bolo.', 'ठीक है। जवाब दोबारा बोलिए।', 'Okay. Say your reply again.');
+
 /** After two lines that could not be used: tap buttons instead. */
 export const tapInstead = fixed(
   'Abhi bhi samajh nahi aaya. Button dabakar batao: kaunsi machine hai?',

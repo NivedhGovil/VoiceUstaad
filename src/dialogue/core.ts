@@ -1,5 +1,5 @@
 import type {
-  Card, Choice, Conversation, DB, FixAction, Lang, LearnedWord, Message, Payload, Tone, Turn, Understood,
+  AnswerEvent, Card, Choice, Conversation, DB, FixAction, Lang, LearnedWord, Message, Payload, Tone, Turn, Understood,
   User, WordTargetKind,
 } from '../domain/types';
 import { makeFmt, setCurrency } from '../i18n/format';
@@ -113,6 +113,17 @@ export function reply<P>(ctx: Ctx, tpl: Record<Lang, (f: ReturnType<typeof makeF
   return push(ctx, { from: 'app', text: rendered.text, say: rendered.say, ...extra });
 }
 
+/** Most answer events kept; the oldest go first. */
+const MAX_ANSWERS = 5000;
+
+/** Note how a question about a fault was answered, for the shop's figures. */
+export function logAnswer(ctx: Ctx, machine: string | undefined, symptoms: string[], source: AnswerEvent['source']): void {
+  if (!machine) return;
+  const log = (ctx.db.answers ??= []);
+  log.push({ at: ctx.now, userId: ctx.user.id, machine, symptoms: [...symptoms], source });
+  if (log.length > MAX_ANSWERS) log.splice(0, log.length - MAX_ANSWERS);
+}
+
 /** Reply with a template that takes no parameters. */
 export function say(ctx: Ctx, tpl: Record<Lang, (f: ReturnType<typeof makeFmt>, p: void) => string>, extra: ReplyExtra = {}): Message {
   return reply(ctx, tpl, undefined, extra);
@@ -164,6 +175,7 @@ const T = {
   machine: { hinglish: 'Machine', hi: 'मशीन', en: 'Machine' },
   part: { hinglish: 'Part', hi: 'पार्ट', en: 'Part' },
   amount: { hinglish: 'Paisa', hi: 'पैसा', en: 'Amount' },
+  askInfo: { hinglish: 'Aur jaankari maango', hi: 'और जानकारी माँगें', en: 'Ask for more info' },
 } as const;
 
 export const word = (key: keyof typeof T, lang: Lang): string => T[key][lang];

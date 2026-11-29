@@ -25,6 +25,8 @@ export const S3 = {
   'stat.due': ['Baaki paisa', 'बाक़ी पैसा', 'Still due'],
   'stat.words': ['Shabd', 'शब्द', 'Words'],
   'stat.team': ['Technician', 'टेक्नीशियन', 'Technicians'],
+  'stat.received': ['Mila paisa', 'मिला पैसा', 'Received'],
+  'stat.of': ['{total} mein se {n} job dikh rahe hain', '{total} में से {n} जॉब दिख रहे हैं', 'Showing {n} of {total} jobs'],
 
   'jd.title': ['Job ki poori jaankari', 'जॉब की पूरी जानकारी', 'Job details'],
   'jd.id': ['Job ID', 'जॉब ID', 'Job ID'],

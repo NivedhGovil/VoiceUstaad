@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { openSheet } from '../app/uiState';
-import { undoJob } from '../app/actions';
-import type { Card, Diagnosis, FixKey, Job, JobDraft, Message, WebSource } from '../domain/types';
+import { openSheet, requestRecords } from '../app/uiState';
+import { goScreen, undoJob } from '../app/actions';
+import type { Card, Diagnosis, FixKey, Job, JobDraft, Message, ResultRow, WebSource } from '../domain/types';
 import {
   capitalize, customerName, evidenceLine, faultPhrase, fixDone, machinePhrase, makeFmt, pickLocal, rupees, splitFix,
 } from '../i18n/format';
@@ -131,11 +131,11 @@ export function DiagnosisCard({ d }: { d: Diagnosis }) {
       <header className="card__head">
         {fromJobs ? (
           <StatusChip tone="ok" icon={<ShieldIcon size={14} />}>
-            {t('diag.fromRecords')}
+            <span data-testid="provenance">{t('prov.shop')}</span>
           </StatusChip>
         ) : (
           <StatusChip tone="info" icon={<ChatIcon size={14} />}>
-            {t('diag.fromUstaad', { name: nameOf(answered?.answer?.by) })}
+            <span data-testid="provenance">{t('prov.ustaad', { name: nameOf(answered?.answer?.by) })}</span>
           </StatusChip>
         )}
         <span className="card__title">
@@ -144,6 +144,18 @@ export function DiagnosisCard({ d }: { d: Diagnosis }) {
       </header>
 
       <SafetyBox machine={d.machine} />
+
+      {fromJobs && d.group && top && (
+        <div className="provline" data-testid="provenance-evidence">
+          <p>{t('prov.evidence', { count: top.count, total: d.total })}</p>
+          <small>
+            {d.group.kind === 'brand'
+              ? t('prov.scope.brand', { brand: f.brand(d.group.id) })
+              : t('prov.scope.machine', { machine: f.machine(d.group.id) })}{' '}
+            {approverLine(db, d, top.fix, t)}
+          </small>
+        </div>
+      )}
 
       {fromJobs && d.group && (
         <ol className="fixlist">
@@ -224,6 +236,69 @@ export function DiagnosisCard({ d }: { d: Diagnosis }) {
         <p className="card__note">{t('diag.noJobs')}</p>
       )}
       <p className="card__note">{t('diag.notGuarantee')}</p>
+      <p className="card__note card__note--quiet">{t('prov.never')}</p>
+    </section>
+  );
+}
+
+/** Who approved the fix being recommended, from its own record. */
+function approverLine(db: ReturnType<typeof useApp>['db'], d: Diagnosis, fix: FixKey, t: ReturnType<typeof useApp>['t']): string {
+  const record = db.fixes.find((r) => r.status === 'approved' && r.machine === d.machine && r.fix === fix && r.symptoms.some((s) => d.symptoms.includes(s)));
+  const name = db.users.find((u) => u.id === record?.decidedBy)?.name;
+  return name ? t('prov.ustaad', { name }) + '.' : '';
+}
+
+type Stage = 'ask' | 'search' | 'escalate' | 'review' | 'decided' | 'shared';
+const STAGES: Stage[] = ['ask', 'search', 'escalate', 'review', 'decided', 'shared'];
+
+/**
+ * Where a piece of knowledge is in its life: asked, looked for in the shop's
+ * record, sent to the Ustaad, reviewed, approved (or rejected), and then
+ * available to every technician. Nothing skips the Ustaad.
+ */
+export function Lifecycle({ at, rejected }: { at: Stage; rejected?: boolean }) {
+  const { t } = useApp();
+  const now = STAGES.indexOf(at);
+  const label: Record<Stage, string> = {
+    ask: t('life.ask'),
+    search: t('life.search'),
+    escalate: t('life.escalate'),
+    review: t('life.review'),
+    decided: rejected ? t('life.rejected') : t('life.approved'),
+    shared: t('life.shared'),
+  };
+  return (
+    <ol className="lifecycle" aria-label={t('life.title')} data-testid="lifecycle" data-at={at}>
+      {STAGES.map((stage, i) => {
+        if (rejected && stage === 'shared') return null;
+        const state = i < now ? 'done' : i === now ? 'now' : 'todo';
+        return (
+          <li key={stage} className={`lifecycle__step lifecycle__step--${state}${rejected && stage === 'decided' ? ' lifecycle__step--rejected' : ''}`} aria-current={state === 'now' ? 'step' : undefined}>
+            <span className="lifecycle__dot" aria-hidden="true" />
+            {label[stage]}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** The shop has nothing verified for this fault: say so plainly, and show where it goes next. */
+export function NoRecordCard({ machine, symptoms }: { machine: string; symptoms: string[] }) {
+  const { lang, t } = useApp();
+  const f = makeFmt(lang, 'show');
+  return (
+    <section className="card card--norecord" data-testid="no-record-card">
+      <header className="card__head">
+        <StatusChip tone="warn" icon={<AlertIcon size={14} />}>
+          <span data-testid="provenance">{t('prov.none')}</span>
+        </StatusChip>
+        <span className="card__title">
+          {capitalize(f.machine(machine))} · {faultPhrase(f, symptoms)}
+        </span>
+      </header>
+      <SafetyBox machine={machine} />
+      <Lifecycle at="escalate" />
     </section>
   );
 }
@@ -333,6 +408,7 @@ export function QuestionCard({ questionId, forUstaad }: { questionId: string; fo
         </span>
       </header>
       <Slots machine={q.machine} brand={q.brand} symptoms={q.symptoms} />
+      <Lifecycle at={q.status === 'pending' ? 'review' : 'shared'} />
       {q.statement && (
         <p className="quote">
           <span className="quote__by">{t('job.statement')}</span>“{q.statement}”
@@ -390,6 +466,9 @@ export function FixRecordCard({ fixRecordId, forUstaad }: { fixRecordId: string;
         </span>
       </header>
       <Slots machine={record.machine} brand={brand} symptoms={record.symptoms} fix={record.fix} />
+      {record.origin !== 'seed' && (
+        <Lifecycle at={record.status === 'pending' ? 'review' : record.status === 'approved' ? 'shared' : 'decided'} rejected={record.status === 'rejected'} />
+      )}
       {!!record.recheck?.repeatVisits && <p className="card__note card__note--warn">{t('ustaad.repeats', { n: record.recheck.repeatVisits })}</p>}
       {record.statement && record.origin === 'job' && (
         <p className="quote">
@@ -397,6 +476,21 @@ export function FixRecordCard({ fixRecordId, forUstaad }: { fixRecordId: string;
         </p>
       )}
       {linked > 0 && <p className="card__note">{t('ustaad.jobs', { n: linked })}</p>}
+      {forUstaad && record.status === 'pending' && <ReviewDetail fixRecordId={record.id} />}
+      {record.infoRequest && (
+        <div className="inforeq" data-testid="info-request">
+          <p className="quote">
+            <span className="quote__by">{t('info.asked', { name: nameOf(record.infoRequest.by) })}</span>“{record.infoRequest.text}”
+          </p>
+          {record.infoRequest.reply ? (
+            <p className="quote">
+              <span className="quote__by">{t('info.replied', { name: nameOf(record.submittedBy) })}</span>“{record.infoRequest.reply.text}”
+            </p>
+          ) : (
+            <p className="card__note card__note--warn">{t('info.waiting', { name: nameOf(record.submittedBy) })}</p>
+          )}
+        </div>
+      )}
       {record.tip && (
         <blockquote className="tip">
           <span className="tip__by">{t('diag.tip', { name: nameOf(record.tip.by) })}</span>
@@ -498,7 +592,157 @@ export function MessageCard({ card, forUstaad }: { card: Card; message: Message;
       return <FixRecordCard fixRecordId={card.fixRecordId} forUstaad={forUstaad} />;
     case 'word':
       return <WordCard wordId={card.wordId} />;
+    case 'results':
+      return <ResultsCard rows={card.rows} open={card.open} />;
+    case 'no_record':
+      return <NoRecordCard machine={card.machine} symptoms={card.symptoms} />;
     default:
       return null;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* What a spoken command found                                         */
+/* ------------------------------------------------------------------ */
+
+function ResultLine({ row }: { row: ResultRow }) {
+  const { db, lang, t } = useApp();
+  const f = makeFmt(lang, 'show');
+  switch (row.kind) {
+    case 'job': {
+      const job = db.jobs.find((j) => j.id === row.jobId);
+      return job ? <JobLine job={job} /> : null;
+    }
+    case 'fault':
+      return (
+        <div className="jobline">
+          <span className="jobline__main">
+            <strong>{capitalize(f.machine(row.machine))}</strong> · {f.symptom(row.symptom)}
+          </span>
+          <span className="jobline__meta">{t('res.fault', { n: row.count, v: row.verified })}</span>
+        </div>
+      );
+    case 'person': {
+      const person = db.users.find((u) => u.id === row.userId);
+      return (
+        <div className="jobline">
+          <span className="jobline__main">
+            <strong>{person?.name ?? ''}</strong>
+          </span>
+          <span className="jobline__meta">{t('res.person', { n: row.done, v: row.verified })}</span>
+        </div>
+      );
+    }
+    case 'fix': {
+      const record = db.fixes.find((x) => x.id === row.fixRecordId);
+      if (!record) return null;
+      return (
+        <div className="jobline">
+          <span className="jobline__main">
+            <strong>{capitalize(f.machine(record.machine))}</strong> · {fixDone(f, record.fix)}
+          </span>
+          <span className="jobline__meta">{[t('res.fixBy', { name: db.users.find((u) => u.id === record.submittedBy)?.name ?? '' }), formatDate(record.submittedAt, lang)].join(' · ')}</span>
+        </div>
+      );
+    }
+    case 'question': {
+      const q = db.questions.find((x) => x.id === row.questionId);
+      if (!q) return null;
+      return (
+        <div className="jobline">
+          <span className="jobline__main">
+            <strong>{capitalize(f.machine(q.machine))}</strong> · {q.symptoms.map((s) => f.symptom(s)).join(', ')}
+          </span>
+          <span className="jobline__meta">{[db.users.find((u) => u.id === q.askedBy)?.name ?? '', formatDate(q.askedAt, lang)].join(' · ')}</span>
+        </div>
+      );
+    }
+  }
+}
+
+/** Taken from the records when the question was asked; "Records" shows them as they are now. */
+export function ResultsCard({ rows, open }: { rows: ResultRow[]; open?: Extract<Card, { type: 'results' }>['open'] }) {
+  const { t } = useApp();
+  return (
+    <div className="card card--results" data-testid="results-card">
+      <span className="provenance provenance--record">
+        <ShieldIcon size={14} /> {t('prov.records')}
+      </span>
+      {rows.length > 0 && (
+        <div className="list">
+          {rows.map((row, i) => (
+            <ResultLine key={i} row={row} />
+          ))}
+        </div>
+      )}
+      {open && (
+        <button
+          type="button"
+          className="why"
+          onClick={() => {
+            requestRecords(open.section, open.query);
+            goScreen('records');
+          }}
+          data-testid="results-open"
+        >
+          {t('res.open')} <ChevronRight size={14} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What an Ustaad needs to decide on a proposed fix: what else the technician
+ * saw, what they did not say, and what the shop's verified record already
+ * shows for this fault. Shown, never decided for them.
+ */
+function ReviewDetail({ fixRecordId }: { fixRecordId: string }) {
+  const { db, lang, t } = useApp();
+  const record = db.fixes.find((x) => x.id === fixRecordId);
+  if (!record) return null;
+  const f = makeFmt(lang, 'show');
+  const jobs = jobsOfFix(db, record.id);
+  const observed = [...new Set(jobs.flatMap((j) => j.symptoms))].filter((s) => !record.symptoms.includes(s));
+  const missing = [
+    !record.brand && !jobs.some((j) => j.brand) ? t('rev.missing.brand') : '',
+    !record.symptoms.length ? t('rev.missing.fault') : '',
+    jobs.length > 0 && jobs.every((j) => j.amount === undefined) ? t('rev.missing.amount') : '',
+    jobs.length === 1 ? t('rev.oneJob') : '',
+  ].filter(Boolean);
+  // The verified jobs on this machine and fault, by the fix that was done: the record the new fix joins.
+  const history = new Map<FixKey, number>();
+  for (const job of db.jobs) {
+    if (job.status !== 'done' || job.machine !== record.machine || !job.fix) continue;
+    if (!job.symptoms.some((s) => record.symptoms.includes(s))) continue;
+    if (verificationOf(db, job) !== 'verified') continue;
+    history.set(job.fix, (history.get(job.fix) ?? 0) + 1);
+  }
+  const rows = [...history.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  return (
+    <div className="reviewbox" data-testid="review-detail">
+      {observed.length > 0 && (
+        <p>
+          <strong>{t('rev.observed')}:</strong> {observed.map((s) => f.symptom(s)).join(', ')}
+        </p>
+      )}
+      {missing.length > 0 && (
+        <p data-testid="review-missing">
+          <strong>{t('rev.missing')}:</strong> {missing.join(', ')}
+        </p>
+      )}
+      <p>
+        <strong>{t('rev.history')}:</strong>
+      </p>
+      {rows.length ? (
+        <ul className="plainlist" data-testid="review-history">
+          {rows.map(([fix, n]) => (
+            <li key={fix}>{t('rev.history.row', { fix: capitalize(fixDone(f, fix)), n })}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">{t('rev.history.none')}</p>
+      )}
+    </div>
+  );
 }

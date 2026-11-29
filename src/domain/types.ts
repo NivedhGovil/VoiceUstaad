@@ -238,6 +238,12 @@ export interface FixRecord {
    * is pending, so it does not count as verified.
    */
   recheck?: { reason: 'repeat_visits' | 'manual'; repeatVisits: number; at: number; by?: string };
+  /**
+   * The Ustaad asked the technician for more detail before deciding. While no
+   * reply has come the fix waits with the technician, not in the Ustaad's queue;
+   * it stays pending and never counts as verified.
+   */
+  infoRequest?: { text: string; by: string; at: number; reply?: { text: string; at: number } };
   /** Repeat visits the Ustaad's last decision already took into account. */
   reviewedRepeatVisits?: number;
 }
@@ -284,7 +290,7 @@ export interface Notice {
   id: string;
   to: string;
   at: number;
-  kind: 'answer' | 'fix_approved' | 'fix_rejected';
+  kind: 'answer' | 'fix_approved' | 'fix_rejected' | 'info_requested';
   questionId?: string;
   fixRecordId?: string;
   delivered: boolean;
@@ -403,7 +409,9 @@ export type Payload =
   /** After an internet answer: it worked, it did not, or send it to the Ustaad now. */
   | { kind: 'web_worked' }
   | { kind: 'web_failed' }
-  | { kind: 'escalate' };
+  | { kind: 'escalate' }
+  /** The Ustaad wants more detail before deciding on a fix. */
+  | { kind: 'ask_info' };
 
 export interface Choice {
   label: string;
@@ -421,7 +429,37 @@ export type Card =
   | { type: 'review_fix'; fixRecordId: string }
   | { type: 'review_question'; questionId: string }
   | { type: 'fix_decided'; fixRecordId: string }
-  | { type: 'web_answer'; machine: MachineId; brand?: BrandId; symptoms: SymptomId[]; sources: WebSource[] };
+  | { type: 'web_answer'; machine: MachineId; brand?: BrandId; symptoms: SymptomId[]; sources: WebSource[] }
+  /** The shop has no verified answer for this fault. */
+  | { type: 'no_record'; machine: MachineId; symptoms: SymptomId[] }
+  /** What a spoken command found, taken from the records when it was asked. */
+  | { type: 'results'; rows: ResultRow[]; open?: { section: 'jobs' | 'knowledge' | 'approvals' | 'technicians' | 'finance' | 'customers'; query?: string } };
+
+export type ResultRow =
+  | { kind: 'job'; jobId: string }
+  | { kind: 'fault'; machine: MachineId; symptom: SymptomId; count: number; verified: number }
+  | { kind: 'person'; userId: string; done: number; verified: number }
+  | { kind: 'fix'; fixRecordId: string }
+  | { kind: 'question'; questionId: string };
+
+/** Period a spoken question is about. */
+export type CommandPeriod = 'today' | 'week' | 'month' | 'all';
+
+/**
+ * A spoken command: something to show or count, or a change to make. Changes
+ * are read back and done only on "yes".
+ */
+export type Command =
+  | { kind: 'my_open_jobs' }
+  | { kind: 'previous_repairs'; machine?: MachineId; brand?: BrandId; symptoms: SymptomId[] }
+  | { kind: 'common_fault'; machine?: MachineId; brand?: BrandId }
+  | { kind: 'count_jobs'; period: CommandPeriod; userId?: string }
+  | { kind: 'top_technician'; period: CommandPeriod }
+  | { kind: 'pending_payments' }
+  | { kind: 'pending_approvals' }
+  | { kind: 'fix_status' }
+  | { kind: 'complete_job'; jobId: string }
+  | { kind: 'record_payment'; jobId: string; mode: 'cash' | 'upi' | 'due' };
 
 /** `web` marks a reply that came from the internet rather than the shop's own records. */
 export type Tone = 'answer' | 'question' | 'success' | 'warning' | 'info' | 'web';
@@ -469,6 +507,11 @@ export type TechPending =
   | { kind: 'job_missing'; draft: JobDraft; field: 'machine' | 'fix' | 'amount' | 'symptom' }
   | { kind: 'confirm_amount'; draft: JobDraft; said: number; usual: number }
   | { kind: 'confirm_duplicate'; draft: JobDraft; duplicateOf: string }
+  /** The Ustaad asked about a fix; the technician's reply is awaited, then read back. */
+  | { kind: 'info_reply'; fixRecordId: string }
+  | { kind: 'info_reply_confirm'; fixRecordId: string; text: string }
+  /** A change asked for by voice, read back and waiting for "yes". */
+  | { kind: 'confirm_command'; command: Extract<Command, { kind: 'complete_job' | 'record_payment' }> }
   | {
       kind: 'confirm_word';
       phrase: string;
@@ -485,7 +528,9 @@ export type UstaadPending =
   | { kind: 'tip_window'; fixRecordId: string }
   | { kind: 'tip_confirm'; fixRecordId: string; text: string }
   | { kind: 'answer_question'; questionId: string }
-  | { kind: 'answer_confirm'; questionId: string; text: string; fix?: FixKey };
+  | { kind: 'answer_confirm'; questionId: string; text: string; fix?: FixKey }
+  | { kind: 'ask_info'; fixRecordId: string }
+  | { kind: 'ask_info_confirm'; fixRecordId: string; text: string };
 
 export interface Conversation {
   messages: Message[];
@@ -526,6 +571,22 @@ export interface DB {
   notices: Notice[];
   convos: Record<string, Conversation>;
   seq: Record<string, number>;
+  /**
+   * One entry each time a technician asked about a fault and the app answered:
+   * from the shop's verified jobs, from the Ustaad's reply, from the internet,
+   * or with "no record". Kept apart from the conversations (which keep only
+   * their last messages) so the shop's figures are exact. Absent in data saved
+   * before it existed: the figures then start from the first answer after.
+   */
+  answers?: AnswerEvent[];
+}
+
+export interface AnswerEvent {
+  at: number;
+  userId: string;
+  machine: MachineId;
+  symptoms: SymptomId[];
+  source: 'shop' | 'ustaad' | 'internet' | 'none';
 }
 
 export interface Turn {
