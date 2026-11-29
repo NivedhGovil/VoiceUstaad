@@ -320,4 +320,7 @@ export const LABELS: LabelTable = {
   'Homes and shops: appliances, electrical, plumbing…': 'ಮನೆ ಮತ್ತು ಅಂಗಡಿ: ಉಪಕರಣ, ಎಲೆಕ್ಟ್ರಿಕಲ್, ಪ್ಲಂಬಿಂಗ್…',
   'Other': 'ಬೇರೆ',
   'Name your own trade and add the equipment you repair': 'ನಿಮ್ಮ ಕೆಲಸದ ಹೆಸರು ಬರೆಯಿರಿ, ನೀವು ರಿಪೇರಿ ಮಾಡುವ ಮೆಷಿನ್‌ಗಳನ್ನು ಸೇರಿಸಿ',
+  'vacuum cleaner': 'ವ್ಯಾಕ್ಯೂಮ್ ಕ್ಲೀನರ್',
+  'weak suction': 'ಸಕ್ಷನ್ ಕಡಿಮೆ ಇದೆ',
+  'Weak suction': 'ಸಕ್ಷನ್ ಕಡಿಮೆ',
 };

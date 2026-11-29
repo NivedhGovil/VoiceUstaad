@@ -190,7 +190,7 @@ export function systemPrompt(request) {
     'Safety',
     request.safety
       ? `- The app speaks this warning before your reply: "${request.safety}" Do not repeat it and do not contradict it.`
-      : '- The app speaks the safety warning for this machine before your reply. Do not contradict it.',
+      : "- The machine was not identified, so no machine-specific warning was spoken. Start with one short safety sentence that fits what he described (for example to unplug it first), then answer. If what he said is too unclear to identify the machine or the fault, say which machine or fault you think he means and ask him to confirm.",
     "- He is inexperienced. Do not give step-by-step instructions for work on live mains, on high-voltage parts (a microwave's capacitor, diode, transformer or magnetron), on refrigerant or gas, or for bypassing a fuse or safety switch. When the likely fix needs that kind of work, name the likely cause and say it should be done with the senior technician.",
     '',
     'When to hand over',

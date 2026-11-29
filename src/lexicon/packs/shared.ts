@@ -3,6 +3,20 @@ import { concepts as applianceConcepts } from '../appliance/concepts';
 import { symptoms as applianceSymptoms } from '../appliance/symptoms';
 import type { ConceptDef, Label, SymptomDef } from '../types';
 
+/** A vacuum cleaner (or a pump) that does not pull. */
+export const SUCTION: ConceptDef = {
+  id: 'SUCTION',
+  words: ['suction', 'sakshan', 'khinchav', 'khichav', 'सक्शन', 'खिंचाव', 'ખેંચાણ', 'સક્શન', 'ಸಕ್ಷನ್'],
+};
+export const WEAK_SUCTION: SymptomDef = {
+  id: 'weak_suction',
+  kind: 'fault',
+  label: { hinglish: 'suction kam hai', hi: 'सक्शन कम है', en: 'weak suction' },
+  short: { hinglish: 'Suction kam', hi: 'सक्शन कम', en: 'Weak suction' },
+  rules: [{ all: ['SUCTION'], neg: true, none: ['WATER'] }, { all: ['SUCTION', 'LOW'] }, { all: ['SUCTION', 'PROBLEM'] }],
+};
+
+
 /**
  * Words and faults shared by every trade other than the original appliance
  * list (which is kept exactly as it was, so the brief's lines read the same).
@@ -46,7 +60,9 @@ const EXTRA_CONCEPTS: ConceptDef[] = [
   { id: 'FLUSH', words: ['flush', 'फ्लश', 'ફ્લશ'] },
   { id: 'BLOCK', words: ['block', 'blocked', 'blockage', 'choke', 'choked', 'chok', 'ब्लॉक', 'चोक', 'ચોક'] },
   { id: 'OVERFLOW', words: ['overflow', 'over flow', 'ओवरफ्लो', 'ઓવરફ્લો'] },
-  { id: 'LIFT', words: ['lift', 'utha', 'uthata', 'uthaata', 'khinch', 'khinchta', 'suction', 'उठा', 'उठाता', 'खींच', 'ઉપાડ'] },
+  { id: 'LIFT', words: ['lift', 'utha', 'uthata', 'uthaata', 'khinch', 'khinchta', 'उठा', 'उठाता', 'खींच', 'ઉપાડ'] },
+  // A pump's or a vacuum cleaner's pull.
+  SUCTION,
 ];
 
 /** Every concept, for any trade but appliances. */
@@ -134,7 +150,8 @@ const EXTRA_SYMPTOMS: SymptomDef[] = [
   symptom('blocked', L('jam ho gaya hai', 'जाम हो गया है', 'blocked'), L('Jam / block', 'जाम', 'Blocked'), [{ all: ['BLOCK'] }, { all: ['DRAIN', 'STUCK'] }], ['nali jam', 'gutter jam', 'drain block']),
   symptom('overflow', L('overflow ho raha hai', 'ओवरफ्लो हो रहा है', 'overflowing'), L('Overflow', 'ओवरफ्लो', 'Overflowing'), [{ all: ['OVERFLOW'] }]),
   symptom('not_lifting', L('paani nahi utha raha', 'पानी नहीं उठा रहा', 'not lifting water'), L('Paani nahi utha raha', 'पानी नहीं उठा रहा', 'Not lifting water'),
-    [{ all: ['LIFT'], neg: true }, { all: ['WATER', 'LIFT'], neg: true }, { all: ['LIFT', 'PROBLEM'] }]),
+    [{ all: ['LIFT'], neg: true }, { all: ['WATER', 'LIFT'], neg: true }, { all: ['LIFT', 'PROBLEM'] }, { all: ['WATER', 'SUCTION'], neg: true }]),
+  WEAK_SUCTION,
   symptom('bad_smell', L('badboo aa rahi hai', 'बदबू आ रही है', 'bad smell'), L('Badboo', 'बदबू', 'Bad smell'), [{ all: ['SMELL'], none: ['BURNT'] }]),
 ];
 
