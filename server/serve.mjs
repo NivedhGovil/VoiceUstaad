@@ -297,7 +297,7 @@ server.listen(PORT, HOST, () => {
   console.log('No API keys are needed to run. Shop data stays in each browser (localStorage).');
   console.log(
     runAssist
-      ? `Internet answers: ON (${assist.model}, up to ${assist.maxSearches} web searches per question, at most ${assist.dailyLimit} questions a day). Used only when the shop has no record.`
+      ? `Internet answers: ON (${assist.model}, up to ${assist.maxSearches} web searches per lookup, at most ${assist.dailyLimit} lookups a day). Used only when the shop has no record.`
       : 'Internet answers: off. Set INTERNET_ANSWERS_API_KEY (your Anthropic API key) to let the app search the web when the shop has no record.',
   );
   if (!assist.enabled && process.env.ANTHROPIC_API_KEY?.trim()) {
