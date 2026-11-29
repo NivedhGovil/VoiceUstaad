@@ -5,7 +5,7 @@ import { ustaadFor } from './dialogue/core';
 import { tr, type UiKey } from './i18n/ui';
 import { ustaadIdFor, ustaadQueue } from './kb/kb';
 import { shopOf } from './store/config';
-import type { DB } from './domain/types';
+import { isExtraLang, type DB } from './domain/types';
 import { setCurrency } from './i18n/format';
 import { isPersistent, useActiveDB } from './store/db';
 import { usePrefs } from './store/prefs';
@@ -167,7 +167,7 @@ function ShopApp({ db }: { db: DB }) {
             )}
             {speaker.status.supported && speaker.fallback && !prefs.muted && (
               <p className="banner banner--info" role="status">
-                {context.t('banner.noHindiVoice')}
+                {isExtraLang(context.lang) ? context.t('banner.noVoice', { lang: context.t(`lang.${context.lang}`) }) : context.t('banner.noHindiVoice')}
               </p>
             )}
             {!speaker.status.supported && (

@@ -2,7 +2,10 @@ import { useEffect, useRef } from 'react';
 import { setMicLang } from '../app/actions';
 import { onComposerRequest } from '../app/uiState';
 import { setPrefs, usePrefs } from '../store/prefs';
-import type { Choice } from '../domain/types';
+import type { Choice, Lang } from '../domain/types';
+import { word } from '../dialogue/core';
+import { labelText } from '../i18n/format';
+import { getMachine } from '../lexicon';
 import type { UiKey } from '../i18n/ui';
 import type { Composer as ComposerApi } from '../voice/useComposer';
 import type { Speaker } from '../voice/useSpeaker';
@@ -59,6 +62,33 @@ function LevelMeter({ level, label }: { level: number; label: string }) {
 }
 
 /** Up to three short answers sit side by side as big buttons; longer lists wrap. */
+/**
+ * A live button reads in the person's language now, even if its question was
+ * asked before they changed it. Buttons whose words come from the catalogue
+ * or a fixed list are written again; anything else keeps its own words.
+ */
+function liveLabel(choice: Choice, lang: Lang): string {
+  const p = choice.payload;
+  switch (p.kind) {
+    case 'ask_info':
+      return word('askInfo', lang);
+    case 'skip':
+      return word('skip', lang);
+    case 'more_symptoms':
+      return word('more', lang);
+    case 'next':
+      return word('next', lang);
+    case 'field':
+      return word(p.field, lang);
+    case 'machine': {
+      const machine = getMachine(p.id);
+      return machine ? labelText(machine.label, lang).replace(/^./, (c) => c.toUpperCase()) : choice.label;
+    }
+    default:
+      return choice.label;
+  }
+}
+
 function answersClass(choices: Choice[]): string {
   const cancel = choices[choices.length - 1]?.payload.kind === 'cancel';
   const main = choices.length - (cancel ? 1 : 0);
@@ -86,7 +116,7 @@ interface Props {
  * about to send, working, or speaking.
  */
 export function Composer({ composer, speaker, choices, replyTo, samples, hero, micDisabled }: Props) {
-  const { t, user } = useApp();
+  const { t, user, lang } = useApp();
   const prefs = usePrefs();
   const box = useRef<HTMLTextAreaElement>(null);
   const provider = activeSttProvider();
@@ -155,7 +185,7 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
               className={`answer answer--${choice.payload.kind === 'cancel' ? 'cancel' : choice.tone ?? 'plain'}`}
               onClick={() => composer.tap(choice, replyTo)}
             >
-              {choice.label}
+              {liveLabel(choice, lang)}
             </button>
           ))}
         </div>

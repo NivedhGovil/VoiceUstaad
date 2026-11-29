@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { currentUser, goScreen, leaveShop, logout, resetDemoData, savePerson, saveProfile, saveShop, switchUser } from '../app/actions';
 import { closeSheet, openSheet, requestSample, showToast } from '../app/uiState';
-import { line, LINES, type LineKey } from '../dialogue/samples';
+import { line, type LineKey } from '../dialogue/samples';
 import type { DB, Lang, User } from '../domain/types';
 import { capitalize, makeFmt } from '../i18n/format';
 import type { UiKey } from '../i18n/ui';
@@ -21,7 +21,7 @@ import { Button, Field, Sheet, StatusChip } from './kit';
 import { UstaadPicker } from './UstaadPicker';
 import { HowItWorks } from './HowItWorks';
 
-const LANGS: Lang[] = ['hinglish', 'hi', 'en'];
+const LANGS: Lang[] = ['hinglish', 'hi', 'en', 'gu', 'mr', 'kn'];
 
 /* ------------------------------------------------------------------ */
 /* Menu                                                                */
@@ -596,7 +596,7 @@ export function DemoSheet() {
           {section.steps.map((step) => {
             const person = personOf(step.who);
             const ready = !!person && (step.ready ? step.ready(db) : true);
-            const said = step.say ? (step.say === 'yes' ? 'Yes' : step.say === 'no' ? 'No' : LINES[step.say][person?.lang ?? 'hinglish']) : null;
+            const said = step.say ? (step.say === 'yes' ? 'Yes' : step.say === 'no' ? 'No' : line(step.say, person?.lang ?? 'hinglish')) : null;
             return (
               <div key={step.n} className={`demo__step${ready ? '' : ' demo__step--blocked'}`}>
                 <span className="demo__n">{step.n}</span>

@@ -39,4 +39,10 @@ services:
       SARVAM_STT_MODEL: ${SARVAM_STT_MODEL:-}
       SPEECH_DAILY_LIMIT: ${SPEECH_DAILY_LIMIT:-}
       SARVAM_BASE_URL: ${SARVAM_BASE_URL:-}
+      # Optional: send job records and receipts by WhatsApp (WhatsApp Cloud API).
+      # Without them the app says sending is not set up and sends nothing.
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-}
+      WHATSAPP_BASE_URL: ${WHATSAPP_BASE_URL:-}
     restart: unless-stopped

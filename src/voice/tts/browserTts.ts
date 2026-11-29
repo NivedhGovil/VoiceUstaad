@@ -1,4 +1,5 @@
-import type { Lang } from '../../domain/types';
+import { isExtraLang, type Lang } from '../../domain/types';
+import { LANG_INFO } from '../../i18n/locales/registry';
 
 /**
  * Spoken replies through the browser's built-in voices (speechSynthesis).
@@ -72,7 +73,26 @@ export function speak(text: SpeakText, lang: Lang, callbacks: { onStart?(): void
   let content: string;
   let voiceLang: string;
   let fallback = false;
-  if (lang === 'en') {
+  if (isExtraLang(lang)) {
+    // Gujarati, Marathi, Kannada: the reply is in its own script, so only a voice for that
+    // language (or, for Marathi, a Hindi voice, which reads Devanagari) can say it.
+    const code = LANG_INFO[lang].bcp47;
+    const own = pick([code], lang === 'gu' ? 'gu' : lang === 'mr' ? 'mr' : 'kn');
+    const voicesKnown = (s.getVoices() ?? []).length > 0;
+    content = text.hi || text.en;
+    if (own || !voicesKnown) {
+      voice = own;
+      voiceLang = own?.lang ?? code;
+    } else if (lang === 'mr' && hindiVoice()) {
+      voice = hindiVoice();
+      voiceLang = voice?.lang ?? 'hi-IN';
+      fallback = true;
+    } else {
+      // No voice on this device can read this script: say nothing rather than garble it.
+      callbacks.onEnd?.();
+      return { fallback: true };
+    }
+  } else if (lang === 'en') {
     voice = englishVoice();
     content = text.en;
     voiceLang = voice?.lang ?? 'en-IN';

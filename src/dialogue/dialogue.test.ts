@@ -521,10 +521,10 @@ describe('noise, accents, mixed languages and misheard input', () => {
     expect(db.jobs.filter((j) => j.status === 'done')).toHaveLength(41); // nothing was saved along the way
   });
 
-  it('a job with neither machine nor symptom is not saved', () => {
+  it('a job with neither machine nor symptom is not saved; only the machine is asked for, and the amount is kept', () => {
     const before = seed();
     const db = tech(before, 'badla 350 rupaye');
-    expect(said(db)).toBe('Ye samajh nahi aaya. Machine aur dikkat likho, jaise "LG microwave garam nahi ho raha".');
+    expect(db.convos[IDS.rohan].pending).toMatchObject({ kind: 'job_missing', field: 'machine', draft: { amount: 350 } });
     expect(db.jobs.filter((j) => j.status === 'done')).toHaveLength(seed().jobs.filter((j) => j.status === 'done').length);
   });
 

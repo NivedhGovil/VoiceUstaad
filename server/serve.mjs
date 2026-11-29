@@ -21,6 +21,7 @@ import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { createSender, messagingSettings, SendError, toSendError, validateSend } from './messaging.mjs';
 import { AssistError, assistSettings, createAssist, createLimiter, toAssistError, validateRequest } from './assist.mjs';
 import {
   createTranscriber, MAX_AUDIO_BYTES, toTranscribeError, TranscribeError, transcribeSettings, validateRequest as validateSpeech,
@@ -110,6 +111,20 @@ if (runTranscribe) config.stt = { provider: 'sarvam', model: speech.model };
 /** A person speaks a few times a minute at most; this is far above that and far below abuse. */
 const allowSpeech = createLimiter({ max: 120, windowMs: 10 * 60_000 });
 const allowSpeechToday = createLimiter({ max: speech.dailyLimit, windowMs: 24 * 60 * 60_000 });
+/* ---------- optional: sending records by WhatsApp (needs keys, see messaging.mjs) ---------- */
+
+const messaging = messagingSettings(process.env);
+const runSend = messaging.enabled
+  ? createSender({ token: String(process.env.WHATSAPP_TOKEN).trim(), settings: messaging, log: (line) => console.log(line) })
+  : null;
+// The page learns that sending is possible, never the token or the number id.
+if (runSend) config.messaging = 'whatsapp';
+const allowSend = createLimiter({ max: 30, windowMs: 10 * 60_000 });
+const allowSendToday = createLimiter({ max: 500, windowMs: 24 * 60 * 60_000 });
+if (process.env.WHATSAPP_TOKEN?.trim() && !messaging.enabled) {
+  console.warn('WHATSAPP_TOKEN is set, but WHATSAPP_PHONE_NUMBER_ID is missing or not a number. Sending by WhatsApp is off.');
+}
+
 // JSON is valid JavaScript; "<" is escaped so the value can never close a script tag.
 const CONFIG_JS = `window.__VU_CONFIG__ = ${JSON.stringify(config).replace(/</g, '\\u003c')};\n`;
 
@@ -295,10 +310,46 @@ async function handleTranscribe(req, res) {
   }
 }
 
+/**
+ * POST /api/send: send a job record and its receipt by WhatsApp. JSON only,
+ * from this page only. The reply says what WhatsApp accepted.
+ */
+async function handleSend(req, res) {
+  if (!runSend) return sendJson(res, 404, { status: 'error', reason: 'not_set_up' });
+  if (!fromThisPage(req) || !/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) {
+    return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
+  }
+  if (!allowSend(req.socket.remoteAddress ?? 'unknown') || !allowSendToday('all')) return sendJson(res, 429, { status: 'error', reason: 'busy', sent: 0 });
+  try {
+    let body;
+    try {
+      body = await readJson(req);
+    } catch {
+      throw new SendError('error', 400, 'The request is not valid JSON or is too large.');
+    }
+    const result = await runSend(validateSend(body));
+    sendJson(res, 200, result);
+  } catch (error) {
+    const failure = toSendError(error);
+    // Who it was for and what it said are not logged; only why it failed.
+    console.warn(`WhatsApp send failed: ${failure.reason} (${failure.message})`);
+    const reason = ['key_rejected', 'window_closed', 'bad_recipient', 'busy', 'unreachable'].includes(failure.reason)
+      ? failure.reason
+      : failure.reason === 'timeout'
+        ? 'unreachable'
+        : 'error';
+    if (!res.headersSent && !res.destroyed) sendJson(res, failure.status, { status: 'error', reason, sent: failure.sent.length });
+  }
+}
+
 const server = createServer((req, res) => {
   const head = req.method === 'HEAD';
   if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/assist') {
     void handleAssist(req, res);
+    return;
+  }
+  if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/send') {
+    void handleSend(req, res);
     return;
   }
   if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/transcribe') {
@@ -378,6 +429,11 @@ server.listen(PORT, HOST, () => {
   if (!assist.enabled && process.env.ANTHROPIC_API_KEY?.trim()) {
     console.log('ANTHROPIC_API_KEY is set here but is not used by this app. To switch internet answers on, set INTERNET_ANSWERS_API_KEY.');
   }
+  console.log(
+    runSend
+      ? `Sending records: WhatsApp Cloud API, phone number id ${messaging.phoneNumberId}. Messages are sent only after a "yes".`
+      : 'Sending records: off. Set WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID to send job records and receipts by WhatsApp.',
+  );
   console.log(
     config.upiId
       ? `Shop UPI ID from the environment: ${config.upiId}`

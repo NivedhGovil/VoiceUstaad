@@ -1,6 +1,7 @@
 import type {
   Choice, DB, Diagnosis, FixKey, FixRecord, Job, JobDraft, Payload, Question, QuerySlots, TechPending, Turn, WebResult,
   WebSource, WebTurn,
+  SendDraft,
 } from '../domain/types';
 import { capitalize, fixDone, isFault, makeFmt, rupees, splitFix } from '../i18n/format';
 import {
@@ -15,6 +16,8 @@ import {
   clarifyChoices, isStaleTap, learnWord, M, machineChoices, nameOf, newId, nextSeq, openCtx, parsedFromPayload,
   logAnswer, pushUser, repeat, reply, say, sayUnclear, symptomChoices, ustaadFor, word, yesNoChoices, type Ctx,
 } from './core';
+import { askDrumFault, askDrumPart, readDrum, readDrumVague } from './drum';
+import { detectSend, onConfirmSend, onSendWhichJob, sayStillSending, startSend } from './send';
 import { answerCommand, askToConfirm, commandCancelled, detectCommand, paymentSaved, refuseCommand } from './commands';
 
 /**
@@ -32,7 +35,7 @@ const DUPLICATE_WINDOW_MS = 10 * 60_000;
 /** How many internet answers one fault gets before the question goes to the Ustaad. */
 export const MAX_WEB_ANSWERS = 3;
 
-const CONFIRM_KINDS = new Set(['confirm_word', 'confirm_escalate', 'confirm_job', 'confirm_duplicate', 'confirm_amount']);
+const CONFIRM_KINDS = new Set(['confirm_send', 'confirm_word', 'confirm_escalate', 'confirm_job', 'confirm_duplicate', 'confirm_amount']);
 const SLOT_KINDS = new Set(['clarify_symptom', 'ask_machine', 'job_missing', 'fix_field']);
 
 const unique = <T,>(items: T[]): T[] => Array.from(new Set(items));
@@ -99,6 +102,22 @@ function route(ctx: Ctx, parsed: Parsed): void {
       return onConfirmWord(ctx, pending, parsed);
     case 'confirm_command':
       return onConfirmCommand(ctx, pending, parsed);
+    case 'send_which_job':
+      if (onSendWhichJob(ctx, pending, parsed)) return;
+      // Something else entirely: leave the send and take the line as it is.
+      if (parsed.symptoms.length || isJobLine(parsed) || detectSend(ctx, parsed)) {
+        ctx.convo.pending = null;
+        return fresh(ctx, parsed);
+      }
+      return startSend(ctx, pending.send);
+    case 'confirm_send': {
+      const outcome = onConfirmSend(ctx, pending, parsed);
+      if (outcome === 'cancelled') return commandCancelled(ctx);
+      if (outcome === 'asked') say(ctx, M.yesOrNo, { tone: 'question', choices: yesNoChoices() });
+      return;
+    }
+    case 'sending':
+      return sayStillSending(ctx);
     case 'info_reply':
       return onInfoReply(ctx, pending, parsed);
     case 'info_reply_confirm':
@@ -255,6 +274,24 @@ function fresh(ctx: Ctx, parsed: Parsed): void {
     return;
   }
   // "Mere khule job dikhao", "is mahine kitne job hue", "is job ko complete mark karo".
+  // "Wo record aur receipt malik ko bhejo". With a repair in the same line, the job is saved first.
+  const send = detectSend(ctx, parsed);
+  if (send) return isJobLine(parsed) || parsed.fix ? startJob(ctx, parsed, send) : startSend(ctx, send);
+  // "Drum not working, changed the drum loop": a fault at the drum, but which, and what part?
+  const drum = readDrum(parsed);
+  if (drum?.kind === 'part') {
+    return askDrumPart(ctx, drum.said, {
+      technicianId: ctx.user.id,
+      machine: parsed.machine ?? 'washing_machine',
+      brand: parsed.brand,
+      symptoms: parsed.symptoms.filter((s) => s !== 'not_spinning' || !readDrumVague(parsed)),
+      amount: parsed.amount,
+      warrantyMonths: parsed.warrantyMonths,
+      statement: ctx.turn.text.trim(),
+      source: ctx.turn.source,
+    });
+  }
+  if (drum?.kind === 'fault') return askDrumFault(ctx, ctx.turn.text.trim());
   const command = detectCommand(ctx, parsed);
   if (command) return runCommand(ctx, command);
   if (isJobLine(parsed)) return startJob(ctx, parsed);
@@ -447,7 +484,7 @@ function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statem
   reply(ctx, M.noRecord, { ustaad: ustaad.name }, {
     tone: 'question',
     choices: yesNoChoices(),
-    card: query.machine ? { type: 'no_record', machine: query.machine, symptoms: [...query.symptoms] } : undefined,
+    card: query.machine ? { type: 'no_record', machine: query.machine, symptoms: [...query.symptoms], webOff: web ? undefined : ctx.turn.webOff } : undefined,
   });
 }
 
@@ -511,9 +548,12 @@ const lastWebAnswer = (turns: WebTurn[]): string => [...turns].reverse().find((t
 
 function webChoices(ctx: Ctx, ustaadName: string | undefined): Choice[] {
   const label = {
-    worked: { hinglish: 'Kaam ban gaya', hi: 'काम बन गया', en: 'It worked' },
-    failed: { hinglish: 'Nahi bana', hi: 'नहीं बना', en: 'It did not work' },
-    send: { hinglish: `${ustaadName} ko bhejo`, hi: `${ustaadName} को भेजो`, en: `Send to ${ustaadName}` },
+    worked: { hinglish: 'Kaam ban gaya', hi: 'काम बन गया', en: 'It worked', gu: 'કામ થઈ ગયું', mr: 'काम झाले', kn: 'ಕೆಲಸ ಆಯಿತು' },
+    failed: { hinglish: 'Nahi bana', hi: 'नहीं बना', en: 'It did not work', gu: 'ન થયું', mr: 'झाले नाही', kn: 'ಆಗಲಿಲ್ಲ' },
+    send: {
+      hinglish: `${ustaadName} ko bhejo`, hi: `${ustaadName} को भेजो`, en: `Send to ${ustaadName}`,
+      gu: `${ustaadName} ને મોકલો`, mr: `${ustaadName} यांना पाठवा`, kn: `${ustaadName} ಅವರಿಗೆ ಕಳುಹಿಸಿ`,
+    },
   };
   const choices: Choice[] = [
     { label: label.worked[ctx.lang], payload: { kind: 'web_worked' }, tone: 'yes' },
@@ -825,7 +865,7 @@ function onConfirmWord(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_
 /* Logging a job                                                       */
 /* ------------------------------------------------------------------ */
 
-function startJob(ctx: Ctx, parsed: Parsed): void {
+function startJob(ctx: Ctx, parsed: Parsed, sendAfter?: SendDraft): void {
   // An internet answer is "the job in hand" for a few hours, not for the next customer's machine.
   const last = ctx.convo.lastDiagnosis?.fromWeb ? webLast(ctx) : ctx.convo.lastDiagnosis;
   const draft: JobDraft = {
@@ -839,6 +879,7 @@ function startJob(ctx: Ctx, parsed: Parsed): void {
     warrantyMonths: parsed.warrantyMonths,
     statement: ctx.turn.text.trim(),
     source: ctx.turn.source,
+    sendAfter,
   };
   // Never ask twice: reuse what was already said in this conversation.
   const sameJob =
@@ -852,7 +893,8 @@ function startJob(ctx: Ctx, parsed: Parsed): void {
     const followsAnswer = !draft.fix || !!last.fromWeb || last.fixes.some((ranked) => ranked.fix === draft.fix);
     if (!draft.symptoms.length && followsAnswer) draft.symptoms = [...last.symptoms];
   }
-  if (!draft.machine && !draft.symptoms.length) return noiseReply(ctx);
+  // Something done or charged is a job even without the machine: ask for the machine and keep the rest.
+  if (!draft.machine && !draft.symptoms.length && !draft.fix && !parsed.doneAction && draft.amount === undefined) return noiseReply(ctx);
   if (!draft.fix && parsed.doneAction && parsed.parts.length) {
     draft.part = parsed.parts[0];
     draft.fix = `${parsed.doneAction}:${draft.part}`;
@@ -1191,6 +1233,7 @@ function saveJob(ctx: Ctx, draft: JobDraft): void {
   convo.lastDiagnosis = null;
   convo.lastSave = { jobId: job.id, previous, createdFixRecordId, at: now };
   say(ctx, M.jobDone, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
+  if (draft.sendAfter) startSend(ctx, { ...draft.sendAfter, jobId: job.id });
 }
 
 /** Undo the last save in one step. */

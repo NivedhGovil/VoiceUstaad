@@ -1,4 +1,4 @@
-import type { FixAction, Lang } from '../domain/types';
+import type { FixAction } from '../domain/types';
 
 /**
  * A name in each reply language, plus optional "say" forms used for speech
@@ -106,7 +106,7 @@ export interface ActionDef {
 
 export interface Trade {
   id: string;
-  label: Record<Lang, string>;
+  label: Label;
   /** Spoken before any guidance on equipment the shop added itself. */
   defaultSafety?: Label;
   /** Faults offered as buttons on equipment the shop added itself. */

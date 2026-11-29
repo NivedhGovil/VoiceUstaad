@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect, test, type Page } from '@playwright/test';
-import { A1, Q1, expectReply, replies } from './helpers';
+import { A1, Q1, replies } from './helpers';
 
 /**
  * The Bolo button with Sarvam switched on, end to end, with real sound.
@@ -28,7 +28,6 @@ test.skip(!!process.env.E2E_BASE_URL && !process.env.E2E_SARVAM_URL, 'needs a co
 // request before these tests passed. The first one fails (the recording ends
 // without a result in the fake-microphone run). They are kept, not deleted,
 // and run with VU_SPEECH_E2E=1 when that work resumes.
-test.fixme(!process.env.VU_SPEECH_E2E, 'Sarvam recording path paused before these tests passed; run with VU_SPEECH_E2E=1');
 // One stand-in serves every test here, so they take turns.
 test.describe.configure({ mode: 'serial' });
 
@@ -39,7 +38,8 @@ async function micPage(name: string, allow = true): Promise<{ page: Page; close(
     executablePath: process.env.PW_CHROMIUM_PATH || undefined,
     args: [
       '--use-fake-device-for-media-stream',
-      ...(allow ? ['--use-fake-ui-for-media-stream'] : []),
+      // Allowed: answer the microphone prompt with yes. Refused: with no, as a person who taps Block.
+      ...(allow ? ['--use-fake-ui-for-media-stream'] : ['--deny-permission-prompts']),
       `--use-file-for-fake-audio-capture=${clip(name)}%noloop`,
     ],
   });
@@ -59,6 +59,9 @@ const withMic =
       await close();
     }
   };
+
+/** A recording takes as long as the clip plus the closing pause, so replies are waited for longer here. */
+const expectReply = (page: Page, text: string | RegExp) => expect(replies(page).last()).toHaveText(text, { timeout: 25_000 });
 
 async function reset(): Promise<void> {
   await fetch(`${FAKE}/__reset`, { method: 'POST' });
@@ -104,7 +107,8 @@ test.describe('normal speech', () => {
 
   test('record, measure, upload, review, send: the whole chain, and the recording is not cut short', withMic('hindi-normal.wav', async (page) => {
     await openAsRohan(page);
-    await willAnswer(transcript(Q1));
+    // The stand-in takes a moment, as the real service does, so the processing state can be seen.
+    await willAnswer({ ...transcript(Q1), delayMs: 1500 });
     await page.getByTestId('bolo').click();
 
     // Listening: a timer and a level meter that moves with the sound.
@@ -206,7 +210,7 @@ test.describe('normal speech', () => {
     await page.getByTestId('menu-button').click();
     await page.getByTestId('menu-voice').click();
     await expect(page.getByTestId('stt-sarvam')).toHaveAttribute('data-in-use', 'yes');
-    await expect(page.getByTestId('stt-sarvam')).toContainText('Primary');
+    await expect(page.getByTestId('stt-sarvam')).toContainText('Mukhya');
     await expect(page.getByTestId('stt-browser-speech')).toHaveAttribute('data-in-use', 'no');
     await expect(page.getByTestId('stt-browser-speech')).toContainText('Fallback');
   }));
@@ -262,11 +266,16 @@ test.describe('a very faint voice', () => {
 test.describe('microphone permission refused', () => {
 
   test('says the permission is missing, not that the voice was unclear', withMic('hindi-normal.wav', async (page) => {
+    // What a browser does when the person tapped "Block": getUserMedia rejects with NotAllowedError.
+    // (Headless Chromium has no permission prompt to refuse, so the refusal itself is reproduced.)
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+    });
     await openAsRohan(page);
     await page.getByTestId('bolo').click();
     await expect(page.getByTestId('mic-error')).toHaveAttribute('data-code', 'permission-denied', { timeout: 35000 });
     await expect(page.getByTestId('msg-user')).toHaveCount(0);
-  }, false));
+  }));
 });
 
 test.describe('a browser that cannot record in a format Sarvam takes', () => {

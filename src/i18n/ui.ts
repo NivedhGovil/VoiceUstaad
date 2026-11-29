@@ -1,9 +1,11 @@
-import type { Lang } from '../domain/types';
+import { isExtraLang, type BaseLang, type Lang } from '../domain/types';
+import { LOCALE_UI } from './locales/registry';
 import { S2 } from './ui2';
 import { S3 } from './ui3';
 import { S4 } from './ui4';
 import { S5 } from './ui5';
 import { S6 } from './ui6';
+import { S7 } from './ui7';
 
 /**
  * Interface text in Hinglish, Hindi and English. Written to be said the way
@@ -539,13 +541,24 @@ const S1 = {
 
 const S = { ...S1, ...S2, ...S3, ...S4, ...S5, ...S6 };
 
-export type UiKey = keyof typeof S;
+/** Keys written in the three base languages and translated into the others in src/i18n/locales. */
+export type BaseUiKey = keyof typeof S;
+/** Every interface key: the base table, plus the newer keys written in all six languages (ui7.ts). */
+export type UiKey = BaseUiKey | keyof typeof S7;
+/** The base-language table, for the translation tools and the completeness test. */
+export const UI_BASE: Record<BaseUiKey, readonly [string, string, string]> = S;
+const SIX_INDEX: Record<Lang, number> = { hinglish: 0, hi: 1, en: 2, gu: 3, mr: 4, kn: 5 };
 
-const INDEX: Record<Lang, 0 | 1 | 2> = { hinglish: 0, hi: 1, en: 2 };
+const INDEX: Record<BaseLang, 0 | 1 | 2> = { hinglish: 0, hi: 1, en: 2 };
 
 /** Interface text for a language, with `{name}` style placeholders filled in. */
 export function tr(key: UiKey, lang: Lang, vars?: Record<string, string | number>): string {
-  let text: string = S[key][INDEX[lang]];
+  let text: string =
+    key in S7
+      ? S7[key as keyof typeof S7][SIX_INDEX[lang]]
+      : isExtraLang(lang)
+        ? (LOCALE_UI[lang]?.[key as BaseUiKey] ?? S[key as BaseUiKey][2])
+        : S[key as BaseUiKey][INDEX[lang]];
   if (vars) {
     for (const [name, value] of Object.entries(vars)) text = text.split(`{${name}}`).join(String(value));
   }

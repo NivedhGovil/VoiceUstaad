@@ -15,6 +15,8 @@ export interface RuntimeConfig {
   assist?: boolean;
   /** The server has a key for a speech-to-text service (Sarvam). Only the provider and model reach the page. */
   stt?: { provider: 'sarvam'; model: string };
+  /** The server can send WhatsApp messages (WhatsApp Cloud API). Only the provider reaches the page. */
+  messaging?: 'whatsapp';
 }
 
 declare global {
@@ -30,7 +32,7 @@ export function runtimeConfig(): RuntimeConfig {
   const raw = window.__VU_CONFIG__ ?? {};
   const clean = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
   const stt = raw.stt && raw.stt.provider === 'sarvam' ? { provider: 'sarvam' as const, model: clean(raw.stt.model) ?? 'saaras:v4' } : undefined;
-  return { shopName: clean(raw.shopName), upiId: clean(raw.upiId), upiName: clean(raw.upiName), assist: raw.assist === true, stt };
+  return { shopName: clean(raw.shopName), upiId: clean(raw.upiId), upiName: clean(raw.upiName), assist: raw.assist === true, stt, messaging: raw.messaging === 'whatsapp' ? 'whatsapp' : undefined };
 }
 
 /** A UPI ID looks like name@bank. Anything else is treated as not set. */
