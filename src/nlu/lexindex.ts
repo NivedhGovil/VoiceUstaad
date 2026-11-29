@@ -1,7 +1,7 @@
 import type { FixAction, LearnedWord, WordTargetKind } from '../domain/types';
 import {
   BOTH, CANCEL, CONJ, COPULA, DURATION, ENDED, FIELD_WORDS, FILLER, FREE, MEANS, MONEY_AFTER, MONEY_BEFORE, NEG,
-  NEW_WORD_FIRST, NEW_WORD_SECOND, NEXT, NO, OTHER, SOFT_NO, SOFT_YES, STILL, TO_USTAAD, WARRANTY, WORKED, WRONG, YES,
+  NEW_WORD_FIRST, NEW_WORD_SECOND, NEXT, NO, OTHER, SOFT_NO, SOFT_YES, SPELT_ONLY, STILL, TO_USTAAD, WARRANTY, WORKED, WRONG, YES,
 } from '../lexicon/common';
 import { getTrade } from '../lexicon';
 import { tokenize, words, type Token } from './normalize';
@@ -53,7 +53,8 @@ export class LexIndex {
   /** Two-word names run together: "washingmachine" → ["washing", "machine"]. */
   pairs = new Map<string, [string, string]>();
 
-  add(variant: string, tag: Tag): void {
+  /** `spelt`: match this phrase by its spelling only, never by its sound. */
+  add(variant: string, tag: Tag, spelt = false): void {
     const toks = words(tokenize(variant));
     if (!toks.length) return;
     this.maxLen = Math.max(this.maxLen, toks.length);
@@ -62,7 +63,7 @@ export class LexIndex {
       if (toks.length === 2) this.pairs.set(`${toks[0].norm}${toks[1].norm}`, [toks[0].norm, toks[1].norm]);
     }
     push(this.exact, toks.map((t) => t.norm).join(' '), tag);
-    if (!EXACT_ONLY.has(tag.t)) push(this.folded, toks.map((t) => t.fold).join(' '), tag);
+    if (!spelt && !EXACT_ONLY.has(tag.t)) push(this.folded, toks.map((t) => t.fold).join(' '), tag);
   }
 
   /** Exact spelling first, then the phonetic key (never for very short words). */
@@ -121,6 +122,11 @@ function buildBuiltin(tradeId: string): { index: LexIndex; fuzzy: FuzzyTarget[] 
   for (const p of trade.parts) addNamed('part', p.id, p.words);
   for (const c of trade.concepts) {
     for (const w of c.words) index.add(w, { t: 'concept', id: c.id, aux: !!c.aux });
+    // The concept with its negation in one word: the parser reads it as already negated.
+    for (const w of c.negWords ?? []) {
+      index.add(w, { t: 'concept', id: c.id, aux: !!c.aux });
+      index.add(w, { t: 'neg' });
+    }
   }
   for (const a of trade.actions) {
     for (const w of a.words) index.add(w, { t: 'action', action: a.action, done: a.done });
@@ -163,6 +169,11 @@ function buildBuiltin(tradeId: string): { index: LexIndex; fuzzy: FuzzyTarget[] 
     index.add(w, { t: 'still' });
     // "Phir bhi" also starts a new clause, as "phir" alone does.
     if (w.includes(' ')) index.add(w, { t: 'conj' });
+  }
+  for (const [t, list] of Object.entries(SPELT_ONLY)) {
+    for (const w of list) index.add(w, { t } as Tag, true);
+    // A "worked" phrase is still small talk elsewhere, as above.
+    if (t === 'worked') for (const w of list) index.add(w, { t: 'filler' }, true);
   }
   for (const d of DURATION) for (const w of d.words) index.add(w, { t: 'duration', months: d.months });
   for (const f of FIELD_WORDS) for (const w of f.words) index.add(w, { t: 'field', field: f.field });

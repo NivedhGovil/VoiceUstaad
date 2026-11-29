@@ -1,6 +1,7 @@
 /**
  * Number words in Hinglish, Hindi and English, so "teen sau pachaas",
- * "साढ़े तीन सौ", "three fifty" and "350" all become 350.
+ * "साढ़े तीन सौ", "three fifty" and "350" all become 350. Marathi and Kannada
+ * ("तीनशे पन्नास", "ಮುನ್ನೂರ ಐವತ್ತು") are at the end of the file.
  *
  * Each row: value, then every spelling. Devanagari spellings go through the
  * same normaliser as speech, so they need no separate handling.
@@ -148,3 +149,113 @@ export const HINDI_0_99 = [
   'नवासी', 'नब्बे', 'इक्यानवे', 'बानवे', 'तिरानवे', 'चौरानवे', 'पंचानवे', 'छियानवे', 'सत्तानवे',
   'अट्ठानवे', 'निन्यानवे',
 ];
+
+/* ------------------------------------------------------------------ */
+/* Marathi and Kannada                                                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Marathi and Kannada number words, as speech recognition writes them. They
+ * are matched by spelling only: once transliterated and folded, short ones
+ * would meet everyday Hindi and Gujarati words (Kannada ಹತ್ತು, ten, folds
+ * like the Gujarati "hatu", was).
+ */
+
+/** Marathi 0–99. Every number up to a hundred has its own name. */
+const MARATHI_0_99 = [
+  'शून्य', 'एक', 'दोन', 'तीन', 'चार', 'पाच', 'सहा', 'सात', 'आठ', 'नऊ', 'दहा', 'अकरा', 'बारा', 'तेरा',
+  'चौदा', 'पंधरा', 'सोळा', 'सतरा', 'अठरा', 'एकोणीस', 'वीस', 'एकवीस', 'बावीस', 'तेवीस', 'चोवीस',
+  'पंचवीस', 'सव्वीस', 'सत्तावीस', 'अठ्ठावीस', 'एकोणतीस', 'तीस', 'एकतीस', 'बत्तीस', 'तेहेतीस', 'चौतीस',
+  'पस्तीस', 'छत्तीस', 'सदतीस', 'अडतीस', 'एकोणचाळीस', 'चाळीस', 'एक्केचाळीस', 'बेचाळीस', 'त्रेचाळीस',
+  'चव्वेचाळीस', 'पंचेचाळीस', 'सेहेचाळीस', 'सत्तेचाळीस', 'अठ्ठेचाळीस', 'एकोणपन्नास', 'पन्नास', 'एक्कावन्न',
+  'बावन्न', 'त्रेपन्न', 'चोपन्न', 'पंचावन्न', 'छप्पन्न', 'सत्तावन्न', 'अठ्ठावन्न', 'एकोणसाठ', 'साठ',
+  'एकसष्ठ', 'बासष्ठ', 'त्रेसष्ठ', 'चौसष्ठ', 'पासष्ठ', 'सहासष्ठ', 'सदुसष्ठ', 'अडुसष्ठ', 'एकोणसत्तर',
+  'सत्तर', 'एक्काहत्तर', 'बाहत्तर', 'त्र्याहत्तर', 'चौऱ्याहत्तर', 'पंचाहत्तर', 'शहात्तर', 'सत्याहत्तर',
+  'अठ्ठ्याहत्तर', 'एकोणऐंशी', 'ऐंशी', 'एक्क्याऐंशी', 'ब्याऐंशी', 'त्र्याऐंशी', 'चौऱ्याऐंशी', 'पंच्याऐंशी',
+  'शहाऐंशी', 'सत्त्याऐंशी', 'अठ्ठ्याऐंशी', 'एकोणनव्वद', 'नव्वद', 'एक्क्याण्णव', 'ब्याण्णव', 'त्र्याण्णव',
+  'चौऱ्याण्णव', 'पंच्याण्णव', 'शहाण्णव', 'सत्त्याण्णव', 'अठ्ठ्याण्णव', 'नव्व्याण्णव',
+];
+
+const KANNADA_UNITS = ['ಸೊನ್ನೆ', 'ಒಂದು', 'ಎರಡು', 'ಮೂರು', 'ನಾಲ್ಕು', 'ಐದು', 'ಆರು', 'ಏಳು', 'ಎಂಟು', 'ಒಂಬತ್ತು'];
+const KANNADA_TEENS = [
+  'ಹತ್ತು', 'ಹನ್ನೊಂದು', 'ಹನ್ನೆರಡು', 'ಹದಿಮೂರು', 'ಹದಿನಾಲ್ಕು', 'ಹದಿನೈದು', 'ಹದಿನಾರು', 'ಹದಿನೇಳು', 'ಹದಿನೆಂಟು',
+  'ಹತ್ತೊಂಬತ್ತು',
+];
+/** 20, 30 … 90. */
+const KANNADA_TENS = ['ಇಪ್ಪತ್ತು', 'ಮೂವತ್ತು', 'ನಲವತ್ತು', 'ಐವತ್ತು', 'ಅರವತ್ತು', 'ಎಪ್ಪತ್ತು', 'ಎಂಬತ್ತು', 'ತೊಂಬತ್ತು'];
+/**
+ * How a unit joins a ten: ಇಪ್ಪತ್ತ + ೈದು = ಇಪ್ಪತ್ತೈದು (25), ಇಪ್ಪತ್ತ + ಮೂರು = ಇಪ್ಪತ್ತಮೂರು (23).
+ * A vowel sign replaces the ten's last vowel; a consonant follows it.
+ */
+const KANNADA_JOINED_UNITS = ['', 'ೊಂದು', 'ೆರಡು', 'ಮೂರು', 'ನಾಲ್ಕು', 'ೈದು', 'ಾರು', 'ೇಳು', 'ೆಂಟು', 'ೊಂಬತ್ತು'];
+const dropU = (word: string): string => word.replace(/ು$/, '');
+
+function kannada0to99(): Array<[number, string[]]> {
+  const rows: Array<[number, string[]]> = [];
+  KANNADA_UNITS.forEach((word, n) => rows.push([n, [word]]));
+  KANNADA_TEENS.forEach((word, n) => rows.push([10 + n, [word]]));
+  KANNADA_TENS.forEach((ten, t) => {
+    rows.push([(t + 2) * 10, [ten]]);
+    for (let u = 1; u <= 9; u++) rows.push([(t + 2) * 10 + u, [dropU(ten) + KANNADA_JOINED_UNITS[u]]]);
+  });
+  return rows;
+}
+
+/** Kannada hundreds are one word each: ಮುನ್ನೂರು (300), also said ಮುನ್ನೂರ / ಮುನ್ನೂರ್ before more ("ಮುನ್ನೂರ ಐವತ್ತು"). */
+const KANNADA_HUNDREDS: Array<[number, string[]]> = [
+  [200, ['ಇನ್ನೂರು']],
+  [300, ['ಮುನ್ನೂರು']],
+  [400, ['ನಾನೂರು', 'ನಾನ್ನೂರು', 'ನಾಲ್ನೂರು']],
+  [500, ['ಐನೂರು']],
+  [600, ['ಆರುನೂರು', 'ಆರ್ನೂರು']],
+  [700, ['ಏಳುನೂರು', 'ಏಳ್ನೂರು']],
+  [800, ['ಎಂಟುನೂರು', 'ಎಂಟ್ನೂರು']],
+  [900, ['ಒಂಬೈನೂರು', 'ಒಂಬತ್ತುನೂರು']],
+];
+
+function kannadaHundreds(): Array<[number, string[]]> {
+  const rows: Array<[number, string[]]> = [];
+  for (const [value, words] of [[100, ['ನೂರು']] as [number, string[]], ...KANNADA_HUNDREDS]) {
+    const forms = words.flatMap((w) => [w, dropU(w), `${dropU(w)}್`]);
+    // Hundreds are words of their own; "ನೂರು" itself is the multiplier below.
+    if (value !== 100) rows.push([value, forms]);
+    // "ಮುನ್ನೂರೈವತ್ತು": 350 in one word, the way prices are said.
+    rows.push([value + 50, words.map((w) => `${dropU(w)}ೈವತ್ತು`)]);
+  }
+  return rows;
+}
+
+/** Marathi hundreds are one word each too: तीनशे (300), साडेतीनशे (350). */
+const MARATHI_HUNDRED_COUNTS = ['एक', 'दोन', 'तीन', 'चार', 'पाच', 'सहा', 'सात', 'आठ', 'नऊ'];
+function marathiHundreds(): Array<[number, string[]]> {
+  const rows: Array<[number, string[]]> = MARATHI_HUNDRED_COUNTS.map((count, i) => [(i + 1) * 100, [`${count}शे`]]);
+  rows.push([150, ['दीडशे']], [250, ['अडीचशे']], [125, ['सव्वाशे']]);
+  MARATHI_HUNDRED_COUNTS.slice(2).forEach((count, i) => rows.push([(i + 3) * 100 + 50, [`साडे${count}शे`]]));
+  return rows;
+}
+
+export const SPELT_NUMBERS: {
+  small: Array<[number, string[]]>;
+  hundreds: Array<[number, string[]]>;
+  mult: Array<[number, string[]]>;
+  fracPrefix: Array<[number, string[]]>;
+  fracWhole: Array<[number, string[]]>;
+} = {
+  small: [...MARATHI_0_99.map((word, n): [number, string[]] => [n, [word]]), ...kannada0to99()],
+  hundreds: [...marathiHundreds(), ...kannadaHundreds()],
+  mult: [
+    [100, ['शंभर', 'ನೂರು', 'ನೂರ', 'ನೂರ್']],
+    [1000, ['ಸಾವಿರ', 'ಸಾವಿರದ']],
+    [100000, ['ಲಕ್ಷ', 'ಲಕ್ಷದ']],
+  ],
+  fracPrefix: [[-0.25, ['पावणे']]],
+  fracWhole: [
+    [1.5, ['दीड', 'ಒಂದೂವರೆ', 'ಒಂದುವರೆ']],
+    [2.5, ['अडीच', 'ಎರಡೂವರೆ', 'ಎರಡುವರೆ']],
+    // Marathi joins "saade" to the count: साडेतीन हजार = 3500. Kannada adds "-ವರೆ": ಮೂರೂವರೆ ಸಾವಿರ.
+    ...MARATHI_HUNDRED_COUNTS.slice(2).map((count, i): [number, string[]] => [i + 3.5, [`साडे${count}`]]),
+    [3.5, ['ಮೂರೂವರೆ', 'ಮೂರುವರೆ']],
+    [4.5, ['ನಾಲ್ಕೂವರೆ', 'ನಾಲ್ಕುವರೆ']],
+    [5.5, ['ಐದೂವರೆ', 'ಐದುವರೆ']],
+  ],
+};
