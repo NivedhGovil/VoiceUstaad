@@ -23,6 +23,38 @@ export type Role = 'technician' | 'ustaad' | 'owner';
  */
 export type InputSource = 'mic' | 'dictation' | 'typed' | 'sample' | 'tap' | 'seed';
 
+/** What the microphone level showed for a recording (see voice/audio/analyse.ts). */
+export type AudioVerdict = 'ok' | 'weak' | 'noisy' | 'no-speech' | 'silent' | 'too-short';
+
+/**
+ * What a speech engine returned for a line, kept beside what was finally sent.
+ * The raw transcript is never overwritten: corrections live in `shown` and in
+ * the message text.
+ */
+export interface Heard {
+  /** Provider id: "sarvam" or "browser-speech". */
+  engine: string;
+  engineLabel?: string;
+  model?: string;
+  /** Exactly what the engine returned. */
+  raw: string;
+  /** The text first shown for review: the raw text with the shop's known corrections. */
+  shown: string;
+  /** The person changed the words before sending. */
+  edited?: boolean;
+  /** Measured from the microphone, when the app could measure it. Absent means "not measured", never "fine". */
+  audio?: AudioVerdict;
+  level?: { speechDb: number | null; noiseDb: number; activeMs: number };
+  /** The engine's own confidence, only when it gave one. */
+  confidence?: number;
+  /** The language the engine reported. */
+  language?: string;
+  /** Transcription time, for a recorded engine. */
+  ms?: number;
+  /** The recording reached the length limit and was stopped there. */
+  cut?: boolean;
+}
+
 export type MachineId = string;
 export type BrandId = string;
 export type PartId = string;
@@ -119,6 +151,19 @@ export interface Shop {
    * product: one person knows microwaves, another knows fridges.
    */
   ustaadByMachine?: Record<MachineId, string>;
+  /**
+   * Terms the speech engine should listen for: component names, brands,
+   * abbreviations, local words. Added by the owner or an Ustaad. They bias
+   * recognition (Sarvam "keyterms"); they never change what was heard.
+   */
+  speechTerms?: SpeechTerm[];
+}
+
+export interface SpeechTerm {
+  id: string;
+  term: string;
+  addedBy?: string;
+  addedAt: number;
 }
 
 export interface Customer {
@@ -394,6 +439,8 @@ export interface Message {
    */
   say?: { hi: string; en: string };
   source?: InputSource;
+  /** For a spoken line: the engine's raw transcript and what was measured. */
+  heard?: Heard;
   understood?: Understood;
   tone?: Tone;
   card?: Card;
@@ -486,6 +533,8 @@ export interface Turn {
   text: string;
   source: InputSource;
   payload?: Payload;
+  /** For speech: what the engine returned and what the microphone level showed. */
+  heard?: Heard;
   /** Internet answers are switched on and the device is online, so a fault with no record may be looked up. */
   web?: boolean;
   /**

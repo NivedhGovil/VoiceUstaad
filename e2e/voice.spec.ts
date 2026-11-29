@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { A1, captureSpeech, expectReply, fakeMic, login, open, openMenu, Q1, say, spokenLines } from './helpers';
+import { A1, captureSpeech, expectReply, fakeMic, login, open, openMenu, Q1, replies, say, sendHeard, spokenLines } from './helpers';
 
 /**
  * The voice layer: microphone, dictation, typing, spoken replies, and every
@@ -7,7 +7,7 @@ import { A1, captureSpeech, expectReply, fakeMic, login, open, openMenu, Q1, say
  * speech engine so these tests behave the same on every machine.
  */
 
-test('mic: live transcription, then sent two seconds after speech stops', async ({ page }) => {
+test('mic: live transcription; after a pause the words are shown for review, then sent', async ({ page }) => {
   await fakeMic(page, {
     steps: [
       { text: 'एलजी सोलो माइक्रोवेव' },
@@ -18,25 +18,32 @@ test('mic: live transcription, then sent two seconds after speech stops', async 
   await open(page);
   await page.getByTestId('bolo').click();
   await expect(page.getByTestId('dock')).toHaveAttribute('data-phase', 'listening');
-  await expect(page.getByTestId('status')).toContainText(/Sun raha hoon|Ruk gaye toh bhej dunga/);
+  await expect(page.getByTestId('status')).toContainText('Sun raha hoon');
+  await expect(page.getByTestId('rec-timer')).toBeVisible();
   // Words appear in the box while the person is still speaking.
   await expect(page.getByTestId('composer-input')).toHaveValue(/एलजी सोलो माइक्रोवेव/);
   const heardAt = Date.now();
-  await expectReply(page, A1);
-  expect(Date.now() - heardAt).toBeGreaterThan(1800);
+  // A pause ends the recording; the words then wait on screen with a countdown before they go.
+  await expect(page.getByTestId('composer-input')).toHaveAttribute('data-review', 'countdown', { timeout: 6000 });
+  await expect(page.getByTestId('status')).toContainText('Shabd dekh lo');
+  await expect(page.getByTestId('rec-retry')).toBeVisible();
+  await expect(replies(page).last()).toHaveText(A1, { timeout: 12000 });
+  expect(Date.now() - heardAt).toBeGreaterThan(5000);
   // The line is labelled as real microphone input, and Hinglish listens in Hindi mode.
   await expect(page.getByTestId('source-mic')).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __micStarts: string[] }).__micStarts)).toEqual(['hi-IN']);
 });
 
-test('mic: nothing heard counts as an unclear try', async ({ page }) => {
+test('mic: nothing heard counts as an unclear try, and never says to bring the phone closer', async ({ page }) => {
   await fakeMic(page, { error: 'no-speech' });
   await open(page);
   await page.getByTestId('bolo').click();
-  await expectReply(page, 'Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.');
+  // The level could not be measured here, so the app says only that no words came.
+  await expectReply(page, 'Koi shabd nahi mila. Dobara bolo, ya likh do.');
   await expect(page.getByTestId('msg-user').last()).toContainText('(kuch sunai nahi diya)');
   await page.getByTestId('bolo').click();
-  await expectReply(page, 'Awaaz saaf nahi aa rahi. Button dabakar batao: kaunsi machine hai?');
+  await expectReply(page, 'Abhi bhi samajh nahi aaya. Button dabakar batao: kaunsi machine hai?');
+  await expect(page.locator('body')).not.toContainText('paas laakar');
   await expect(page.getByTestId('answers').getByRole('button', { name: 'Microwave' })).toBeVisible();
 });
 
@@ -72,7 +79,7 @@ test('no speech recognition in this browser: the app still works by typing and t
   await expect(page.getByTestId('mic-error')).toContainText('Is browser mein bolkar likhna nahi chalta');
   await openMenu(page, 'voice');
   await expect(page.getByTestId('stt-browser-speech')).toContainText('Is browser mein nahi hai');
-  await expect(page.getByTestId('voice-sheet')).toContainText('API key ki zaroorat nahi');
+  await expect(page.getByTestId('voice-sheet')).toContainText('Bina key ke chalta hai');
   await page.keyboard.press('Escape');
   await say(page, Q1);
   await expectReply(page, A1);
@@ -184,7 +191,7 @@ test('mic: of the engine\'s guesses, the one the shop\'s word list understands i
   });
   await open(page);
   await page.getByTestId('bolo').click();
-  await expect(page.getByTestId('composer-input')).toHaveValue('LG microwave garam nahi ho raha magnetron theek hai');
+  await sendHeard(page, 'LG microwave garam nahi ho raha magnetron theek hai');
   // Magnetron was ruled out in the same breath, so the diode is still the first thing to check.
   await expectReply(page, /LG ke aise 11 mein se 9 mein HV diode kharab nikla\./);
 });
@@ -195,6 +202,7 @@ test('mic: a "yes" the engine wrote as a name is recovered; "haan" is still not 
   await say(page, 'LG microwave, heating issue, HV diode badla, 350 rupaye.');
   await expectReply(page, 'Shah ji ka LG microwave, HV diode badla, bill ₹350. Yes ya no?');
   await page.getByTestId('bolo').click();
+  await sendHeard(page);
   await expectReply(page, 'Ho gaya. Bill tayyar hai.');
 });
 
@@ -203,6 +211,7 @@ test('mic: when the engine heard "haan", a guess of "yes" further down does not 
   await open(page);
   await say(page, 'LG microwave, heating issue, HV diode badla, 350 rupaye.');
   await page.getByTestId('bolo').click();
+  await sendHeard(page);
   await expectReply(page, 'Yes ya no boliye.');
   await expect(page.getByTestId('job-done-card')).toHaveCount(0);
 });
@@ -213,6 +222,7 @@ test('mic: a real word is never turned into "yes", even when the engine lists "y
   await say(page, 'LG microwave, heating issue, HV diode badla, 350 rupaye.');
   await expectReply(page, 'Shah ji ka LG microwave, HV diode badla, bill ₹350. Yes ya no?');
   await page.getByTestId('bolo').click();
+  await sendHeard(page);
   await expect(page.locator('.msg--user').last()).toContainText('ruko');
   await expectReply(page, 'Yes ya no boliye.');
   await expect(page.getByTestId('job-done-card')).toHaveCount(0);
@@ -231,7 +241,7 @@ test('mic: a sound-alike at the start of a longer line does not approve a fix', 
   await expectReply(page, 'Rohan ka naya fix: Samsung microwave, garam nahi ho raha, HV capacitor badla. Yes ya no?');
   await page.getByTestId('bolo').click();
   // While it stood alone the stretch read as "yes"; once more was said, it is what the engine heard.
-  await expect(page.getByTestId('composer-input')).toHaveValue('यश capacitor nahi hota isme');
+  await sendHeard(page, 'यश capacitor nahi hota isme');
   await expectReply(page, 'Yes ya no boliye.');
   // Nothing was approved: the fix is still waiting.
   await expect(page.getByTestId('queue')).toContainText('1 baaki');
@@ -244,6 +254,7 @@ test('mic: an amount heard whole is not swapped for a guess that names a part', 
   await say(page, 'Voltas AC, thanda nahi kar raha, capacitor badla');
   await expectReply(page, 'Kitna paisa liya?');
   await page.getByTestId('bolo').click();
+  await sendHeard(page);
   await expectReply(page, /bill ₹500\. Yes ya no\?$/);
 });
 
@@ -257,6 +268,7 @@ test('mic: one tap changes the language it listens in', async ({ page }) => {
   await chip.click();
   await expect(chip).toHaveText('Mic: ગુજરાતી');
   await page.getByTestId('bolo').click();
+  await sendHeard(page);
   await expectReply(page, 'Display band hai, ya light chalu hai par garam nahi ho raha?');
   expect(await page.evaluate(() => (window as unknown as { __micStarts: string[] }).__micStarts)).toEqual(['gu-IN']);
   // The choice is kept with the person.
@@ -268,6 +280,7 @@ test('mic: the shop\'s words are offered to engines that take them, and an engin
   await fakeMic(page, { phrases: 'accept', steps: [{ text: 'माइक्रोवेव नहीं चल रहा', final: true }] });
   await open(page);
   await page.getByTestId('bolo').click();
+  await sendHeard(page);
   await expectReply(page, 'Display band hai, ya light chalu hai par garam nahi ho raha?');
   const offered = await page.evaluate(() => (window as unknown as { __micPhrases: string[][] }).__micPhrases);
   expect(offered).toHaveLength(1);
@@ -279,10 +292,55 @@ test('mic: the shop\'s words are offered to engines that take them, and an engin
   await fakeMic(older, { phrases: 'refuse', steps: [{ text: 'माइक्रोवेव नहीं चल रहा', final: true }] });
   await open(older);
   await older.getByTestId('bolo').click();
+  await sendHeard(older);
   await expectReply(older, 'Display band hai, ya light chalu hai par garam nahi ho raha?');
   // Asked once with the list, refused, asked again without it. No error is shown.
   const tries = await older.evaluate(() => (window as unknown as { __micPhrases: string[][] }).__micPhrases);
   expect(tries.map((list) => list.length > 0)).toEqual([true, false]);
   await expect(older.getByTestId('mic-error')).toHaveCount(0);
   await device.close();
+});
+
+test('mic: the raw transcript is kept beside the tidied one, and can be edited or recorded again', async ({ page }) => {
+  await fakeMic(page, { steps: [{ text: 'L G micro wave garam nahi ho raha', final: true }] });
+  await open(page);
+  await page.getByTestId('bolo').click();
+  const box = page.getByTestId('composer-input');
+  // Split names are joined from the shop's lists for review.
+  await expect(box).toHaveValue('LG microwave garam nahi ho raha', { timeout: 8000 });
+  // Record again: the words are dropped and the microphone listens afresh.
+  await page.getByTestId('rec-retry').click();
+  await expect(page.getByTestId('dock')).toHaveAttribute('data-phase', /listening|review/);
+  await expect(box).toHaveValue('LG microwave garam nahi ho raha', { timeout: 8000 });
+  // Touching the words stops the countdown; nothing goes until Send.
+  await box.click();
+  await expect(box).toHaveAttribute('data-review', 'edited');
+  await page.waitForTimeout(4500);
+  await expect(page.getByTestId('msg-user')).toHaveCount(0);
+  await page.getByTestId('send-now').click();
+  await expectReply(page, /LG ke aise 11 mein se 9 mein HV diode kharab nikla\./);
+  const mine = page.getByTestId('msg-user').last();
+  await mine.getByTestId('heard-toggle').click();
+  await expect(mine.getByTestId('heard-raw')).toContainText('L G micro wave garam nahi ho raha');
+  await expect(mine.getByTestId('heard-raw')).toContainText('Browser speech recognition');
+  expect(await page.evaluate(() => (window as unknown as { __micStarts: string[] }).__micStarts)).toHaveLength(2);
+});
+
+test('speech terms: the owner adds a term for the speech engine, and it is offered first', async ({ page }) => {
+  await fakeMic(page, { phrases: 'accept', steps: [{ text: 'thermistor kharab hai', final: true }] });
+  await page.goto('./');
+  await login(page, 'u_owner', 'owner');
+  await page.getByTestId('nav-records').click();
+  await page.getByTestId('tab-dictionary').click();
+  await page.getByTestId('speech-term-input').fill('thermistor');
+  await page.getByTestId('speech-term-add').click();
+  await expect(page.getByTestId('speech-term')).toHaveText(/thermistor/);
+  await page.getByTestId('speech-term-input').fill('Thermistor');
+  await page.getByTestId('speech-term-add').click();
+  await expect(page.getByTestId('speech-terms')).toContainText('pehle se list mein');
+  await page.getByTestId('nav-technician').click();
+  await page.getByTestId('bolo').click();
+  await expect(page.getByTestId('composer-input')).toHaveValue('thermistor kharab hai', { timeout: 8000 });
+  const offered = await page.evaluate(() => (window as unknown as { __micPhrases: string[][] }).__micPhrases);
+  expect(offered[0].slice(0, 3)).toEqual(['yes', 'no', 'thermistor']);
 });

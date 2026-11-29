@@ -9,10 +9,16 @@ export interface Prefs {
   muted: boolean;
   /** The sample row above the text box is open. */
   samplesOpen: boolean;
+  /**
+   * The browser's noise suppression on the microphone. Off by default: it is
+   * tuned for calls and can remove parts of speech. A very loud shop may
+   * prefer it on. Echo cancellation and gain control are always on.
+   */
+  noiseFilter: boolean;
 }
 
 const KEY = 'voice-ustaad:prefs:v1';
-const DEFAULTS: Prefs = { loggedIn: false, screen: 'technician', muted: false, samplesOpen: true };
+const DEFAULTS: Prefs = { loggedIn: false, screen: 'technician', muted: false, samplesOpen: true, noiseFilter: false };
 
 let prefs: Prefs | null = null;
 const listeners = new Set<() => void>();

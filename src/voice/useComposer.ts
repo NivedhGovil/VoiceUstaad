@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
-import type { Choice, InputSource, Payload } from '../domain/types';
+import type { Choice, Heard, InputSource, Payload } from '../domain/types';
+import type { CaptureSettings } from './audio/recorder';
+import { SARVAM_MAX_MS } from './stt/sarvam';
 import { activeSttProvider, STT_PROVIDERS } from './stt/registry';
-import type { SttErrorCode, SttSession } from './stt/types';
+import type { SttErrorCode, SttResult, SttSession } from './stt/types';
 import { stopSpeaking } from './tts/browserTts';
 
-/** The box sends this long after the text stops changing. */
+/** Typed text sends this long after the keys stop, as the brief asks. */
 export const SEND_DELAY_MS = 2000;
+/**
+ * A transcript waits this long on screen before it is sent, so it can be read
+ * and corrected first. Touching the text stops the countdown.
+ */
+export const REVIEW_MS = 4000;
 /** A sample button shows its line briefly, then sends. */
 const SAMPLE_DELAY_MS = 550;
 /** Long enough to see "working it out", short enough to feel instant. */
@@ -16,8 +23,12 @@ const BURST_CHARS = 12;
 const MIC_START_TIMEOUT_MS = 5000;
 /** The same, when the browser may still be showing its "allow microphone?" prompt. */
 const MIC_PROMPT_TIMEOUT_MS = 30000;
-/** Listening, but nothing heard for this long: treat it as an unclear try. */
-const MIC_SILENCE_TIMEOUT_MS = 10000;
+/** For an engine that streams words: after words, this long with no new ones ends the recording. Pauses between words are shorter. */
+export const WORDS_PAUSE_MS = 2000;
+/** Below this, the engine's own confidence means "check the words": the transcript is not sent by itself. */
+export const LOW_CONFIDENCE = 0.55;
+/** Longest the browser fallback listens. */
+const BROWSER_MAX_MS = 60_000;
 
 /** Has the person already allowed the microphone? Unknown counts as "maybe still deciding". */
 async function micAlreadyGranted(): Promise<boolean> {
@@ -33,46 +44,65 @@ const BURST_INPUT_TYPES = new Set([
   'insertFromPaste', 'insertFromDrop', 'insertFromDictation', 'insertDictationResult', 'insertReplacementText',
 ]);
 
-export type ComposerPhase = 'idle' | 'listening' | 'countdown' | 'thinking';
+/**
+ * idle → listening → (processing, for a recorded engine) → review → thinking.
+ * `countdown` is typed or dictated text about to send.
+ */
+export type ComposerPhase = 'idle' | 'listening' | 'processing' | 'review' | 'countdown' | 'thinking';
 
 export interface ComposerOptions {
   micLang: string;
   /** Picks among the speech engine's guesses; see `voice/rerank.ts`. */
   chooseHeard?(alternatives: string[], info: { alone: boolean }): number;
-  /** Words the speech engine should lean towards, where it can. */
+  /** Words the speech engine should lean towards, most important first. */
   phrases?: string[];
-  /** `replyTo` is set for a tap: the message whose button was pressed. */
-  onSend(text: string, source: InputSource, payload?: Payload, replyTo?: string): void;
+  /** Turns the engine's raw text into the text shown for review; the raw text is kept as well. */
+  normalize?(raw: string): string;
+  capture?: CaptureSettings;
+  /** `replyTo` is set for a tap: the message whose button was pressed. `heard` is set for speech. */
+  onSend(text: string, source: InputSource, payload?: Payload, replyTo?: string, heard?: Heard): void;
   /** Called the moment the person starts to speak or type, so the app stops talking. */
   onActivity?(): void;
 }
 
 /**
  * One input, four ways in: Wispr Flow (or any dictation) typing into the box,
- * the Bolo microphone button, plain typing, and sample buttons. Whatever the
- * source, the line is sent two seconds after the text stops.
+ * the Bolo microphone button, plain typing, and sample buttons.
+ *
+ * Speech: tap Bolo, speak, tap Stop (or pause). The words are shown for review
+ * with a short countdown, and can be corrected, sent at once, or recorded
+ * again. Nothing heard is ever sent as something else, and nothing is sent
+ * that the engine did not return.
  */
-export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases }: ComposerOptions) {
+export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases, normalize, capture }: ComposerOptions) {
   const [text, setTextState] = useState('');
   const [source, setSourceState] = useState<InputSource>('typed');
   const [listening, setListening] = useState(false);
+  const [processing, setProcessing] = useState(false);
   const [thinking, setThinking] = useState(false);
   /** Changes every time the countdown restarts, so the ring animation restarts too. */
   const [countdownKey, setCountdownKey] = useState(0);
   const [countdownMs, setCountdownMs] = useState<number | null>(null);
   const [micError, setMicError] = useState<SttErrorCode | null>(null);
+  const [level, setLevel] = useState(0);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [maxMs, setMaxMs] = useState(0);
+  /** What the engine returned for the text now in the box. Null for typed text. */
+  const [heard, setHeardState] = useState<Heard | null>(null);
+  /** The transcript needs a look before it goes (the engine was unsure, or it was edited). */
+  const [hold, setHold] = useState<'unsure' | 'edited' | null>(null);
 
   const textRef = useRef('');
   const sourceRef = useRef<InputSource>('typed');
+  const heardRef = useRef<Heard | null>(null);
   const timerRef = useRef<number | null>(null);
   const sessionRef = useRef<SttSession | null>(null);
   /** Identifies the live microphone session; results from an older one are ignored. */
   const micTokenRef = useRef<symbol | null>(null);
   /** Guards against a speech engine that never answers. */
   const watchdogRef = useRef<number | null>(null);
-  const heardRef = useRef(false);
-  const userStoppedRef = useRef(false);
-  const failedRef = useRef(false);
+  const pauseRef = useRef<number | null>(null);
+  const clockRef = useRef<number | null>(null);
   const composingRef = useRef(false);
   /** A tap is on its way: a second tap must not answer the question that comes next. */
   const tapBusyRef = useRef(false);
@@ -80,10 +110,14 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases 
   const onActivityRef = useRef(onActivity);
   const chooseRef = useRef(chooseHeard);
   const phrasesRef = useRef(phrases);
+  const normalizeRef = useRef(normalize);
+  const captureRef = useRef(capture);
   onSendRef.current = onSend;
   onActivityRef.current = onActivity;
   chooseRef.current = chooseHeard;
   phrasesRef.current = phrases;
+  normalizeRef.current = normalize;
+  captureRef.current = capture;
 
   const setText = useCallback((value: string, from: InputSource) => {
     textRef.current = value;
@@ -92,19 +126,24 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases 
     setSourceState(from);
   }, []);
 
+  const setHeard = useCallback((value: Heard | null) => {
+    heardRef.current = value;
+    setHeardState(value);
+  }, []);
+
   const cancelTimer = useCallback(() => {
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     timerRef.current = null;
     setCountdownMs(null);
   }, []);
 
-  const dispatch = useCallback((value: string, from: InputSource, payload?: Payload, replyTo?: string) => {
+  const dispatch = useCallback((value: string, from: InputSource, payload?: Payload, replyTo?: string, heardNow?: Heard) => {
     setThinking(true);
     if (from === 'tap') tapBusyRef.current = true;
     window.setTimeout(() => {
       setThinking(false);
       if (from === 'tap') tapBusyRef.current = false;
-      onSendRef.current(value, from, payload, replyTo);
+      onSendRef.current(value, from, payload, replyTo, heardNow);
     }, THINK_MS);
   }, []);
 
@@ -112,31 +151,51 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases 
     if (watchdogRef.current !== null) window.clearTimeout(watchdogRef.current);
     watchdogRef.current = null;
   }, []);
+  const clearPause = useCallback(() => {
+    if (pauseRef.current !== null) window.clearTimeout(pauseRef.current);
+    pauseRef.current = null;
+  }, []);
+  const stopClock = useCallback(() => {
+    if (clockRef.current !== null) window.clearInterval(clockRef.current);
+    clockRef.current = null;
+  }, []);
 
-  const endMic = useCallback((discard: boolean) => {
-    const session = sessionRef.current;
-    if (!session) return;
-    clearWatchdog();
-    sessionRef.current = null;
-    userStoppedRef.current = true;
-    setListening(false);
-    if (discard) {
-      micTokenRef.current = null;
-      session.abort();
-    } else {
-      // Keep the token: the engine may still deliver its final words.
-      session.stop();
-    }
-  }, [clearWatchdog]);
+  /** End the microphone. `discard` throws away what it heard; otherwise the engine delivers its result. */
+  const endMic = useCallback(
+    (discard: boolean) => {
+      const session = sessionRef.current;
+      clearWatchdog();
+      clearPause();
+      if (!session) return;
+      sessionRef.current = null;
+      setListening(false);
+      stopClock();
+      setLevel(0);
+      if (discard) {
+        micTokenRef.current = null;
+        setProcessing(false);
+        session.abort();
+      } else {
+        session.stop();
+      }
+    },
+    [clearPause, clearWatchdog, stopClock],
+  );
 
   const sendNow = useCallback(() => {
     cancelTimer();
     const value = textRef.current.trim();
     const from = sourceRef.current;
+    const heardNow = heardRef.current;
     endMic(true);
     setText('', 'typed');
-    if (value) dispatch(value, from);
-  }, [cancelTimer, dispatch, endMic, setText]);
+    setHeard(null);
+    setHold(null);
+    if (!value) return;
+    // The raw transcript goes along with what is sent, so both are kept.
+    const sentHeard = heardNow && from === 'mic' ? { ...heardNow, edited: value !== heardNow.shown.trim() } : undefined;
+    dispatch(value, from, undefined, undefined, sentHeard);
+  }, [cancelTimer, dispatch, endMic, setHeard, setText]);
 
   const arm = useCallback(
     (delay: number = SEND_DELAY_MS) => {
@@ -160,17 +219,36 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases 
       const inputType = (event.nativeEvent as InputEvent).inputType ?? '';
       const added = value.length - textRef.current.length;
       const burst = BURST_INPUT_TYPES.has(inputType) || added >= BURST_CHARS;
-      const previous = textRef.current.length ? sourceRef.current : 'typed';
-      const from: InputSource = !value ? 'typed' : burst ? 'dictation' : previous === 'dictation' ? 'dictation' : 'typed';
       if (sessionRef.current) endMic(true);
       stopSpeaking();
       onActivityRef.current?.();
       setMicError(null);
+      // Correcting a transcript: it stays what was heard, now edited, and waits for Send.
+      if (sourceRef.current === 'mic' && heardRef.current && value) {
+        cancelTimer();
+        setHold('edited');
+        setText(value, 'mic');
+        return;
+      }
+      const previous = textRef.current.length ? sourceRef.current : 'typed';
+      const from: InputSource = !value ? 'typed' : burst ? 'dictation' : previous === 'dictation' ? 'dictation' : 'typed';
+      if (!value) {
+        setHeard(null);
+        setHold(null);
+      }
       setText(value, from);
       arm();
     },
-    [arm, endMic, setText],
+    [arm, cancelTimer, endMic, setHeard, setText],
   );
+
+  /** Touching a transcript under review stops its countdown, so it can be read and corrected. */
+  const pauseReview = useCallback(() => {
+    if (sourceRef.current === 'mic' && heardRef.current && timerRef.current !== null) {
+      cancelTimer();
+      setHold((h) => h ?? 'edited');
+    }
+  }, [cancelTimer]);
 
   const onCompositionStart = useCallback(() => {
     composingRef.current = true;
@@ -178,19 +256,60 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases 
   }, [cancelTimer]);
   const onCompositionEnd = useCallback(() => {
     composingRef.current = false;
-    arm();
+    if (sourceRef.current !== 'mic') arm();
   }, [arm]);
 
   const clear = useCallback(() => {
     cancelTimer();
     endMic(true);
     setText('', 'typed');
-  }, [cancelTimer, endMic, setText]);
+    setHeard(null);
+    setHold(null);
+  }, [cancelTimer, endMic, setHeard, setText]);
+
+  /** The engine's finished result: show it for review, or say why there are no words. */
+  const takeResult = useCallback(
+    (result: SttResult, engineLabel: string) => {
+      setProcessing(false);
+      const raw = result.raw.trim();
+      const shown = raw ? (normalizeRef.current?.(raw) ?? raw) : '';
+      const note: Heard = {
+        engine: result.engine,
+        engineLabel,
+        model: result.model,
+        raw: result.raw,
+        shown,
+        audio: result.audio?.verdict,
+        level: result.audio ? { speechDb: result.audio.speechDb, noiseDb: result.audio.noiseDb, activeMs: result.audio.activeMs } : undefined,
+        confidence: result.confidence,
+        language: result.language ?? undefined,
+        ms: result.ms,
+        cut: result.ended === 'limit',
+      };
+      if (!raw) {
+        // No words: the conversation says why, from what was measured, and offers buttons after two tries.
+        setText('', 'typed');
+        setHeard(null);
+        setHold(null);
+        dispatch('', 'mic', undefined, undefined, note);
+        return;
+      }
+      setHeard(note);
+      setText(shown, 'mic');
+      const unsure = typeof result.confidence === 'number' && result.confidence < LOW_CONFIDENCE;
+      setHold(unsure ? 'unsure' : null);
+      if (unsure) cancelTimer();
+      else arm(REVIEW_MS);
+    },
+    [arm, cancelTimer, dispatch, setHeard, setText],
+  );
 
   const startMic = useCallback(() => {
     const provider = activeSttProvider();
     if (!provider) {
-      setMicError(STT_PROVIDERS[0]?.availability().reason ?? 'not-supported');
+      // The first engine that could be used says why it is not.
+      const reason = STT_PROVIDERS.map((p) => p.availability().reason).find((r) => r && r !== 'not-configured') ?? 'not-supported';
+      setMicError(reason);
       return;
     }
     stopSpeaking();
@@ -198,35 +317,48 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases 
     cancelTimer();
     setMicError(null);
     setText('', 'mic');
-    heardRef.current = false;
-    userStoppedRef.current = false;
-    failedRef.current = false;
+    setHeard(null);
+    setHold(null);
+    setLevel(0);
+    setElapsedMs(0);
+    const limit = provider.id === 'sarvam' ? SARVAM_MAX_MS : BROWSER_MAX_MS;
+    setMaxMs(limit);
     setListening(true);
 
     const token = Symbol('mic');
     micTokenRef.current = token;
+    let gotResult = false;
+    let failed = false;
 
-    /** The engine went quiet: stop waiting and say what happened. */
-    const giveUp = (outcome: 'never-started' | 'silence') => {
+    const startClock = () => {
+      stopClock();
+      const began = Date.now();
+      clockRef.current = window.setInterval(() => {
+        if (micTokenRef.current === token) setElapsedMs(Date.now() - began);
+      }, 200);
+    };
+
+    /** The engine never began: say so, rather than wait for ever. */
+    const giveUp = () => {
       if (micTokenRef.current !== token) return;
       micTokenRef.current = null;
       const stuck = sessionRef.current;
       sessionRef.current = null;
       watchdogRef.current = null;
       stuck?.abort();
+      stopClock();
       setListening(false);
-      if (outcome === 'silence') dispatch('', 'mic');
-      else setMicError('unknown');
+      setMicError('unknown');
     };
-    const watch = (ms: number, outcome: 'never-started' | 'silence') => {
+    const watch = (ms: number) => {
       clearWatchdog();
-      watchdogRef.current = window.setTimeout(() => giveUp(outcome), ms);
+      watchdogRef.current = window.setTimeout(giveUp, ms);
     };
     const startedRef = { current: false };
     // Wait longer while the browser may be asking for permission.
-    watch(MIC_PROMPT_TIMEOUT_MS, 'never-started');
+    watch(MIC_PROMPT_TIMEOUT_MS);
     void micAlreadyGranted().then((granted) => {
-      if (granted && micTokenRef.current === token && !startedRef.current) watch(MIC_START_TIMEOUT_MS, 'never-started');
+      if (granted && micTokenRef.current === token && !startedRef.current) watch(MIC_START_TIMEOUT_MS);
     });
 
     const session = provider.start(
@@ -235,54 +367,87 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases 
         // Read at the moment of choosing, so the guess is judged against the question now on screen.
         choose: (alternatives, info) => chooseRef.current?.(alternatives, info) ?? 0,
         phrases: phrasesRef.current,
+        capture: captureRef.current,
+        maxMs: limit,
       },
       {
         onStart: () => {
           if (micTokenRef.current !== token) return;
           startedRef.current = true;
-          watch(MIC_SILENCE_TIMEOUT_MS, 'silence');
-        },
-        onText: (heard) => {
-          if (micTokenRef.current !== token) return;
-          startedRef.current = true;
           clearWatchdog();
-          if (heard) heardRef.current = true;
-          setText(heard, 'mic');
-          arm();
+          startClock();
+        },
+        onLevel: (value) => {
+          if (micTokenRef.current === token) setLevel(value);
+        },
+        onText: (words, final) => {
+          if (micTokenRef.current !== token || !provider.streams) return;
+          if (!startedRef.current) {
+            startedRef.current = true;
+            clearWatchdog();
+            startClock();
+          }
+          // Live words, shown as they come. Nothing is sent while the person is speaking.
+          setText(words, 'mic');
+          clearPause();
+          if (words.trim() && final) {
+            pauseRef.current = window.setTimeout(() => {
+              if (micTokenRef.current === token && sessionRef.current) endMic(false);
+            }, WORDS_PAUSE_MS);
+          }
+        },
+        onProcessing: () => {
+          if (micTokenRef.current !== token) return;
+          setListening(false);
+          stopClock();
+          setLevel(0);
+          setProcessing(true);
+        },
+        onResult: (result) => {
+          if (micTokenRef.current !== token || gotResult) return;
+          gotResult = true;
+          takeResult(result, provider.label);
         },
         onError: (code) => {
-          if (micTokenRef.current !== token || code === 'no-speech') return;
-          // "no-speech" is handled as an empty line when the session ends.
+          if (micTokenRef.current !== token) return;
           clearWatchdog();
-          failedRef.current = true;
+          failed = true;
+          setProcessing(false);
           setMicError(code);
         },
         onEnd: () => {
           if (micTokenRef.current !== token) return;
           clearWatchdog();
+          clearPause();
+          stopClock();
           micTokenRef.current = null;
           sessionRef.current = null;
           setListening(false);
-          // Nothing was heard and nobody cancelled: that is an empty question,
-          // which gets "Awaaz saaf nahi aayi…" and counts towards the two tries.
-          if (!heardRef.current && !userStoppedRef.current && !failedRef.current) dispatch('', 'mic');
+          setProcessing(false);
+          setLevel(0);
+          // An engine that ended without a result or an error heard nothing.
+          if (!gotResult && !failed) takeResult({ raw: textRef.current, engine: provider.id }, provider.label);
         },
       },
     );
     if (micTokenRef.current !== token) return;
     sessionRef.current = session;
-  }, [arm, cancelTimer, clearWatchdog, dispatch, micLang, setText]);
+  }, [cancelTimer, clearPause, clearWatchdog, endMic, micLang, setHeard, setText, stopClock, takeResult]);
 
   const toggleMic = useCallback(() => {
     if (sessionRef.current) {
-      // Stop listening; whatever was heard is sent by the usual two-second rule.
-      const hadText = !!textRef.current.trim();
+      // Stop: the engine finishes, and the words come up for review.
       endMic(false);
-      if (hadText) arm(600);
       return;
     }
     startMic();
-  }, [arm, endMic, startMic]);
+  }, [endMic, startMic]);
+
+  /** Record again: drop what is in the box and listen afresh. */
+  const retry = useCallback(() => {
+    clear();
+    startMic();
+  }, [clear, startMic]);
 
   /** A demo sample: shown in the box for a moment, marked as a sample, then sent. */
   const runSample = useCallback(
@@ -291,10 +456,12 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases 
       stopSpeaking();
       onActivityRef.current?.();
       setMicError(null);
+      setHeard(null);
+      setHold(null);
       setText(line, 'sample');
       arm(SAMPLE_DELAY_MS);
     },
-    [arm, endMic, setText],
+    [arm, endMic, setHeard, setText],
   );
 
   /**
@@ -309,26 +476,42 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases 
       stopSpeaking();
       onActivityRef.current?.();
       setText('', 'typed');
+      setHeard(null);
+      setHold(null);
       dispatch(choice.label, 'tap', choice.payload, replyTo);
     },
-    [cancelTimer, dispatch, endMic, setText],
+    [cancelTimer, dispatch, endMic, setHeard, setText],
   );
 
   useEffect(
     () => () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       if (watchdogRef.current !== null) window.clearTimeout(watchdogRef.current);
+      if (pauseRef.current !== null) window.clearTimeout(pauseRef.current);
+      if (clockRef.current !== null) window.clearInterval(clockRef.current);
       micTokenRef.current = null;
       sessionRef.current?.abort();
     },
     [],
   );
 
-  const phase: ComposerPhase = thinking ? 'thinking' : listening ? 'listening' : countdownMs !== null ? 'countdown' : 'idle';
+  const inReview = !!heard && source === 'mic' && !!text;
+  const phase: ComposerPhase = thinking
+    ? 'thinking'
+    : listening
+      ? 'listening'
+      : processing
+        ? 'processing'
+        : inReview
+          ? 'review'
+          : countdownMs !== null
+            ? 'countdown'
+            : 'idle';
 
   return {
-    text, source, phase, listening, thinking, countdownKey, countdownMs, micError,
-    onChange, onCompositionStart, onCompositionEnd, sendNow, clear, toggleMic, runSample, tap,
+    text, source, phase, listening, processing, thinking, countdownKey, countdownMs, micError,
+    level, elapsedMs, maxMs, heard, hold,
+    onChange, onCompositionStart, onCompositionEnd, pauseReview, sendNow, clear, toggleMic, retry, runSample, tap,
     dismissMicError: () => setMicError(null),
   };
 }

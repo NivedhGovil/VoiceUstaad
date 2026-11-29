@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { InputSource, Message } from '../domain/types';
 import type { UiKey } from '../i18n/ui';
 import type { Speaker } from '../voice/useSpeaker';
@@ -16,15 +16,50 @@ const SOURCE_ICON: Record<InputSource, React.ReactNode> = {
 };
 
 /** Shows how a line arrived, so a demo sample is never mistaken for real speech. */
-export function SourceBadge({ source }: { source: InputSource }) {
+export function SourceBadge({ source, engine }: { source: InputSource; engine?: string }) {
   const { t } = useApp();
   if (source === 'seed') return null;
   const titleKey = `src.${source}.title` as UiKey;
-  const title = source === 'mic' || source === 'dictation' || source === 'sample' ? t(titleKey) : undefined;
+  const title =
+    source === 'mic' && engine ? t('heard.by', { engine }) : source === 'mic' || source === 'dictation' || source === 'sample' ? t(titleKey) : undefined;
   return (
     <span className={`source source--${source}`} title={title} data-testid={`source-${source}`}>
       {SOURCE_ICON[source]}
       {t(`src.${source}` as UiKey)}
+    </span>
+  );
+}
+
+/**
+ * What the speech engine returned, kept beside what was sent: shown on request
+ * when the two differ (the shop's corrections, or the person's own edit).
+ */
+function HeardDetail({ message }: { message: Message }) {
+  const { t } = useApp();
+  const [open, setOpen] = useState(false);
+  const heard = message.heard;
+  if (!heard) return null;
+  const differs = heard.raw.trim() !== message.text.trim();
+  const levelNote = heard.audio === 'weak' ? t('heard.level.weak') : heard.audio === 'noisy' ? t('heard.level.noisy') : '';
+  if (!differs && !levelNote) return null;
+  return (
+    <span className="heard">
+      {differs && (
+        <button type="button" className="heard__toggle" onClick={() => setOpen(!open)} aria-expanded={open} data-testid="heard-toggle">
+          {t('heard.original')}
+        </button>
+      )}
+      {open && (
+        <span className="heard__raw" data-testid="heard-raw">
+          “{heard.raw.trim()}”
+          <small>
+            {heard.edited ? t('heard.edited') : t('heard.tidied')}
+            {heard.engineLabel ? ` · ${t('heard.by', { engine: heard.engineLabel })}` : ''}
+            {heard.language ? ` · ${t('heard.language', { lang: heard.language })}` : ''}
+          </small>
+        </span>
+      )}
+      {levelNote && <small className="heard__level">{levelNote}</small>}
     </span>
   );
 }
@@ -36,7 +71,8 @@ function UserBubble({ message }: { message: Message }) {
     <div className="msg msg--user" data-testid="msg-user" data-mid={message.id}>
       <div className={`bubble bubble--user${message.text ? '' : ' bubble--empty'}`}>{message.text || t('heard.nothing')}</div>
       <div className="msg__meta">
-        {message.source && <SourceBadge source={message.source} />}
+        {message.source && <SourceBadge source={message.source} engine={message.heard?.engineLabel} />}
+        <HeardDetail message={message} />
         {u && (
           <span className="understood">
             <span className="understood__label">{t('understood')}</span>

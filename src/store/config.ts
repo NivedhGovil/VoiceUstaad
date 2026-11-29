@@ -13,6 +13,8 @@ export interface RuntimeConfig {
    * page; the key itself stays on the server.
    */
   assist?: boolean;
+  /** The server has a key for a speech-to-text service (Sarvam). Only the provider and model reach the page. */
+  stt?: { provider: 'sarvam'; model: string };
 }
 
 declare global {
@@ -27,7 +29,8 @@ export function runtimeConfig(): RuntimeConfig {
   if (typeof window === 'undefined') return {};
   const raw = window.__VU_CONFIG__ ?? {};
   const clean = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
-  return { shopName: clean(raw.shopName), upiId: clean(raw.upiId), upiName: clean(raw.upiName), assist: raw.assist === true };
+  const stt = raw.stt && raw.stt.provider === 'sarvam' ? { provider: 'sarvam' as const, model: clean(raw.stt.model) ?? 'saaras:v4' } : undefined;
+  return { shopName: clean(raw.shopName), upiId: clean(raw.upiId), upiName: clean(raw.upiName), assist: raw.assist === true, stt };
 }
 
 /** A UPI ID looks like name@bank. Anything else is treated as not set. */

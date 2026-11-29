@@ -177,3 +177,35 @@ describe('data saved by the first build', () => {
     expect(canSetUp(db, db.users.find((u) => u.id === IDS.rohan)!)).toBe(true);
   });
 });
+
+describe('words for speech recognition', () => {
+  it('the owner and Ustaads add and remove them; duplicates, long terms and a full list are refused', async () => {
+    const { addSpeechTerm, removeSpeechTerm, MAX_SPEECH_TERMS } = await import('./actions');
+    const { getDB } = await import('../store/db');
+    login(IDS.owner);
+    expect(addSpeechTerm('  thermistor ')).toBe('ok');
+    expect(addSpeechTerm('Thermistor')).toBe('known');
+    expect(addSpeechTerm('')).toBe('empty');
+    expect(addSpeechTerm('x'.repeat(65))).toBe('long');
+    expect(getDB().shop.speechTerms?.map((t) => t.term)).toEqual(['thermistor']);
+    for (let i = 1; i < MAX_SPEECH_TERMS; i++) addSpeechTerm(`term ${i}`);
+    expect(addSpeechTerm('one more')).toBe('full');
+
+    login(IDS.rohan);
+    expect(addSpeechTerm('relay')).toBe('not-allowed');
+    removeSpeechTerm(getDB().shop.speechTerms![0].id);
+    expect(getDB().shop.speechTerms).toHaveLength(MAX_SPEECH_TERMS);
+
+    login(IDS.ramesh);
+    removeSpeechTerm(getDB().shop.speechTerms![0].id);
+    expect(getDB().shop.speechTerms).toHaveLength(MAX_SPEECH_TERMS - 1);
+  });
+
+  it('they come first in what the speech engine is offered, before the trade\'s own words', async () => {
+    const { biasPhrases } = await import('../voice/phrases');
+    const phrases = biasPhrases({ trade: 'appliance', speechTerms: [{ id: 's', term: 'thermistor', addedAt: 1 }] }, 'hi-IN');
+    expect(phrases.slice(0, 3)).toEqual(['yes', 'no', 'thermistor']);
+    // Parts, the hardest words, come before machines.
+    expect(phrases.indexOf('HV diode')).toBeLessThan(phrases.indexOf('microwave'));
+  });
+});

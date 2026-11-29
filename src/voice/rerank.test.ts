@@ -165,17 +165,17 @@ describe('words a recogniser split, joined or spelt out', () => {
 
 describe('words offered to the recogniser', () => {
   it('are in the script the microphone language writes, plus Latin names', () => {
-    const hindi = biasPhrases('appliance', 'hi-IN');
+    const hindi = biasPhrases({ trade: 'appliance' }, 'hi-IN');
     expect(hindi).toEqual(expect.arrayContaining(['माइक्रोवेव', 'डायोड', 'एलजी', 'LG', 'magnetron', 'yes', 'no']));
-    const gujarati = biasPhrases('appliance', 'gu-IN');
+    const gujarati = biasPhrases({ trade: 'appliance' }, 'gu-IN');
     expect(gujarati).toEqual(expect.arrayContaining(['માઇક્રોવેવ', 'એલજી', 'LG']));
-    const english = biasPhrases('appliance', 'en-IN');
+    const english = biasPhrases({ trade: 'appliance' }, 'en-IN');
     expect(english).toEqual(expect.arrayContaining(['microwave', 'HV diode', 'Samsung']));
     expect(english.some((phrase) => /[ऀ-૿]/.test(phrase))).toBe(false);
   });
 
   it('include what the shop has taught, and stay a modest list', () => {
-    const phrases = biasPhrases('appliance', 'hi-IN', [
+    const phrases = biasPhrases({ trade: 'appliance' }, 'hi-IN', [
       { id: 'W-001', phrase: 'megnetron', key: 'megnetron', target: { kind: 'part', id: 'magnetron' }, origin: 'confirmed', addedBy: 'u', addedAt: 0 },
     ]);
     expect(phrases.slice(0, 3)).toEqual(['yes', 'no', 'megnetron']);

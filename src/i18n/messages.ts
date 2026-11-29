@@ -212,16 +212,106 @@ export const alreadySent: Tpl<{ ustaad: string }> = {
   en: (_f, p) => `${p.ustaad} already has this question. Do not replace any part until the answer comes.`,
 };
 
+/*
+ * When a line could not be used. Each cause has its own words, so nobody is
+ * told to move the phone because a word was unknown or a service was down.
+ * "Bring the phone closer" is said only when the microphone level was
+ * measured and was weak (see voice/audio/analyse.ts).
+ */
+
+/** The brief's line. Only for a recording whose measured level was weak. */
 export const noise = fixed(
   'Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.',
   'आवाज़ साफ़ नहीं आई। फ़ोन पास लाकर दोबारा बोलो।',
-  "I couldn't hear that clearly. Hold the phone closer and say it again.",
+  'The microphone picked up very little sound. Hold the phone a little closer and say it again.',
 );
 
+/** Nothing stood out from the room's own sound. */
+export const noSpeech = fixed(
+  'Koi bolta hua sunai nahi diya. Bolo dabao aur dobara bolo.',
+  'कोई बोलता हुआ सुनाई नहीं दिया। बोलें दबाएँ और दोबारा बोलें।',
+  "I couldn't detect speech. Please try speaking again.",
+);
+
+/** No signal at all: muted, covered or dead microphone. */
+export const silentMic = fixed(
+  'Mic se koi awaaz nahi aayi. Dekho mic band ya dhaka toh nahi hai, phir dobara bolo.',
+  'माइक से कोई आवाज़ नहीं आई। देखें माइक बंद या ढका तो नहीं है, फिर दोबारा बोलें।',
+  'No sound reached the microphone. Check that it is not muted or covered, then try again.',
+);
+
+/** A tap and a stop, with no time to speak. */
+export const tooShort = fixed(
+  'Recording bahut chhoti thi. Bolo dabao, poori baat bolo, phir Ruko dabao.',
+  'रिकॉर्डिंग बहुत छोटी थी। बोलें दबाएँ, पूरी बात बोलें, फिर रुकें दबाएँ।',
+  'That recording was too short. Tap Speak, say the whole thing, then tap Stop.',
+);
+
+/** Sound, but buried in a loud background. */
+export const noisyAudio = fixed(
+  'Peeche shor bahut hai. Thoda shaant jagah se dobara bolo.',
+  'पीछे शोर बहुत है। थोड़ी शांत जगह से दोबारा बोलें।',
+  'There is a lot of background noise. Please try again, away from the noise if you can.',
+);
+
+/** Speech was there, but the engine returned no words. */
+export const unclearWords = fixed(
+  'Awaaz aayi, par shabd saaf samajh nahi aaye. Dobara bolo, ya likh do.',
+  'आवाज़ आई, पर शब्द साफ़ समझ नहीं आए। दोबारा बोलें, या लिख दें।',
+  "I heard you, but couldn't understand the words clearly. Please say it again, or type it.",
+);
+
+/** No words came back, and the level could not be measured on this device. */
+export const noWords = fixed(
+  'Koi shabd nahi mila. Dobara bolo, ya likh do.',
+  'कोई शब्द नहीं मिला। दोबारा बोलें, या लिख दें।',
+  "I didn't get any words. Please say it again, or type it.",
+);
+
+const quoteOf = (text: string): string => {
+  const t = text.trim().replace(/\s+/g, ' ');
+  return t.length > 60 ? `${t.slice(0, 57)}…` : t;
+};
+
+/**
+ * Words came through, but they name neither a machine nor a fault. What was
+ * heard is shown, so a misheard word can be spotted and corrected; it is not
+ * read aloud, which would only repeat the mistake.
+ */
+export const notUnderstoodHeard: Tpl<{ text: string }> = {
+  hinglish: (f, p) =>
+    f.mode === 'show'
+      ? `Suna: "${quoteOf(p.text)}". Par machine ya dikkat samajh nahi aayi. Machine aur dikkat bolo, ya upar likha theek karo.`
+      : 'Suna, par machine ya dikkat samajh nahi aayi. Machine aur dikkat bolo.',
+  hi: (f, p) =>
+    f.mode === 'show'
+      ? `सुना: "${quoteOf(p.text)}"। पर मशीन या दिक्कत समझ नहीं आई। मशीन और दिक्कत बोलें, या लिखा हुआ ठीक करें।`
+      : 'सुना, पर मशीन या दिक्कत समझ नहीं आई। मशीन और दिक्कत बोलें।',
+  en: (f, p) =>
+    f.mode === 'show'
+      ? `I heard "${quoteOf(p.text)}", but couldn't tell the machine or the fault. Say the machine and the fault, or correct the words.`
+      : "I heard you, but couldn't tell the machine or the fault. Please say the machine and the fault.",
+};
+
+/** The same, for typed text. */
+export const notUnderstoodTyped = fixed(
+  'Ye samajh nahi aaya. Machine aur dikkat likho, jaise "LG microwave garam nahi ho raha".',
+  'यह समझ नहीं आया। मशीन और दिक्कत लिखें, जैसे "LG माइक्रोवेव गरम नहीं हो रहा"।',
+  'I couldn\'t understand that. Write the machine and the fault, for example "LG microwave not heating".',
+);
+
+/** The Ustaad said something with no words in it (a tip or an answer was expected). */
+export const unclearForUstaad = fixed(
+  'Shabd samajh nahi aaye. Dobara bolo, ya likh do.',
+  'शब्द समझ नहीं आए। दोबारा बोलें, या लिख दें।',
+  "I couldn't make out the words. Please say it again, or type it.",
+);
+
+/** After two lines that could not be used: tap buttons instead. */
 export const tapInstead = fixed(
-  'Awaaz saaf nahi aa rahi. Button dabakar batao: kaunsi machine hai?',
-  'आवाज़ साफ़ नहीं आ रही। बटन दबाकर बताओ: कौन सी मशीन है?',
-  "I still can't hear clearly. Tap a button: which machine is it?",
+  'Abhi bhi samajh nahi aaya. Button dabakar batao: kaunsi machine hai?',
+  'अभी भी समझ नहीं आया। बटन दबाकर बताओ: कौन सी मशीन है?',
+  "I still couldn't understand. Tap a button: which machine is it?",
 );
 
 export const yesOrNo: Tpl<void> = same((f) =>

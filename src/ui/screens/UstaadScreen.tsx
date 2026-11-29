@@ -25,7 +25,7 @@ export function UstaadScreen({ speaker }: { speaker: Speaker }) {
   const composer = useComposer({
     ...useHearing(db, user, convo),
     // Bound to this person: a line is theirs even if the screen changes before it is handled.
-    onSend: (text, source, payload, replyTo) => sendTurnAs(user.id, text, source, payload, replyTo),
+    onSend: (text, source, payload, replyTo, heard) => sendTurnAs(user.id, text, source, payload, replyTo, heard),
     onActivity: speaker.stop,
   });
   const f = makeFmt(lang, 'show');

@@ -92,7 +92,7 @@ export function speak(text: SpeakText, lang: Lang, callbacks: { onStart?(): void
     }
   }
 
-  const sentences = content.split(/(?<=[.?!।])\s+/u).map((part) => part.trim()).filter(Boolean);
+  const sentences = speakableSentences(content);
   if (!sentences.length) {
     callbacks.onEnd?.();
     return { fallback };
@@ -117,6 +117,33 @@ export function speak(text: SpeakText, lang: Lang, callbacks: { onStart?(): void
     s.speak(utterance);
   });
   return { fallback };
+}
+
+/** The most a reply says aloud. The whole reply is always on screen. */
+export const MAX_SPOKEN_SENTENCES = 5;
+const MAX_SPOKEN_CHARS = 420;
+
+/**
+ * Text fit to be read aloud: no web addresses, no code, braces or markup
+ * symbols, and not too long. Replies put the safety warning first, so cutting
+ * from the end never drops it.
+ */
+export function speakableSentences(text: string): string[] {
+  const clean = text
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/`{1,3}[^`]*`{1,3}/g, ' ')
+    .replace(/[{}[\]<>|*_#~^\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const all = clean.split(/(?<=[.?!।])\s+/u).map((part) => part.trim()).filter((part) => /[\p{L}\p{N}]/u.test(part));
+  const out: string[] = [];
+  let length = 0;
+  for (const sentence of all) {
+    if (out.length >= MAX_SPOKEN_SENTENCES || (out.length && length + sentence.length > MAX_SPOKEN_CHARS)) break;
+    out.push(sentence);
+    length += sentence.length;
+  }
+  return out;
 }
 
 /** Stop speaking at once, for example the moment the person starts to talk. */

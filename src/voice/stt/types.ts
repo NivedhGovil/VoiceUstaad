@@ -1,27 +1,75 @@
+import type { AudioReport } from '../audio/analyse';
+import type { CaptureSettings, Recording } from '../audio/recorder';
+
 /**
  * Speech-to-text provider contract.
  *
  * The app talks to speech recognition only through this interface, so the
  * engine behind the "Bolo" button can be swapped (a cloud API, an on-device
  * model) by adding one file and registering it in `registry.ts`.
+ *
+ * Every failure has its own code, so the person is told what really went
+ * wrong: a missing permission is not "speak louder", and a service that is
+ * down is not "bring the phone closer".
  */
 
 export type SttErrorCode =
+  // The browser or the device
   | 'not-supported'
   | 'insecure-context'
   | 'permission-denied'
   | 'no-microphone'
-  | 'no-speech'
-  | 'network'
+  | 'mic-busy'
   | 'language-not-supported'
+  // The recording
+  | 'no-speech'
+  | 'bad-audio'
+  | 'unsupported-format'
+  // The network and the speech service
+  | 'offline'
+  | 'network'
+  | 'timeout'
+  | 'service-unavailable'
+  | 'service-busy'
+  | 'key-rejected'
+  | 'quota'
+  | 'daily-limit'
+  | 'not-configured'
   | 'aborted'
   | 'unknown';
 
+/** What an engine heard, exactly as it said it. Nothing here is made up. */
+export interface SttResult {
+  /** The provider's own transcript, unedited. */
+  raw: string;
+  /** Provider id, e.g. "sarvam" or "browser-speech". */
+  engine: string;
+  /** The model, where the provider names one. */
+  model?: string;
+  /** What the microphone level showed, when the app could measure it. */
+  audio?: AudioReport;
+  /** The engine's own confidence for the whole text, 0..1, only if the engine gave one. */
+  confidence?: number;
+  /** The language the engine said it heard, only if it said. */
+  language?: string | null;
+  /** How long the service took to transcribe, when it is a separate step. */
+  ms?: number;
+  /** Why the recording stopped, for recorded engines. */
+  ended?: Recording['ended'];
+}
+
 export interface SttHandlers {
+  /** Audio is flowing: permission given and the engine listening. */
   onStart?(): void;
-  /** Words heard so far. `final` is true once the engine will not revise them. */
+  /** Words heard so far, for engines that stream. `final` is true once the engine will not revise them. */
   onText?(text: string, final: boolean): void;
-  onError?(code: SttErrorCode, detail?: string): void;
+  /** Input level 0..1, about twenty times a second, for the meter. `speaking` is sound above the background. */
+  onLevel?(level: number, elapsedMs: number, speaking: boolean): void;
+  /** Recording finished; the audio is on its way to the service. */
+  onProcessing?(): void;
+  /** The finished result, once. An empty `raw` means no words were made out. */
+  onResult?(result: SttResult): void;
+  onError?(code: SttErrorCode, detail?: string, audio?: AudioReport): void;
   onEnd?(): void;
 }
 
@@ -34,11 +82,11 @@ export interface SttSession {
 
 export interface SttAvailability {
   available: boolean;
-  reason?: Extract<SttErrorCode, 'not-supported' | 'insecure-context'>;
+  reason?: Extract<SttErrorCode, 'not-supported' | 'insecure-context' | 'not-configured'>;
 }
 
 export interface SttStartOptions {
-  /** BCP-47 language the microphone listens in, e.g. "hi-IN". */
+  /** BCP-47 language to listen in, e.g. "hi-IN", or "auto" to let an engine that can detect it. */
   lang: string;
   /**
    * Given the engine's guesses for a finished stretch of speech, best first,
@@ -49,8 +97,12 @@ export interface SttStartOptions {
    * A stretch is asked about again when more speech joins it.
    */
   choose?(alternatives: string[], info: { alone: boolean }): number;
-  /** Words to lean towards (machines, brands, parts), where the engine supports that. */
+  /** Words to lean towards (machines, brands, parts, the shop's own terms), most important first. */
   phrases?: string[];
+  /** Microphone processing, for engines the app records for. */
+  capture?: CaptureSettings;
+  /** Longest recording. */
+  maxMs?: number;
 }
 
 export interface SttProvider {
@@ -59,8 +111,14 @@ export interface SttProvider {
   label: string;
   /** browser = built into the browser, cloud = a hosted API, local = an on-device model. */
   kind: 'browser' | 'cloud' | 'local';
-  /** True when the provider needs an API key. The shipped provider needs none. */
+  /** True when the provider needs an API key (kept on the server). */
   requiresKey: boolean;
+  /** primary = the engine chosen for Indian workshop speech; fallback = used when that one is not set up. */
+  role: 'primary' | 'fallback';
+  /** True when words appear while the person is still speaking. */
+  streams: boolean;
+  /** True when the engine can detect the language by itself ("auto"). */
+  detectsLanguage: boolean;
   availability(): SttAvailability;
   start(options: SttStartOptions, handlers: SttHandlers): SttSession;
 }

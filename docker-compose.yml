@@ -5,8 +5,9 @@
 # then open http://localhost:8080
 #
 # No .env file and no API keys are needed. Everything below is optional; see
-# .env.example. The one secret, INTERNET_ANSWERS_API_KEY, only switches on
-# internet answers and is read from your own .env, never from this file.
+# .env.example. The two secrets, INTERNET_ANSWERS_API_KEY (internet answers)
+# and SARVAM_API_KEY (Sarvam speech to text), are read from your own .env,
+# never from this file. Without them the app runs on the browser's engines.
 services:
   voice-ustaad:
     build: .
@@ -31,4 +32,11 @@ services:
       INTERNET_ANSWERS_MAX_SEARCHES: ${INTERNET_ANSWERS_MAX_SEARCHES:-}
       INTERNET_ANSWERS_DAILY_LIMIT: ${INTERNET_ANSWERS_DAILY_LIMIT:-}
       INTERNET_ANSWERS_BASE_URL: ${INTERNET_ANSWERS_BASE_URL:-}
+      # Optional. With your Sarvam AI key here, the Bolo button uses Sarvam's
+      # Saaras v4 for Hindi, Gujarati, English and mixed speech. Without one it
+      # uses the browser's own speech recognition (the fallback).
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      SARVAM_STT_MODEL: ${SARVAM_STT_MODEL:-}
+      SPEECH_DAILY_LIMIT: ${SPEECH_DAILY_LIMIT:-}
+      SARVAM_BASE_URL: ${SARVAM_BASE_URL:-}
     restart: unless-stopped

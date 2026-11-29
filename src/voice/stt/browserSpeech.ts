@@ -1,3 +1,5 @@
+import type { AudioReport } from '../audio/analyse';
+import { canMeasure, startRecorder, type RecorderSession } from '../audio/recorder';
 import type { SttAvailability, SttErrorCode, SttHandlers, SttProvider, SttSession } from './types';
 
 /**
@@ -7,10 +9,20 @@ import type { SttAvailability, SttErrorCode, SttHandlers, SttProvider, SttSessio
  * browser vendor's speech service, so it needs a network connection; Safari
  * uses Apple's dictation. Hindi mode ("hi-IN") returns Devanagari with
  * English words mixed in, which the parser transliterates.
+ *
+ * This is the fallback, used when no Sarvam key is set on the server. It
+ * listens in one language per recording, its accuracy on workshop Hinglish
+ * and Gujarati is lower, and it is run by the browser vendor, not this app.
+ *
+ * Where it is safe to open the microphone twice (not on Android, where the
+ * second stream can take the microphone from the engine), the level is
+ * measured alongside, so a weak input can be told apart from a failed
+ * transcript. Without a measurement the app never says the input was weak.
  */
 
 interface RecognitionAlternative {
   transcript: string;
+  confidence?: number;
 }
 interface RecognitionResult {
   isFinal: boolean;
@@ -72,11 +84,19 @@ const phraseCtor = (): PhraseCtor | undefined =>
 /** Set once an engine has refused a phrase list, so it is not offered one again. */
 let phrasesRefused = false;
 
+/** Longest the fallback listens for in one go. */
+const MAX_LISTEN_MS = 60_000;
+/** Android stops the engine at every pause; it is started again this many times without new words before giving up. */
+const MAX_IDLE_RESTARTS = 2;
+
 export const browserSpeech: SttProvider = {
   id: 'browser-speech',
   label: 'Browser speech recognition',
   kind: 'browser',
   requiresKey: false,
+  role: 'fallback',
+  streams: true,
+  detectsLanguage: false,
 
   availability(): SttAvailability {
     if (!ctor()) return { available: false, reason: 'not-supported' };
@@ -96,10 +116,54 @@ export const browserSpeech: SttProvider = {
     }
     let ended = false;
     let retrying = false;
+    /** The person tapped Stop (or the app cancelled): do not start the engine again. */
+    let stopping = false;
+    const startedAt = Date.now();
+    /** Text from earlier runs of the engine in this recording (Android ends it at every pause). */
+    let committed = '';
+    /** Latest text of the current run. */
+    let currentText = '';
+    let idleRestarts = 0;
+    let gotSpeech = false;
+    let reportedError = false;
+    const confidences: number[] = [];
+
+    // The level, measured alongside where that is safe.
+    let meter: RecorderSession | null = null;
+    let audio: AudioReport | undefined;
+    if (!isAndroid() && canMeasure()) {
+      meter = startRecorder({ record: false, maxMs: MAX_LISTEN_MS + 5000, pauseMs: 1e9, nothingMs: 1e9, settings: options.capture, onLevel: handlers.onLevel });
+      meter.done.then((r) => (audio = r.report)).catch(() => undefined);
+    }
+
+    const joined = () => `${committed} ${currentText}`.replace(/\s+/g, ' ').trim();
     const finish = () => {
       if (ended) return;
       ended = true;
-      handlers.onEnd?.();
+      const deliver = () => {
+        const raw = joined();
+        const confidence = confidences.length ? Math.min(...confidences) : undefined;
+        if (!reportedError) handlers.onResult?.({ raw, engine: 'browser-speech', audio, confidence });
+        handlers.onEnd?.();
+      };
+      if (meter) {
+        const m = meter;
+        meter = null;
+        m.stop();
+        // The report is ready a moment after the stream closes. The words never
+        // wait on the meter: if it is slow or never got the microphone, they go without it.
+        let sent = false;
+        const once = () => {
+          if (sent) return;
+          sent = true;
+          deliver();
+        };
+        void m.done.then(once, once);
+        window.setTimeout(() => {
+          m.cancel();
+          once();
+        }, 300);
+      } else deliver();
     };
 
     /** Guesses already chosen for a stretch of speech, so the text does not flicker between events. */
@@ -143,21 +207,37 @@ export const browserSpeech: SttProvider = {
         }
       }
 
-      recognition.onstart = () => handlers.onStart?.();
+      let announced = false;
+      recognition.onstart = () => {
+        if (announced || committed) return;
+        announced = true;
+        handlers.onStart?.();
+      };
       recognition.onresult = (event) => {
         // Rebuild from the start every time: some Android builds re-send earlier
         // text as "final" again, and appending would duplicate it.
         let finalText = '';
         let interim = '';
-        const alone = event.results.length === 1;
+        const alone = event.results.length === 1 && !committed;
+        const runConfidences: number[] = [];
         for (let i = 0; i < event.results.length; i++) {
           const result = event.results[i];
           const piece = best(result, alone);
-          if (result.isFinal) finalText += piece.endsWith(' ') ? piece : `${piece} `;
-          else interim += piece;
+          if (result.isFinal) {
+            finalText += piece.endsWith(' ') ? piece : `${piece} `;
+            // Only the engine's own figure, and only when it gave one (Chrome reports 0 when it has none).
+            let chosen: RecognitionAlternative | undefined;
+            for (let j = 0; j < result.length; j++) if (result[j]?.transcript === piece) chosen = chosen ?? result[j];
+            if (chosen && typeof chosen.confidence === 'number' && chosen.confidence > 0) runConfidences.push(chosen.confidence);
+          } else interim += piece;
         }
-        const text = `${finalText}${interim}`.replace(/\s+/g, ' ').trim();
-        handlers.onText?.(text, interim.trim().length === 0);
+        currentText = `${finalText}${interim}`.replace(/\s+/g, ' ').trim();
+        if (currentText) {
+          gotSpeech = true;
+          idleRestarts = 0;
+        }
+        if (interim.trim().length === 0) confidences.splice(0, confidences.length, ...runConfidences);
+        handlers.onText?.(joined(), interim.trim().length === 0);
       };
       recognition.onerror = (event) => {
         if (event.error === 'phrases-not-supported' && withPhrases) {
@@ -167,12 +247,27 @@ export const browserSpeech: SttProvider = {
           return;
         }
         const code = ERRORS[event.error] ?? 'unknown';
-        if (code !== 'aborted') handlers.onError?.(code, event.message || event.error);
+        // "No speech" is not a fault: the recording ends with no words, and the app says so.
+        if (code === 'aborted' || code === 'no-speech') return;
+        reportedError = true;
+        handlers.onError?.(code, event.message || event.error, audio);
       };
       recognition.onend = () => {
         if (retrying && !ended) {
           retrying = false;
           current = make(false);
+          begin();
+          return;
+        }
+        // Android ends the engine at the first pause. Unless the person tapped
+        // Stop, listen on, keeping what was said, so a sentence with a pause in
+        // it is not cut in two.
+        const mayContinue = !recognition.continuous && !stopping && !reportedError && Date.now() - startedAt < MAX_LISTEN_MS;
+        if (mayContinue && gotSpeech && idleRestarts < MAX_IDLE_RESTARTS) {
+          committed = joined();
+          currentText = '';
+          idleRestarts += 1;
+          current = make(!phrasesRefused);
           begin();
           return;
         }
@@ -195,6 +290,7 @@ export const browserSpeech: SttProvider = {
 
     return {
       stop() {
+        stopping = true;
         try {
           current.stop();
         } catch {
@@ -202,6 +298,8 @@ export const browserSpeech: SttProvider = {
         }
       },
       abort() {
+        stopping = true;
+        reportedError = true;
         retrying = false;
         try {
           current.abort();

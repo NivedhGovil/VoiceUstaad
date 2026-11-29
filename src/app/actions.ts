@@ -3,7 +3,7 @@ import { technicianEnter, technicianTurn, technicianWebResult, undoLastJob } fro
 import { ustaadEnter, ustaadOpen, ustaadTurn } from '../dialogue/ustaad';
 import { newId, ustaadFor } from '../dialogue/core';
 import type {
-  CatalogItem, DB, InputSource, Job, Lang, LearnedWord, Payload, Role, Shop, ShopCatalog, TechPending, User, WebResult, WordTargetKind,
+  CatalogItem, DB, Heard, InputSource, Job, Lang, LearnedWord, Payload, Role, Shop, ShopCatalog, TechPending, User, WebResult, WordTargetKind,
 } from '../domain/types';
 import { setCurrency } from '../i18n/format';
 import { activeUstaads, canSetUp, followUstaads, recheckIfRepeated, sendForRecheck, ustaadQueue } from '../kb/kb';
@@ -75,11 +75,11 @@ export function deleteShop(id: string): void {
  * even if the screen has moved on to someone else by the time it is handled,
  * so a "yes" can never land in another person's conversation.
  */
-export function sendTurnAs(userId: string, text: string, source: InputSource, payload?: Payload, replyTo?: string): void {
+export function sendTurnAs(userId: string, text: string, source: InputSource, payload?: Payload, replyTo?: string, heard?: Heard): void {
   update((db) => {
     const user = db.users.find((u) => u.id === userId);
     if (!user) return db;
-    const turn = { userId: user.id, text, source, payload, replyTo, web: webAvailable(), now: Date.now() };
+    const turn = { userId: user.id, text, source, payload, replyTo, heard, web: webAvailable(), now: Date.now() };
     return user.role === 'ustaad' ? ustaadTurn(db, turn) : technicianTurn(db, turn);
   });
   runWebLookup(userId);
@@ -602,6 +602,50 @@ export function editWord(id: string, meaning: string): AddWordResult {
 
 /** The owner and the Ustaads look after the shop's dictionary. */
 export const canEditWords = (db: DB, user: User): boolean => user.role === 'ustaad' || canSetUp(db, user);
+
+export type SpeechTermResult = 'ok' | 'empty' | 'long' | 'known' | 'full' | 'not-allowed';
+export const MAX_SPEECH_TERMS = 50;
+
+/**
+ * A term the speech engine should listen for (a part, brand or abbreviation).
+ * The owner and the Ustaads add them; they only help the engine hear, and
+ * never change a transcript.
+ */
+export function addSpeechTerm(term: string): SpeechTermResult {
+  const clean = term.trim().replace(/\s+/g, ' ');
+  if (!clean) return 'empty';
+  if (clean.length > 64) return 'long';
+  let result: SpeechTermResult = 'ok';
+  update((db) => {
+    const user = currentUser(db);
+    if (!canEditWords(db, user)) {
+      result = 'not-allowed';
+      return db;
+    }
+    const terms = db.shop.speechTerms ?? [];
+    if (terms.some((t) => t.term.toLowerCase() === clean.toLowerCase())) {
+      result = 'known';
+      return db;
+    }
+    if (terms.length >= MAX_SPEECH_TERMS) {
+      result = 'full';
+      return db;
+    }
+    const now = Date.now();
+    const next = { id: `st_${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`, term: clean, addedBy: user.id, addedAt: now };
+    return { ...db, shop: { ...db.shop, speechTerms: [...terms, next] } };
+  });
+  return result;
+}
+
+export function removeSpeechTerm(id: string): void {
+  update((db) => {
+    if (!canEditWords(db, currentUser(db))) return db;
+    const terms = db.shop.speechTerms ?? [];
+    if (!terms.some((t) => t.id === id)) return db;
+    return { ...db, shop: { ...db.shop, speechTerms: terms.filter((t) => t.id !== id) } };
+  });
+}
 
 /**
  * The Ustaad decides on a new fix from the Records Portal. It goes through

@@ -3370,3 +3370,162 @@ button:disabled {
     max-width: 1080px;
   }
 }
+
+/* ---------- recording: timer, level, review ---------- */
+.recbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  margin: 0 0 6px;
+  border-radius: 999px;
+  background: var(--bad-bg);
+  color: var(--bad);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  width: fit-content;
+}
+.recbar__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bad);
+  animation: recpulse 1.2s ease-in-out infinite;
+}
+@keyframes recpulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.recbar__left {
+  font-size: 0.85rem;
+}
+.meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 20px;
+}
+.meter i {
+  width: 5px;
+  border-radius: 2px;
+  background: rgba(179, 38, 30, 0.22);
+  transition: background 80ms linear;
+}
+.meter i.meter__on {
+  background: var(--bad);
+}
+.recnote {
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 0.9rem;
+}
+.composer__retry {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 64px;
+  min-height: 56px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.micerror .micerror__retry {
+  width: auto;
+  height: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bolo.bolo--busy {
+  opacity: 0.7;
+  cursor: progress;
+}
+textarea[data-review='countdown'],
+textarea[data-review='edited'] {
+  box-shadow: 0 0 0 2px var(--brand) inset;
+}
+textarea[data-review='unsure'] {
+  box-shadow: 0 0 0 2px var(--warn) inset;
+}
+
+/* ---------- what was heard ---------- */
+.heard {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.heard__toggle {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--info);
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.heard__raw {
+  display: block;
+  width: 100%;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.heard__raw small {
+  display: block;
+}
+.heard__level {
+  color: var(--warn);
+}
+
+/* ---------- settings bits ---------- */
+.checkrow {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 10px 0;
+}
+.checkrow input {
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+}
+.checkrow span {
+  display: flex;
+  flex-direction: column;
+}
+.checkrow small {
+  color: var(--muted);
+}
+.chipbtn__x {
+  margin-left: 6px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--muted);
+}
+.terms {
+  margin: 16px 0;
+}
