@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { resetEverything, saveProfile, saveShop, switchUser } from '../app/actions';
+import { logout, resetEverything, savePerson, saveProfile, saveShop, switchUser } from '../app/actions';
 import { closeSheet, openSheet, requestSample, showToast } from '../app/uiState';
 import { line, LINES, type LineKey } from '../dialogue/samples';
-import type { DB, Lang, Role, User } from '../domain/types';
+import type { DB, Lang, User } from '../domain/types';
+import { capitalize, makeFmt } from '../i18n/format';
 import type { UiKey } from '../i18n/ui';
-import { ustaadQueue } from '../kb/kb';
+import { ustaadIdFor, ustaadQueue } from '../kb/kb';
+import { getTrade } from '../lexicon';
 import { DEFAULT_SHOP_NAME, runtimeConfig } from '../store/config';
 import { setPrefs, usePrefs } from '../store/prefs';
 import { IDS } from '../store/seed';
@@ -12,13 +14,12 @@ import { activeSttProvider, MIC_LANGUAGES, micLangFor, STT_PROVIDERS } from '../
 import { speak, ttsStatus } from '../voice/tts/browserTts';
 import { useApp } from './context';
 import {
-  CheckIcon, ChevronRight, HelpIcon, MicIcon, MuteIcon, PlayIcon, PlusIcon, RefreshIcon, SpeakerIcon, StoreIcon,
-  UserIcon,
+  CheckIcon, ChevronRight, HelpIcon, MicIcon, MuteIcon, PlayIcon, RefreshIcon, SpeakerIcon, StoreIcon, UserIcon,
 } from './icons';
 import { Button, Field, Sheet, StatusChip } from './kit';
+import { UstaadPicker } from './UstaadPicker';
 
 const LANGS: Lang[] = ['hinglish', 'hi', 'en'];
-const ROLES: Role[] = ['technician', 'ustaad', 'owner'];
 
 /* ------------------------------------------------------------------ */
 /* Menu                                                                */
@@ -57,64 +58,72 @@ export function MenuSheet() {
 /* People                                                              */
 /* ------------------------------------------------------------------ */
 
+/** Change person in one tap, with no password. New people are added by the owner on the Setup page. */
 export function UsersSheet() {
   const { db, user, t } = useApp();
   return (
     <Sheet title={t('who.title')} subtitle={t('who.sub')} closeLabel={t('close')} onClose={closeSheet} testId="users-sheet">
       <div className="people">
-        {db.users.map((person) => (
-          <div key={person.id} className={`person${person.id === user.id ? ' person--current' : ''}`}>
-            <button
-              type="button"
-              className="person__main"
-              onClick={() => {
-                switchUser(person.id);
-                closeSheet();
-              }}
-              data-testid={`user-${person.id}`}
-            >
-              <span className={`avatar avatar--${person.role}`}>{person.name.charAt(0).toUpperCase()}</span>
-              <span className="person__text">
-                <strong>{person.name}</strong>
-                <span>
-                  {t(`role.${person.role}`)} · {t(`lang.${person.lang}`)}
+        {db.users
+          .filter((person) => person.active !== false)
+          .map((person) => (
+            <div key={person.id} className={`person${person.id === user.id ? ' person--current' : ''}`}>
+              <button
+                type="button"
+                className="person__main"
+                onClick={() => {
+                  switchUser(person.id);
+                  closeSheet();
+                }}
+                data-testid={`user-${person.id}`}
+              >
+                <span className={`avatar avatar--${person.role}`}>{person.name.charAt(0).toUpperCase()}</span>
+                <span className="person__text">
+                  <strong>{person.name}</strong>
+                  <span>
+                    {t(`role.${person.role}`)} · {t(`lang.${person.lang}`)}
+                  </span>
                 </span>
-              </span>
-              {person.id === user.id && <CheckIcon size={18} />}
-            </button>
-            <button type="button" className="person__edit" onClick={() => openSheet({ type: 'profile', userId: person.id })}>
-              {t('who.edit')}
-            </button>
-          </div>
-        ))}
+                {person.id === user.id && <CheckIcon size={18} />}
+              </button>
+            </div>
+          ))}
       </div>
-      <Button variant="plain" size="lg" block icon={<PlusIcon size={18} />} onClick={() => openSheet({ type: 'profile', userId: 'new' })} data-testid="add-person">
-        {t('who.add')}
+      <Button
+        variant="plain"
+        size="lg"
+        block
+        onClick={() => {
+          closeSheet();
+          logout();
+        }}
+        data-testid="logout"
+      >
+        {t('login.logout')}
       </Button>
     </Sheet>
   );
 }
 
-export function ProfileSheet({ userId }: { userId?: string }) {
+/** A person's own settings: name, language, microphone language, and their Ustaad for each machine. */
+export function ProfileSheet() {
   const { db, user, t } = useApp();
-  const isNew = userId === 'new';
-  const person: User | undefined = isNew ? undefined : db.users.find((u) => u.id === (userId ?? user.id));
-  const defaultUstaad = db.users.find((u) => u.role === 'ustaad')?.id ?? '';
-  const [name, setName] = useState(person?.name ?? '');
-  const [lang, setLang] = useState<Lang>(person?.lang ?? 'hinglish');
-  const [role, setRole] = useState<Role>(person?.role ?? 'technician');
-  const [ustaadId, setUstaadId] = useState(person ? person.ustaadId ?? '' : defaultUstaad);
-  const [micLang, setMicLang] = useState(person?.micLang ?? '');
+  const [name, setName] = useState(user.name);
+  const [lang, setLang] = useState<Lang>(user.lang);
+  const [micLang, setMicLang] = useState(user.micLang ?? '');
+  const [changed, setChanged] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
-  const ustaads = db.users.filter((u) => u.role === 'ustaad' && u.id !== person?.id);
+  const machines = getTrade(db.shop.trade).machines;
+  const ustaads: Record<string, string> = Object.fromEntries(
+    machines.map((m) => [m.id, changed[m.id] ?? ustaadIdFor(db, user.id, m.id) ?? '']),
+  );
 
   const submit = () => {
     if (!name.trim()) {
       setError(t('profile.nameNeeded'));
       return;
     }
-    const id = saveProfile({ id: person?.id, name, lang, role, ustaadId: role === 'ustaad' ? undefined : ustaadId, micLang });
-    if (isNew) switchUser(id);
+    saveProfile({ id: user.id, name, lang, micLang, ustaadByMachine: user.role === 'ustaad' ? undefined : ustaads });
     closeSheet();
   };
 
@@ -142,26 +151,6 @@ export function ProfileSheet({ userId }: { userId?: string }) {
           </button>
         ))}
       </div>
-      <p className="sheet__label">{t('profile.role')}</p>
-      <div className="segmented" role="group">
-        {ROLES.map((r) => (
-          <button key={r} type="button" className={role === r ? 'on' : ''} aria-pressed={role === r} onClick={() => setRole(r)}>
-            {t(`role.${r}`)}
-          </button>
-        ))}
-      </div>
-      {role !== 'ustaad' && (
-        <Field label={t('profile.ustaad')}>
-          <select value={ustaadId} onChange={(e) => setUstaadId(e.target.value)} data-testid="profile-ustaad">
-            <option value="">{t('profile.noUstaad')}</option>
-            {ustaads.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-      )}
       <Field label={t('profile.mic')}>
         <select value={micLang} onChange={(e) => setMicLang(e.target.value)} data-testid="profile-mic">
           <option value="">{t('profile.mic.auto')}</option>
@@ -172,6 +161,101 @@ export function ProfileSheet({ userId }: { userId?: string }) {
           ))}
         </select>
       </Field>
+      {user.role !== 'ustaad' && (
+        <>
+          <p className="sheet__label">{t('login.ustaads')}</p>
+          <UstaadPicker
+            db={db}
+            value={ustaads}
+            onChange={(machine, id) => setChanged((current) => ({ ...current, [machine]: id }))}
+            testPrefix="profile-ustaad"
+          />
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+/** The owner adds a newly empanelled technician or Ustaad, or changes one. */
+export function PersonSheet({ userId, role: startRole }: { userId?: string; role?: 'technician' | 'ustaad' }) {
+  const { db, lang: uiLang, t } = useApp();
+  const f = makeFmt(uiLang, 'show');
+  const person: User | undefined = db.users.find((u) => u.id === userId);
+  const machines = getTrade(db.shop.trade).machines;
+  const [name, setName] = useState(person?.name ?? '');
+  const [lang, setLang] = useState<Lang>(person?.lang ?? 'hinglish');
+  const [role, setRole] = useState<'technician' | 'ustaad'>(person?.role === 'ustaad' ? 'ustaad' : person?.role === 'technician' ? 'technician' : startRole ?? 'technician');
+  const [covers, setCovers] = useState<string[]>(() => (person ? machines.filter((m) => db.shop.ustaadByMachine?.[m.id] === person.id).map((m) => m.id) : []));
+  const [error, setError] = useState('');
+
+  const submit = () => {
+    if (!name.trim()) {
+      setError(t('profile.nameNeeded'));
+      return;
+    }
+    savePerson({ id: person?.id, name, role, lang, machines: role === 'ustaad' ? covers : undefined });
+    showToast(t(person ? 'setup.saved' : 'setup.added', { name: name.trim() }));
+    closeSheet();
+  };
+
+  return (
+    <Sheet
+      title={t(person ? 'setup.person.edit' : role === 'ustaad' ? 'setup.addUstaad' : 'setup.addTechnician')}
+      closeLabel={t('close')}
+      onClose={closeSheet}
+      testId="person-sheet"
+      footer={
+        <Button variant="primary" size="lg" block onClick={submit} data-testid="person-save">
+          {t('save')}
+        </Button>
+      }
+    >
+      <Field label={t('profile.name')} error={error}>
+        <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" data-testid="person-name" />
+      </Field>
+      {person?.role !== 'owner' && (
+        <>
+          <p className="sheet__label">{t('profile.role')}</p>
+          <div className="segmented" role="group">
+            {(['technician', 'ustaad'] as const).map((r) => (
+              <button key={r} type="button" className={role === r ? 'on' : ''} aria-pressed={role === r} onClick={() => setRole(r)} data-testid={`person-role-${r}`}>
+                {t(`role.${r}`)}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <p className="sheet__label">{t('profile.lang')}</p>
+      <div className="segmented" role="group">
+        {LANGS.map((code) => (
+          <button key={code} type="button" className={lang === code ? 'on' : ''} aria-pressed={lang === code} onClick={() => setLang(code)} data-testid={`person-lang-${code}`}>
+            {t(`lang.${code}`)}
+          </button>
+        ))}
+      </div>
+      {role === 'ustaad' && person?.role !== 'owner' && (
+        <>
+          <p className="sheet__label">{t('setup.person.covers')}</p>
+          <div className="chipgrid" role="group">
+            {machines.map((m) => {
+              const on = covers.includes(m.id);
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`chipbtn${on ? ' on' : ''}`}
+                  aria-pressed={on}
+                  onClick={() => setCovers((current) => (on ? current.filter((id) => id !== m.id) : [...current, m.id]))}
+                  data-testid={`person-machine-${m.id}`}
+                >
+                  {capitalize(f.machine(m.id))}
+                </button>
+              );
+            })}
+          </div>
+          <p className="field__hint">{t('setup.person.covers.hint')}</p>
+        </>
+      )}
     </Sheet>
   );
 }

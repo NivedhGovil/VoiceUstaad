@@ -5,6 +5,7 @@ import type {
 import { makeFmt } from '../i18n/format';
 import * as M from '../i18n/messages';
 import { render, type Rendered } from '../i18n/messages';
+import { activeUstaads, ustaadIdFor } from '../kb/kb';
 import { getMachine, getSymptom, getTrade } from '../lexicon';
 import { buildLexicon, type Lexicon } from '../nlu/lexindex';
 import { foldKey } from '../nlu/normalize';
@@ -261,10 +262,11 @@ export function parsedFromPayload(payload: Payload, text: string): Parsed {
   return parsed;
 }
 
-export function ustaadFor(db: DB, user: User): User | undefined {
-  const own = user.ustaadId ? db.users.find((u) => u.id === user.ustaadId) : undefined;
-  if (own && own.id !== user.id) return own;
-  return db.users.find((u) => u.role === 'ustaad' && u.id !== user.id);
+/** The Ustaad this person asks about a machine. Never the person themselves. */
+export function ustaadFor(db: DB, user: User, machine?: string): User | undefined {
+  const id = ustaadIdFor(db, user.id, machine);
+  if (id && id !== user.id) return db.users.find((u) => u.id === id);
+  return activeUstaads(db).find((u) => u.id !== user.id);
 }
 
 export const nameOf = (db: DB, userId?: string): string => db.users.find((u) => u.id === userId)?.name ?? '';

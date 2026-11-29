@@ -309,9 +309,10 @@ export function DiagnosticSheet({ jobId }: { jobId: string }) {
 /* ------------------------------------------------------------------ */
 
 export function JobSheet({ jobId }: { jobId: string }) {
-  const { db, lang, t, ustaadName } = useApp();
+  const { db, lang, t, ustaadNameFor } = useApp();
   const job = useJob(jobId);
   if (!job) return null;
+  const ustaadName = ustaadNameFor(job.machine);
   const f = makeFmt(lang, 'show');
   const missing = t('job.notSaid');
   const done = job.status === 'done';

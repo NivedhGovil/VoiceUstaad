@@ -6,7 +6,7 @@ import {
   capitalize, customerName, evidenceLine, faultPhrase, fixDone, machinePhrase, makeFmt, pickLocal, rupees, splitFix,
 } from '../i18n/format';
 import { formatDate, warrantyText } from '../jobs/outputs';
-import { jobsOfFix, nextFix, recheckOfJobs, reviewerOf, verificationOf, type Verification } from '../kb/kb';
+import { jobsOfFix, nextFix, recheckOfJobs, reviewerOfFix, verificationOf, type Verification } from '../kb/kb';
 import { getMachine, getSymptom } from '../lexicon';
 import { useApp } from './context';
 import {
@@ -99,7 +99,7 @@ export function JobLine({ job, onOpen }: { job: Job; onOpen?: () => void }) {
 /* ------------------------------------------------------------------ */
 
 export function SafetyBox({ machine }: { machine?: string }) {
-  const { lang, t, ustaadName } = useApp();
+  const { lang, t, ustaadNameFor } = useApp();
   const def = getMachine(machine);
   if (!def) return null;
   return (
@@ -108,7 +108,7 @@ export function SafetyBox({ machine }: { machine?: string }) {
       <div>
         <strong>{t('diag.safety')}</strong>
         <p>{def.safety[lang]}</p>
-        {def.trainedOnly && <p className="safety__small">{t('diag.trained', { name: ustaadName })}</p>}
+        {def.trainedOnly && <p className="safety__small">{t('diag.trained', { name: ustaadNameFor(machine) })}</p>}
       </div>
     </div>
   );
@@ -168,7 +168,7 @@ export function DiagnosisCard({ d }: { d: Diagnosis }) {
                   <div className="fix__recheck" data-testid="fix-recheck">
                     {[
                       recheck.recheck.repeatVisits > 0 ? t('ustaad.repeats', { n: recheck.recheck.repeatVisits }) : '',
-                      t('diag.recheck', { name: nameOf(reviewerOf(db, recheck.submittedBy)) }),
+                      t('diag.recheck', { name: nameOf(reviewerOfFix(db, recheck)) }),
                     ]
                       .filter(Boolean)
                       .join(' · ')}
@@ -252,9 +252,11 @@ export function JobDraftCard({ draft }: { draft: JobDraft }) {
 }
 
 export function JobDoneCard({ jobId }: { jobId: string }) {
-  const { db, user, lang, shop, t, ustaadName } = useApp();
+  const { db, user, lang, shop, t, ustaadNameFor } = useApp();
   const job = db.jobs.find((j) => j.id === jobId && j.status === 'done');
   if (!job) return null;
+  // The Ustaad who decides on this fix is the one for its machine.
+  const ustaadName = ustaadNameFor(job.machine);
   const f = makeFmt(lang, 'show');
   const status = verificationOf(db, job);
   const canUndo = db.convos[user.id]?.lastSave?.jobId === job.id;
