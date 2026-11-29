@@ -1,8 +1,10 @@
 /**
  * Grammar words shared by every trade: negations, joining words, the one
  * confirm word, money and duration markers, and the commands people speak.
- * Each list mixes Hinglish, Hindi (Devanagari), Gujarati and English because
- * that is how people actually talk.
+ * Each list mixes Hinglish, Hindi (Devanagari), Gujarati, Marathi, Kannada
+ * and English because that is how people actually talk. Marathi and Kannada
+ * are listed in their own script, as speech recognition returns them, plus
+ * the Roman spellings technicians type.
  */
 
 /**
@@ -14,6 +16,14 @@ export const NEG = [
   'nahi', 'nahin', 'nai', 'nhi', 'nahee', 'na', 'mat', 'not', 'isnt', 'doesnt', 'dont',
   'wont', 'cant', 'never', 'without', 'bina', 'nathi', 'नहीं', 'नही', 'ना', 'न', 'मत', 'बिना',
   'નથી', 'ના', 'નહીં',
+  // Marathi. "होत नाही" is in SPELT_ONLY.
+  'नाही', 'नाहीये', 'नाहीय', 'नव्हता', 'नव्हती', 'नव्हतं', 'नव्हते', 'नको', 'नका',
+  'nahiye', 'navhta', 'navhti', 'nako', 'naka',
+  // Kannada: "illa", and the verbs that carry it ("aagtilla" is "nahi ho raha").
+  'ಇಲ್ಲ', 'ಇಲ್ಲಾ', 'ಇಲ್ಲದೆ', 'ಆಗುತ್ತಿಲ್ಲ', 'ಆಗ್ತಿಲ್ಲ', 'ಆಗ್ತಾಯಿಲ್ಲ', 'ಆಗಲ್ಲ', 'ಆಗೋದಿಲ್ಲ', 'ಆಗುವುದಿಲ್ಲ',
+  'ಆಗಿಲ್ಲ', 'ಬರುತ್ತಿಲ್ಲ', 'ಬರ್ತಿಲ್ಲ', 'ಬರಲ್ಲ', 'ಬರೋದಿಲ್ಲ', 'ಬರುವುದಿಲ್ಲ', 'ಮಾಡುತ್ತಿಲ್ಲ', 'ಮಾಡ್ತಿಲ್ಲ',
+  'ಮಾಡಲ್ಲ', 'ಬೇಡ', 'illa', 'aagtilla', 'agtilla', 'aaguttilla', 'aagalla', 'bartilla', 'baruttilla',
+  'madtilla', 'maadtilla', 'beda',
 ];
 
 /** Words that start a new clause. */
@@ -21,10 +31,18 @@ export const CONJ = [
   'lekin', 'magar', 'par', 'parantu', 'but', 'aur', 'and', 'jabki', 'although', 'though',
   'however', 'pan', 'ane', 'ya', 'or', 'tatha', 'toh', 'tab', 'jab', 'phir', 'fir', 'then',
   'लेकिन', 'मगर', 'पर', 'परंतु', 'और', 'या', 'तो', 'तब', 'जब', 'फिर', 'પણ', 'અને', 'કે',
+  // Marathi
+  'पण', 'आणि', 'किंवा', 'मग', 'नंतर', 'aani', 'kinva',
+  // Kannada
+  'ಆದರೆ', 'ಆದ್ರೆ', 'ಮತ್ತು', 'ಅಥವಾ', 'ಆಮೇಲೆ', 'ನಂತರ', 'aadare', 'aadre', 'mattu',
 ];
 
 /** Sentence-final "is" words. A clause ends after one of these. */
-export const COPULA = ['hai', 'hain', 'he', 'h', 'che', 'chhe', 'chhe', 'tha', 'thi', 'है', 'हैं', 'था', 'थी', 'છે'];
+export const COPULA = [
+  'hai', 'hain', 'he', 'h', 'che', 'chhe', 'chhe', 'tha', 'thi', 'है', 'हैं', 'था', 'थी', 'છે',
+  'आहे', 'आहेत', 'aahe', 'ahe',
+  'ಇದೆ', 'ಇವೆ', 'ಇತ್ತು', 'ಆಗಿದೆ', 'ಆಗಿತ್ತು', 'ide', 'aagide',
+];
 
 /**
  * The one confirm word. In every language only "yes" saves; it is the word
@@ -40,14 +58,23 @@ export const SOFT_YES = [
   'yah', 'sure', 'kar do', 'pakka', 'pakki', 'no problem', 'no issue', 'no issues', 'no doubt',
   'no tension', 'koi baat nahi', 'koi dikkat nahi', 'koi problem nahi', 'हाँ', 'हां', 'हा', 'जी',
   'ठीक', 'सही', 'ओके', 'पक्का', 'હા', 'હમ્મ', 'પાકું',
+  // Marathi. A bare "हो" is left out: it is also the Hindi "हो" (be) in every other line.
+  'होय', 'हो हो', 'बरोबर', 'चालेल', 'hoy', 'barobar', 'chalel',
+  'ಹೌದು', 'ಹೌದು ಹೌದು', 'ಸರಿ', 'ಓಕೆ', 'ಚೆನ್ನಾಗಿದೆ', 'haudu', 'sari',
 ];
-export const SOFT_NO = ['nahi', 'nahin', 'na', 'nope', 'nah', 'mat', 'galat', 'wrong', 'नहीं', 'ना', 'ग़लत', 'गलत', 'ના'];
+export const SOFT_NO = [
+  'nahi', 'nahin', 'na', 'nope', 'nah', 'mat', 'galat', 'wrong', 'नहीं', 'ना', 'ग़लत', 'गलत', 'ના',
+  'नाही', 'नको', 'nako', 'ಇಲ್ಲ', 'ಇಲ್ಲಾ', 'ಬೇಡ', 'ಬೇಡಾ', 'illa', 'beda',
+];
 
 /** Polite words that may sit next to a "no" without contradicting it: "no ji". */
 export const POLITE = ['ji', 'जी'];
 
 /** Said next to "yes", these contradict it: "yes, ye galat hai" is neither yes nor no. */
-export const WRONG = ['galat', 'ghalat', 'wrong', 'incorrect', 'khotu', 'ग़लत', 'गलत', 'ખોટું'];
+export const WRONG = [
+  'galat', 'ghalat', 'wrong', 'incorrect', 'khotu', 'ग़लत', 'गलत', 'ખોટું',
+  'चूक', 'चुकीचं', 'चुकीचे', 'चुकीचा', 'ತಪ್ಪು', 'ತಪ್ಪಾಗಿದೆ', 'tappu',
+];
 
 /**
  * After an internet answer: it worked. "Ho gaya" also ends "band ho gaya" and
@@ -64,13 +91,15 @@ export const WORKED = [
   'kaam ho gaya', 'kaam ban gaya', 'ban gaya', 'chal gaya', 'chal gayi', 'fix ho gaya',
   'ho gaya', 'ho gayi', 'it worked', 'working now', 'solved', 'काम हो गया', 'काम बन गया', 'बन गया', 'चल गया',
   'हो गया', 'हो गई', 'થઈ ગયું', 'થઈ ગઈ',
+  // Marathi "झालं" (it happened) is in SPELT_ONLY: it sounds like "jala" (burnt).
+  'काम झालं', 'जमलं', 'ಆಯ್ತು', 'ಕೆಲಸ ಆಯ್ತು', 'aaytu', 'aaithu',
 ];
 
 /** After an internet answer: hand it to the Ustaad. Never a "yes": the question is still asked. */
 export const TO_USTAAD = [
   'bhej do', 'bhejo', 'bhej dijiye', 'bhej dena', 'ustaad ko bhejo', 'ustaad se poochho', 'ustaad se pucho', 'ustaad ko poochho',
   'ustaad', 'ustad', 'send it', 'send to ustaad', 'ask ustaad', 'भेज दो', 'भेजो', 'भेज दीजिए', 'उस्ताद', 'उस्ताद से पूछो',
-  'મોકલો', 'ઉસ્તાદ',
+  'મોકલો', 'ઉસ્તાદ', 'उस्तादांना', 'उस्तादांना विचारा', 'ಉಸ್ತಾದ್', 'ಉಸ್ತಾದ್‌ಗೆ', 'ಉಸ್ತಾದ್‌ಗೆ ಕೇಳಿ',
 ];
 
 /**
@@ -89,19 +118,20 @@ export const ASK_MORE = [
 ];
 
 /** "Dono theek hain": both of the fixes just named. Also ordinary filler words. */
-export const BOTH = ['dono', 'donon', 'both', 'banne', 'दोनों', 'दोनो', 'બંને'];
+export const BOTH = ['dono', 'donon', 'both', 'banne', 'दोनों', 'दोनो', 'બંને', 'दोन्ही'];
 
 /** What was tried did not cure the fault: "diode badal diya phir bhi garam nahi ho raha". */
 export const STILL = [
   'phir bhi', 'fir bhi', 'abhi bhi', 'ab bhi', 'tab bhi', 'toh bhi', 'to bhi', 'still', 'haju', 'toy pan',
   'फिर भी', 'अभी भी', 'अब भी', 'तब भी', 'तो भी', 'હજુ', 'તોય',
+  'तरीही', 'तरी पण', 'अजूनही', 'अजून', 'ಇನ್ನೂ', 'ಆದರೂ', 'ಆದ್ರೂ',
 ];
 
 /** "350 rupaye" */
 export const MONEY_AFTER = [
   'rupaye', 'rupay', 'rupaya', 'rupiya', 'rupiye', 'rupye', 'rupees', 'rupee', 'rupia', 'rs',
   'inr', 'bucks', 'rupaiye', 'रुपये', 'रुपए', 'रुपया', 'रुपिया', 'रूपये', 'रू', 'રૂપિયા',
-  'રુપિયા',
+  'રુપિયા', 'रु', 'ರೂಪಾಯಿ', 'ರುಪಾಯಿ', 'ರೂಪಾಯಿಗಳು', 'ರೂಪಾಯ್', 'ರೂ', 'rupayi', 'roopayi',
   // Shops that work in another currency.
   'taka', 'dirham', 'dirhams', 'dollar', 'dollars', 'टका', 'दिरहम', 'डॉलर',
 ];
@@ -109,50 +139,77 @@ export const MONEY_AFTER = [
 export const MONEY_BEFORE = [
   '₹', 'rs', 'inr', 'bill', 'paisa', 'paise', 'amount', 'charge', 'charges', 'total', 'kharcha',
   'daam', 'kimat', 'keemat', 'बिल', 'पैसा', 'पैसे', 'चार्ज', 'टोटल', 'પૈસા', 'બિલ',
+  'किंमत', 'एकूण', 'ಬಿಲ್', 'ಚಾರ್ಜ್', 'ಟೋಟಲ್', 'ಒಟ್ಟು', 'ದುಡ್ಡು', 'ಹಣ',
 ];
 
 /** A job done without charge: "free mein", "muft". */
 export const FREE = [
   'free', 'free mein', 'free of cost', 'free of charge', 'muft', 'mufat', 'muft mein', 'mufat mein', 'bina paise',
-  'no charge', 'फ्री', 'फ़्री', 'मुफ़्त', 'मुफ्त', 'મફત',
+  'no charge', 'फ्री', 'फ़्री', 'मुफ़्त', 'मुफ्त', 'મફત', 'मोफत', 'फुकट', 'ಫ್ರೀ', 'ಉಚಿತ', 'mofat',
 ];
 
 export const DURATION: Array<{ months: number; words: string[] }> = [
-  { months: 1, words: ['mahine', 'mahina', 'mahino', 'month', 'months', 'maas', 'महीने', 'महीना', 'माह', 'મહિના', 'મહિનો'] },
-  { months: 12, words: ['saal', 'sal', 'year', 'years', 'varsh', 'baras', 'साल', 'वर्ष', 'વર્ષ'] },
+  {
+    months: 1,
+    words: [
+      'mahine', 'mahina', 'mahino', 'month', 'months', 'maas', 'महीने', 'महीना', 'माह', 'મહિના', 'મહિનો',
+      // Marathi joins "of" to the word: "तीन महिन्यांची वॉरंटी".
+      'महिने', 'महिना', 'महिन्यांची', 'महिन्याची', 'महिन्यांचा', 'महिन्यांचे', 'ತಿಂಗಳು', 'ತಿಂಗಳ', 'tingalu',
+    ],
+  },
+  {
+    months: 12,
+    words: ['saal', 'sal', 'year', 'years', 'varsh', 'baras', 'साल', 'वर्ष', 'વર્ષ', 'वर्षाची', 'वर्षांची', 'वर्षाचा', 'ವರ್ಷ', 'ವರ್ಷದ'],
+  },
 ];
-export const WARRANTY = ['warranty', 'warrenty', 'waranty', 'guarantee', 'garanti', 'guaranty', 'वारंटी', 'वॉरंटी', 'गारंटी', 'વોરંટી', 'ગેરંટી'];
+export const WARRANTY = [
+  'warranty', 'warrenty', 'waranty', 'guarantee', 'garanti', 'guaranty', 'वारंटी', 'वॉरंटी', 'गारंटी', 'વોરંટી', 'ગેરંટી',
+  'गॅरंटी', 'ವಾರಂಟಿ', 'ಗ್ಯಾರಂಟಿ',
+];
 /** "Warranty khatam", "warranty expired": the opposite of giving one. */
 export const ENDED = [
   'khatam', 'khatm', 'khattam', 'expire', 'expired', 'over', 'nikal gayi', 'nikal gaya', 'ho chuki', 'chali gayi',
   'puri ho gayi', 'poori ho gayi', 'खत्म', 'ख़त्म', 'समाप्त', 'निकल गई', 'निकल गयी', 'પૂરી', 'ખતમ',
+  'संपली', 'संपला', 'संपलेली', 'ಮುಗಿದಿದೆ', 'ಮುಗಿದು ಹೋಗಿದೆ',
 ];
 
 /** "Naya shabd: pankho matlab fan" */
-export const NEW_WORD_FIRST = ['naya', 'nayi', 'new', 'navo', 'navu', 'nava', 'नया', 'नयी', 'नई', 'નવો', 'નવું'];
-export const NEW_WORD_SECOND = ['shabd', 'sabd', 'shabdh', 'word', 'lafz', 'शब्द', 'वर्ड', 'શબ્દ'];
-export const MEANS = ['matlab', 'matlb', 'means', 'meaning', 'mane', 'yaani', 'yani', 'etle', 'मतलब', 'यानी', 'माने', 'એટલે'];
+export const NEW_WORD_FIRST = ['naya', 'nayi', 'new', 'navo', 'navu', 'nava', 'नया', 'नयी', 'नई', 'નવો', 'નવું', 'नवीन', 'नवा', 'ಹೊಸ'];
+export const NEW_WORD_SECOND = ['shabd', 'sabd', 'shabdh', 'word', 'lafz', 'शब्द', 'वर्ड', 'શબ્દ', 'ಪದ'];
+export const MEANS = [
+  'matlab', 'matlb', 'means', 'meaning', 'mane', 'yaani', 'yani', 'etle', 'मतलब', 'यानी', 'माने', 'એટલે',
+  'म्हणजे', 'ಅಂದರೆ', 'ಅಂದ್ರೆ', 'ಎಂದರೆ',
+];
 
 /** Answers to "Kya galat hai: machine, part ya paisa?" */
 export const FIELD_WORDS: Array<{ field: 'machine' | 'part' | 'amount'; words: string[] }> = [
-  { field: 'machine', words: ['machine', 'masin', 'mashin', 'masheen', 'मशीन', 'મશીન'] },
-  { field: 'part', words: ['part', 'parts', 'paart', 'saman', 'saamaan', 'पार्ट', 'सामान', 'પાર્ટ'] },
-  { field: 'amount', words: ['paisa', 'paise', 'amount', 'bill', 'rupaye', 'daam', 'rate', 'price', 'पैसा', 'पैसे', 'बिल', 'રૂપિયા', 'પૈસા'] },
+  { field: 'machine', words: ['machine', 'masin', 'mashin', 'masheen', 'मशीन', 'મશીન', 'ಮೆಷಿನ್', 'ಮಷೀನ್', 'ಮಷಿನ್'] },
+  { field: 'part', words: ['part', 'parts', 'paart', 'saman', 'saamaan', 'पार्ट', 'सामान', 'પાર્ટ', 'ಪಾರ್ಟ್', 'ಪಾರ್ಟ್ಸ್'] },
+  {
+    field: 'amount',
+    words: ['paisa', 'paise', 'amount', 'bill', 'rupaye', 'daam', 'rate', 'price', 'पैसा', 'पैसे', 'बिल', 'રૂપિયા', 'પૈસા', 'ಬಿಲ್', 'ದುಡ್ಡು', 'ಹಣ', 'ರೂಪಾಯಿ'],
+  },
 ];
 
 /** Leave the question that is open, without saving anything. */
 export const CANCEL = [
   'cancel', 'rehne do', 'rehne de', 'rehne dijiye', 'jaane do', 'jane do', 'chhod do', 'chod do', 'never mind',
   'कैंसल', 'रहने दो', 'रहने दीजिए', 'जाने दो', 'छोड़ दो', 'રહેવા દો',
+  'कॅन्सल', 'राहू द्या', 'राहू दे', 'राहूदे', 'सोडा', 'सोडून द्या', 'जाऊ द्या', 'rahu dya', 'sodun dya',
+  'ಕ್ಯಾನ್ಸಲ್', 'ಬಿಡಿ', 'ಬಿಡು', 'ಬಿಟ್ಟುಬಿಡಿ', 'ಬಿಟ್ಟು ಬಿಡಿ', 'ಬೇಡ ಬಿಡಿ', 'bidi', 'bittubidi',
 ];
 
 /** "Something else": none of the offered answers fits. */
 export const OTHER = [
   'kuch aur', 'aur kuch', 'kuchh aur', 'koi aur', 'doosra', 'dusra', 'doosri', 'dusri', 'something else',
   'none of these', 'other', 'कुछ और', 'कोई और', 'दूसरा', 'दूसरी', 'બીજું',
+  'दुसरं काही', 'दुसरे काही', 'आणखी काही', 'अजून काही', 'दुसरा', 'दुसरी', 'ಬೇರೆ', 'ಬೇರೆ ಏನೋ', 'ಬೇರೆ ಏನಾದರೂ',
 ];
 
-export const NEXT = ['next', 'agla', 'agli', 'aagla', 'aage', 'skip', 'chhodo', 'chodo', 'अगला', 'आगे', 'छोड़ो', 'આગળ'];
+export const NEXT = [
+  'next', 'agla', 'agli', 'aagla', 'aage', 'skip', 'chhodo', 'chodo', 'अगला', 'आगे', 'छोड़ो', 'આગળ',
+  'पुढे', 'पुढचा', 'पुढील', 'ನೆಕ್ಸ್ಟ್', 'ಮುಂದೆ', 'ಮುಂದಿನದು',
+];
 
 /**
  * Ordinary words that are never a machine, part or brand. They stop the
@@ -205,4 +262,30 @@ export const FILLER = [
   'karyu', 'gayu', 'gayo', 'hatu', 'hati', 'su', 'shu', 'kem', 'pela', 'to', 'kartu', 'karti', 'karto',
   'mathi', 'manthi', 'કરતું', 'કરતી', 'કરતો', 'માંથી',
   'નું', 'ની', 'નો', 'ને', 'માં', 'થી', 'થાય', 'થતું', 'થતી', 'થતો', 'કરે', 'શું', 'કેમ',
+  // Marathi. "करा" (do it) is in SPELT_ONLY: it sounds like "khara" (salty).
+  'मध्ये', 'मधे', 'मधील', 'केला', 'केली', 'केले', 'केलं', 'करतो', 'करते', 'करत', 'होतो', 'होतोय', 'होतेय', 'होणार',
+  'खूप', 'जास्त', 'अजिबात', 'सगळं', 'माझा', 'माझी', 'आता', 'साहेब', 'काय', 'कसं', 'च्या', 'चा', 'ची', 'चं', 'ला', 'वर',
+  'असेल', 'kela', 'keli', 'kele',
+  // Kannada
+  'ಮಾಡಿದೆ', 'ಮಾಡಿದ್ದೇನೆ', 'ಮಾಡಿ', 'ಮಾಡು', 'ಆಗ್ತಾ', 'ಆಗುತ್ತಾ', 'ಆಗುತ್ತೆ', 'ಆಗುತ್ತಿದೆ', 'ಆಗ್ತಿದೆ', 'ತುಂಬಾ', 'ಜಾಸ್ತಿ', 'ಸ್ವಲ್ಪ',
+  'ಈಗ', 'ಇವತ್ತು', 'ಸರ್', 'ಅಣ್ಣ', 'ಏನು', 'ಯಾಕೆ', 'ಹೇಗೆ', 'ಇದು', 'ಅದು', 'ನನ್ನ', 'ಒಳಗೆ', 'ಹೊರಗೆ', 'ಕೂಡ',
+  'ಅಲ್ಲಿ', 'ಇಲ್ಲಿ', 'ಕಸ್ಟಮರ್',
+  // "ನಲ್ಲಿ" (in) said apart from its word, never the Hindi "naali" (drain pipe).
+  'ನಲ್ಲಿ',
+  // Hindi "saari" (all), so it is never heard as the Kannada "sari" (fine).
+  'saari', 'सारी', 'सारा',
 ];
+
+/**
+ * Words matched by their spelling only. Once transliterated they sound like
+ * a word with another meaning, so their sound must never be used:
+ *   Marathi "होत नाही" (does not happen) reads "hot nahi", and "hot" is heat;
+ *   Marathi "झाला" (it happened) folds to "jala" (burnt);
+ *   Marathi "करा" (do it) folds to "khara" (salty).
+ * Typed Hinglish "hot nahi" keeps its meaning ("not hot").
+ */
+export const SPELT_ONLY: Record<'neg' | 'filler' | 'worked', string[]> = {
+  neg: ['होत नाही', 'होत नाहीये', 'होत नाहीय', 'होत नव्हता', 'होत नव्हती', 'होत नव्हतं', 'होत नव्हते'],
+  filler: ['होत आहे', 'होत आहेत', 'होत होता', 'होत होती', 'होत होतं', 'होत असतो', 'होत असते', 'होतं', 'करा', 'करून'],
+  worked: ['झाला', 'झाली', 'झाले', 'झालं', 'झालाय', 'झालेय', 'झालंय', 'झालेला', 'झालेली'],
+};
