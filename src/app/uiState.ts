@@ -91,3 +91,16 @@ export function onComposerRequest(listener: (event: BusEvent) => void): () => vo
     busListeners.delete(listener);
   };
 }
+
+/* --- which part of the Records Portal to open, when another screen sends someone there --- */
+
+let recordsSection: string | null = null;
+export function requestRecords(section: string): void {
+  recordsSection = section;
+}
+/** The section asked for, once. */
+export function takeRecordsSection(): string | null {
+  const section = recordsSection;
+  recordsSection = null;
+  return section;
+}

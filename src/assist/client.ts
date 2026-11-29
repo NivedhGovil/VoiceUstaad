@@ -1,5 +1,5 @@
 import type { DB, TechPending, User, WebResult, WebSource } from '../domain/types';
-import { getBrand, getMachine, getPart, getSymptom } from '../lexicon';
+import { getBrand, getMachine, getPart, getSymptom, tradeOf } from '../lexicon';
 import { ASK_MORE } from '../lexicon/common';
 import { buildLexicon, scan, type Lexicon } from '../nlu/lexindex';
 import { tokenize } from '../nlu/normalize';
@@ -64,7 +64,7 @@ export function onlyKnownWords(text: string, lex: Lexicon): string {
  */
 export function assistRequest(db: DB, user: User, lookup: Lookup) {
   const machine = getMachine(lookup.query.machine);
-  const lex = buildLexicon(db.shop.trade, db.words);
+  const lex = buildLexicon(tradeOf(db.shop).id, db.words);
   return {
     lang: user.lang,
     machine: machine?.label.en ?? lookup.query.machine ?? '',

@@ -1,4 +1,4 @@
-import type { Customer, FixKey, Lang, LocalText } from '../domain/types';
+import type { CurrencyCode, Customer, FixKey, Lang, LocalText } from '../domain/types';
 import { getBrand, getMachine, getPart, getSymptom } from '../lexicon';
 import { HINDI_0_99 } from '../lexicon/numbers';
 import type { Gender, Label } from '../lexicon/types';
@@ -51,9 +51,39 @@ export function numberWordsEn(value: number): string {
   return parts.join(' ');
 }
 
-/** ₹3,500 with Indian digit grouping. */
+/**
+ * The open shop's currency. Indian rupees unless the shop chose otherwise in
+ * onboarding or Shop settings. One shop is open at a time.
+ */
+export interface Currency {
+  code: CurrencyCode;
+  symbol: string;
+  /** Digit grouping: 1,00,000 in India and Nepal, 100,000 elsewhere. */
+  locale: string;
+  say: Record<Lang, string>;
+}
+
+export const CURRENCIES: Record<CurrencyCode, Currency> = {
+  INR: { code: 'INR', symbol: '₹', locale: 'en-IN', say: { hinglish: 'rupaye', hi: 'रुपये', en: 'rupees' } },
+  NPR: { code: 'NPR', symbol: 'रू', locale: 'en-IN', say: { hinglish: 'rupaye', hi: 'रुपये', en: 'Nepali rupees' } },
+  LKR: { code: 'LKR', symbol: 'Rs', locale: 'en-US', say: { hinglish: 'rupaye', hi: 'रुपये', en: 'rupees' } },
+  BDT: { code: 'BDT', symbol: '৳', locale: 'en-IN', say: { hinglish: 'taka', hi: 'टका', en: 'taka' } },
+  AED: { code: 'AED', symbol: 'AED ', locale: 'en-US', say: { hinglish: 'dirham', hi: 'दिरहम', en: 'dirhams' } },
+  USD: { code: 'USD', symbol: '$', locale: 'en-US', say: { hinglish: 'dollar', hi: 'डॉलर', en: 'dollars' } },
+};
+
+let currency: Currency = CURRENCIES.INR;
+
+/** Called when a shop is opened, and by the dialogue engine for the shop it is working on. */
+export function setCurrency(code: CurrencyCode | undefined): void {
+  currency = CURRENCIES[code ?? 'INR'] ?? CURRENCIES.INR;
+}
+
+export const currentCurrency = (): Currency => currency;
+
+/** ₹3,500 with Indian digit grouping, or the open shop's own currency. */
 export function rupees(value: number): string {
-  return `₹${Math.round(value).toLocaleString('en-IN')}`;
+  return `${currency.symbol}${Math.round(value).toLocaleString(currency.locale)}`;
 }
 
 export function capitalize(text: string): string {
@@ -95,8 +125,11 @@ export function pickLocal(text: LocalText, lang: Lang): string {
   return typeof text === 'string' ? text : text[lang];
 }
 
+const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 function sayAmountsIn(text: string, toWords: (n: number) => string): string {
-  return text.replace(/₹\s?([\d,]+)/g, (_m, digits: string) => toWords(Number(digits.replace(/,/g, ''))));
+  const symbols = ['₹', currency.symbol.trim()].map(escape).join('|');
+  return text.replace(new RegExp(`(?:${symbols})\\s?([\\d,]+)`, 'g'), (_m, digits: string) => toWords(Number(digits.replace(/,/g, ''))));
 }
 
 export function makeFmt(lang: Lang, mode: Mode): Fmt {
@@ -115,9 +148,9 @@ export function makeFmt(lang: Lang, mode: Mode): Fmt {
   };
   const rs = (value: number): string => {
     if (!say) return rupees(value);
-    if (lang === 'hi') return `${numberWordsHi(value)} रुपये`;
-    if (lang === 'en') return `${numberWordsEn(value)} rupees`;
-    return `${Math.round(value)} rupaye`;
+    if (lang === 'hi') return `${numberWordsHi(value)} ${currency.say.hi}`;
+    if (lang === 'en') return `${numberWordsEn(value)} ${currency.say.en}`;
+    return `${Math.round(value)} ${currency.say.hinglish}`;
   };
   const free = (text: string): string => {
     if (!say) return text;

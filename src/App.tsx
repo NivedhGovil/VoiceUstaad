@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { currentUser, enterScreen, screenShown } from './app/actions';
+import { currentUser, enterScreen, leaveShop, screenShown } from './app/actions';
 import { useUi } from './app/uiState';
 import { ustaadFor } from './dialogue/core';
 import { tr, type UiKey } from './i18n/ui';
 import { ustaadIdFor, ustaadQueue } from './kb/kb';
 import { shopOf } from './store/config';
-import { isPersistent, useDB } from './store/db';
+import type { DB } from './domain/types';
+import { setCurrency } from './i18n/format';
+import { isPersistent, useActiveDB } from './store/db';
 import { usePrefs } from './store/prefs';
 import { useSpeaker } from './voice/useSpeaker';
 import { DemoSheet, MenuSheet, PersonSheet, ProfileSheet, ResetSheet, ShopSheet, UsersSheet, VoiceSheet } from './ui/appSheets';
@@ -15,6 +17,7 @@ import { Header } from './ui/Header';
 import { AlertIcon, WifiOffIcon } from './ui/icons';
 import { Toast } from './ui/kit';
 import { LoginScreen } from './ui/screens/LoginScreen';
+import { Welcome } from './ui/screens/Onboarding';
 import { RecordsScreen } from './ui/screens/RecordsScreen';
 import { SetupScreen } from './ui/screens/SetupScreen';
 import { TechnicianScreen } from './ui/screens/TechnicianScreen';
@@ -38,8 +41,39 @@ function useOnline(): boolean {
 
 const EMPTY: never[] = [];
 
+/**
+ * With no shop open, the welcome page: set up a shop, or look round the demo.
+ * With one open, that shop, and nothing from any other.
+ */
 export default function App() {
-  const db = useDB();
+  const db = useActiveDB();
+  if (!db) {
+    return (
+      <div className="app" data-screen="welcome">
+        <Welcome />
+      </div>
+    );
+  }
+  return <ShopApp key={db.shop.id} db={db} />;
+}
+
+/** The demo shop says so on every screen, so its sample records are never taken for real ones. */
+function DemoBar() {
+  const db = useActiveDB();
+  const lang = db?.users.find((u) => u.id === db.currentUserId)?.lang ?? 'hinglish';
+  return (
+    <div className="demobar" role="status" data-testid="demo-bar">
+      <span>{tr('demo.banner', lang)}</span>
+      <button type="button" onClick={() => leaveShop()} data-testid="demo-leave">
+        {tr('demo.leave', lang)}
+      </button>
+    </div>
+  );
+}
+
+function ShopApp({ db }: { db: DB }) {
+  // Amounts are shown in this shop's currency.
+  setCurrency(db.shop.currency);
   const prefs = usePrefs();
   const ui = useUi();
   const online = useOnline();
@@ -92,6 +126,7 @@ export default function App() {
     return (
       <AppCtx.Provider value={context}>
         <div className="app" data-screen="login" data-lang={lang}>
+          {db.shop.demo && <DemoBar />}
           <LoginScreen />
         </div>
       </AppCtx.Provider>
@@ -101,6 +136,7 @@ export default function App() {
     <AppCtx.Provider value={context}>
       <div className="app" data-screen={screen} data-lang={lang}>
         <Header />
+        {db.shop.demo && <DemoBar />}
         {(!online || !isPersistent() || (speaker.fallback && !prefs.muted) || !speaker.status.supported) && (
           <div className="banners">
             {!online && (

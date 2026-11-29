@@ -167,11 +167,12 @@ test('a rejected fix never enters the knowledge base', async ({ page }) => {
   await expect(page.getByTestId('diagnosis-card')).not.toContainText('HV capacitor');
 
   await page.getByTestId('nav-records').click();
-  await page.getByTestId('tab-fixes').click();
+  await page.getByTestId('tab-knowledge').click();
   await page.getByTestId('filter-status').selectOption('rejected');
   await expect(page.getByTestId('fix-row')).toHaveCount(1);
   await expect(page.getByTestId('fix-row')).toContainText('HV capacitor badla');
-  await page.getByTestId('filter-status').selectOption('verified');
+  await expect(page.getByTestId('fix-row')).toContainText('Rameshbhai ne reject kiya');
+  await page.getByTestId('filter-status').selectOption('approved');
   await expect(page.locator('[data-testid=fix-row][data-status=approved]')).toHaveCount(14);
   await expect(page.getByTestId('fix-row').filter({ hasText: 'HV capacitor' })).toHaveCount(0);
 });
@@ -205,7 +206,7 @@ test('teaching a word by voice, and it survives a refresh', async ({ page }) => 
 
   await page.reload();
   await page.getByTestId('nav-records').click();
-  await page.getByTestId('tab-words').click();
+  await page.getByTestId('tab-dictionary').click();
   await expect(page.getByTestId('word-row')).toContainText('pankho matlab fan');
 });
 

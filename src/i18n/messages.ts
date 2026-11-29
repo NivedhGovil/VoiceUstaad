@@ -168,10 +168,16 @@ export const ustaadAnswer: Tpl<{
 };
 
 /** The machine's own either-or question, e.g. "Display band hai, ya light chalu hai par garam nahi ho raha?" */
+/** The machine's own either-or question; equipment without one is asked what the trouble is. */
+const clarifyQuestion = (f: Fmt, machine: string, ask: (f: Fmt, p: { machine: string }) => string): string => {
+  const question = getMachine(machine)?.clarify?.question;
+  return question ? f.label(question) : ask(f, { machine });
+};
+
 export const clarify: Tpl<{ machine: string }> = {
-  hinglish: (f, p) => f.label(getMachine(p.machine)!.clarify.question),
-  hi: (f, p) => f.label(getMachine(p.machine)!.clarify.question),
-  en: (f, p) => f.label(getMachine(p.machine)!.clarify.question),
+  hinglish: (f, p) => clarifyQuestion(f, p.machine, askSymptom.hinglish),
+  hi: (f, p) => clarifyQuestion(f, p.machine, askSymptom.hi),
+  en: (f, p) => clarifyQuestion(f, p.machine, askSymptom.en),
 };
 
 export const askMachine = fixed('Kaunsi machine hai?', 'कौन सी मशीन है?', 'Which machine is it?');

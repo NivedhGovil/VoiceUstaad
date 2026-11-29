@@ -2,15 +2,19 @@ import { askInternet, assistRequest, webAvailable } from '../assist/client';
 import { technicianEnter, technicianTurn, technicianWebResult, undoLastJob } from '../dialogue/technician';
 import { ustaadEnter, ustaadOpen, ustaadTurn } from '../dialogue/ustaad';
 import { newId, ustaadFor } from '../dialogue/core';
-import type { DB, InputSource, Job, Lang, LearnedWord, Payload, Role, Shop, TechPending, User, WebResult, WordTargetKind } from '../domain/types';
+import type {
+  CatalogItem, DB, InputSource, Job, Lang, LearnedWord, Payload, Role, Shop, ShopCatalog, TechPending, User, WebResult, WordTargetKind,
+} from '../domain/types';
+import { setCurrency } from '../i18n/format';
 import { activeUstaads, canSetUp, followUstaads, recheckIfRepeated, sendForRecheck, ustaadQueue } from '../kb/kb';
-import { getTrade } from '../lexicon';
+import { tradeOf } from '../lexicon';
 import { buildLexicon, hasTag, scan } from '../nlu/lexindex';
 import { foldKey, tokenize, words as wordTokens } from '../nlu/normalize';
 import { isValidUpiId } from '../store/config';
-import { getDB, resetDemo, update } from '../store/db';
+import { addShop, closeShop, getActive, getDB, openDemo, openShop, removeShop, resetDemo, update } from '../store/db';
+import { newCatalogItem, newShop, type PersonDraft, type ShopProfile } from '../store/newShop';
 import { getPrefs, resetPrefs, setPrefs, type Prefs } from '../store/prefs';
-import { emptyConversation } from '../store/seed';
+import { DEMO_SHOP_ID, emptyConversation } from '../store/seed';
 
 /**
  * Everything the screens can do. Each action is a small, pure change applied
@@ -19,7 +23,52 @@ import { emptyConversation } from '../store/seed';
 
 export const currentUser = (db: DB): User => db.users.find((u) => u.id === db.currentUserId) ?? db.users[0];
 
-const homeScreen = (role: Role): Prefs['screen'] => (role === 'technician' ? 'technician' : role === 'ustaad' ? 'ustaad' : 'records');
+/** Where a person lands: the Ustaad on his queue, everyone else on the Home screen with the Bolo button. */
+const homeScreen = (role: Role): Prefs['screen'] => (role === 'ustaad' ? 'ustaad' : 'technician');
+
+/* ------------------------------------------------------------------ */
+/* Shops on this device                                                */
+/* ------------------------------------------------------------------ */
+
+/** Finish onboarding: the new shop is stored in its own slot and opened, with its owner logged in. */
+export function setUpShop(profile: ShopProfile, ustaad: PersonDraft, technicians: PersonDraft[]): void {
+  const db = newShop(profile, ustaad, technicians, Date.now());
+  addShop(db);
+  setCurrency(db.shop.currency);
+  setPrefs({ loggedIn: true, screen: 'technician' });
+}
+
+/** Open the demonstration shop with its sample records. Real shops are not touched. */
+export function enterDemo(): void {
+  openDemo();
+  setCurrency(getActive()?.shop.currency);
+  setPrefs({ loggedIn: false, screen: 'technician' });
+}
+
+/** Open another shop on this device; whoever uses it says who they are first. */
+export function switchShop(id: string): void {
+  openShop(id);
+  setCurrency(getActive()?.shop.currency);
+  setPrefs({ loggedIn: false, screen: 'technician' });
+}
+
+/** Back to the welcome page, to set up or choose another shop. Every shop stays as it is. */
+export function leaveShop(): void {
+  closeShop();
+  setPrefs({ loggedIn: false, screen: 'technician' });
+}
+
+/** Restore the demonstration shop's sample records. Only the demo is touched. */
+export function resetDemoData(): void {
+  resetDemo();
+  if (getActive()?.shop.id === DEMO_SHOP_ID) setPrefs({ loggedIn: false, screen: 'technician' });
+}
+
+/** Remove a shop and everything it recorded from this device. */
+export function deleteShop(id: string): void {
+  removeShop(id);
+  if (!getActive()) setPrefs({ loggedIn: false, screen: 'technician' });
+}
 
 /**
  * Say a line as a named person. The line always belongs to whoever said it,
@@ -301,6 +350,10 @@ export interface PersonInput {
   lang: Lang;
   /** For an Ustaad: the machines he covers from now on. */
   machines?: string[];
+  /** What the shop calls their job ("Apprentice", "Head mechanic"). */
+  designation?: string;
+  experience?: string;
+  phone?: string;
 }
 
 export type SavePersonResult = 'ok' | 'last-ustaad' | 'last-technician';
@@ -331,10 +384,16 @@ export function savePerson(input: PersonInput): SavePersonResult {
       if (person.role !== 'owner') person.role = input.role;
     } else {
       const id = newId(next, 'user', 'u', 2).toLowerCase().replace('-', '_');
-      person = { id, name, role: input.role, lang: input.lang };
+      // A new technician turns to the shop's Ustaad, like everyone else.
+      const ustaadId = input.role === 'technician' ? activeUstaads(next)[0]?.id : undefined;
+      person = { id, name, role: input.role, lang: input.lang, createdAt: Date.now(), ...(ustaadId ? { ustaadId } : {}) };
       next.users.push(person);
       next.convos[id] = emptyConversation();
     }
+    // Past records keep pointing at this person by id, so a new name shows everywhere at once.
+    if (input.designation !== undefined) person.designation = input.designation.trim() || undefined;
+    if (input.experience !== undefined) person.experience = input.experience.trim() || undefined;
+    if (input.phone !== undefined) person.phone = input.phone.trim() || undefined;
     if (person.role === 'ustaad') {
       const self = person.id;
       delete person.ustaadByMachine;
@@ -343,7 +402,7 @@ export function savePerson(input: PersonInput): SavePersonResult {
         const covers = new Set(input.machines);
         const another = activeUstaads(next).find((u) => u.id !== self);
         const byMachine: Record<string, string> = { ...next.shop.ustaadByMachine };
-        for (const machine of getTrade(next.shop.trade).machines) {
+        for (const machine of tradeOf(next.shop).machines) {
           if (covers.has(machine.id)) byMachine[machine.id] = self;
           // A machine he no longer covers passes to another Ustaad. With no other Ustaad it stays his:
           // every machine must have someone.
@@ -399,7 +458,7 @@ function settle(db: DB): DB {
   const ustaads = activeUstaads(db);
   if (ustaads.length) {
     const byMachine: Record<string, string> = { ...db.shop.ustaadByMachine };
-    for (const machine of getTrade(db.shop.trade).machines) {
+    for (const machine of tradeOf(db.shop).machines) {
       if (!ustaads.some((u) => u.id === byMachine[machine.id])) byMachine[machine.id] = ustaads[0].id;
     }
     db.shop.ustaadByMachine = byMachine;
@@ -412,14 +471,86 @@ function settle(db: DB): DB {
   return db;
 }
 
-export function saveShop(input: Pick<Shop, 'name' | 'city' | 'upiId' | 'upiName'>): boolean {
+export type ShopInput = Partial<
+  Pick<Shop, 'name' | 'city' | 'location' | 'trade' | 'tradeName' | 'services' | 'phone' | 'lang' | 'currency' | 'upiId' | 'upiName'>
+>;
+
+/** The shop's own details. Only what is given changes. A name and a city are never emptied. */
+export function saveShop(input: ShopInput): boolean {
   const upiId = input.upiId?.trim();
   if (upiId && !isValidUpiId(upiId)) return false;
-  update((db) => ({
-    ...db,
-    shop: { ...db.shop, name: input.name.trim(), city: input.city.trim(), upiId: upiId || undefined, upiName: input.upiName?.trim() || undefined },
-  }));
+  update((db) => {
+    const next = structuredClone(db);
+    const shop = next.shop;
+    const text = (value: string | undefined) => value?.trim() || undefined;
+    if (input.name !== undefined && input.name.trim()) shop.name = input.name.trim();
+    if (input.city !== undefined && input.city.trim()) shop.city = input.city.trim();
+    if (input.location !== undefined) shop.location = text(input.location);
+    if (input.services !== undefined) shop.services = text(input.services);
+    if (input.phone !== undefined) shop.phone = text(input.phone);
+    if (input.lang) shop.lang = input.lang;
+    if (input.currency) shop.currency = input.currency;
+    if (input.upiId !== undefined) shop.upiId = upiId || undefined;
+    if (input.upiName !== undefined) shop.upiName = text(input.upiName);
+    if (input.trade && input.trade !== shop.trade) {
+      // A new shop type brings its own equipment list; what the shop added itself stays.
+      shop.trade = input.trade;
+      delete shop.equipment;
+    }
+    if (input.tradeName !== undefined) shop.tradeName = shop.trade === 'other' ? text(input.tradeName) : undefined;
+    setCurrency(shop.currency);
+    return settle(next);
+  });
   return true;
+}
+
+/** Which built-in equipment the shop repairs. Records about other equipment stay as they are. */
+export function setEquipment(ids: string[]): void {
+  update((db) => {
+    const next = structuredClone(db);
+    next.shop.equipment = [...new Set(ids)];
+    return settle(next);
+  });
+}
+
+export type CatalogKind = keyof ShopCatalog;
+export type AddCatalogResult = 'ok' | 'empty' | 'known';
+const PREFIX: Record<CatalogKind, 'm' | 'p' | 'b' | 'f'> = { machines: 'm', parts: 'p', brands: 'b', faults: 'f' };
+const TAG: Record<CatalogKind, string> = { machines: 'machine', parts: 'part', brands: 'brand', faults: 'symptom' };
+
+/**
+ * The shop adds its own equipment, part, brand or fault, with other ways it
+ * is said. A name the shop's word list already reads as the same kind of
+ * thing is refused, so nothing is listed twice.
+ */
+export function addCatalogItem(kind: CatalogKind, name: string, otherWords: string[] = []): AddCatalogResult {
+  if (!name.trim()) return 'empty';
+  let result: AddCatalogResult = 'ok';
+  update((db) => {
+    const lex = buildLexicon(tradeOf(db.shop).id, db.words);
+    const tokens = wordTokens(tokenize(name));
+    const known = (lex.shop.find(tokens) ?? lex.builtin.find(tokens) ?? []).some((tag) => tag.t === TAG[kind]);
+    if (known) {
+      result = 'known';
+      return db;
+    }
+    const next = structuredClone(db);
+    const item: CatalogItem = newCatalogItem(PREFIX[kind], name, otherWords, currentUser(db).id, Date.now());
+    next.shop.catalog = { ...next.shop.catalog, [kind]: [...(next.shop.catalog?.[kind] ?? []), item] };
+    return settle(next);
+  });
+  return result;
+}
+
+/** Remove something the shop added. Records that name it keep its name. */
+export function removeCatalogItem(kind: CatalogKind, id: string): void {
+  update((db) => {
+    const list = db.shop.catalog?.[kind];
+    if (!list?.some((item) => item.id === id)) return db;
+    const next = structuredClone(db);
+    next.shop.catalog = { ...next.shop.catalog, [kind]: list.filter((item) => item.id !== id) };
+    return settle(next);
+  });
 }
 
 export type AddWordResult = 'ok' | 'unknown-meaning' | 'known-word';
@@ -432,7 +563,7 @@ export function addWord(phrase: string, meaning: string): AddWordResult {
   const said = phrase.trim().toLowerCase();
   if (!said || !meaning.trim()) return 'unknown-meaning';
   const db = getDB();
-  const lex = buildLexicon(db.shop.trade, db.words);
+  const lex = buildLexicon(tradeOf(db.shop).id, db.words);
   const saidTokens = wordTokens(tokenize(said));
   if (!saidTokens.length || lex.builtin.find(saidTokens)) return 'known-word';
   const spans = scan(wordTokens(tokenize(meaning)), lex);
@@ -462,13 +593,44 @@ export function addWord(phrase: string, meaning: string): AddWordResult {
   return 'ok';
 }
 
+/** Correct what a learned word means. Only the owner and the Ustaads may (see `canEditWords`). */
+export function editWord(id: string, meaning: string): AddWordResult {
+  const word = getDB().words.find((w) => w.id === id);
+  if (!word) return 'unknown-meaning';
+  return addWord(word.phrase, meaning);
+}
+
+/** The owner and the Ustaads look after the shop's dictionary. */
+export const canEditWords = (db: DB, user: User): boolean => user.role === 'ustaad' || canSetUp(db, user);
+
+/**
+ * The Ustaad decides on a new fix from the Records Portal. It goes through
+ * exactly the same path as his tap on "Yes" or "No" on his own screen: the
+ * item is opened in his conversation and answered there, so the rules about
+ * what "yes" saves are the same wherever he decides. Only the Ustaad the
+ * item is waiting for can do this.
+ */
+export function reviewFromRecords(itemId: string, decision: 'yes' | 'no'): boolean {
+  const db = getDB();
+  const user = currentUser(db);
+  if (user.role !== 'ustaad' || !ustaadQueue(db, user.id).some((item) => (item.kind === 'fix' ? item.record.id : item.question.id) === itemId)) return false;
+  update((d) => ustaadOpen(d, user.id, itemId, Date.now()));
+  const opened = getDB().convos[user.id];
+  const pending = opened?.pending as { kind?: string; fixRecordId?: string } | null;
+  if (pending?.kind !== 'review_fix' || pending.fixRecordId !== itemId) return false;
+  sendTurnAs(user.id, decision === 'yes' ? 'Yes' : 'No', 'tap', { kind: decision }, opened.messages.at(-1)?.id);
+  return true;
+}
+
 export function removeWord(id: string): void {
   update((db) => ({ ...db, words: db.words.filter((w) => w.id !== id) }));
 }
 
 /** Restore the seeded demo state on this device. */
+/** The demonstration shop, freshly reset and open, with nobody logged in. Used by tests. */
 export function resetEverything(): void {
   resetDemo();
+  openDemo();
   resetPrefs();
   answersHeld.clear();
 }

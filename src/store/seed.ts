@@ -3,6 +3,10 @@ import { getTrade } from '../lexicon';
 
 export const DB_VERSION = 1;
 
+/** The demonstration shop's storage slot. Its records are samples, never a real shop's. */
+export const DEMO_SHOP_ID = 'demo';
+export const DEMO_SHOP_NAME = 'Demo Appliance Repair';
+
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
@@ -235,12 +239,17 @@ export function createSeed(now: number = Date.now()): DB {
   return {
     version: DB_VERSION,
     seededAt: now,
-    // The shop name and UPI ID are never invented: they come from the server
-    // configuration or from Shop settings, and stay empty until someone sets them.
+    // This is the demonstration shop: its name says so, and its UPI ID is never
+    // invented. A real shop's details come from its own onboarding.
     shop: {
-      name: '',
+      id: DEMO_SHOP_ID,
+      demo: true,
+      name: DEMO_SHOP_NAME,
       city: 'Vadodara',
       trade: 'appliance',
+      lang: 'hinglish',
+      currency: 'INR',
+      createdAt: now,
       ustaadByMachine: Object.fromEntries(getTrade('appliance').machines.map((m) => [m.id, ustaadOf(m.id)])),
     },
     users: USERS.map((u) => ({ ...u })),

@@ -2,11 +2,11 @@ import type {
   Card, Choice, Conversation, DB, FixAction, Lang, LearnedWord, Message, Payload, Tone, Turn, Understood,
   User, WordTargetKind,
 } from '../domain/types';
-import { makeFmt } from '../i18n/format';
+import { makeFmt, setCurrency } from '../i18n/format';
 import * as M from '../i18n/messages';
 import { render, type Rendered } from '../i18n/messages';
 import { activeUstaads, ustaadIdFor } from '../kb/kb';
-import { getMachine, getSymptom, getTrade } from '../lexicon';
+import { getMachine, getSymptom, getTrade, tradeOf } from '../lexicon';
 import { buildLexicon, type Lexicon } from '../nlu/lexindex';
 import { foldKey } from '../nlu/normalize';
 import type { Parsed } from '../nlu/parse';
@@ -31,12 +31,14 @@ export function openCtx(source: DB, turn: Turn): Ctx | null {
   const user = db.users.find((u) => u.id === turn.userId);
   if (!user) return null;
   if (!db.convos[user.id]) db.convos[user.id] = emptyConversation();
+  // Amounts are said in the shop's own currency.
+  setCurrency(db.shop.currency);
   return {
     db,
     user,
     convo: db.convos[user.id],
     lang: user.lang,
-    lex: buildLexicon(db.shop.trade, db.words),
+    lex: buildLexicon(tradeOf(db.shop).id, db.words),
     turn,
     now: turn.now,
   };
@@ -153,6 +155,8 @@ const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 export function clarifyChoices(ctx: Ctx, machine: string): Choice[] {
   const def = getMachine(machine);
   if (!def) return [];
+  // Equipment with no either-or question shows its faults as buttons instead.
+  if (!def.clarify) return symptomChoices(ctx, machine);
   const choices: Choice[] = def.clarify.options.map((option) => ({
     label: option.label[ctx.lang],
     payload: { kind: 'symptoms', ids: option.symptoms },
@@ -205,7 +209,7 @@ export function learnWord(
   };
   ctx.db.words.push(created);
   // The lexicon for the rest of this turn must know the new word.
-  ctx.lex = buildLexicon(ctx.db.shop.trade, ctx.db.words);
+  ctx.lex = buildLexicon(tradeOf(ctx.db.shop).id, ctx.db.words);
   return created;
 }
 

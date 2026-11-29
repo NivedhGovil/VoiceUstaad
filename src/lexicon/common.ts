@@ -102,6 +102,8 @@ export const MONEY_AFTER = [
   'rupaye', 'rupay', 'rupaya', 'rupiya', 'rupiye', 'rupye', 'rupees', 'rupee', 'rupia', 'rs',
   'inr', 'bucks', 'rupaiye', 'रुपये', 'रुपए', 'रुपया', 'रुपिया', 'रूपये', 'रू', 'રૂપિયા',
   'રુપિયા',
+  // Shops that work in another currency.
+  'taka', 'dirham', 'dirhams', 'dollar', 'dollars', 'टका', 'दिरहम', 'डॉलर',
 ];
 /** "bill 350", "₹350" */
 export const MONEY_BEFORE = [
