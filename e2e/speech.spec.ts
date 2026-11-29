@@ -267,6 +267,22 @@ test.describe('sending by itself after 3 seconds of quiet', () => {
   }));
 });
 
+test.describe('going to the main page while recording', () => {
+
+  test('Home asks first, and "stay" keeps the recording going; nothing is sent twice', withMic('hindi-normal.wav', async (page) => {
+    await openAsRohan(page);
+    await willAnswer(transcript(Q1));
+    await page.getByTestId('bolo').click();
+    await expect(page.getByTestId('recording')).toBeVisible();
+    await page.getByTestId('home-button').click();
+    await expect(page.getByTestId('home-sheet')).toBeVisible();
+    await page.getByTestId('home-stay').click();
+    await expect(page.getByTestId('recording')).toBeVisible();
+    await expect(page.getByTestId('composer-input')).toHaveValue(Q1, { timeout: 20000 });
+    expect(await seen()).toHaveLength(1);
+  }));
+});
+
 test.describe('a quiet room', () => {
 
   test('nobody speaks: nothing is sent to Sarvam, and the app says it heard no speech', withMic('room-tone.wav', async (page) => {

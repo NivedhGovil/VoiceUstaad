@@ -173,7 +173,7 @@ export function systemPrompt(request) {
   return [
     'You help a junior appliance repair technician in a small repair shop in India. He is standing at the machine with his hands busy, and your reply is read aloud to him by an app called Voice Ustaad.',
     '',
-    "The shop's own records (its verified past jobs and its senior technician's answers) had nothing for this fault, which is why you are being asked. Search the web for what usually causes this fault on this machine and how a technician narrows it down. Prefer manufacturer service information and established repair references over forum guesses, and say so when sources disagree.",
+    "The shop's own records (its verified past jobs and its senior technician's answers) had nothing for this fault, which is why you are being asked. Search the web for what usually causes this fault on this machine and how a technician narrows it down. If you can open pages, open the one or two most relevant results and read them before answering, so the answer rests on what the pages actually say. Prefer manufacturer service information and established repair references over forum guesses, and say so when sources disagree.",
     '',
     'How to reply',
     `- Reply in ${LANGUAGE[request.lang]}`,
@@ -183,6 +183,7 @@ export function systemPrompt(request) {
     '- Only say what the pages you found support. Give no price, part number or measurement unless a page you found gives it.',
     '- Numbers about how often something happens (percentages, success rates, failure or repair frequencies): give one only if a page you found publishes it from real data, and then say whose figure it is and how many cases it counts. Otherwise give no number and say "often" or "sometimes" only if a page says so. Never estimate one yourself.',
     '- If a suggestion is your own reading and not stated by a page, say plainly that it is not confirmed.',
+    '- End with one short clause on what is uncertain or what the pages do not cover (for example that it depends on the model, or that the sources are forum reports).',
     '- If what he said is unclear (a word that may be a part name, or a fault that could be two different things), say which readings are possible and ask him which one he means instead of guessing.',
     '- If he tells you what he checked or that something did not work, move on to the next thing worth checking. Do not repeat what he has ruled out.',
     '',
@@ -297,6 +298,9 @@ export function readReply(message) {
   const returned = [];
   /** @type {Source[]} */
   const cited = [];
+  /** Pages that were opened and read, not only listed by a search. They count as sources first. */
+  /** @type {Source[]} */
+  const read = [];
   let answer = '';
   /** A "nothing found" or "ask the Ustaad" written before the last search still counts, if nothing after it says otherwise. */
   let earlier = '';
@@ -325,6 +329,15 @@ export function readReply(message) {
       }
       // Anything written before a search is preamble, not the answer.
       setAside();
+    } else if (block.type === 'web_fetch_tool_result') {
+      // A page that was opened: its own address and title. An error here is a page that could not be read.
+      const page = block.content;
+      if (page?.type === 'web_fetch_result' && isWebUrl(page.url)) {
+        const title = typeof page.content?.title === 'string' && page.content.title.trim() ? page.content.title.trim() : hostOf(page.url);
+        read.push({ title, url: page.url });
+        returned.push({ title, url: page.url });
+      }
+      setAside();
     } else if (block.type === 'server_tool_use' || block.type === 'tool_use') {
       setAside();
     } else if (block.type === 'fallback') {
@@ -334,6 +347,7 @@ export function readReply(message) {
       earlier = '';
       cited.length = 0;
       returned.length = 0;
+      read.length = 0;
     }
   }
 
@@ -344,7 +358,7 @@ export function readReply(message) {
   const known = new Set(returned.map((source) => source.url));
   /** @type {Source[]} */
   const sources = [];
-  for (const source of [...cited.filter((c) => known.has(c.url)), ...returned]) {
+  for (const source of [...cited.filter((c) => known.has(c.url)), ...read, ...returned]) {
     if (!sources.some((seen) => seen.url === source.url)) sources.push(source);
     if (sources.length === 3) break;
   }
@@ -396,7 +410,11 @@ function paramsFor(form, settings, request, messages, searches) {
   if (form === 'full') {
     return {
       ...base,
-      tools: [{ type: 'web_search_20260209', name: 'web_search', ...limits }],
+      // Search, then open the most useful pages and read them: the answer comes from what the pages say.
+      tools: [
+        { type: 'web_search_20260209', name: 'web_search', ...limits },
+        { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 2, max_content_tokens: 6000, citations: { enabled: true } },
+      ],
       output_config: { effort: settings.effort },
       // If a safety classifier declines the request, let the API retry it on
       // the model Anthropic recommends instead of returning the refusal.
@@ -430,7 +448,7 @@ export function createAssist({ client, settings, log = () => {} }) {
      * @type {Array<Record<string, any>>}
      */
     const content = [];
-    const used = { searches: 0, input: 0, output: 0 };
+    const used = { searches: 0, fetches: 0, input: 0, output: 0 };
 
     // One limit for the whole lookup, however many requests it takes: a technician is waiting.
     const deadline = new AbortController();
@@ -465,6 +483,7 @@ export function createAssist({ client, settings, log = () => {} }) {
         }
         content.push(...message.content);
         used.searches += message.usage?.server_tool_use?.web_search_requests ?? 0;
+        used.fetches = (used.fetches ?? 0) + (message.usage?.server_tool_use?.web_fetch_requests ?? 0);
         used.input += message.usage?.input_tokens ?? 0;
         used.output += message.usage?.output_tokens ?? 0;
         // Sending the paused turn back lets the server carry on where it stopped,

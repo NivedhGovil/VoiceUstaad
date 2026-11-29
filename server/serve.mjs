@@ -21,6 +21,7 @@ import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { createShopStore, MAX_SHOP_BYTES, ShopError, shopStorageSettings } from './shops.mjs';
 import { createSender, messagingSettings, SendError, toSendError, validateSend } from './messaging.mjs';
 import { AssistError, assistSettings, createAssist, createLimiter, toAssistError, validateRequest } from './assist.mjs';
 import {
@@ -124,6 +125,14 @@ const allowSendToday = createLimiter({ max: 500, windowMs: 24 * 60 * 60_000 });
 if (process.env.WHATSAPP_TOKEN?.trim() && !messaging.enabled) {
   console.warn('WHATSAPP_TOKEN is set, but WHATSAPP_PHONE_NUMBER_ID is missing or not a number. Sending by WhatsApp is off.');
 }
+
+/* ---------- real shops kept on this server (see shops.mjs) ---------- */
+
+const storage = shopStorageSettings(process.env);
+const shopStore = storage.enabled ? createShopStore({ dir: storage.dir }) : null;
+// The page learns only that shops can be kept here.
+if (shopStore) config.storage = true;
+const allowShop = createLimiter({ max: 600, windowMs: 10 * 60_000 });
 
 // JSON is valid JavaScript; "<" is escaped so the value can never close a script tag.
 const CONFIG_JS = `window.__VU_CONFIG__ = ${JSON.stringify(config).replace(/</g, '\\u003c')};\n`;
@@ -342,10 +351,57 @@ async function handleSend(req, res) {
   }
 }
 
+/** A shop's records, up to MAX_SHOP_BYTES. */
+function readShopBody(req) {
+  return new Promise((resolveBody, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_SHOP_BYTES * 2) req.destroy();
+      else if (size <= MAX_SHOP_BYTES) chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (size > MAX_SHOP_BYTES) return reject(new ShopError('too_large', 413));
+      try {
+        resolveBody(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(new ShopError('bad_request', 400));
+      }
+    });
+    req.on('error', () => reject(new ShopError('bad_request', 400)));
+  });
+}
+
+/**
+ * GET /api/shop: a shop's records, for the holder of its shop key (X-Shop-Key).
+ * PUT /api/shop: save them. JSON only, from this page only.
+ */
+async function handleShop(req, res) {
+  if (!shopStore) return sendJson(res, 404, { status: 'error', reason: 'disabled' });
+  if (!fromThisPage(req)) return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
+  if (!allowShop(req.socket.remoteAddress ?? 'unknown')) return sendJson(res, 429, { status: 'error', reason: 'busy' });
+  const key = String(req.headers['x-shop-key'] ?? '');
+  try {
+    if (req.method === 'GET') return sendJson(res, 200, { status: 'ok', ...shopStore.load(key) });
+    if (!/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) throw new ShopError('forbidden', 403);
+    const body = await readShopBody(req);
+    sendJson(res, 200, { status: 'ok', ...shopStore.save(key, body?.db) });
+  } catch (error) {
+    const failure = error instanceof ShopError ? error : new ShopError('unavailable', 500);
+    if (failure.status >= 500) console.warn(`Shop storage failed: ${error instanceof Error ? error.message : String(error)}`);
+    if (!res.headersSent && !res.destroyed) sendJson(res, failure.status, { status: 'error', reason: failure.reason });
+  }
+}
+
 const server = createServer((req, res) => {
   const head = req.method === 'HEAD';
   if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/assist') {
     void handleAssist(req, res);
+    return;
+  }
+  if ((req.method === 'GET' || req.method === 'PUT') && (req.url ?? '').split('?')[0] === '/api/shop') {
+    void handleShop(req, res);
     return;
   }
   if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/send') {
@@ -429,6 +485,11 @@ server.listen(PORT, HOST, () => {
   if (!assist.enabled && process.env.ANTHROPIC_API_KEY?.trim()) {
     console.log('ANTHROPIC_API_KEY is set here but is not used by this app. To switch internet answers on, set INTERNET_ANSWERS_API_KEY.');
   }
+  console.log(
+    shopStore
+      ? `Real shops are kept on this server in ${storage.dir} (SHOP_DATA_DIR), each reached only with its own shop key.`
+      : `Real shops are kept only in each browser (${storage.why ?? 'server storage off'}).`,
+  );
   console.log(
     runSend
       ? `Sending records: WhatsApp Cloud API, phone number id ${messaging.phoneNumberId}. Messages are sent only after a "yes".`

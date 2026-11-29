@@ -33,7 +33,7 @@ test('a real lookup: the page asks its own server, the server asks the API, and 
   await login(page, 'u_rohan');
   // The page was told the feature is on, and nothing more.
   const config = await (await page.request.get('./config.js')).text();
-  expect(config).toBe('window.__VU_CONFIG__ = {"assist":true};\n');
+  expect(config).toMatch(/^window\.__VU_CONFIG__ = \{"assist":true(,"storage":true)?\};\n$/);
   await openMenu(page, 'voice');
   await expect(page.getByTestId('web-status')).toContainText('Chalu hai');
   await page.keyboard.press('Escape');
@@ -54,7 +54,11 @@ test('a real lookup: the page asks its own server, the server asks the API, and 
   expect(first.body).toMatchObject({
     model: 'claude-opus-5-5',
     fallbacks: 'default',
-    tools: [{ type: 'web_search_20260209', name: 'web_search', max_uses: 3 }],
+    // Search, then open the most useful pages and read them.
+    tools: [
+      { type: 'web_search_20260209', name: 'web_search', max_uses: 3 },
+      { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 2, citations: { enabled: true } },
+    ],
     messages: [{ role: 'user', content: 'Machine: IFB microwave\nFault: sparking\nIn his words: "IFB microwave mein sparking"' }],
   });
   // The model is told which warning the app has already spoken, in English like the rest of what it is asked.
@@ -62,10 +66,11 @@ test('a real lookup: the page asks its own server, the server asks the API, and 
 
   // A back-and-forth: what he found goes back with the conversation so far.
   await say(page, 'mica sheet theek hai, ab kya dekhun');
-  await expectReply(
-    page,
+  await expect(replies(page).nth(-2)).toHaveText(
     'Internet se mila, shop ka pakka record nahi: Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
   );
+  // That is the second internet answer: the Ustaad is offered next, in so many words.
+  await expectReply(page, /^Internet par do baar dekh liya\./);
   // The second answer comes with the page it was found on in that turn.
   await expect(page.getByTestId('web-card').last().getByTestId('web-source')).toHaveText([/Waveguide damage in a microwave oven/]);
   const second = (await seen())[1];

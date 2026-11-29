@@ -6,6 +6,7 @@ import { tr, type UiKey } from '../../i18n/ui';
 import { ALL_MACHINES, packOf, SHOP_TYPES, tradeName } from '../../lexicon';
 import { runtimeConfig } from '../../store/config';
 import { setPrefs, usePrefs } from '../../store/prefs';
+import { openShopWithKey, storageOn } from '../../store/sync';
 import { useShops } from '../../store/db';
 import type { PersonDraft, ShopProfile } from '../../store/newShop';
 import { BookIcon, CheckIcon, ChevronRight, CrossIcon, GlobeIcon, LogoMark, MicIcon, PlayIcon, PlusIcon, ShieldIcon, StoreIcon, WrenchIcon } from '../icons';
@@ -42,6 +43,39 @@ function LangPicker({ value, onChange, lang, testPrefix }: { value: Lang; onChan
         </button>
       ))}
     </div>
+  );
+}
+
+/** Open a real shop kept on the server, with the key from its Settings. */
+function OpenWithKey({ t }: { t: (key: UiKey) => string }) {
+  const [key, setKey] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const open = async () => {
+    setBusy(true);
+    const result = await openShopWithKey(key);
+    setBusy(false);
+    if (result === 'ok') return;
+    setError(t(result === 'bad_key' ? 'lp.key.bad' : result === 'not_found' ? 'lp.key.notFound' : result === 'wrong_key' ? 'lp.key.wrong' : 'lp.key.failed'));
+  };
+  return (
+    <section className="lp__section">
+      <details className="lp__keybox" data-testid="lp-key">
+        <summary>{t('lp.key.title')}</summary>
+        <p className="lp__note">{t('lp.key.hint')}</p>
+        <div className="lp__keyrow">
+          <input value={key} onChange={(e) => (setKey(e.target.value), setError(''))} autoCapitalize="none" autoComplete="off" spellCheck={false} data-testid="lp-key-input" />
+          <button type="button" className="lp__btn lp__btn--main lp__btn--small" onClick={() => void open()} disabled={busy || !key.trim()} data-testid="lp-key-open">
+            {t('lp.key.open')}
+          </button>
+        </div>
+        {error && (
+          <p className="field__error" role="alert" data-testid="lp-key-error">
+            {error}
+          </p>
+        )}
+      </details>
+    </section>
   );
 }
 
@@ -166,6 +200,8 @@ export function Welcome() {
         </section>
       )}
 
+      {storageOn() && <OpenWithKey t={t} />}
+
       {own.length > 0 && (
         <section className="lp__section lp__shops">
           <h2>{t('lp.continue')}</h2>
@@ -285,6 +321,36 @@ export function Welcome() {
               <p>{t(`lp.faq.${n}.a`)}</p>
             </details>
           ))}
+        </div>
+      </section>
+
+      {/* 6. Who is behind it: only what their public profiles say. */}
+      <section className="lp__section" data-testid="lp-founders">
+        <h2>{t('lp.founders.title')}</h2>
+        <div className="lp__founders">
+          <article className="lp__founder" data-testid="founder-nivedh">
+            <span className="lp__avatar" aria-hidden="true">NG</span>
+            <div>
+              <h3>Nivedh Govil</h3>
+              <p className="lp__role">{t('lp.founder.role')}</p>
+              <p>{t('lp.founder.nivedh')}</p>
+              <p className="lp__links">
+                <a href="https://nivedhgovil.vercel.app/" target="_blank" rel="noopener noreferrer" data-testid="founder-nivedh-site">
+                  {t('lp.founder.website')}
+                </a>
+                <a href="https://github.com/NivedhGovil" target="_blank" rel="noopener noreferrer" data-testid="founder-nivedh-github">
+                  GitHub
+                </a>
+              </p>
+            </div>
+          </article>
+          <article className="lp__founder" data-testid="founder-jivesh">
+            <span className="lp__avatar" aria-hidden="true">JG</span>
+            <div>
+              <h3>Jivesh Govil</h3>
+              <p className="lp__role">{t('lp.founder.role')}</p>
+            </div>
+          </article>
         </div>
       </section>
 

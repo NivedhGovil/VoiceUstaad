@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { startShopSync } from './store/sync';
 import '@fontsource-variable/anek-latin/wght.css';
 import '@fontsource-variable/anek-devanagari/wght.css';
 import '@fontsource-variable/anek-gujarati/wght.css';
@@ -33,3 +34,6 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
       });
   });
 }
+
+// Real shops are also kept on the app's server, when it offers that.
+startShopSync();

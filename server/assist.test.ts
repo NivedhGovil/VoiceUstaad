@@ -137,6 +137,29 @@ describe('what comes back', () => {
       'Sparking aksar jali hui mica sheet (waveguide cover) se hoti hai. Pehle andar khana ya tel jama hai kya dekho, phir mica sheet par jalne ka nishaan dekho.',
     );
   });
+  it('a page that was opened and read comes right after the cited one; a page that could not be read is not a source', () => {
+    const reply = readReply({
+      stop_reason: 'end_turn',
+      content: [
+        ...search('s1', [result('https://a.example.org/1', 'A'), result('https://b.example.org/2', 'B')]),
+        { type: 'server_tool_use', id: 'f1', name: 'web_fetch', input: { url: 'https://b.example.org/2' } },
+        {
+          type: 'web_fetch_tool_result',
+          tool_use_id: 'f1',
+          content: { type: 'web_fetch_result', url: 'https://b.example.org/2', retrieved_at: null, content: { type: 'document', title: 'Drum bearing noise: causes', source: { type: 'text', media_type: 'text/plain', data: '…' } } },
+        },
+        { type: 'server_tool_use', id: 'f2', name: 'web_fetch', input: { url: 'https://c.example.org/3' } },
+        { type: 'web_fetch_tool_result', tool_use_id: 'f2', content: { type: 'web_fetch_tool_result_error', error_code: 'url_not_accessible' } },
+        { type: 'text', text: 'STATUS: FOUND\nDrum se awaaz aksar bearing se hoti hai. Ye model par nirbhar hai.', citations: null },
+      ],
+    });
+    expect(reply.status).toBe('found');
+    expect(reply.sources).toEqual([
+      { title: 'Drum bearing noise: causes', url: 'https://b.example.org/2' },
+      { title: 'A', url: 'https://a.example.org/1' },
+    ]);
+  });
+
   it('names at most three pages: the cited one first, and only pages the search returned', () => {
     const reply = readReply(FOUND);
     expect(reply.sources).toEqual([
@@ -321,7 +344,10 @@ describe('the call, through the real SDK', () => {
       stream: true,
       fallbacks: 'default',
       output_config: { effort: 'low' },
-      tools: [{ type: 'web_search_20260209', name: 'web_search', max_uses: 3, user_location: { type: 'approximate', country: 'IN' } }],
+      tools: [
+        { type: 'web_search_20260209', name: 'web_search', max_uses: 3, user_location: { type: 'approximate', country: 'IN' } },
+        { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 2, max_content_tokens: 6000, citations: { enabled: true } },
+      ],
       messages: [{ role: 'user', content: 'Machine: IFB microwave\nFault: sparking\nIn his words: "IFB microwave mein sparking"' }],
     });
     expect(body.system).toContain('Voice Ustaad');
@@ -378,7 +404,7 @@ describe('the call, through the real SDK', () => {
     const assist = createAssist({ client: client(), settings: { ...settings, model: 'claude-haiku-5-5' }, log: (line) => notes.push(line) });
     expect((await assist(validateRequest(REQUEST))).status).toBe('found');
     expect(seen).toHaveLength(2);
-    expect(seen[0].body).toMatchObject({ fallbacks: 'default', tools: [{ type: 'web_search_20260209' }] });
+    expect(seen[0].body).toMatchObject({ fallbacks: 'default', tools: [{ type: 'web_search_20260209' }, { type: 'web_fetch_20260209' }] });
     // The second try: the earlier search tool, and no refusal fallback.
     expect(seen[1].body).toMatchObject({
       model: 'claude-haiku-5-5',
@@ -409,7 +435,7 @@ describe('the call, through the real SDK', () => {
     expect(seen[2].body).not.toHaveProperty('output_config');
     // Nothing was learnt from that, so the next question starts with the full form again.
     expect((await assist(validateRequest(REQUEST))).status).toBe('found');
-    expect(seen[3].body).toMatchObject({ fallbacks: 'default', tools: [{ type: 'web_search_20260209' }] });
+    expect(seen[3].body).toMatchObject({ fallbacks: 'default', tools: [{ type: 'web_search_20260209' }, { type: 'web_fetch_20260209' }] });
   });
 
   it('gives up after the time allowed for the whole lookup, however the API behaves', async () => {
@@ -454,7 +480,7 @@ describe('the call, through the real SDK', () => {
     expect(seen).toHaveLength(2);
     // The next lookup still goes out in the full form.
     expect((await assist(validateRequest(REQUEST))).status).toBe('found');
-    expect(seen[2].body).toMatchObject({ fallbacks: 'default', tools: [{ type: 'web_search_20260209' }] });
+    expect(seen[2].body).toMatchObject({ fallbacks: 'default', tools: [{ type: 'web_search_20260209' }, { type: 'web_fetch_20260209' }] });
   });
 
   it('says why when the API cannot be used', async () => {
@@ -582,7 +608,8 @@ describe('POST /api/assist on the app server', () => {
   it('with no key the route is off and the page is told nothing is there, even if other tools have a key here', async () => {
     const plain = await start({ ANTHROPIC_API_KEY: 'sk-other-tools', ANTHROPIC_BASE_URL: apiUrl });
     try {
-      expect(await (await fetch(`${plain.url}/config.js`)).text()).toBe('window.__VU_CONFIG__ = {};\n');
+      // Nothing about internet answers; the only thing said is whether shops can be kept on this server.
+      expect(await (await fetch(`${plain.url}/config.js`)).text()).toMatch(/^window\.__VU_CONFIG__ = \{("storage":true)?\};\n$/);
       const response = await fetch(`${plain.url}/api/assist`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(REQUEST) });
       expect(response.status).toBe(404);
       expect(await response.json()).toEqual({ status: 'error', reason: 'disabled' });

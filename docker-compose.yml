@@ -45,4 +45,13 @@ services:
       WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
       WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-}
       WHATSAPP_BASE_URL: ${WHATSAPP_BASE_URL:-}
+      # Real shops are kept on this server too, each reached only with its own
+      # shop key (Settings). SHOP_STORAGE=off keeps them in each browser only.
+      SHOP_STORAGE: ${SHOP_STORAGE:-}
+    volumes:
+      - shop-data:/data
     restart: unless-stopped
+
+volumes:
+  # Real shops' records. Back this volume up like any other business data.
+  shop-data:
