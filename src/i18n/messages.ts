@@ -474,3 +474,71 @@ export const recheckFix: Tpl<{ machine: string; brand?: string; symptoms: string
       'Still confirmed? Yes or no?',
     ),
 };
+
+/* ------------------------------------------------------------------ */
+/* Internet answers                                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * When the shop has no record, the app may look on the internet before it
+ * offers the Ustaad. Every such line says where it comes from: the internet,
+ * not the shop's confirmed record.
+ */
+export const webSearching = fixed(
+  'Shop ke record mein iska pakka jawab nahi hai. Internet par dhoondh raha hoon.',
+  'दुकान के रिकॉर्ड में इसका पक्का जवाब नहीं है। इंटरनेट पर ढूँढ रहा हूँ।',
+  'The shop has no confirmed record for this. Searching the internet.',
+);
+
+export const webSearchingMore = fixed('Internet par aur dekh raha hoon.', 'इंटरनेट पर और देख रहा हूँ।', 'Looking further on the internet.');
+
+/** The safety warning still comes first; then the answer, marked as coming from the internet. */
+export const webAnswer: Tpl<{ machine: string; brand?: string; symptoms: string[]; text: string; first: boolean; ustaad?: string }> = {
+  hinglish: (f, p) =>
+    join(
+      p.first && `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
+      p.first && safetyOf(f, p.machine),
+      `Internet se mila, shop ka pakka record nahi: ${sentence(f, f.free(p.text))}`,
+      p.ustaad ? `Kaam bane toh batao. Na bane toh bolo, ${p.ustaad} ko bhej dunga.` : 'Kaam bane toh batao.',
+    ),
+  hi: (f, p) =>
+    join(
+      p.first && `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}।`,
+      p.first && safetyOf(f, p.machine),
+      `इंटरनेट से मिला, दुकान का पक्का रिकॉर्ड नहीं: ${sentence(f, f.free(p.text))}`,
+      p.ustaad ? `काम बने तो बताओ। न बने तो बोलो, ${f.name(p.ustaad)} को भेज दूँगा।` : 'काम बने तो बताओ।',
+    ),
+  en: (f, p) =>
+    join(
+      p.first && `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
+      p.first && safetyOf(f, p.machine),
+      `From the internet, not the shop's confirmed record: ${sentence(f, f.free(p.text))}`,
+      p.ustaad ? `Tell me if it works. If it does not, say so and I will send it to ${p.ustaad}.` : 'Tell me if it works.',
+    ),
+};
+
+export const webNothing = fixed(
+  'Internet par bhi pakka jawab nahi mila.',
+  'इंटरनेट पर भी पक्का जवाब नहीं मिला।',
+  'The internet had no reliable answer either.',
+);
+
+export const webFailed = fixed('Internet se jawab nahi aa paya.', 'इंटरनेट से जवाब नहीं आ पाया।', 'The internet search did not come through.');
+
+export const webNeedsUstaad = fixed(
+  'Internet ke hisaab se ye Ustaad ke saath karne ka kaam hai.',
+  'इंटरनेट के हिसाब से यह उस्ताद के साथ करने का काम है।',
+  'From what the internet says, this is a job to do with the Ustaad.',
+);
+
+export const webWorked = fixed(
+  'Badhiya. Kaam poora ho jaaye toh ek line mein bolo: machine, kya badla, kitna paisa.',
+  'बढ़िया। काम पूरा हो जाए तो एक लाइन में बोलो: मशीन, क्या बदला, कितना पैसा।',
+  'Good. When the job is done, say it in one line: machine, what you replaced, and the amount.',
+);
+
+export const webAck = fixed(
+  'Theek hai, karke dekho. Kaam bane toh batao; na bane toh bolo.',
+  'ठीक है, करके देखो। काम बने तो बताओ; न बने तो बोलो।',
+  'Okay, try it. Tell me if it works, or if it does not.',
+);

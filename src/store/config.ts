@@ -8,6 +8,11 @@ export interface RuntimeConfig {
   shopName?: string;
   upiId?: string;
   upiName?: string;
+  /**
+   * The server has a key for internet answers. Only this yes/no reaches the
+   * page; the key itself stays on the server.
+   */
+  assist?: boolean;
 }
 
 declare global {
@@ -22,7 +27,7 @@ export function runtimeConfig(): RuntimeConfig {
   if (typeof window === 'undefined') return {};
   const raw = window.__VU_CONFIG__ ?? {};
   const clean = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
-  return { shopName: clean(raw.shopName), upiId: clean(raw.upiId), upiName: clean(raw.upiName) };
+  return { shopName: clean(raw.shopName), upiId: clean(raw.upiId), upiName: clean(raw.upiName), assist: raw.assist === true };
 }
 
 /** A UPI ID looks like name@bank. Anything else is treated as not set. */

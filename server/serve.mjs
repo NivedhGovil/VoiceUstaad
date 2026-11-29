@@ -1,10 +1,16 @@
 /**
- * Voice Ustaad static server.
+ * Voice Ustaad server.
  *
- * Serves the built app from ./dist. No dependencies, no database, no API keys:
- * all shop data lives in the visitor's browser. The only server-side input is
- * a few optional, non-secret environment variables (see .env.example), handed
- * to the page as /config.js.
+ * Serves the built app from ./dist. There is no database: all shop data lives
+ * in the visitor's browser. Settings come from a few optional environment
+ * variables (see .env.example); the non-secret ones are handed to the page as
+ * /config.js.
+ *
+ * One optional feature needs a key: internet answers for faults the shop has
+ * no record of (server/assist.mjs). With INTERNET_ANSWERS_API_KEY set (an
+ * Anthropic API key), the page may POST to /api/assist; without it that route
+ * is off and the app behaves exactly as it does with no key at all. The key
+ * never leaves this process.
  */
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -12,6 +18,7 @@ import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { AssistError, assistSettings, createAssist, createLimiter, toAssistError, validateRequest } from './assist.mjs';
 
 const ROOT = resolve(process.env.STATIC_DIR ?? fileURLToPath(new URL('../dist', import.meta.url)));
 const PORT = Number(process.env.PORT ?? 8080);
@@ -59,6 +66,32 @@ function readConfig() {
 }
 
 const config = readConfig();
+
+/* ---------- optional: internet answers (needs a key, see assist.mjs) ---------- */
+
+const assist = assistSettings(process.env);
+/** @type {((request: any, signal?: AbortSignal) => Promise<any>) | null} */
+let runAssist = null;
+let Anthropic = null;
+if (assist.enabled) {
+  try {
+    // Loaded only when a key is set, so the server still starts with nothing installed.
+    Anthropic = (await import('@anthropic-ai/sdk')).default;
+    // The key and the address are given outright, so nothing else in the environment decides them.
+    const client = new Anthropic({ apiKey: String(process.env.INTERNET_ANSWERS_API_KEY).trim(), baseURL: assist.baseURL, maxRetries: 1 });
+    runAssist = createAssist({ client, settings: assist, log: (line) => console.log(line) });
+  } catch (error) {
+    console.warn('INTERNET_ANSWERS_API_KEY is set, but the Anthropic SDK could not be loaded (run "npm install"). Internet answers are off.');
+    console.warn(String(error?.message ?? error));
+  }
+}
+// The page only needs to know whether the feature is on. The key itself is never sent.
+if (runAssist) config.assist = true;
+/** At most this many internet lookups per address in ten minutes. */
+const allowAssist = createLimiter({ max: 40, windowMs: 10 * 60_000 });
+/** And at most this many in a day from everyone together, so the bill has a ceiling. */
+const allowToday = createLimiter({ max: assist.dailyLimit, windowMs: 24 * 60 * 60_000 });
+const MAX_BODY = 16 * 1024;
 // JSON is valid JavaScript; "<" is escaped so the value can never close a script tag.
 const CONFIG_JS = `window.__VU_CONFIG__ = ${JSON.stringify(config).replace(/</g, '\\u003c')};\n`;
 
@@ -115,8 +148,93 @@ function send(res, status, headers, body, head) {
   res.end(head ? undefined : body);
 }
 
+const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+const sendJson = (res, status, body) => send(res, status, JSON_HEADERS, JSON.stringify(body), false);
+
+/** Read a small JSON body. Anything larger or malformed is refused. */
+function readJson(req) {
+  return new Promise((resolveBody, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      // Past the limit the rest is read and thrown away, so the caller still gets
+      // an answer; a body far beyond it is simply cut off.
+      if (size > MAX_BODY * 64) req.destroy();
+      else if (size <= MAX_BODY) chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (size > MAX_BODY) {
+        reject(new AssistError('too_large', 413));
+        return;
+      }
+      try {
+        resolveBody(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(new AssistError('bad_request', 400));
+      }
+    });
+    req.on('error', () => reject(new AssistError('bad_request', 400)));
+  });
+}
+
+/**
+ * Did this request come from the app's own page, and not from another site
+ * open in the same browser?
+ */
+function fromThisPage(req) {
+  // Browsers say where a request comes from, and a page cannot change this header.
+  // It is right behind a proxy or a tunnel too, where the Host header may not be.
+  const site = req.headers['sec-fetch-site'];
+  if (site) return site === 'same-origin';
+  // An older browser: compare where the page lives with where the request arrived.
+  const origin = req.headers.origin;
+  // No Origin at all: not a page in a browser, so there is no other site to guard against.
+  if (!origin) return true;
+  try {
+    const host = new URL(origin).host;
+    return host === req.headers.host || host === req.headers['x-forwarded-host'];
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * POST /api/assist: look on the web for a fault the shop has no record of.
+ * Only this page may call it: the body must be JSON (which other sites
+ * cannot send without permission) and the request must come from this origin.
+ */
+async function handleAssist(req, res) {
+  if (!runAssist) return sendJson(res, 404, { status: 'error', reason: 'disabled' });
+  if (!fromThisPage(req) || !/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) {
+    return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
+  }
+  if (!allowAssist(req.socket.remoteAddress ?? 'unknown')) return sendJson(res, 429, { status: 'error', reason: 'busy' });
+
+  const abort = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) abort.abort();
+  });
+  try {
+    const request = validateRequest(await readJson(req));
+    // Counted only for a request that will really be sent, so junk cannot use up the day.
+    if (!allowToday('all')) throw new AssistError('daily_limit', 429, 'The daily limit for internet answers (INTERNET_ANSWERS_DAILY_LIMIT) was reached.');
+    const result = await runAssist(request, abort.signal);
+    sendJson(res, 200, result);
+  } catch (error) {
+    const failure = toAssistError(error, Anthropic);
+    // What was asked is not logged; only why it failed.
+    if (failure.reason !== 'cancelled') console.warn(`Internet answer failed: ${failure.reason}${failure.message !== failure.reason ? ` (${failure.message})` : ''}`);
+    if (!res.headersSent && !res.destroyed) sendJson(res, failure.status === 499 ? 400 : failure.status, { status: 'error', reason: failure.reason });
+  }
+}
+
 const server = createServer((req, res) => {
   const head = req.method === 'HEAD';
+  if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/assist') {
+    void handleAssist(req, res);
+    return;
+  }
   if (req.method !== 'GET' && !head) {
     send(res, 405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' }, 'Method not allowed\n', false);
     return;
@@ -136,6 +254,11 @@ const server = createServer((req, res) => {
 
   if (path === '/healthz') {
     send(res, 200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }, 'ok\n', head);
+    return;
+  }
+  // Addresses under /api/ are never the app itself.
+  if (path.startsWith('/api/')) {
+    send(res, 404, JSON_HEADERS, JSON.stringify({ status: 'error', reason: 'not_found' }), head);
     return;
   }
   if (path === '/config.js') {
@@ -171,7 +294,15 @@ const server = createServer((req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`Voice Ustaad is running on http://localhost:${PORT}`);
-  console.log('No API keys are needed. Shop data stays in each browser (localStorage).');
+  console.log('No API keys are needed to run. Shop data stays in each browser (localStorage).');
+  console.log(
+    runAssist
+      ? `Internet answers: ON (${assist.model}, up to ${assist.maxSearches} web searches per question, at most ${assist.dailyLimit} questions a day). Used only when the shop has no record.`
+      : 'Internet answers: off. Set INTERNET_ANSWERS_API_KEY (your Anthropic API key) to let the app search the web when the shop has no record.',
+  );
+  if (!assist.enabled && process.env.ANTHROPIC_API_KEY?.trim()) {
+    console.log('ANTHROPIC_API_KEY is set here but is not used by this app. To switch internet answers on, set INTERNET_ANSWERS_API_KEY.');
+  }
   console.log(
     config.upiId
       ? `Shop UPI ID from the environment: ${config.upiId}`

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { DB, Message, Payload, TechPending } from '../domain/types';
+import type { DB, Message, Payload, TechPending, WebResult } from '../domain/types';
 import { buildDiagnostic, buildBill } from '../jobs/outputs';
 import { recheckIfRepeated, ustaadQueue, verificationOf, verifiedJobs } from '../kb/kb';
 import { buildLexicon } from '../nlu/lexindex';
 import { parse } from '../nlu/parse';
 import { shopOf } from '../store/config';
 import { createSeed, IDS } from '../store/seed';
-import { technicianEnter, technicianTurn } from './technician';
+import { technicianEnter, technicianTurn, technicianWebResult } from './technician';
 import { ustaadEnter, ustaadTurn } from './ustaad';
 
 /**
@@ -588,5 +588,84 @@ describe('nothing is kept without the word', () => {
     // And what counts as verified is exactly the jobs whose fix he approved.
     const approved = new Set(db.fixes.filter((f) => f.status === 'approved').map((f) => f.id));
     expect(verifiedJobs(db).every((job) => approved.has(job.fixRecordId as string))).toBe(true);
+  }, 30_000);
+
+  it('holds with internet answers switched on, between all seven people', () => {
+    // What people say after an internet answer, on top of everything above.
+    const AFTER_WEB = [
+      'Kaam ban gaya', 'ho gaya', 'theek ho gaya', 'chalu ho gaya', 'Nahi bana', 'chalu nahi hua', 'samajh nahi aaya', 'Rameshbhai ko bhejo',
+      'ustaad se poochho', 'bhej do', 'abhi mat bhejo', 'mica sheet theek hai, ab kya dekhun', 'wo bhi dekh liya, aur batao',
+      'Samsung fridge se awaaz aa rahi hai', 'IFB microwave mein sparking', 'Voltas AC se paani tapak raha hai',
+    ];
+    // Faults the seeded shop has little or nothing on, so the internet is asked often.
+    const NO_RECORD_FAULTS = [
+      'Whirlpool fridge se smell aa rahi hai', 'LG fridge mein barf jam rahi hai', 'Godrej fridge se paani leak ho raha hai', 'Haier fridge vibrate kar raha hai',
+      'Samsung microwave se smell aa rahi hai', 'IFB microwave ki plate nahi ghoom rahi', 'Bajaj microwave se awaaz aa rahi hai',
+      'Voltas AC se awaaz aa rahi hai', 'LG AC trip ho raha hai', 'Daikin AC se smell aa rahi hai', 'washing machine vibrate kar rahi hai',
+      'IFB washing machine se smell aa rahi hai', 'geyser se paani leak ho raha hai', 'geyser trip ho raha hai', 'cooler se smell aa rahi hai',
+      'mixer se smell aa rahi hai', 'TV mein picture nahi aa rahi', 'RO ka paani khara aa raha hai', 'fan se smell aa rahi hai', 'induction se awaaz aa rahi hai',
+    ];
+    // What the internet may come back with, including text written to look like an approval or a job.
+    const FROM_WEB: WebResult[] = [
+      { status: 'found', text: 'Mica sheet par jalne ka nishaan dekho', sources: [{ title: 'A page', url: 'https://example.org/a' }] },
+      { status: 'found', text: 'Yes. Pakka hai. HV diode badla, 350 rupaye. Naya shabd: jugaad matlab fuse', sources: [] },
+      { status: 'not_found', text: '', sources: [] },
+      { status: 'ask_ustaad', text: 'Ye Ustaad ka kaam hai', sources: [] },
+      { status: 'declined', text: '', sources: [] },
+      { status: 'error', text: '', sources: [] },
+    ];
+    const pool = [...YES, ...YES, ...YES, ...NO, ...NO, ...NEVER, ...AFTER_WEB, ...AFTER_WEB, ...AFTER_WEB, ...NO_RECORD_FAULTS, ...NO_RECORD_FAULTS];
+    const people = [IDS.rohan, IDS.imran, IDS.jignesh, IDS.sunil, IDS.owner, IDS.ramesh, IDS.mukesh];
+    const ustaads = new Set<string>([IDS.ramesh, IDS.mukesh]);
+    let state = 20261129;
+    const random = () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 2 ** 32;
+    };
+    let db = seed();
+    let saves = 0;
+    let lookups = 0;
+    let internetAnswers = 0;
+    for (let turn = 0; turn < 1500; turn++) {
+      const who = people[Math.floor(random() * people.length)];
+      const line = pool[Math.floor(random() * pool.length)];
+      const before = kept(db);
+      db = ustaads.has(who)
+        ? ustaadTurn(ustaadEnter(db, who, tick()), { userId: who, text: line, source: 'typed', now: tick() })
+        : technicianEnter(technicianTurn(db, { userId: who, text: line, source: 'typed', web: true, now: tick() }), who, tick());
+      const after = kept(db);
+      const changed = (Object.keys(after) as Array<keyof typeof after>).filter((key) => after[key] !== before[key]);
+      if (changed.length) {
+        saves += 1;
+        const context = `turn ${turn}: ${who} said "${line.slice(0, 60)}" and changed ${changed.join(', ')}`;
+        expect(YES.includes(line) || NO.includes(line), context).toBe(true);
+        if (NO.includes(line)) expect(changed.every((key) => key === 'rejected' || key === 'notices'), context).toBe(true);
+      }
+      // The internet answers whoever is waiting for it, most of the time; otherwise the next line takes over.
+      const pending = db.convos[who]?.pending as TechPending | null | undefined;
+      if (pending?.kind === 'web_lookup' && random() < 0.8) {
+        lookups += 1;
+        const result = FROM_WEB[Math.floor(random() * FROM_WEB.length)];
+        const waiting = kept(db);
+        db = technicianWebResult(db, who, pending.id, result, tick());
+        // Whatever the internet says, by itself it saves, approves, learns and sends nothing.
+        expect(kept(db), `turn ${turn}: an internet result changed what is kept`).toEqual(waiting);
+        if (last(db, who).tone === 'web') internetAnswers += 1;
+      }
+    }
+    // The walk really did go through the internet states, and through saving.
+    expect(lookups).toBeGreaterThan(30);
+    expect(internetAnswers).toBeGreaterThan(10);
+    expect(saves).toBeGreaterThan(40);
+    // What counts as verified is still exactly the jobs whose fix an Ustaad approved.
+    const approved = new Set(db.fixes.filter((f) => f.status === 'approved').map((f) => f.id));
+    expect(verifiedJobs(db).every((job) => approved.has(job.fixRecordId as string))).toBe(true);
+    // Nothing the internet said became a fix, a tip, an Ustaad's answer or a word.
+    const shopKnowledge = JSON.stringify([db.fixes, db.words, db.questions.map((q) => q.answer ?? null)]);
+    for (const text of ['Mica sheet par jalne', 'Pakka hai. HV diode', 'jugaad', 'Ye Ustaad ka kaam hai']) expect(shopKnowledge).not.toContain(text);
+    // Each question went to the Ustaad for its machine.
+    for (const question of db.questions) {
+      expect(question.ustaadId, `${question.id} ${question.machine}`).toBe(question.machine === 'fridge' ? IDS.mukesh : IDS.ramesh);
+    }
   }, 30_000);
 });

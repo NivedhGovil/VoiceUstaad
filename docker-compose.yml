@@ -4,8 +4,9 @@
 #
 # then open http://localhost:8080
 #
-# No .env file and no API keys are needed. Everything below is optional and
-# non-secret; see .env.example.
+# No .env file and no API keys are needed. Everything below is optional; see
+# .env.example. The one secret, INTERNET_ANSWERS_API_KEY, only switches on
+# internet answers and is read from your own .env, never from this file.
 services:
   voice-ustaad:
     build: .
@@ -19,4 +20,15 @@ services:
       # when empty, bills say "UPI ID not set".
       SHOP_UPI_ID: ${SHOP_UPI_ID:-}
       SHOP_UPI_NAME: ${SHOP_UPI_NAME:-}
+      # Optional. With your Anthropic API key here, a fault the shop has no
+      # record of is looked up on the internet before it is offered to the
+      # Ustaad. Without one, the app works exactly as it does with no key at
+      # all. The name is this app's own, so a key you have exported for other
+      # tools (ANTHROPIC_API_KEY) is never picked up by accident.
+      INTERNET_ANSWERS_API_KEY: ${INTERNET_ANSWERS_API_KEY:-}
+      INTERNET_ANSWERS_MODEL: ${INTERNET_ANSWERS_MODEL:-}
+      INTERNET_ANSWERS_EFFORT: ${INTERNET_ANSWERS_EFFORT:-}
+      INTERNET_ANSWERS_MAX_SEARCHES: ${INTERNET_ANSWERS_MAX_SEARCHES:-}
+      INTERNET_ANSWERS_DAILY_LIMIT: ${INTERNET_ANSWERS_DAILY_LIMIT:-}
+      INTERNET_ANSWERS_BASE_URL: ${INTERNET_ANSWERS_BASE_URL:-}
     restart: unless-stopped

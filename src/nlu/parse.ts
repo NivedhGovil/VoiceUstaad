@@ -66,6 +66,15 @@ export interface Parsed {
   saysWrong: boolean;
   /** "Dono", "both". */
   both: boolean;
+  /** "Kaam ban gaya", "theek ho gaya": what was tried worked. Only when nothing else in the line says otherwise. */
+  worked: boolean;
+  /** "Bhej do", "Ustaad se poochho": hand this to the Ustaad. */
+  toUstaad: boolean;
+  /**
+   * Nothing in the line names a machine, part, fault, action or number: it is
+   * only small words ("nahi hua", "ho gaya", "samajh nahi aaya").
+   */
+  bare: boolean;
   /** Words no list knows, numbers aside. */
   unknown: string[];
   field?: 'machine' | 'part' | 'amount';
@@ -378,6 +387,8 @@ export function editDistance(a: string, b: string, max = 3): number {
 }
 
 const STATUS_CONCEPTS = ['OK', 'FAULTY', 'BURNT'];
+/** Concepts that name nothing by themselves: "theek ho gaya", "chalu nahi hua", "start ho gaya". */
+const BARE_CONCEPTS = new Set(['OK', 'ON', 'START']);
 
 /** A clause says something is done to a part, or how a part is: "… badla", "… theek hai". */
 const speaksOfPart = (clause: Clause | undefined): boolean =>
@@ -504,7 +515,7 @@ export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): P
     raw: text, tokens, empty: false, yes: false, no: false, soft: false, leading: null, rest: '',
     symptoms: [], parts: [], adviceNegated: false, partStatus: [], numbers: [], next: false, cancel: false, other: false,
     noWarranty: false, still: false, negated: false, negWord: false, approves: false, saysWrong: false, both: false,
-    unknown: [],
+    worked: false, toUstaad: false, bare: false, unknown: [],
   };
   const wordToks = tokens.filter((t) => t.norm !== ',');
   if (!wordToks.length) {
@@ -539,6 +550,19 @@ export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): P
   out.approves = approved;
   out.saysWrong = content.some((s) => !!hasTag(s, 'wrong'));
   out.both = content.some((s) => !!hasTag(s, 'both'));
+  out.toUstaad = content.some((s) => !!hasTag(s, 'toUstaad'));
+  // "Theek", "chalu" and "start" may sit in a bare line ("theek ho gaya", "chalu nahi hua"); any other concept may not.
+  out.bare = content.every(
+    (s) =>
+      s.tags.length > 0 &&
+      !numTok(tokens[s.start]) &&
+      !s.tags.some(
+        (tag) =>
+          ['machine', 'brand', 'part', 'symptom', 'action'].includes(tag.t) || (tag.t === 'concept' && !tag.aux && !BARE_CONCEPTS.has(tag.id)),
+      ),
+  );
+  // "Band ho gaya" and "kharab ho gaya" are not "it worked"; "nahi ho gaya" is not either.
+  out.worked = out.bare && !denied && content.some((s) => !!hasTag(s, 'worked'));
   if (short && !substance.length) {
     // "Yes" saves only when nothing next to it takes it back: "yes nahi", "yes galat hai" do not.
     if (saidYes && !saidNo && !denied) out.yes = true;

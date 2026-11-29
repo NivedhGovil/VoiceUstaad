@@ -6,6 +6,12 @@ import { defineConfig } from '@playwright/test';
  *   npm run e2e                       builds the app and serves it on :4173
  *   E2E_BASE_URL=http://localhost:8080 npm run e2e
  *                                     tests a running copy, e.g. `docker compose up`
+ *
+ * `npm run e2e` also starts a second copy on :4174 with internet answers
+ * switched on, pointed at a stand-in for the Anthropic API on :4175, so that
+ * one test (web-chain.spec.ts) can run that whole chain without a paid key.
+ * See e2e/serve-all.mjs. Against a running copy that test is skipped unless
+ * E2E_KEYED_URL and E2E_FAKE_API_URL say where such a pair is.
  */
 const external = process.env.E2E_BASE_URL;
 
@@ -27,8 +33,7 @@ export default defineConfig({
   webServer: external
     ? undefined
     : {
-        command: 'npm run build && node server/serve.mjs',
-        env: { PORT: '4173' },
+        command: 'npm run build && node e2e/serve-all.mjs',
         url: 'http://localhost:4173/healthz',
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
