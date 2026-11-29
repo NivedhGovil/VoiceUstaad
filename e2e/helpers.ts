@@ -40,8 +40,10 @@ export async function say(page: Page, text: string): Promise<void> {
   await box.press('Enter');
 }
 
-/** Tap a demo sample button. */
+/** Tap a demo sample button. The row starts folded away, so it is opened first. */
 export async function sample(page: Page, text: string): Promise<void> {
+  const toggle = page.locator('.samples__toggle');
+  if ((await toggle.count()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
   await page.locator('.sample', { hasText: text }).first().click();
 }
 

@@ -18,7 +18,7 @@ export interface Prefs {
 }
 
 const KEY = 'voice-ustaad:prefs:v1';
-const DEFAULTS: Prefs = { loggedIn: false, screen: 'technician', muted: false, samplesOpen: true, noiseFilter: false };
+const DEFAULTS: Prefs = { loggedIn: false, screen: 'technician', muted: false, samplesOpen: false, noiseFilter: false };
 
 let prefs: Prefs | null = null;
 const listeners = new Set<() => void>();

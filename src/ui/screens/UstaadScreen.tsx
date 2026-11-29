@@ -12,6 +12,7 @@ import type { Speaker } from '../../voice/useSpeaker';
 import { Composer } from '../Composer';
 import { Conversation } from '../Conversation';
 import { UstaadDashboard } from '../UstaadDashboard';
+import { useWide } from '../useWide';
 import { useApp } from '../context';
 import { ChatIcon, CheckIcon, HelpIcon, WrenchIcon } from '../icons';
 import { StatusChip } from '../kit';
@@ -38,6 +39,7 @@ export function UstaadScreen({ speaker }: { speaker: Speaker }) {
 
   // The desk is open when nothing is being reviewed; during a review the conversation has the space.
   const [desk, setDesk] = useState(!pending);
+  const wide = useWide();
   const last = convo.messages[convo.messages.length - 1];
   const live: Choice[] = last?.from === 'app' && pending && last.choices ? [...last.choices] : [];
   // A question can be left for later when something else is waiting.
@@ -80,7 +82,7 @@ export function UstaadScreen({ speaker }: { speaker: Speaker }) {
             })}
           </div>
         </div>
-        {desk ? (
+        {wide ? null : desk ? (
           <UstaadDashboard onHide={() => setDesk(false)} />
         ) : (
           <button type="button" className="dashbar" onClick={() => setDesk(true)} data-testid="ustaad-desk-open">

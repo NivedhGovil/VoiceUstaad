@@ -9,6 +9,7 @@ export const S5 = {
   // --- where an answer comes from ---
   'prov.shop': ['Shop ka pakka anubhav', 'दुकान का पक्का अनुभव', 'Verified shop experience'],
   'prov.ustaad': ['{name} ka manzoor jawab', '{name} का मंज़ूर जवाब', 'Approved by {name}'],
+  'prov.approvedBy': ['{name} ne manzoor kiya.', '{name} ने मंज़ूर किया।', 'Approved by {name}.'],
   'prov.records': ['Shop ke record se', 'दुकान के रिकॉर्ड से', "From the shop's records"],
   'prov.none': ['Shop mein pakka record nahi', 'दुकान में पक्का रिकॉर्ड नहीं', 'No verified shop record'],
   'prov.pending': ['Ustaad ki manzoori baaki', 'उस्ताद की मंज़ूरी बाक़ी', 'Waiting for Ustaad approval'],
@@ -56,6 +57,65 @@ export const S5 = {
   'ust.show': ['Desk dikhao', 'डेस्क दिखाएँ', 'Show desk'],
 
   'ap.askInfo': ['Aur jaankari maango', 'और जानकारी माँगें', 'Ask for more info'],
+
+  // --- the landing page ---
+  'welcome.who': ['Kiske liye:', 'किसके लिए:', 'Who it helps:'],
+  'welcome.who.body': [
+    'chhoti repair dukaanein: appliance, electronics, mobile, AC, garage, bijli, plumbing. Junior technician, senior Ustaad aur malik.',
+    'छोटी रिपेयर दुकानें: अप्लायंस, इलेक्ट्रॉनिक्स, मोबाइल, AC, गैराज, बिजली, प्लंबिंग। जूनियर टेक्नीशियन, सीनियर उस्ताद और मालिक।',
+    'small repair shops: appliances, electronics, mobiles, AC, garages, electrical, plumbing. Junior technicians, the senior Ustaad, and the owner.',
+  ],
+  'welcome.voice': ['Bolkar kyun:', 'बोलकर क्यों:', 'Why voice:'],
+  'welcome.voice.body': [
+    'machine khuli hai, haath mein multimeter: likhna mushkil, bolna aasaan. Hinglish, Hindi, Gujarati, English.',
+    'मशीन खुली है, हाथ में मल्टीमीटर: लिखना मुश्किल, बोलना आसान। हिंग्लिश, हिन्दी, गुजराती, अंग्रेज़ी।',
+    'the machine is open and a multimeter is in hand: typing is hard, speaking is easy. In Hinglish, Hindi, Gujarati or English.',
+  ],
+  'welcome.verified': ['Pakka gyaan kyun:', 'पक्का ज्ञान क्यों:', 'Why verified knowledge:'],
+  'welcome.verified.body': [
+    'jawab dukaan ke apne job se, ginti ke saath. Naya fix Ustaad ki "yes" ke baad hi gyaan banta hai, aur record na ho toh app saaf kehta hai.',
+    'जवाब दुकान के अपने जॉब से, गिनती के साथ। नया फ़िक्स उस्ताद की "हाँ" के बाद ही ज्ञान बनता है, और रिकॉर्ड न हो तो ऐप साफ़ कहता है।',
+    "answers come from the shop's own jobs, with the count behind them. A new fix becomes knowledge only after the Ustaad says yes, and with no record the app says so.",
+  ],
+
+  // --- How it works ---
+  'how.title': ['Voice Ustaad kaise kaam karta hai', 'Voice Ustaad कैसे काम करता है', 'How Voice Ustaad works'],
+  'how.short': ['Kaise kaam karta hai', 'कैसे काम करता है', 'How it works'],
+  'how.problem': [
+    'Dukaan ka asli gyaan senior mistri ke dimaag mein hota hai. Wo na ho toh junior andaaze se part badalta hai, aur galat part ka nuksaan dukaan uthati hai.',
+    'दुकान का असली ज्ञान सीनियर मिस्त्री के दिमाग़ में होता है। वे न हों तो जूनियर अंदाज़े से पार्ट बदलता है, और ग़लत पार्ट का नुक़सान दुकान उठाती है।',
+    "A repair shop's real knowledge lives in its senior technician's head. When they are away, a junior guesses, and the shop pays for the wrong part.",
+  ],
+  'how.1.title': ['Bolkar poochho', 'बोलकर पूछें', 'Ask by voice'],
+  'how.1.body': ['Haath gande, mic band: technician Hinglish, Hindi, Gujarati ya English mein seedha bolta hai.', 'हाथ गंदे, टाइप करना मुश्किल: टेक्नीशियन हिंग्लिश, हिन्दी, गुजराती या अंग्रेज़ी में सीधे बोलता है।', 'Hands full, no time to type: the technician just speaks, in Hinglish, Hindi, Gujarati or English.'],
+  'how.2.title': ['Dukaan ke anubhav se jawab', 'दुकान के अनुभव से जवाब', "Answers from the shop's experience"],
+  'how.2.body': ['Jawab dukaan ke apne verified job se aata hai, ginti ke saath: "11 mein se 9 mein HV diode". Internet ki aam list nahi.', 'जवाब दुकान के अपने वेरिफ़ाइड जॉब से आता है, गिनती के साथ: "11 में से 9 में HV diode"। इंटरनेट की आम सूची नहीं।', 'Answers come from the shop\'s own verified jobs, with the count behind them: "9 of 11 LG jobs: HV diode". Not a generic list from the internet.'],
+  'how.3.title': ['Ustaad gyaan bachate hain', 'उस्ताद ज्ञान बचाते हैं', 'The Ustaad preserves expertise'],
+  'how.3.body': ['Naya fix tab hi pakka hota hai jab Ustaad "yes" bolte hain. Jawab na ho toh sawaal Ustaad ke paas jaata hai.', 'नया फ़िक्स तभी पक्का होता है जब उस्ताद "हाँ" कहते हैं। जवाब न हो तो सवाल उस्ताद के पास जाता है।', 'A new fix counts only after the Ustaad says "yes". With no answer, the question goes to the Ustaad.'],
+  'how.4.title': ['Kaam bhi bolkar', 'काम भी बोलकर', 'Finish the work by voice'],
+  'how.4.body': ['Ek line mein job, bill, hisaab aur warranty: "HV diode badla, 350 rupaye". Har badlav "yes" ke baad hi.', 'एक लाइन में जॉब, बिल, हिसाब और वारंटी: "HV diode बदला, 350 रुपये"। हर बदलाव "हाँ" के बाद ही।', 'One sentence logs the job, the bill, the account and the warranty: "HV diode badla, 350 rupaye". Every change only after "yes".'],
+  'how.why.chat': ['Aam chatbot kyun nahi?', 'आम चैटबॉट क्यों नहीं?', 'Why not an ordinary chatbot?'],
+  'how.why.chat.body': ['Chatbot paanch sambhav kharabiyan bata deta hai. Voice Ustaad sirf wahi batata hai jo is dukaan mein baar-baar sahi nikla, aur saaf kehta hai jab record nahi hai.', 'चैटबॉट पाँच संभव ख़राबियाँ बता देता है। Voice Ustaad सिर्फ़ वही बताता है जो इस दुकान में बार-बार सही निकला, और साफ़ कहता है जब रिकॉर्ड नहीं है।', 'A chatbot lists five possible faults. Voice Ustaad says only what this shop has repeatedly found to be right, and says plainly when it has no record.'],
+  'how.lifecycle': ['Ek technician ka anubhav, poori dukaan ka gyaan', 'एक टेक्नीशियन का अनुभव, पूरी दुकान का ज्ञान', "One technician's experience becomes knowledge the whole shop can use"],
+  'how.small': ['Chhoti dukaan ke liye: koi server ya account nahi, data isi device par, bina API key ke chalta hai.', 'छोटी दुकान के लिए: कोई सर्वर या अकाउंट नहीं, डेटा इसी डिवाइस पर, बिना API key के चलता है।', 'Built for small shops: no account, data stays on the device, and it runs without any API key.'],
+  'how.safety': ['Bijli ya high voltage ke kaam mein pehle suraksha line aati hai; shak ho toh Ustaad se poochho.', 'बिजली या हाई वोल्टेज के काम में पहले सुरक्षा लाइन आती है; शक हो तो उस्ताद से पूछें।', 'For electrical and high-voltage work the safety line always comes first; when in doubt, ask the Ustaad.'],
+  'menu.how': ['Kaise kaam karta hai', 'कैसे काम करता है', 'How it works'],
+
+  // --- Records: sorting and customers ---
+  'sort.label': ['Kram', 'क्रम', 'Sort'],
+  'sort.new': ['Naye pehle', 'नए पहले', 'Newest first'],
+  'sort.old': ['Purane pehle', 'पुराने पहले', 'Oldest first'],
+  'sort.high': ['Zyada paisa pehle', 'ज़्यादा पैसा पहले', 'Highest amount'],
+  'sort.low': ['Kam paisa pehle', 'कम पैसा पहले', 'Lowest amount'],
+  'portal.customers': ['Customer', 'ग्राहक', 'Customers'],
+  'cust.count': ['Customer', 'ग्राहक', 'Customers'],
+  'cust.repeat': ['Dobara aaye', 'दोबारा आए', 'Came back'],
+  'cust.unnamed': ['{n} job mein customer ka naam nahi likha; wo yahan nahi gine gaye.', '{n} जॉब में ग्राहक का नाम नहीं लिखा; वे यहाँ नहीं गिने गए।', '{n} jobs have no customer name; they are not counted here.'],
+  'cust.jobs': ['{n} job', '{n} जॉब', '{n} jobs'],
+  'cust.jobs.label': ['Job (poore / kul)', 'जॉब (पूरे / कुल)', 'Jobs (done / all)'],
+  'cust.phone': ['Phone', 'फ़ोन', 'Phone'],
+  'cust.area': ['Ilaka', 'इलाक़ा', 'Area'],
+  'cust.history': ['Is customer ke job', 'इस ग्राहक के जॉब', "This customer's jobs"],
 
   // --- reviewing a proposed fix ---
   'rev.observed': ['Aur kya dekha', 'और क्या देखा', 'Also observed'],

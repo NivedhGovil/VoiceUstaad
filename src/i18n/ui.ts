@@ -3,6 +3,7 @@ import { S2 } from './ui2';
 import { S3 } from './ui3';
 import { S4 } from './ui4';
 import { S5 } from './ui5';
+import { S6 } from './ui6';
 
 /**
  * Interface text in Hinglish, Hindi and English. Written to be said the way
@@ -536,7 +537,7 @@ const S1 = {
   ],
 } as const satisfies Record<string, readonly [string, string, string]>;
 
-const S = { ...S1, ...S2, ...S3, ...S4, ...S5 };
+const S = { ...S1, ...S2, ...S3, ...S4, ...S5, ...S6 };
 
 export type UiKey = keyof typeof S;
 

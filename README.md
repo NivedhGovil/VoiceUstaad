@@ -2,6 +2,8 @@
 
 **Turning field fixes into shared intelligence.**
 
+> A technician speaks. The shop's verified experience answers. The Ustaad preserves new knowledge. The entire team benefits.
+
 A junior technician asks about a fault aloud, hears the fix *their own shop* has verified, and logs the job in one sentence. Approved fixes, tips and learned words stay with the shop.
 
 Built for the Wispr Flow × Scaler hackathon. Any repair shop can set itself up in four short steps: an appliance or electronics shop, a mobile and computer shop, AC and refrigeration, a garage, an electrician, a plumber, or a trade of its own. A new shop starts with its own people and an empty record; its knowledge grows only from its own jobs and its own Ustaad's approvals.
@@ -21,19 +23,24 @@ Two optional features are off until you switch them on, each with your own key o
 ## Contents
 
 1. [The problem](#the-problem)
-2. [Set up your own shop](#set-up-your-own-shop)
-3. [See it in one minute (the demo shop)](#see-it-in-one-minute-the-demo-shop)
-4. [What it does](#what-it-does)
-5. [How the voice works](#how-the-voice-works)
-6. [How an answer is produced](#how-an-answer-is-produced)
-7. [Internet answers (optional)](#internet-answers-optional)
-8. [Run it](#run-it)
-9. [Environment variables](#environment-variables)
-10. [Architecture](#architecture)
-11. [Third-party dependencies](#third-party-dependencies)
-12. [Testing](#testing)
-13. [Decisions where the brief pulled two ways](#decisions-where-the-brief-pulled-two-ways)
-14. [Known limitations](#known-limitations)
+2. [Who it is for, and what it does](#who-it-is-for-and-what-it-does)
+3. [Demo for judges: three minutes](#demo-for-judges-three-minutes)
+4. [Set up your own shop](#set-up-your-own-shop)
+5. [See it in one minute (the demo shop)](#see-it-in-one-minute-the-demo-shop)
+6. [What it does](#what-it-does)
+7. [How the voice works](#how-the-voice-works)
+8. [How an answer is produced](#how-an-answer-is-produced)
+9. [Internet answers (optional)](#internet-answers-optional)
+10. [Run it](#run-it)
+11. [Environment variables](#environment-variables)
+12. [Architecture](#architecture)
+13. [Third-party dependencies](#third-party-dependencies)
+14. [Testing](#testing)
+15. [Decisions where the brief pulled two ways](#decisions-where-the-brief-pulled-two-ways)
+16. [Data handling and privacy](#data-handling-and-privacy)
+17. [Wispr Flow](#wispr-flow)
+18. [Known limitations](#known-limitations)
+19. [Future improvements](#future-improvements)
 
 ---
 
@@ -50,6 +57,48 @@ Voice Ustaad answers from the shop's own verified jobs, as counts:
 and when the shop has no record it says so, asks the Ustaad for that machine, and tells Rohan not to change a part until the answer comes.
 
 Speaking is not a feature here; it is the only way in. Greasy hands, a multimeter in one hand, live wiring nearby, and a head full of Hinglish rather than drop-down menus.
+
+**Why an ordinary chat interface is not enough.** A chatbot answers from the internet's average, with no idea what this shop has seen on this machine, and it sounds just as sure when it is wrong. A small shop needs the opposite: answers only from its own confirmed repairs, a plain "no record" when there is none, and a senior person who decides what becomes knowledge. And it needs that by voice, in the language the bench speaks.
+
+## Who it is for, and what it does
+
+**Who it helps.** Small Indian repair businesses: appliance, electronics, mobile and computer, AC and refrigeration, two-wheeler and car, electrical, plumbing, general maintenance. Three people use it: the **junior technician** at the machine, the **Ustaad** (the senior technician whose knowledge the shop runs on), and the **owner**.
+
+**What it does.** Four things, and nothing a general assistant would add on top:
+
+1. **Ask by voice.** Hinglish, Hindi, Gujarati, English or a mix, by the Bolo button, Wispr Flow dictation, or typing.
+2. **Answer from the shop's own experience.** Only from jobs the Ustaad has verified, with the count behind it ("9 of 11 LG jobs"), the safety line first, who approved the fix, and the jobs themselves one tap away. No record: it says so and offers the Ustaad.
+3. **Preserve expertise.** A new fix or answer becomes shop knowledge only on the Ustaad's explicit "yes". He can also send it back with a question first.
+4. **Complete work by voice.** One sentence logs the job, bill, account entry and warranty. Spoken commands show records and change them ("mark this job as completed", "Shah ji ne UPI se pay kiya"), each change read back and done only on "yes".
+
+**Key features**
+
+| | |
+|---|---|
+| Voice-first screen | Big Bolo button, live level and timer, the transcript to review and correct before it goes, Record again, replay of every reply |
+| Spoken commands | "Mere khule job dikhao", "pichhla LG microwave repair dikhao", "LG microwave mein sabse common dikkat", "is mahine kitne job hue", "Nish ne kitne job kiye", "sabse zyada job kisne kiye", "baaki payment dikhao", "mera fix approve hua?", "approval ke liye kya baaki hai"; by role, from the records, with a results card that opens Records |
+| Answer provenance | Every answer is labelled: verified shop experience, the Ustaad's approved answer, no verified record, from the internet (optional). The evidence line, its scope (brand or machine), the approver, and a lifecycle strip: asked → shop record searched → sent to Ustaad → reviewed → approved → available to all |
+| Ustaad desk | What is waiting, recent decisions, knowledge gaps, the questions asked most, the team this month, search; a review card with what else was observed, what was not stated, and the shop's record for that fault; Approve, Reject, or Ask for more info |
+| Records Portal | All jobs, Verified knowledge, **Knowledge map**, Pending approvals, Technicians, Finance, **Customers**, Shop dictionary; search, filters, date ranges, sorting, detail pages; every figure from one stats module, and the job tiles follow the filters |
+| Shop Knowledge Map | Machine → fault → fix → the jobs, technicians and approver behind it, or part → where it fixed things; verified and waiting jobs counted apart; built from the shop's own jobs |
+| Owner impact | Jobs completed, open, verified fixes, questions answered from shop knowledge vs. sent to the Ustaad, repeat visits, busiest technicians, commonest faults: counted, never estimated. Time saved is not shown, because it is not measured |
+| Guided story | Eight acts in the demo shop, on the real app: the problem, a spoken question, the shop's answer, a gap, the Ustaad's decision, the knowledge kept, another technician benefiting, the job finished |
+| Any shop | Four-step onboarding, nine shop types, the shop's own equipment and words, several shops per device, a labelled demo shop that resets on its own |
+
+## Demo for judges: three minutes
+
+```bash
+docker compose up
+```
+
+Open **http://localhost:8080** (a phone-sized window, or full desktop: on a wide screen the dashboard sits beside the conversation).
+
+1. **Explore the demo shop** (marked *Sample data*). Every person, job and record in it is sample data, and a banner says so on every screen.
+2. Tap **Guided story** in the banner. It resets the demo (never a real shop) and walks eight acts. Each act has one button that does one visible thing in the real app: switch person, open Records, or send a sample line, which the conversation labels **Sample** (never shown as heard speech). Speak or type the line yourself instead if you like. An act is ticked only when the records show it happened.
+3. **Act 3** is the core idea: the green box says *"Shop ke 11 milte-julte verified job mein se 9 mein yahi nikla"*, who approved the fix, and **Kyun? 11 job dekho** lists the jobs.
+4. **Act 5**: Rameshbhai approves Rohan's proposed fix and answers the sparking question. **Act 7**: Imran asks the same thing later and gets Rameshbhai's answer at once. *One technician's experience becomes knowledge the whole shop can use.*
+5. Then try: **Records → Gyaan ka naksha** (the Knowledge Map); log in as **Owner** (Hasmukhbhai) for the impact panel; say *"is hafte kitne job poore hue"*; on the Ustaad screen tap **Aur jaankari maango**.
+6. **Demo band karo** leaves the demo; **Set up my shop** starts a real, empty shop.
 
 ## Set up your own shop
 
@@ -522,6 +571,10 @@ src/
   i18n/                  Replies and interface text in Hinglish, Hindi, English;
                          shown form and spoken form of every reply
   jobs/outputs.ts        The four outputs, as views of one job record
+  kb/stats.ts            Every figure the app shows, computed from the records (the one source of truth)
+  kb/map.ts              The Knowledge Map: machine → fault → fix → jobs, people, approvers
+  dialogue/commands.ts   Spoken commands: grammar, role rules, answers, read-back of changes
+  app/story.ts           The guided story: acts, completion checks from the records, next move
   store/                 One storage slot per shop, the demo seed, a new shop from onboarding, optional server settings
   nlu/normalizeTranscript.ts  The tidied transcript for review; the raw one is kept beside it
   app/actions.ts         Everything the interface can do: log in, send a line, add a person
@@ -600,7 +653,7 @@ No other network calls are made. There is no analytics and no font CDN, and the 
 npm test
 ```
 
-532 unit and acceptance tests (Vitest). They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
+562 unit and acceptance tests (Vitest). They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
 
 Two independent reviews shaped them. The first, of the conversation logic, found twenty ways the app could save, approve or say something nobody meant; each is fixed and has its test in `src/dialogue/hardening.test.ts` (107 tests). The second, of the login page, Ustaads by product, the speech changes and internet answers, found a dozen more, among them a speech guess that could become "yes" and a demo step that could speak as the wrong person; those fixes are tested in `src/voice/rerank.test.ts`, `src/app/people.test.ts`, `src/dialogue/web.test.ts` and `server/assist.test.ts`.
 
@@ -608,13 +661,15 @@ Two independent reviews shaped them. The first, of the conversation logic, found
 
 `src/lexicon/packs.test.ts` checks every shop type's word list (no phrase names two things), parses sample sentences for each trade, and checks that equipment one shop adds is understood there and nowhere else. `src/store/shops.test.ts` runs the store against an in-memory localStorage: a new shop has no knowledge, two shops never see each other's records, resetting the demo replaces only the demo, and data from the first builds becomes the demo.
 
+For the hackathon build: `src/kb/stats.test.ts` checks that every figure agrees with the records it comes from (open + done = all jobs; verified + pending + rejected + unverifiable = done; money received + due + unrecorded = billed; per-technician totals add up to the shop's; filtered sets give figures for that set; the Knowledge Map's totals equal the verified and waiting jobs) and that figures move when a job is logged. `src/dialogue/commands.test.ts` covers every spoken command, its role rules, the read-back before completing a job or recording a payment, English phrasings, and the Ustaad's ask-for-more-information loop. `e2e/product.spec.ts` runs the guided story's eight acts on the real app, a command with its results card, provenance on answers and on a gap, ask-for-info end to end, the Knowledge Map, the owner's impact panel, customers and sorting, and the wide and phone layouts (including no sideways scrolling).
+
 The rest cover who a question goes to (`routing.test.ts`), the owner's changes and data saved by the first build (`people.test.ts`), choosing among the speech engine's guesses and repairing broken words (`rerank.test.ts`), the internet conversation (`web.test.ts`), and the server's side of it (`server/assist.test.ts`). The server tests use the official Anthropic SDK against a small stand-in for the Anthropic API that speaks the same streaming protocol, so the request the app really sends and the reply it really reads are both checked without a key or a network.
 
 ```bash
 npm run e2e
 ```
 
-77 browser tests (Playwright), plus 13 for the Sarvam recording path that are kept but paused (`e2e/speech.spec.ts`, see [Limits](#limits-stated-plainly)),: builds the app, serves it, and drives it in Chromium. Three of them (`e2e/web-chain.spec.ts`) run internet answers as a whole chain: the real page, the app's real server and the official SDK, with only the Anthropic API itself replaced by a stand-in (`e2e/fake-anthropic.mjs`). They also read what went over the wire and check that no customer name, amount, person or key is in it.
+86 browser tests (Playwright), plus 13 for the Sarvam recording path that are kept but paused (`e2e/speech.spec.ts`, see [Limits](#limits-stated-plainly)),: builds the app, serves it, and drives it in Chromium. Three of them (`e2e/web-chain.spec.ts`) run internet answers as a whole chain: the real page, the app's real server and the official SDK, with only the Anthropic API itself replaced by a stand-in (`e2e/fake-anthropic.mjs`). They also read what went over the wire and check that no customer name, amount, person or key is in it.
 
 To test a running copy instead, for example the Docker container:
 
@@ -674,6 +729,22 @@ Added with the shop-configurable version, at the project owner's request (`e2e/s
 | E | Persistence and rename | Adds a technician in Settings, logs a job, reloads, renames the Ustaad: the new name is on the dashboard, in pending approvals and in the escalation line, and the old one is gone |
 | F | Demo mode | Opens the demo from a device that also holds a real shop: the banner shows, the LG microwave question answers `LG ke aise 11 mein se 9 mein …`, seeded records carry a *Sample* chip, and resetting the demo leaves the real shop's job in place |
 
+Added for the hackathon build (Prompt 4):
+
+| What | Verified by |
+|------|-------------|
+| Technician → Ustaad → verified knowledge → another technician | Guided-story browser test (eight acts, each ticked from the records); unit tests for the question, approval and answer reuse |
+| Spoken commands, role rules, read-back before changes | `src/dialogue/commands.test.ts` (18 tests) and browser tests |
+| Statistics consistent with the records, and following filters | `src/kb/stats.test.ts` (12 tests) |
+| Answer provenance, evidence line, lifecycle, "no record" card | Unit and browser tests |
+| Ustaad asks for more information; fix stays pending until decided | Unit and browser tests |
+| Knowledge Map, owner impact, customers, sorting | Unit and browser tests |
+| Demo data separate from real shops; demo reset never touches a real shop | `src/store/shops.test.ts`, `e2e/shop.spec.ts` scenario F |
+| Phone and desktop layouts | Browser test at 390 px and 1366 px wide (side panel only on wide screens, no sideways scrolling); screenshots reviewed by hand |
+| Voice with Sarvam credentials | **Not tested**: no key was available, and the browser recording path for Sarvam is paused |
+| Voice without credentials (browser fallback) | Browser tests with a scripted engine; real-voice transcription not exercised in the build environment |
+| `docker compose up` | Built from a clean export and run with no key; the browser suite passes against the container |
+
 **About #21, honestly.** The build environment has no microphone and cannot reach Google's speech service, so a real voice was never transcribed during development. What was verified:
 
 - With a real Chrome build, the app's adapter drives the real engine and reports its events correctly (it started, failed with "no microphone", and the app showed `Mic nahi mila. Likho ya button dabao.`).
@@ -722,7 +793,7 @@ Added with the shop-configurable version, at the project owner's request (`e2e/s
 - **Internet answers need this app's server.** They work with Docker and `npm start`. On a plain static host, or under `npm run dev`, the app runs without them.
 - **The phrase list is experimental.** Offering the shop's words to the speech engine depends on a part of the Web Speech API that not every browser has, and its effect was not measured.
 - **The Bolo button.** Without a Sarvam key it depends on the browser (see [the limits above](#limits-stated-plainly)). With one, the recording path is unfinished: work on it was paused before its browser tests passed. Real-voice transcription was not exercised with either engine in the build environment.
-- **The parser is rule-based.** It knows the words in its lists and the shop's own list. A sentence built entirely from unknown words gets "Awaaz saaf nahi aayi", and the shop can teach the words. This is a deliberate trade: nothing in the shop's own path can invent a fix.
+- **The parser and the commands are rule-based.** They know the words in their lists and the shop's own list. A sentence that names no machine or fault gets "I heard …, but couldn't tell the machine or the fault", with the words shown to correct, and the shop can teach new words. Commands work only in the phrasings their grammar knows (examples in [Key features](#who-it-is-for-and-what-it-does)). This is a deliberate trade: nothing in the shop's own path can invent a fix.
 - **After a shop answer, "nahi bana" is not understood as a follow-up.** Say what was checked ("diode theek hai") and the app moves to the next recorded fix. Only after an internet answer does a bare "nahi bana" or "samajh nahi aaya" lead to the Ustaad.
 - **Trade word lists are a starting point.** Appliance repair is the deepest (it carries the brief's scripted lines). The other shop types have their main equipment, parts, brands and common faults, written for this build and not tested with real shops. Words a trade uses that are missing can be taught (**Naya shabd: … matlab …**) or added in Settings; machine-specific either-or questions exist only for appliances, and other machines show the fault buttons instead.
 - **One Ustaad is set in onboarding.** A second Ustaad, and which machines each covers, are added in Settings.
@@ -734,7 +805,33 @@ Added with the shop-configurable version, at the project owner's request (`e2e/s
 - **An Ustaad logs jobs as himself only by switching person.** The Ustaad screen is for reviewing; the Technician screen belongs to technicians and the owner.
 - **`upi://` links are not tappable inside WhatsApp on every phone.** The UPI ID is also in the bill as text.
 - **Open jobs come from the seed.** There is no screen yet for the owner to assign a new visit, so a real shop has none; jobs logged without a matching open job are saved without a customer name, which can be added on the bill.
+- **The answer log starts with this build.** "Answered from shop knowledge" and "sent to the Ustaad" are counted from the first question asked after updating; the impact panel says from when.
+- **The guided story is for the demo shop only** and resets it when started. It uses the demo's people (Rohan, Rameshbhai, Imran).
 - **Removing a shop is final.** There is no export yet; a shop removed from a device, or a browser whose site data is cleared, loses its records.
+
+## Data handling and privacy
+
+- **Where data lives.** Each shop's records are in its own slot in the browser's localStorage on that device. The server keeps nothing: no database, no logs of what was said. Shops on one device never see each other's records; the demo shop is a separate slot, reset on its own.
+- **What leaves the device.** Without keys: only what the browser's own speech recognition sends to its vendor (Chrome sends audio to Google). With `SARVAM_API_KEY`: each recording and the shop's speech terms, from the app's server to Sarvam. With `INTERNET_ANSWERS_API_KEY`: the machine, the fault and what was said about it, to Anthropic; no customer, amount, person or key (checked by a browser test that reads what went over the wire).
+- **Keys** stay on the server and are never sent to the page or committed. `.env.example` holds only empty placeholders.
+- **No invented records.** Statistics, customers and answers are computed from the shop's own records; sample data exists only in the demo shop and is labelled. Transcripts are never made up: the raw text from the engine is kept beside any correction.
+- **Changes need a "yes".** Saving a job, recording a payment, completing a job, approving or rejecting a fix, saving a tip, an answer or a word.
+- **Safety.** Repair answers put the machine's safety line first (unplug, discharge the capacitor, high voltage); the app gives no procedures beyond the shop's own approved fixes and tells juniors to ask the Ustaad when in doubt.
+
+## Wispr Flow
+
+Voice Ustaad works with Wispr Flow today as a **dictation source**, with nothing to install in the app: the text box is always ready, so holding the Flow hotkey (or using the Flow keyboard on a phone) types straight into it, and the line is labelled **Dictation**. It is a good target because it reads Roman Hinglish and Devanagari alike and sends without a button.
+
+Wispr also documents a transcription API (REST and WebSocket, at api-docs.wisprflow.ai). Its documentation could not be reached from the build environment, so this build does not integrate it and makes no claim about its access terms, languages or price. If it fits, it would be one more `SttProvider` next to Sarvam (`src/voice/stt/`), with no change elsewhere. The product's centre is not the speech engine but the shop's verified knowledge, and it stays useful without Wispr Flow.
+
+## Future improvements
+
+- A shared backend so several phones in one shop share one record (the engine is already separate from storage).
+- Finish the Sarvam recording path in the browser (paused), then measure word and character error rates on real workshop recordings in Hindi, Gujarati and Hinglish.
+- Assigning open visits to technicians, and recognising a returning customer automatically.
+- More than one fix per job; a model field on jobs.
+- Export and backup of a shop's records.
+- Deeper word lists for the non-appliance trades, built with real shops.
 
 ## Licence
 
