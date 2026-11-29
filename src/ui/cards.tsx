@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { openSheet } from '../app/uiState';
 import { undoJob } from '../app/actions';
-import type { Card, Diagnosis, FixKey, Job, JobDraft, Message } from '../domain/types';
+import type { Card, Diagnosis, FixKey, Job, JobDraft, Message, WebSource } from '../domain/types';
 import {
   capitalize, customerName, evidenceLine, faultPhrase, fixDone, machinePhrase, makeFmt, pickLocal, rupees, splitFix,
 } from '../i18n/format';
@@ -10,7 +10,7 @@ import { jobsOfFix, nextFix, recheckOfJobs, reviewerOfFix, verificationOf, type 
 import { getMachine, getSymptom } from '../lexicon';
 import { useApp } from './context';
 import {
-  AlertIcon, BadgeIcon, CardIcon, ChatIcon, CheckIcon, ChevronRight, ClockIcon, CrossIcon, RupeeIcon,
+  AlertIcon, BadgeIcon, CardIcon, ChatIcon, CheckIcon, ChevronRight, ClockIcon, CrossIcon, GlobeIcon, RupeeIcon,
   ShieldIcon, UndoIcon,
 } from './icons';
 import { Row, StatusChip, type Tone } from './kit';
@@ -343,6 +343,12 @@ export function QuestionCard({ questionId, forUstaad }: { questionId: string; fo
           {t('ustaad.checked')}: {q.ruledOut.map((key) => f.part(splitFix(key).part)).join(', ')}
         </p>
       )}
+      {q.web?.text && (
+        <p className="quote quote--web" data-testid="question-web">
+          <span className="quote__by">{t('ustaad.webTried')}</span>
+          {q.web.text}
+        </p>
+      )}
       {q.answer ? (
         <blockquote className="tip tip--answer">
           <span className="tip__by">{t('diag.answer', { name: nameOf(q.answer.by) })}</span>
@@ -426,9 +432,57 @@ export function WordCard({ wordId }: { wordId: string }) {
   );
 }
 
+/**
+ * An answer from the internet. It looks different from a shop answer on
+ * purpose: no counts, no "verified", the pages it came from, and a plain
+ * note that it is not the shop's record.
+ */
+export function WebAnswerCard({ machine, brand, symptoms, sources }: { machine: string; brand?: string; symptoms: string[]; sources: WebSource[] }) {
+  const { lang, t, ustaadNameFor } = useApp();
+  const f = makeFmt(lang, 'show');
+  const host = (url: string): string => {
+    try {
+      return new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+      return url;
+    }
+  };
+  return (
+    <section className="card card--web" data-testid="web-card">
+      <header className="card__head">
+        <StatusChip tone="info" icon={<GlobeIcon size={14} />}>
+          {t('web.chip')}
+        </StatusChip>
+        <span className="card__title">
+          {capitalize(machinePhrase(f, machine, brand))} · {faultPhrase(f, symptoms)}
+        </span>
+      </header>
+      <SafetyBox machine={machine} />
+      {sources.length > 0 && (
+        <div className="websources">
+          <span className="websources__label">{t('web.sources')}</span>
+          <ul>
+            {sources.map((source) => (
+              <li key={source.url}>
+                <a href={source.url} target="_blank" rel="noopener noreferrer nofollow" data-testid="web-source">
+                  <strong>{source.title}</strong>
+                  <span>{host(source.url)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="card__note card__note--warn">{t('web.note', { name: ustaadNameFor(machine) })}</p>
+    </section>
+  );
+}
+
 /** The structured card under a reply, if it has one. */
 export function MessageCard({ card, forUstaad }: { card: Card; message: Message; forUstaad?: boolean }) {
   switch (card.type) {
+    case 'web_answer':
+      return <WebAnswerCard machine={card.machine} brand={card.brand} symptoms={card.symptoms} sources={card.sources} />;
     case 'diagnosis':
       return <DiagnosisCard d={card.diagnosis} />;
     case 'job_draft':

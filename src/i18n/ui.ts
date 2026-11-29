@@ -341,6 +341,26 @@ const S = {
   'ustaad.tip': ['Tip', 'टिप', 'Tip'],
   'ustaad.answerText': ['Jawab', 'जवाब', 'Answer'],
   'ustaad.checked': ['Check ho chuka', 'चेक हो चुका', 'Already checked'],
+  'ustaad.webTried': ['Internet ne ye bataya tha', 'इंटरनेट ने यह बताया था', 'What the internet suggested'],
+
+  // --- internet answers ---
+  'web.chip': ['Internet se · pakka record nahi', 'इंटरनेट से · पक्का रिकॉर्ड नहीं', 'From the internet · not a confirmed record'],
+  'web.sources': ['Kahan se mila', 'कहाँ से मिला', 'Where this comes from'],
+  'web.note': [
+    'Ye internet se mila hai. Is shop ka verified record nahi hai, aur ginti mein nahi aata. Shak ho toh {name} se poochho.',
+    'यह इंटरनेट से मिला है। इस दुकान का वेरिफ़ाइड रिकॉर्ड नहीं है, और गिनती में नहीं आता। शक हो तो {name} से पूछें।',
+    "This comes from the internet. It is not this shop's verified record and is never counted as one. If in doubt, ask {name}.",
+  ],
+  'web.searching': ['Internet par dhoondh raha hoon…', 'इंटरनेट पर ढूँढ रहा हूँ…', 'Searching the internet…'],
+  'voice.web': ['Internet se jawab', 'इंटरनेट से जवाब', 'Internet answers'],
+  'voice.web.body': [
+    'Jab shop ke record mein jawab nahi hota, tab app internet par dhoondhta hai, aur saaf batata hai ki jawab internet se hai.',
+    'जब दुकान के रिकॉर्ड में जवाब नहीं होता, तब ऐप इंटरनेट पर ढूँढता है, और साफ़ बताता है कि जवाब इंटरनेट से है।',
+    'When the shop has no record, the app looks on the internet and says clearly that the answer comes from there.',
+  ],
+  'voice.web.on': ['Chalu hai', 'चालू है', 'On'],
+  'voice.web.off': ['Band hai: server par key nahi lagi', 'बंद है: सर्वर पर key नहीं लगी', 'Off: no key is set on the server'],
+  'voice.web.offline': ['Abhi offline', 'अभी ऑफ़लाइन', 'Offline right now'],
   'ustaad.open': ['Kholo', 'खोलें', 'Open'],
 
   // --- escalation ---

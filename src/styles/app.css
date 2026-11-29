@@ -643,6 +643,11 @@ button:disabled {
   border-left-color: #d97706;
   background: #fffaf0;
 }
+/* From the internet, not from the shop: a different colour, on purpose. */
+.msg--web .bubble--app {
+  border-left-color: var(--info);
+  background: #f4f7ff;
+}
 .replay {
   position: absolute;
   top: 8px;
@@ -2771,4 +2776,69 @@ button:disabled {
 }
 .status__stop + .status__mic {
   margin-left: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Internet answers
+   -------------------------------------------------------------------------- */
+
+.card--web {
+  border-color: #c9d6f7;
+}
+.websources {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.websources__label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.websources ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.websources li + li {
+  border-top: 1px solid var(--line);
+}
+.websources a {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 48px;
+  justify-content: center;
+  padding: 8px 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.websources a:hover,
+.websources a:focus-visible {
+  background: var(--info-bg);
+}
+.websources strong {
+  font-size: 14.5px;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--info);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.websources span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.quote--web {
+  background: var(--info-bg);
+  font-style: normal;
 }

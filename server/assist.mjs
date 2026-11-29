@@ -1,0 +1,470 @@
+// @ts-check
+/**
+ * Internet answers for faults the shop has no record of.
+ *
+ * When a technician asks about a fault and the shop has neither three
+ * verified jobs nor the Ustaad's own reply, the app may look on the web
+ * before it offers to send the question to the Ustaad. This module is that
+ * step: it asks Claude, with the web search tool, what usually causes the
+ * fault, and returns a short answer the app can read aloud, with the pages
+ * it came from.
+ *
+ * It is off unless an Anthropic API key is set on the server, in this app's
+ * own variable (INTERNET_ANSWERS_API_KEY), so that a key someone already has
+ * exported for other tools never switches it on by accident. The key never
+ * reaches the browser. What it returns is always labelled by the app as
+ * "from the internet, not the shop's confirmed record", and is never stored
+ * as a fix or counted as verified.
+ */
+
+/** @typedef {'hinglish' | 'hi' | 'en'} Lang */
+/** @typedef {{ role: 'technician' | 'assistant', text: string }} Turn */
+/**
+ * @typedef {object} AssistRequest
+ * @property {Lang} lang Language of the reply.
+ * @property {string} machine English name of the machine, e.g. "microwave".
+ * @property {string} [brand]
+ * @property {string} fault English description of the symptoms, e.g. "sparking".
+ * @property {string} [statement] The technician's own words.
+ * @property {string[]} ruledOut Parts already checked and found fine.
+ * @property {string} [safety] The warning the app speaks before the reply.
+ * @property {Turn[]} turns What was said after the first internet answer.
+ */
+/** @typedef {{ title: string, url: string }} Source */
+/**
+ * @typedef {object} AssistResult
+ * @property {'found' | 'not_found' | 'ask_ustaad' | 'declined'} status
+ * @property {string} text Short reply in the technician's language. Empty when nothing was found.
+ * @property {Source[]} sources Pages the answer came from.
+ */
+/**
+ * @typedef {object} AssistSettings
+ * @property {boolean} enabled
+ * @property {string} model
+ * @property {'low' | 'medium' | 'high' | 'xhigh' | 'max'} effort
+ * @property {number} maxSearches
+ * @property {number} timeoutMs
+ * @property {number} dailyLimit Most lookups in a day, from everyone together.
+ * @property {string} baseURL Where the Anthropic API is reached.
+ */
+
+export const DEFAULT_MODEL = 'claude-opus-5-5';
+export const DEFAULT_BASE_URL = 'https://api.anthropic.com';
+/** How long one lookup may take before it is given up: a technician is waiting. */
+const TIMEOUT_MS = 75_000;
+const EFFORTS = /** @type {const} */ (['low', 'medium', 'high', 'xhigh', 'max']);
+const LANGS = /** @type {const} */ (['hinglish', 'hi', 'en']);
+
+/** A request the caller got wrong, or an upstream failure, with a short machine-readable reason. */
+export class AssistError extends Error {
+  /**
+   * @param {string} reason
+   * @param {number} status HTTP status to answer with.
+   * @param {string} [detail]
+   */
+  constructor(reason, status, detail) {
+    super(detail ?? reason);
+    this.reason = reason;
+    this.status = status;
+  }
+}
+
+/**
+ * Settings from the environment. Internet answers are on only when a key is
+ * present; everything else has a default. Only this app's own variables are
+ * read: ANTHROPIC_API_KEY and ANTHROPIC_BASE_URL, which other tools use, are
+ * left alone on purpose.
+ * @param {Record<string, string | undefined>} env
+ * @returns {AssistSettings}
+ */
+export function assistSettings(env) {
+  const effort = EFFORTS.find((level) => level === env.INTERNET_ANSWERS_EFFORT?.trim().toLowerCase()) ?? 'low';
+  const searches = Number(env.INTERNET_ANSWERS_MAX_SEARCHES);
+  const daily = Number(env.INTERNET_ANSWERS_DAILY_LIMIT);
+  const base = env.INTERNET_ANSWERS_BASE_URL?.trim() ?? '';
+  return {
+    enabled: !!env.INTERNET_ANSWERS_API_KEY?.trim(),
+    model: env.INTERNET_ANSWERS_MODEL?.trim() || DEFAULT_MODEL,
+    effort,
+    maxSearches: Number.isInteger(searches) && searches >= 1 && searches <= 10 ? searches : 3,
+    timeoutMs: TIMEOUT_MS,
+    dailyLimit: Number.isInteger(daily) && daily >= 1 && daily <= 100000 ? daily : 300,
+    baseURL: /^https?:\/\/[^\s]+$/i.test(base) ? base : DEFAULT_BASE_URL,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* What the browser may send                                           */
+/* ------------------------------------------------------------------ */
+
+const MAX_TURNS = 8;
+
+/**
+ * @param {unknown} value
+ * @param {number} max
+ * @returns {string}
+ */
+const text = (value, max) =>
+  typeof value === 'string'
+    ? value
+        .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, max)
+    : '';
+
+/**
+ * Check and tidy a request from the browser. Everything is length-capped:
+ * the body is free text typed or spoken by anyone who can open the page.
+ * @param {unknown} body
+ * @returns {AssistRequest}
+ */
+export function validateRequest(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new AssistError('bad_request', 400);
+  const input = /** @type {Record<string, unknown>} */ (body);
+  const lang = LANGS.find((code) => code === input.lang);
+  const machine = text(input.machine, 60);
+  const fault = text(input.fault, 200);
+  if (!lang || !machine || !fault) throw new AssistError('bad_request', 400);
+  const ruledOut = Array.isArray(input.ruledOut) ? input.ruledOut.map((part) => text(part, 60)).filter(Boolean).slice(0, 8) : [];
+  /** @type {Turn[]} */
+  const turns = [];
+  if (Array.isArray(input.turns)) {
+    for (const item of input.turns.slice(-MAX_TURNS)) {
+      const turn = /** @type {Record<string, unknown>} */ (item && typeof item === 'object' ? item : {});
+      const said = text(turn.text, 600);
+      if (said && (turn.role === 'technician' || turn.role === 'assistant')) turns.push({ role: turn.role, text: said });
+    }
+  }
+  return {
+    lang,
+    machine,
+    brand: text(input.brand, 40) || undefined,
+    fault,
+    statement: text(input.statement, 400) || undefined,
+    ruledOut,
+    safety: text(input.safety, 200) || undefined,
+    turns,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* What Claude is asked                                                */
+/* ------------------------------------------------------------------ */
+
+/** @type {Record<Lang, string>} */
+const LANGUAGE = {
+  hinglish:
+    'Hinglish: everyday Hindi written in Roman letters, with the English words technicians use for machines and parts (for example "Mica sheet jal gayi hogi, pehle use dekho").',
+  hi: 'Hindi in Devanagari script. Keep machine and part names the way technicians say them.',
+  en: 'simple, plain English.',
+};
+
+/**
+ * The standing instructions. They are the same for every request in a
+ * language, so the part that varies (the fault) goes in the messages.
+ * @param {AssistRequest} request
+ * @returns {string}
+ */
+export function systemPrompt(request) {
+  return [
+    'You help a junior appliance repair technician in a small repair shop in India. He is standing at the machine with his hands busy, and your reply is read aloud to him by an app called Voice Ustaad.',
+    '',
+    "The shop's own records (its verified past jobs and its senior technician's answers) had nothing for this fault, which is why you are being asked. Search the web for what usually causes this fault on this machine and how a technician narrows it down. Prefer manufacturer service information and established repair references over forum guesses, and say so when sources disagree.",
+    '',
+    'How to reply',
+    `- Reply in ${LANGUAGE[request.lang]}`,
+    '- It is spoken, so keep it short: two or three sentences, about 60 words at most. Plain sentences only: no lists, headings, links or markdown.',
+    '- Give the most likely cause or two and the first, cheapest thing to check, in the order a technician would check them.',
+    '- Only say what the pages you found support. Give no price, part number or measurement unless a page you found gives it.',
+    '- If he tells you what he checked or that something did not work, move on to the next thing worth checking. Do not repeat what he has ruled out.',
+    '',
+    'Safety',
+    request.safety
+      ? `- The app speaks this warning before your reply: "${request.safety}" Do not repeat it and do not contradict it.`
+      : '- The app speaks the safety warning for this machine before your reply. Do not contradict it.',
+    "- He is inexperienced. Do not give step-by-step instructions for work on live mains, on high-voltage parts (a microwave's capacitor, diode, transformer or magnetron), on refrigerant or gas, or for bypassing a fuse or safety switch. When the likely fix needs that kind of work, name the likely cause and say it should be done with the senior technician.",
+    '',
+    'When to hand over',
+    'Start your reply with exactly one of these lines, alone on the first line:',
+    'STATUS: FOUND (you found credible guidance and are giving a next check)',
+    'STATUS: NOT_FOUND (the search turned up nothing credible for this fault)',
+    'STATUS: ASK_USTAAD (this needs the senior technician: it is beyond safe guidance, or he has tried what the web suggests without success, or he says he cannot follow it)',
+    'After NOT_FOUND or ASK_USTAAD, add one short sentence saying why. The app will then offer to send the question to the senior technician.',
+  ].join('\n');
+}
+
+/**
+ * The fault, then whatever was said since.
+ * @param {AssistRequest} request
+ * @returns {Array<{ role: 'user' | 'assistant', content: string }>}
+ */
+export function buildMessages(request) {
+  const lines = [
+    `Machine: ${[request.brand, request.machine].filter(Boolean).join(' ')}`,
+    `Fault: ${request.fault}`,
+    request.statement ? `In his words: "${request.statement}"` : '',
+    request.ruledOut.length ? `Already checked and found fine: ${request.ruledOut.join(', ')}` : '',
+  ].filter(Boolean);
+  /** @type {Array<{ role: 'user' | 'assistant', content: string }>} */
+  const messages = [{ role: 'user', content: lines.join('\n') }];
+  for (const turn of request.turns) {
+    messages.push({ role: turn.role === 'assistant' ? 'assistant' : 'user', content: turn.text });
+  }
+  // The conversation must end with the technician: a trailing reply of ours is dropped.
+  while (messages.length > 1 && messages[messages.length - 1].role === 'assistant') messages.pop();
+  return messages;
+}
+
+/* ------------------------------------------------------------------ */
+/* What comes back                                                     */
+/* ------------------------------------------------------------------ */
+
+const STATUS_LINE = /^\s*STATUS:\s*(FOUND|NOT[_ ]FOUND|ASK[_ ]USTAAD)\b[^\n]*\n?/i;
+
+/**
+ * @param {string} url
+ * @returns {boolean}
+ */
+const isWebUrl = (url) => /^https?:\/\/[^\s"'<>]+$/i.test(url);
+
+/**
+ * @param {string} url
+ * @returns {string}
+ */
+function hostOf(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+/** Spoken text has no use for markdown. */
+/**
+ * @param {string} reply
+ * @returns {string}
+ */
+const plain = (reply) =>
+  reply
+    .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/[*_`#>]+/g, '')
+    .replace(/^\s*[-•]\s+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 900);
+
+/**
+ * Turn Claude's message into what the app shows. Only the text written after
+ * the last search counts as the answer, and only pages the search actually
+ * returned can be sources.
+ *
+ * @param {{ stop_reason?: string | null, content: ReadonlyArray<Record<string, any>> }} message
+ * @param {{ firstTurn: boolean }} options On the first turn an answer needs a page behind it.
+ * @returns {AssistResult & { unsourced?: boolean }} `unsourced` marks an answer dropped because it named no page.
+ */
+export function readReply(message, { firstTurn }) {
+  if (message.stop_reason === 'refusal') return { status: 'declined', text: '', sources: [] };
+
+  /** @type {Source[]} */
+  const returned = [];
+  /** @type {Source[]} */
+  const cited = [];
+  let answer = '';
+  for (const block of message.content) {
+    if (block.type === 'text') {
+      answer += block.text ?? '';
+      for (const citation of block.citations ?? []) {
+        if (citation?.type === 'web_search_result_location' && isWebUrl(citation.url)) {
+          cited.push({ title: citation.title || hostOf(citation.url), url: citation.url });
+        }
+      }
+    } else if (block.type === 'web_search_tool_result') {
+      // A search error arrives as an object here, results as a list.
+      if (Array.isArray(block.content)) {
+        for (const result of block.content) {
+          if (result?.type === 'web_search_result' && isWebUrl(result.url)) {
+            returned.push({ title: result.title || hostOf(result.url), url: result.url });
+          }
+        }
+      }
+      // Anything written before a search is preamble, not the answer.
+      answer = '';
+      cited.length = 0;
+    } else if (block.type === 'server_tool_use' || block.type === 'tool_use') {
+      answer = '';
+      cited.length = 0;
+    }
+  }
+
+  const marker = STATUS_LINE.exec(answer);
+  const word = marker ? marker[1].toUpperCase().replace(' ', '_') : '';
+  const body = plain(marker ? answer.slice(marker[0].length) : answer);
+
+  // Cited pages first; they must be pages the search returned.
+  const known = new Set(returned.map((source) => source.url));
+  /** @type {Source[]} */
+  const sources = [];
+  for (const source of [...cited.filter((c) => known.has(c.url)), ...returned]) {
+    if (!sources.some((seen) => seen.url === source.url)) sources.push(source);
+    if (sources.length === 3) break;
+  }
+
+  /** @type {AssistResult['status']} */
+  let status = word === 'NOT_FOUND' ? 'not_found' : word === 'ASK_USTAAD' ? 'ask_ustaad' : 'found';
+  // An answer with no page behind it is the model's own knowledge, not the internet's.
+  const unsourced = status === 'found' && !!body && firstTurn && !sources.length;
+  if (status === 'found' && (!body || unsourced)) status = 'not_found';
+  return {
+    status,
+    text: status === 'found' ? body : body.slice(0, 300),
+    sources: status === 'found' ? sources : [],
+    ...(unsourced ? { unsourced } : {}),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* The call                                                            */
+/* ------------------------------------------------------------------ */
+
+/** How many times a paused search is resumed before giving up. */
+const MAX_RESUMES = 3;
+
+/**
+ * The request is sent in its full form first: the current web search tool,
+ * and a retry on another model if a safety classifier declines the request.
+ * A model that does not take one of those newer fields answers 400, so the
+ * request is then sent again in a plainer form:
+ *
+ *   full   web search with result filtering, effort, refusal fallback
+ *   plain  the earlier web search tool, effort
+ *   bare   the earlier web search tool only
+ */
+const FORMS = /** @type {const} */ (['full', 'plain', 'bare']);
+
+/**
+ * @param {typeof FORMS[number]} form
+ * @param {AssistSettings} settings
+ * @param {AssistRequest} request
+ * @param {import('@anthropic-ai/sdk/resources/beta/messages/messages').BetaMessageParam[]} messages
+ * @returns {import('@anthropic-ai/sdk/resources/beta/messages/messages').BetaMessageStreamParams}
+ */
+function paramsFor(form, settings, request, messages) {
+  const base = { model: settings.model, max_tokens: 16000, system: systemPrompt(request), messages };
+  const limits = { max_uses: settings.maxSearches, user_location: /** @type {const} */ ({ type: 'approximate', country: 'IN' }) };
+  if (form === 'full') {
+    return {
+      ...base,
+      tools: [{ type: 'web_search_20260209', name: 'web_search', ...limits }],
+      output_config: { effort: settings.effort },
+      // If a safety classifier declines the request, let the API retry it on
+      // the model Anthropic recommends instead of returning the refusal.
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+    };
+  }
+  const tools = [{ type: /** @type {const} */ ('web_search_20250305'), name: /** @type {const} */ ('web_search'), ...limits }];
+  return form === 'plain' ? { ...base, tools, output_config: { effort: settings.effort } } : { ...base, tools };
+}
+
+/** @param {unknown} error */
+const isBadRequest = (error) => /** @type {{ status?: unknown } | null} */ (error)?.status === 400;
+
+/**
+ * @param {{ client: import('@anthropic-ai/sdk').default, settings: AssistSettings, log?: (line: string) => void }} deps
+ * @returns {(request: AssistRequest, signal?: AbortSignal) => Promise<AssistResult>}
+ */
+export function createAssist({ client, settings, log = () => {} }) {
+  /** The form this model is known to take. It only moves once a plainer form has worked. */
+  let settled = 0;
+  return async function assist(request, signal) {
+    /** @type {import('@anthropic-ai/sdk/resources/beta/messages/messages').BetaMessageParam[]} */
+    const messages = buildMessages(request);
+    let form = settled;
+    /** @type {unknown} */
+    let refused;
+    /**
+     * Everything written in this turn. A long search can pause and be resumed,
+     * and the pages found before the pause belong to the answer after it.
+     * @type {Array<Record<string, any>>}
+     */
+    const content = [];
+    const used = { searches: 0, input: 0, output: 0 };
+    for (let resumes = 0; ; ) {
+      let message;
+      try {
+        message = await client.beta.messages.stream(paramsFor(FORMS[form], settings, request, messages), { signal, timeout: settings.timeoutMs }).finalMessage();
+      } catch (error) {
+        if (!isBadRequest(error)) throw error;
+        // The first refusal is the one worth reporting if no form gets through.
+        refused ??= error;
+        if (form === FORMS.length - 1) throw refused;
+        form += 1;
+        continue;
+      }
+      if (form !== settled) {
+        settled = form;
+        log(`The model ${settings.model} did not take the full request, so internet answers now use the "${FORMS[form]}" form.`);
+      }
+      content.push(...message.content);
+      used.searches += message.usage?.server_tool_use?.web_search_requests ?? 0;
+      used.input += message.usage?.input_tokens ?? 0;
+      used.output += message.usage?.output_tokens ?? 0;
+      // Sending the paused turn back lets the server carry on where it stopped.
+      if (message.stop_reason === 'pause_turn' && resumes < MAX_RESUMES) {
+        resumes += 1;
+        messages.push({ role: 'assistant', content: message.content });
+        continue;
+      }
+      const { unsourced, ...result } = readReply({ stop_reason: message.stop_reason, content }, { firstTurn: request.turns.length === 0 });
+      // What was asked is never logged: only what the lookup came to, and what it used.
+      log(
+        `Internet answer: ${unsourced ? 'dropped, it named no page it came from' : result.status}. ` +
+          `Web searches: ${used.searches}. Tokens: ${used.input} in, ${used.output} out.`,
+      );
+      return result;
+    }
+  };
+}
+
+/**
+ * Translate an SDK failure into a reason the browser can act on.
+ * @param {unknown} error
+ * @param {typeof import('@anthropic-ai/sdk').default} Anthropic
+ * @returns {AssistError}
+ */
+export function toAssistError(error, Anthropic) {
+  if (error instanceof AssistError) return error;
+  if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
+    return new AssistError('key_rejected', 502, 'The Anthropic API key was rejected. Check INTERNET_ANSWERS_API_KEY.');
+  }
+  if (error instanceof Anthropic.RateLimitError) return new AssistError('busy', 503, 'Rate limited by the Anthropic API.');
+  if (error instanceof Anthropic.NotFoundError) return new AssistError('model_not_found', 502, 'The model in INTERNET_ANSWERS_MODEL was not found.');
+  if (error instanceof Anthropic.BadRequestError) return new AssistError('upstream_rejected', 502, error.message);
+  if (error instanceof Anthropic.APIUserAbortError) return new AssistError('cancelled', 499, 'The request was cancelled.');
+  if (error instanceof Anthropic.APIConnectionTimeoutError) return new AssistError('timeout', 504, 'The search took too long.');
+  if (error instanceof Anthropic.APIConnectionError) return new AssistError('unreachable', 502, 'Could not reach the Anthropic API.');
+  if (error instanceof Anthropic.APIError) return new AssistError('upstream', 502, `Anthropic API error ${error.status ?? ''}`.trim());
+  return new AssistError('failed', 500, error instanceof Error ? error.message : String(error));
+}
+
+/**
+ * A small fixed-window limiter, so one open page cannot run up the bill.
+ * @param {{ max: number, windowMs: number }} options
+ * @returns {(key: string, now?: number) => boolean} True when the request may go ahead.
+ */
+export function createLimiter({ max, windowMs }) {
+  /** @type {Map<string, { start: number, count: number }>} */
+  const seen = new Map();
+  return (key, now = Date.now()) => {
+    const entry = seen.get(key);
+    if (!entry || now - entry.start >= windowMs) {
+      if (seen.size > 5000) seen.clear();
+      seen.set(key, { start: now, count: 1 });
+      return true;
+    }
+    entry.count += 1;
+    return entry.count <= max;
+  };
+}

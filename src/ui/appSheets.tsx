@@ -367,7 +367,7 @@ export function ResetSheet() {
 /* ------------------------------------------------------------------ */
 
 export function VoiceSheet() {
-  const { user, lang, t } = useApp();
+  const { user, lang, online, t } = useApp();
   const tts = ttsStatus();
   const active = activeSttProvider();
   return (
@@ -393,6 +393,16 @@ export function VoiceSheet() {
 
       <p className="sheet__label">{t('voice.flow')}</p>
       <p className="sheet__text">{t('voice.flow.body')}</p>
+
+      <p className="sheet__label">{t('voice.web')}</p>
+      <div className="statusrow" data-testid="web-status">
+        <div>
+          <span>{t('voice.web.body')}</span>
+        </div>
+        <StatusChip tone={runtimeConfig().assist ? (online ? 'ok' : 'warn') : 'muted'}>
+          {runtimeConfig().assist ? (online ? t('voice.web.on') : t('voice.web.offline')) : t('voice.web.off')}
+        </StatusChip>
+      </div>
 
       <p className="sheet__label">{t('voice.tts')}</p>
       <div className="statusrow" data-testid="tts-status">

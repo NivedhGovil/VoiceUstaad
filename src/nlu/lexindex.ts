@@ -1,7 +1,7 @@
 import type { FixAction, LearnedWord, WordTargetKind } from '../domain/types';
 import {
   BOTH, CANCEL, CONJ, COPULA, DURATION, ENDED, FIELD_WORDS, FILLER, FREE, MEANS, MONEY_AFTER, MONEY_BEFORE, NEG,
-  NEW_WORD_FIRST, NEW_WORD_SECOND, NEXT, NO, OTHER, SOFT_NO, SOFT_YES, STILL, WARRANTY, WRONG, YES,
+  NEW_WORD_FIRST, NEW_WORD_SECOND, NEXT, NO, OTHER, SOFT_NO, SOFT_YES, STILL, TO_USTAAD, WARRANTY, WORKED, WRONG, YES,
 } from '../lexicon/common';
 import { getTrade } from '../lexicon';
 import { tokenize, words, type Token } from './normalize';
@@ -19,7 +19,7 @@ export type Tag =
       t:
         | 'neg' | 'conj' | 'copula' | 'yes' | 'no' | 'softYes' | 'softNo' | 'moneyAfter'
         | 'moneyBefore' | 'warranty' | 'means' | 'newWord1' | 'newWord2' | 'next' | 'filler' | 'free' | 'cancel'
-        | 'other' | 'still' | 'ended' | 'wrong' | 'both';
+        | 'other' | 'still' | 'ended' | 'wrong' | 'both' | 'worked' | 'toUstaad';
     };
 
 /**
@@ -153,6 +153,12 @@ function buildBuiltin(tradeId: string): { index: LexIndex; fuzzy: FuzzyTarget[] 
   simple(ENDED, 'ended');
   simple(WRONG, 'wrong');
   simple(BOTH, 'both');
+  // These phrases are still small talk everywhere else ("garam ho gaya"), so they stay filler too.
+  for (const w of WORKED) {
+    index.add(w, { t: 'worked' });
+    index.add(w, { t: 'filler' });
+  }
+  simple(TO_USTAAD, 'toUstaad');
   for (const w of STILL) {
     index.add(w, { t: 'still' });
     // "Phir bhi" also starts a new clause, as "phir" alone does.
