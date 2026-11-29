@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { openSheet, requestRecords } from '../app/uiState';
-import { goScreen, undoJob } from '../app/actions';
+import { openSheet, requestRecords, showToast } from '../app/uiState';
+import { addQuestionPhoto, goScreen, removeQuestionPhoto, undoJob } from '../app/actions';
+import { shrinkPhoto } from '../assist/photos';
 import type { Card, Diagnosis, FixKey, Job, JobDraft, Lang, Message, ResultRow, WebSource } from '../domain/types';
 import {
   capitalize, customerName, evidenceLine, faultPhrase, fixDone, machinePhrase, makeFmt, pickLocal, rupees, splitFix, labelText } from '../i18n/format';
@@ -389,10 +390,53 @@ export function JobDoneCard({ jobId }: { jobId: string }) {
 /* Escalation, answers, words                                          */
 /* ------------------------------------------------------------------ */
 
-export function QuestionCard({ questionId, forUstaad }: { questionId: string; forUstaad?: boolean }) {
-  const { db, lang, t } = useApp();
+/** Photos of the machine on a question: the technician adds them, the Ustaad sees them. */
+function QuestionPhotos({ questionId, photos, canAdd }: { questionId: string; photos: string[]; canAdd: boolean }) {
+  const { t } = useApp();
+  const [busy, setBusy] = useState(false);
+  if (!photos.length && !canAdd) return null;
+  const add = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setBusy(true);
+    try {
+      for (const file of Array.from(files).slice(0, 3)) addQuestionPhoto(questionId, await shrinkPhoto(file));
+    } catch {
+      showToast(t('photo.bad'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="qphotos" data-testid="question-photos">
+      {photos.map((src, i) => (
+        <span key={i} className="qphotos__item">
+          <img src={src} alt={t('photo.alt', { n: i + 1 })} data-testid="question-photo" />
+          {canAdd && (
+            <button type="button" className="qphotos__remove" onClick={() => removeQuestionPhoto(questionId, i)} aria-label={t('photo.remove')}>
+              ×
+            </button>
+          )}
+        </span>
+      ))}
+      {canAdd && photos.length < 3 && (
+        <label className="qphotos__add" data-testid="photo-add">
+          <input type="file" accept="image/*" capture="environment" multiple onChange={(e) => void add(e.target.files)} disabled={busy} data-testid="photo-input" />
+          <span>{busy ? '…' : `+ ${t('photo.add')}`}</span>
+        </label>
+      )}
+    </div>
+  );
+}
+
+export function QuestionCard({ questionId, forUstaad, messageId }: { questionId: string; forUstaad?: boolean; messageId?: string }) {
+  const { db, lang, t, user } = useApp();
   const q = db.questions.find((item) => item.id === questionId);
   if (!q) return null;
+  // Photos are added only when they were asked for, and only on the newest card for the question.
+  const mine = db.convos[user.id];
+  const asked = mine?.pending?.kind === 'after_answer' && mine.pending.questionId === q.id && !!mine.pending.needPhotos;
+  const newest = [...(mine?.messages ?? [])].reverse().find((m) => m.card && 'questionId' in m.card && m.card.questionId === q.id)?.id;
+  const canAddPhotos = !forUstaad && q.askedBy === user.id && asked && (!messageId || messageId === newest);
   const f = makeFmt(lang, 'show');
   const nameOf = (id?: string) => db.users.find((u) => u.id === id)?.name ?? '';
   const pendingKind = db.convos[q.ustaadId]?.pending?.kind;
@@ -430,7 +474,24 @@ export function QuestionCard({ questionId, forUstaad }: { questionId: string; fo
           {q.web.text}
         </p>
       )}
-      {q.answer ? (
+      {!!q.followUps?.length && (
+        <ul className="followups" data-testid="question-followups">
+          {q.followUps.map((fu, i) => (
+            <li key={i}>
+              <strong>{t('q.notFixed')}</strong>
+              {fu.answer && <span>“{fu.answer}”</span>}
+              {fu.kind === 'photo_check' && fu.text && (
+                <span className="quote quote--web">
+                  <span className="quote__by">{t('q.photoCheck')}</span>
+                  {fu.text}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <QuestionPhotos questionId={q.id} photos={q.photos ?? []} canAdd={canAddPhotos} />
+      {q.answer && q.status === 'answered' ? (
         <blockquote className="tip tip--answer">
           <span className="tip__by">{t('diag.answer', { name: nameOf(q.answer.by) })}</span>
           {q.answer.text}
@@ -638,7 +699,7 @@ function SendCard({ card }: { card: Extract<Card, { type: 'send' }> }) {
 }
 
 /** The structured card under a reply, if it has one. */
-export function MessageCard({ card, forUstaad }: { card: Card; message: Message; forUstaad?: boolean }) {
+export function MessageCard({ card, message, forUstaad }: { card: Card; message: Message; forUstaad?: boolean }) {
   switch (card.type) {
     case 'web_answer':
       return <WebAnswerCard machine={card.machine} brand={card.brand} symptoms={card.symptoms} sources={card.sources} />;
@@ -651,7 +712,7 @@ export function MessageCard({ card, forUstaad }: { card: Card; message: Message;
     case 'escalated':
     case 'ustaad_answer':
     case 'review_question':
-      return <QuestionCard questionId={card.questionId} forUstaad={forUstaad} />;
+      return <QuestionCard questionId={card.questionId} forUstaad={forUstaad} messageId={message.id} />;
     case 'review_fix':
     case 'fix_decided':
       return <FixRecordCard fixRecordId={card.fixRecordId} forUstaad={forUstaad} />;

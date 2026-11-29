@@ -25,7 +25,12 @@ const WAVEGUIDE = 'https://repair.example.org/microwave/waveguide';
 
 /** What the stand-in says, decided from what it was asked. */
 function replyTo(body) {
-  const first = String(body.messages?.[0]?.content ?? '');
+  const content = body.messages?.[0]?.content;
+  if (Array.isArray(content) && content.some((block) => block?.type === 'image')) {
+    // A photo check: what the photos show, said plainly.
+    return { stop_reason: 'end_turn', content: [text('Waveguide cover par jalne ka kaala nishaan dikh raha hai. Cover badal kar dekho.')] };
+  }
+  const first = String(content ?? '');
   const turns = (body.messages ?? []).length;
   if (/smell/i.test(first)) {
     return {
@@ -128,6 +133,13 @@ const server = createServer((req, res) => {
     // The key itself is not kept: only whether one arrived.
     const credential = `${req.headers.authorization ?? ''} ${req.headers['x-api-key'] ?? ''}`.trim();
     seen.push({ hasKey: credential.length > 0, beta: String(req.headers['anthropic-beta'] ?? ''), body });
+    if (body.stream !== true) {
+      // A plain (not streamed) request gets the whole message at once, as the API does.
+      res.writeHead(200, { 'content-type': 'application/json' });
+      const message = replyTo(body);
+      res.end(JSON.stringify({ id: 'msg_test', type: 'message', role: 'assistant', model: String(body.model ?? ''), stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 }, ...message }));
+      return;
+    }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     res.end(streamOf(replyTo(body), String(body.model ?? '')));
   });

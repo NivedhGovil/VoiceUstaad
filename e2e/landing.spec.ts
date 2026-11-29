@@ -42,3 +42,74 @@ test('"Start free" opens shop setup', async ({ page }) => {
   await expect(page.getByTestId('welcome')).toHaveCount(0);
   await expect(page.getByTestId('ob-step-1')).toBeVisible();
 });
+
+test('a new shop does not start from zero: the built-in library, counted from the app', async ({ page }) => {
+  await page.goto('./');
+  const lib = page.getByTestId('lp-library');
+  await expect(lib.getByRole('heading', { level: 2 })).toHaveText('Aap zero se shuru nahi karte');
+  for (const id of ['machines', 'parts', 'brands', 'faults', 'steps']) {
+    expect(Number(await lib.getByTestId(`lp-lib-${id}`).locator('strong').innerText())).toBeGreaterThan(9);
+  }
+  await expect(lib.getByTestId('lp-lib-langs').locator('strong')).toHaveText('6');
+  await expect(lib.getByTestId('lp-lib-chips')).toContainText('Microwave');
+  // It says what the numbers are, and what they are not.
+  await expect(lib).toContainText('Ye customers ya repairs ki ginti nahi hai.');
+});
+
+test('the demo shop stories are labelled as examples, drawn not photographed, and in the chosen language', async ({ page }) => {
+  await page.goto('./');
+  const stories = page.getByTestId('lp-stories');
+  await expect(stories.getByTestId('lp-story-tag')).toHaveText(['Demo shop ka udaharan', 'Demo shop ka udaharan', 'Demo shop ka udaharan']);
+  await expect(stories).toContainText('kaalpanik log hain, asli customer nahi');
+  await expect(stories.locator('img')).toHaveCount(0);
+  await expect(page.getByTestId('lp-story-ramesh')).toContainText('Rameshbhai');
+  await page.getByTestId('welcome-lang').selectOption('gu');
+  await expect(page.getByTestId('lp-story-rohan').locator('blockquote')).toContainText('મશીન પાસે ઊભા ઊભા બોલી દઉં છું');
+  await expect(stories.getByTestId('lp-story-tag').first()).toHaveText('ડેમો દુકાનનું ઉદાહરણ');
+});
+
+test('real stories: none are made up, and without a review key the form says it is off', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByTestId('lp-real-story')).toHaveCount(0);
+  await expect(page.getByTestId('lp-real-empty')).toHaveCount(0);
+  await page.getByTestId('lp-share').locator('summary').click();
+  await expect(page.getByTestId('lp-share-off')).toContainText('review key');
+  await expect(page.getByTestId('lp-share-name')).toHaveCount(0);
+});
+
+test.describe('with stories switched on', () => {
+  const SERVER = process.env.E2E_WHATSAPP_URL ?? 'http://localhost:4179';
+  const KEY = 'e2e-review-key-not-real';
+  test.skip(!!process.env.E2E_BASE_URL && !process.env.E2E_WHATSAPP_URL, 'needs the copy of the app started with a review key');
+  test.use({ baseURL: `${SERVER}/` });
+
+  test('a story is sent, waits for review, and appears only once approved', async ({ page, request }) => {
+    await page.goto('./');
+    await expect(page.getByTestId('lp-real-empty')).toHaveText('Abhi tak koi anubhav nahi aaya. App use kiya hai? Sabse pehle aap likhiye.');
+    await page.getByTestId('lp-share').locator('summary').click();
+    await page.getByTestId('lp-share-name').fill('Sanjay');
+    await page.getByTestId('lp-share-city').fill('Pune');
+    await page.getByTestId('lp-share-role').selectOption('ustaad');
+    await page.getByTestId('lp-share-quote').fill('Ek baar jawab diya, sab technician ko mil gaya.');
+    // Nothing goes without consent.
+    await expect(page.getByTestId('lp-share-send')).toBeDisabled();
+    await page.getByTestId('lp-share-consent').check();
+    await page.getByTestId('lp-share-send').click();
+    await expect(page.getByTestId('lp-share-sent')).toHaveText('Shukriya! Review ke baad ye yahan dikhega.');
+
+    // Not shown yet.
+    expect((await (await request.get(`${SERVER}/api/stories`)).json()).stories).toEqual([]);
+    // The reviewer needs the key.
+    expect((await request.get(`${SERVER}/api/stories/review`)).status()).toBe(403);
+    const waiting = (await (await request.get(`${SERVER}/api/stories/review`, { headers: { 'X-Review-Key': KEY } })).json()).stories;
+    const mine = waiting.find((s: { name: string }) => s.name === 'Sanjay');
+    expect(mine).toMatchObject({ city: 'Pune', role: 'ustaad', lang: 'hinglish', status: 'pending' });
+    const decided = await request.post(`${SERVER}/api/stories/review`, { headers: { 'X-Review-Key': KEY }, data: { id: mine.id, decision: 'approve' } });
+    expect(decided.status()).toBe(200);
+
+    await page.reload();
+    const shown = page.getByTestId('lp-real-story').filter({ hasText: 'Sanjay' });
+    await expect(shown).toContainText('Ek baar jawab diya, sab technician ko mil gaya.');
+    await expect(shown).toContainText('Ustaad (senior technician) · Pune');
+  });
+});

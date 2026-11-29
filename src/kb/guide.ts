@@ -161,3 +161,14 @@ export function guideFor(machine: MachineId | undefined, symptoms: SymptomId[]):
   }
   return undefined;
 }
+
+/** How much the troubleshooting guide holds, counted from it: shown on the landing page. */
+export function guideCounts(): { faults: number; machines: number; steps: number } {
+  const entries = Object.entries(GUIDE);
+  return {
+    faults: entries.length,
+    machines: new Set(entries.map(([key]) => key.split(':')[0])).size,
+    // Every check-and-fix step, plus the one question that narrows each fault down.
+    steps: entries.reduce((n, [, entry]) => n + entry.causes.length + 1, 0),
+  };
+}

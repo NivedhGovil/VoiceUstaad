@@ -30,7 +30,7 @@ Three optional features are off until you switch them on, each with your own key
 6. [What it does](#what-it-does)
 7. [How the voice works](#how-the-voice-works)
 8. [How an answer is produced](#how-an-answer-is-produced)
-9. [Internet answers (optional)](#internet-answers-optional) · [Sending records by WhatsApp (optional)](#sending-records-by-whatsapp-optional)
+9. [Internet answers (optional)](#internet-answers-optional) · [Sending records by WhatsApp (optional)](#sending-records-by-whatsapp-optional) · [The landing page: proof, not promises](#the-landing-page-proof-not-promises)
 10. [Run it](#run-it)
 11. [Environment variables](#environment-variables)
 12. [Architecture](#architecture)
@@ -346,7 +346,7 @@ The matching rule (`src/kb/kb.ts`), as specified:
 2. Use the **most specific group that has three**: the same brand, else the whole machine.
 3. **Group by fix, count, and name the group.** "LG ke aise 11 mein se 9 mein HV diode kharab nikla."
 
-If there is no group of three and no reply from the Ustaad, the app says only `Iska pakka record nahi hai. Rameshbhai ko bhejoon?`, naming the Ustaad for that machine.
+If there is no group of three and no reply from the Ustaad, the app does **not** go straight to the Ustaad any more: it first walks the technician through [guided troubleshooting](#before-the-ustaad-guided-troubleshooting), and only when that is exhausted says `Iska pakka record nahi hai. Rameshbhai ko bhejoon?`, naming the Ustaad for that machine.
 
 **One optional step can come before that line.** If the owner has switched on [internet answers](#internet-answers-optional), the app first looks on the web, says plainly that what it found is from the internet and not the shop's record, and falls back to the same line when that does not help. It is the only place a language model is used, it runs only when the shop has nothing, and nothing it says is ever counted as verified. With no key set, which is how the app starts, this step does not exist.
 
@@ -364,6 +364,19 @@ Other safeguards:
 - A word that is already on the built-in list cannot be re-taught with a new meaning ("Naya shabd: diode matlab magnetron" is refused).
 - A negated answer from the Ustaad ("Magnetron mat badlo…") is kept as his words and never becomes a fix.
 - Anything not said stays empty: no invented customer, price, warranty or UPI ID.
+
+### Before the Ustaad: guided troubleshooting
+
+Asked by the project owner after a demo where "light on, plate not rotating" on a microwave went straight to Rameshbhai. Now the order is (`src/dialogue/guide.ts`, `src/kb/guide.ts`):
+
+1. **The shop's own records first.** Verified jobs as above, then anything related in the shop's history: earlier job cards on the same machine with the same fault (approved or not, marked as such) and that customer's earlier visits. These are shown as leads, never as counted answers.
+2. **The two most common causes.** From the built-in troubleshooting guide: for each machine and fault, the commonest causes in order, each with how to check it and what to do (e.g. microwave, plate not rotating: the coupler under the plate, then the turntable motor, then the roller ring). Parts already ruled out are skipped. The card is marked **"Troubleshooting guide, not this shop's record"** and is never counted as shop knowledge. High-voltage, gas and mains steps say they are for the Ustaad. With [internet answers](#internet-answers-optional) on, two internet answers take this place.
+3. **It worked:** the conversation ends there and the job is logged as usual, the fault carried over.
+4. **It did not:** one targeted question that splits the causes ("Kya motor ki awaaz aati hai?"), then the next round of checks based on the answer.
+5. **Two rounds that did not find it:** only then the offer to send it to the Ustaad, with everything already checked listed in the question (`…coupler, turntable motor check ho chuka hai`). "Send it to Rameshbhai" works at any point.
+6. **The Ustaad's answer did not fix it either:** the app asks for 2–3 photos of the machine and the faulty part (added on the question card, from the camera or gallery, shrunk on the phone to at most 960 px; the device keeps photos on its six newest questions). With `INTERNET_ANSWERS_API_KEY` set, the photos are first looked at by Claude: the reply says only what the photos visibly show (burn marks, a broken or loose part, a leak), what to check next, and what a photo cannot show, marked **"AI reading, not the shop's record"**; HV and gas work stays with the Ustaad. Either way the question goes back to the Ustaad with the photos, what was tried, and that his answer did not fix it. Without the key the app says photo reading is off and sends the photos as they are.
+
+The guide covers 85 common faults on 13 machines (AC, fridge, microwave, TV, RO, washing machine, vacuum cleaner, laptop, mobile, geyser, fan, mixer, cooler), 333 steps in all, in all six languages. It holds no counts, success rates or prices: it names causes in the order repair guides give them, not how often they occur in any shop. Tested in `src/dialogue/guide.test.ts`, `src/dialogue/photos.test.ts`, `server/photos.test.ts` and `e2e/photos.spec.ts`; photo reading has not met the real API (no key in the build environment).
 
 ### How speech becomes structure
 
@@ -502,6 +515,26 @@ Without `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` the app **sends nothing 
 
 **Tested how.** `server/messaging.test.ts` checks settings, number and content validation, the three calls and their order, the token header, and the error mapping; `src/dialogue/send.test.ts` the whole conversation in Hinglish and Marathi; `e2e/send.spec.ts` the real page and server against a WhatsApp stand-in (`e2e/fake-whatsapp.mjs`), including that nothing reaches WhatsApp before the "yes", a refusal, and the no-key path. **It has not met the real WhatsApp API**: no token was available while it was built.
 
+## The landing page: proof, not promises
+
+Three parts of the landing page answer "why should I try this?" without inventing anything (`src/ui/screens/LandingProof.tsx`):
+
+- **You do not start from zero.** The built-in library a new shop gets on day one, counted live from the app itself: 47 machines and equipment, 112 parts, 87 brands, 60 fault names, 333 troubleshooting steps, 6 languages, with the commonest machines as chips. The page says these are counts of the library, not of customers or repairs.
+- **A day in the demo shop.** Short quotes from Rohan (technician), Rameshbhai (Ustaad) and Hasmukhbhai (owner), in the chosen language, each tagged **"Example from the demo shop"**, with a line saying they are the demo's fictional people, not real customers, and a link to try the demo. Their faces are simple drawings, not photographs. The project owner asked for made-up testimonials with realistic AI faces; that was declined because a buyer would take them as real customers, and these labelled examples were agreed instead.
+- **From real shops.** Stories people send through **Share your experience** (name, city, role, two or three lines, and a consent box). Nothing appears until a person approves it. Until then the section says there are none yet. Without `STORIES_REVIEW_KEY` the form says sending is off.
+
+**Reviewing stories.** With `STORIES_REVIEW_KEY` set (16 characters or more) and server storage on, stories wait in `SHOP_DATA_DIR/stories.v1.json`:
+
+```bash
+curl -H "X-Review-Key: $STORIES_REVIEW_KEY" http://localhost:8080/api/stories/review
+```
+
+```bash
+curl -X POST -H "X-Review-Key: $STORIES_REVIEW_KEY" -H "Content-Type: application/json" -d '{"id":"<id>","decision":"approve"}' http://localhost:8080/api/stories/review
+```
+
+Use `"reject"` to turn one down. Only the name, city, role, language and words of approved stories are ever sent to a page, at most twelve, newest first. Links and phone numbers are refused, and one address can send five an hour.
+
 ## Run it
 
 ### Docker (the supported way)
@@ -570,7 +603,7 @@ docker build --secret id=npm_ca,src=/path/to/ca.crt -t voice-ustaad .
 
 ## Environment variables
 
-**None are required.** `docker compose up` works with no `.env` file. Three variables are secrets, all optional: the key for [internet answers](#internet-answers-optional), the key for [Sarvam speech to text](#setting-up-sarvam) and the [WhatsApp](#sending-records-by-whatsapp-optional) token. Every variable is listed in [`.env.example`](.env.example) with an empty placeholder; no real key is in this repository.
+**None are required.** `docker compose up` works with no `.env` file. Four variables are secrets, all optional: the key for [internet answers](#internet-answers-optional) (which also reads photos), the key for [Sarvam speech to text](#setting-up-sarvam), the [WhatsApp](#sending-records-by-whatsapp-optional) token and the [stories review key](#the-landing-page-proof-not-promises). Every variable is listed in [`.env.example`](.env.example) with an empty placeholder; no real key is in this repository.
 
 | Variable | Default | What it does |
 |----------|---------|--------------|
@@ -578,7 +611,7 @@ docker build --secret id=npm_ca,src=/path/to/ca.crt -t voice-ustaad .
 | `SHOP_NAME` | `Demo Appliance Repair` | Shop name in the header and on bills. |
 | `SHOP_UPI_ID` | *(empty)* | The shop's own UPI ID for the `upi://pay` link on bills. **Empty means bills say "UPI ID set nahi hai" and no payment link is made.** The app never invents one. An invalid value is ignored with a warning in the server log. |
 | `SHOP_UPI_NAME` | the shop name | Name shown in the customer's UPI app. |
-| `INTERNET_ANSWERS_API_KEY` | *(empty: feature off)* | **Secret.** Your own Anthropic API key. Set it to switch on internet answers. It stays on the server and is never sent to the browser. |
+| `INTERNET_ANSWERS_API_KEY` | *(empty: feature off)* | **Secret.** Your own Anthropic API key. Set it to switch on internet answers and the reading of photos after an Ustaad answer that did not work. It stays on the server and is never sent to the browser. |
 | `INTERNET_ANSWERS_MODEL` | `claude-opus-5-5` | Model used for internet answers. A model that does not accept the newer request fields is asked again in a plainer form, and the server log says so. |
 | `INTERNET_ANSWERS_EFFORT` | `low` | How hard the model works on a lookup: `low`, `medium`, `high`, `xhigh` or `max`. Low is quickest; a technician is waiting. |
 | `INTERNET_ANSWERS_MAX_SEARCHES` | `3` | Most web searches for one question (1 to 10). |
@@ -594,6 +627,7 @@ docker build --secret id=npm_ca,src=/path/to/ca.crt -t voice-ustaad .
 | `WHATSAPP_BASE_URL` | `https://graph.facebook.com` | Only for a local stand-in; `https://` or `http://localhost` only. |
 | `SHOP_STORAGE` | *(empty: on)* | `off` keeps real shops only in each browser. On, each real shop is also saved on this server, reached only with its shop key. |
 | `SHOP_DATA_DIR` | `./data/shops` (Docker: `/data/shops`, the `shop-data` volume) | Where the server keeps real shops, one JSON file each. Back it up like business data. |
+| `STORIES_REVIEW_KEY` | *(empty: stories off)* | **Secret.** 16+ characters. Switches on **Share your experience** on the landing page; stories wait in `SHOP_DATA_DIR` until approved with this key ([how](#the-landing-page-proof-not-promises)). Needs server storage. |
 
 The three shop settings can also be set per device in **Menu → Shop settings**; those win over the server's.
 
@@ -870,6 +904,9 @@ Added for the hackathon build (Prompt 4):
 - **WhatsApp sending has not met the real API**, and free-form messages reach only someone who wrote to the shop's number in the last 24 hours (templates are not used). Delivery is not tracked.
 - **Gujarati, Marathi and Kannada** were written for this build and await review by native-speaking technicians. Spoken replies in them need a voice for that language on the phone.
 - **The parser and the commands are rule-based.** They know the words in their lists and the shop's own list. A sentence that names no machine or fault gets "I heard …, but couldn't tell the machine or the fault", with the words shown to correct, and the shop can teach new words. Commands work only in the phrasings their grammar knows (examples in [Key features](#who-it-is-for-and-what-it-does)). This is a deliberate trade: nothing in the shop's own path can invent a fix.
+- **The troubleshooting guide is general, not measured.** Its causes are in the order common repair guides give them; it holds no counts and is not this shop's experience. It covers 85 faults on 13 machines; other faults and trades go from the shop's records straight to the Ustaad.
+- **Photo reading has not met the real API**, and only reads what a photo shows; it cannot measure, test or see inside a part. Photos are kept with the question on the device and the shop's server copy, like the rest of the shop's records; to stay within the browser's few megabytes, only the six newest questions keep theirs.
+- **Stories are reviewed with a key and curl.** There is no review screen yet.
 - **After a shop answer, "nahi bana" is not understood as a follow-up.** Say what was checked ("diode theek hai") and the app moves to the next recorded fix. Only after an internet answer does a bare "nahi bana" or "samajh nahi aaya" lead to the Ustaad.
 - **Trade word lists are a starting point.** Appliance repair is the deepest (it carries the brief's scripted lines). The other shop types have their main equipment, parts, brands and common faults, written for this build and not tested with real shops. Words a trade uses that are missing can be taught (**Naya shabd: … matlab …**) or added in Settings; machine-specific either-or questions exist only for appliances, and other machines show the fault buttons instead.
 - **One Ustaad is set in onboarding.** A second Ustaad, and which machines each covers, are added in Settings.
@@ -888,7 +925,7 @@ Added for the hackathon build (Prompt 4):
 ## Data handling and privacy
 
 - **Where data lives.** Each shop's records are in its own slot in the browser's localStorage on that device, and each **real** shop is also saved on the app's own server (one file per shop in `SHOP_DATA_DIR`, a Docker volume) so it survives a cleared browser and opens on another phone with its **shop key** (`<shop id>.<secret>`, made on the device, shown to the owner in Settings with a copy button and the save status). The server stores only a hash of the secret, set by the first save; every later read or save needs the same key. The demo shop is never sent. There are no accounts and no logs of what was said. Shops on one device never see each other's records. `SHOP_STORAGE=off` turns server saving off.
-- **What leaves the device.** Without keys: only what the browser's own speech recognition sends to its vendor (Chrome sends audio to Google). With `SARVAM_API_KEY`: each recording and the shop's speech terms, from the app's server to Sarvam. With `INTERNET_ANSWERS_API_KEY`: the machine, the fault and what was said about it, to Anthropic; no customer, amount, person or key (checked by a browser test that reads what went over the wire). With `WHATSAPP_TOKEN`: only a record someone said "yes" to sending (the bill text and the recipient's number), from the app's server to Meta's WhatsApp Cloud API. The server logs only why a send failed, never who it was for or what it said.
+- **What leaves the device.** Without keys: only what the browser's own speech recognition sends to its vendor (Chrome sends audio to Google). With `SARVAM_API_KEY`: each recording and the shop's speech terms, from the app's server to Sarvam. With `INTERNET_ANSWERS_API_KEY`: the machine, the fault and what was said about it, to Anthropic; no customer, amount, person or key (checked by a browser test that reads what went over the wire). With `INTERNET_ANSWERS_API_KEY`, after an Ustaad answer that did not work and only when the technician taps "Photo bhej di": up to three photos he took, shrunk on the phone, with the machine, fault, the Ustaad's answer and what he said, to Anthropic; nothing is logged. With `STORIES_REVIEW_KEY`: a story someone chose to send and agreed to show, kept on the app's own server. With `WHATSAPP_TOKEN`: only a record someone said "yes" to sending (the bill text and the recipient's number), from the app's server to Meta's WhatsApp Cloud API. The server logs only why a send failed, never who it was for or what it said.
 - **Keys** stay on the server and are never sent to the page or committed. `.env.example` holds only empty placeholders.
 - **No invented records.** Statistics, customers and answers are computed from the shop's own records; sample data exists only in the demo shop and is labelled. Transcripts are never made up: the raw text from the engine is kept beside any correction.
 - **Changes need a "yes".** Saving a job, recording a payment, completing a job, approving or rejecting a fix, saving a tip, an answer or a word.

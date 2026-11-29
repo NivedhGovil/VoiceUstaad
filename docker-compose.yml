@@ -48,6 +48,9 @@ services:
       # Real shops are kept on this server too, each reached only with its own
       # shop key (Settings). SHOP_STORAGE=off keeps them in each browser only.
       SHOP_STORAGE: ${SHOP_STORAGE:-}
+      # Optional: "Share your experience" on the landing page. Stories wait in
+      # the same volume until approved with this key (README). Empty = off.
+      STORIES_REVIEW_KEY: ${STORIES_REVIEW_KEY:-}
     volumes:
       - shop-data:/data
     restart: unless-stopped

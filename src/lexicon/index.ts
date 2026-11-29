@@ -191,3 +191,13 @@ export function allLabels(): Label[] {
   }
   return out;
 }
+
+/** How much the built-in catalogue holds, counted from it: shown on the landing page. */
+export function catalogCounts(): { machines: number; parts: number; brands: number; faults: number } {
+  return {
+    machines: MACHINES.size,
+    parts: PARTS.size,
+    brands: BRANDS.size,
+    faults: [...SYMPTOMS.values()].filter((s) => s.kind === 'fault').length,
+  };
+}
