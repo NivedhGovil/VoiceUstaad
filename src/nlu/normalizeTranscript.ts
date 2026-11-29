@@ -14,7 +14,7 @@ import { asciiDigits } from './translit';
  *   together only when the result is a name in the shop's lists;
  * - "corrected": a misheard word the shop already confirmed ("megnetron" →
  *   "magnetron", after someone answered yes to "Magnetron bola?");
- * - digits in Devanagari or Gujarati written as 0–9.
+ * - digits in Devanagari, Gujarati or Kannada written as 0–9.
  *
  * Nothing is translated: a Hindi or Gujarati word stays as it was said, and a
  * word the shop taught with a meaning ("pankho" = fan) stays too, because the

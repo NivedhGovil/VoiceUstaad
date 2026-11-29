@@ -1,9 +1,10 @@
 import {
-  ENGLISH_NUMBER_WORDS, FRACTION_PREFIX, FRACTION_WHOLE, MULTIPLIERS, SMALL_NUMBERS,
+  ENGLISH_NUMBER_WORDS, FRACTION_PREFIX, FRACTION_WHOLE, MULTIPLIERS, SMALL_NUMBERS, SPELT_NUMBERS,
 } from '../lexicon/numbers';
 import { tokenize, words, type Token } from './normalize';
 
-type NumKind = 'digits' | 'small' | 'mult' | 'fracPrefix' | 'fracWhole' | 'and';
+/** `hundreds`: a count of hundreds in one word, as Marathi (तीनशे, 300) and Kannada (ಮುನ್ನೂರು) say them. */
+type NumKind = 'digits' | 'small' | 'hundreds' | 'mult' | 'fracPrefix' | 'fracWhole' | 'and';
 
 interface NumTok {
   kind: NumKind;
@@ -14,13 +15,14 @@ interface NumTok {
 const exactMap = new Map<string, NumTok>();
 const foldMap = new Map<string, NumTok>();
 
-function register(spellings: string[], kind: NumKind, value: number): void {
+/** `spelt`: matched by its spelling only, never by its folded sound. */
+function register(spellings: string[], kind: NumKind, value: number, spelt = false): void {
   for (const spelling of spellings) {
     const [tok] = words(tokenize(spelling));
     if (!tok) continue;
     const entry: NumTok = { kind, value, english: ENGLISH_NUMBER_WORDS.has(tok.norm) || tok.norm === 'hundred' || tok.norm === 'thousand' };
     if (!exactMap.has(tok.norm)) exactMap.set(tok.norm, entry);
-    if (!foldMap.has(tok.fold)) foldMap.set(tok.fold, entry);
+    if (!spelt && !foldMap.has(tok.fold)) foldMap.set(tok.fold, entry);
   }
 }
 
@@ -28,6 +30,12 @@ for (const [value, spellings] of SMALL_NUMBERS) register(spellings, 'small', val
 for (const [value, spellings] of MULTIPLIERS) register(spellings, 'mult', value);
 for (const [value, spellings] of FRACTION_PREFIX) register(spellings, 'fracPrefix', value);
 for (const [value, spellings] of FRACTION_WHOLE) register(spellings, 'fracWhole', value);
+// Marathi and Kannada, after the rest so they never change what an existing spelling means.
+for (const [value, spellings] of SPELT_NUMBERS.small) register(spellings, 'small', value, true);
+for (const [value, spellings] of SPELT_NUMBERS.hundreds) register(spellings, 'hundreds', value, true);
+for (const [value, spellings] of SPELT_NUMBERS.mult) register(spellings, 'mult', value, true);
+for (const [value, spellings] of SPELT_NUMBERS.fracPrefix) register(spellings, 'fracPrefix', value, true);
+for (const [value, spellings] of SPELT_NUMBERS.fracWhole) register(spellings, 'fracWhole', value, true);
 
 /** Read one token as part of a number, or null when it is not number-like. */
 export function numTok(token: Token | undefined): NumTok | null {
@@ -43,7 +51,8 @@ export function numTok(token: Token | undefined): NumTok | null {
 /**
  * Read a number phrase starting at `start`:
  *   "350", "teen sau pachaas", "saade teen sau", "dhai hazaar",
- *   "ek hazaar aath sau", "three hundred and fifty", "three fifty".
+ *   "ek hazaar aath sau", "three hundred and fifty", "three fifty",
+ *   Marathi "तीनशे पन्नास", Kannada "ಮುನ್ನೂರ ಐವತ್ತು".
  */
 export function readNumber(tokens: Token[], start: number): { value: number; len: number } | null {
   let total = 0; // finished thousands / lakhs
@@ -78,6 +87,12 @@ export function readNumber(tokens: Token[], start: number): { value: number; len
       if (unit !== null || !next || next.kind !== 'mult') break;
       unit = nt.value;
       unitEnglish = false;
+    } else if (nt.kind === 'hundreds') {
+      // "तीनशे" is "teen sau" in one word: it finishes the hundreds of the current group.
+      if (hundreds !== 0 || unit !== null || frac !== 0 || nt.value >= lastMult) break;
+      hundreds = nt.value;
+      unitEnglish = false;
+      lastMult = 100;
     } else if (nt.kind === 'small') {
       if (unit === null) {
         unit = nt.value;
@@ -132,7 +147,10 @@ export function allNumbers(tokens: Token[]): NumberPhrase[] {
       const read = readNumber(tokens, i);
       if (read) {
         const kinds = tokens.slice(i, i + read.len).map((token) => numTok(token)?.kind);
-        found.push({ value: read.value, start: i, end: i + read.len, firm: kinds.includes('digits') || kinds.includes('mult') });
+        found.push({
+          value: read.value, start: i, end: i + read.len,
+          firm: kinds.includes('digits') || kinds.includes('mult') || kinds.includes('hundreds'),
+        });
         i += read.len;
         continue;
       }

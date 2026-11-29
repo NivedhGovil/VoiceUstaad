@@ -1,5 +1,6 @@
 import type { Lexicon } from './lexindex';
-import { fold, type Token } from './normalize';
+import { fold, tokenize, type Token } from './normalize';
+import { hasIndicScript } from './translit';
 
 /**
  * Speech recognisers split, join and spell out the words of a trade:
@@ -28,6 +29,45 @@ const isHardWord = (lex: Lexicon, token: Token): boolean => {
 };
 
 const isKnown = (lex: Lexicon, token: Token): boolean => !!(lex.shop.find([token]) ?? lex.builtin.find([token]));
+
+/**
+ * Marathi, Kannada and Gujarati write "in", "of" and "to" as part of the word
+ * before: "मायक्रोवेव्हमध्ये" (in the microwave), "ಮೈಕ್ರೋವೇವ್‌ನಲ್ಲಿ", "ಫ್ರಿಜ್ಜಿನಲ್ಲಿ",
+ * "ડ્રમમાં". The ending says nothing the parser needs, so it is dropped, and
+ * only when what is left is a name the lists know (or, for longer words, a
+ * concept such as "डिस्प्ले"). "बदलला" keeps its "ला": "बदल" names nothing.
+ *
+ * Endings are matched in the script itself, because a joined word reads
+ * differently in Roman letters than its two halves do. A Kannada ending that
+ * starts with a vowel is written as the vowel sign ("ಿನಲ್ಲಿ").
+ */
+const CASE_ENDINGS = [
+  // Marathi
+  'मध्ये', 'मधे', 'मधील', 'मधून', 'मधला', 'मधली', 'मधलं', 'च्या', 'चा', 'ची', 'चे', 'चं', 'ला', 'ने', 'वर',
+  // Kannada
+  'ಿನಲ್ಲಿ', 'ನಲ್ಲಿ', 'ದಲ್ಲಿ', 'ಯಲ್ಲಿ', 'ಲ್ಲಿ', 'ನಿಂದ', 'ಯಿಂದ', 'ಿಂದ', 'ಿನ', 'ಿಗೆ', 'ನ', 'ದ', 'ದು', 'ಗೆ', 'ಕ್ಕೆ', 'ನ್ನು',
+  // Gujarati
+  'માંથી', 'માં', 'નું', 'ની', 'નો', 'ને',
+].sort((a, b) => b.length - a.length);
+
+function withoutEnding(lex: Lexicon, token: Token): Token | null {
+  if (!hasIndicScript(token.raw) || isKnown(lex, token)) return null;
+  for (const ending of CASE_ENDINGS) {
+    if (!token.raw.endsWith(ending) || token.raw.length <= ending.length) continue;
+    const [base, ...more] = tokenize(token.raw.slice(0, -ending.length));
+    if (!base || more.length) continue;
+    // A Kannada word before an ending keeps its last vowel: "ಡಯೋಡನ್ನು" leaves "dayoda", which is "dayod".
+    for (const norm of base.norm.endsWith('a') ? [base.norm, base.norm.slice(0, -1)] : [base.norm]) {
+      if (norm.length < 3 || !LETTERS.test(norm)) continue;
+      const candidate: Token = { raw: token.raw, norm, fold: fold(norm) };
+      const tags = lex.shop.find([candidate]) ?? lex.builtin.find([candidate]) ?? [];
+      const named = isNameWord(lex, norm) || tags.some((tag) => tag.t === 'machine' || tag.t === 'brand' || tag.t === 'part');
+      const concept = norm.length >= 4 && tags.some((tag) => tag.t === 'concept');
+      if (named || concept) return candidate;
+    }
+  }
+  return null;
+}
 
 export function repairTokens(tokens: Token[], lex: Lexicon): Token[] {
   const out: Token[] = [];
@@ -73,7 +113,8 @@ export function repairTokens(tokens: Token[], lex: Lexicon): Token[] {
       }
     }
 
-    out.push(token);
+    const stem = withoutEnding(lex, token);
+    out.push(stem ?? token);
     i += 1;
   }
   return out;
