@@ -1,5 +1,10 @@
 import type { DB, TechPending, User, WebResult, WebSource } from '../domain/types';
 import { getBrand, getMachine, getPart, getSymptom } from '../lexicon';
+import { ASK_MORE } from '../lexicon/common';
+import { buildLexicon, scan, type Lexicon } from '../nlu/lexindex';
+import { tokenize } from '../nlu/normalize';
+import { numTok } from '../nlu/numbers';
+import { repairTokens } from '../nlu/repair';
 import { runtimeConfig } from '../store/config';
 
 /**
@@ -22,25 +27,59 @@ const CLIENT_TIMEOUT_MS = 90_000;
 
 type Lookup = Extract<TechPending, { kind: 'web_lookup' }>;
 
+const MORE_CUES = new Set(ASK_MORE.flatMap((word) => tokenize(word).map((token) => token.norm)));
+
+/**
+ * The technician's words, with everything the app does not know taken out.
+ *
+ * Whatever he says is said in a customer's kitchen, and may hold a name or a
+ * phone number. Only words on the app's own lists (machines, parts, faults,
+ * the shop's taught words, everyday small words) and short numbers are kept.
+ * A word no list knows, and any run of five or more digits, never leaves the
+ * device.
+ */
+export function onlyKnownWords(text: string, lex: Lexicon): string {
+  const tokens = repairTokens(tokenize(text), lex);
+  const kept: string[] = [];
+  for (const span of scan(tokens, lex)) {
+    const first = tokens[span.start];
+    if (first.norm === ',') {
+      // Keep the pause where it was said.
+      if (kept.length && !kept[kept.length - 1].endsWith(',')) kept[kept.length - 1] += ',';
+      continue;
+    }
+    const number = span.end - span.start === 1 ? numTok(first) : null;
+    const longDigits = /\d{5,}/.test(first.norm);
+    const known = span.tags.length > 0 || MORE_CUES.has(first.norm) || (!!number && !longDigits);
+    if (known && !longDigits) kept.push(...tokens.slice(span.start, span.end).map((token) => token.raw));
+  }
+  return kept.join(' ').replace(/,$/, '');
+}
+
 /**
  * What is sent to the server: the machine, the fault and what was said
- * about it, in English so the search works. No customer name, phone number
- * or bill ever leaves the device.
+ * about it. The machine, fault and parts go as the app's own English labels,
+ * so the search works; his own words go through `onlyKnownWords`. No customer
+ * name, phone number or bill ever leaves the device.
  */
-export function assistRequest(_db: DB, user: User, lookup: Lookup) {
+export function assistRequest(db: DB, user: User, lookup: Lookup) {
   const machine = getMachine(lookup.query.machine);
+  const lex = buildLexicon(db.shop.trade, db.words);
   return {
     lang: user.lang,
     machine: machine?.label.en ?? lookup.query.machine ?? '',
     brand: getBrand(lookup.query.brand)?.name,
     fault: lookup.query.symptoms.map((id) => getSymptom(id)?.label.en ?? id).join(', '),
-    statement: lookup.statement,
+    statement: onlyKnownWords(lookup.statement, lex),
     ruledOut: lookup.ruledOut.map((key) => {
       const part = key.slice(key.indexOf(':') + 1);
       return getPart(part)?.label.en ?? part;
     }),
     safety: machine?.safety.en,
-    turns: lookup.turns,
+    // What the internet said before goes back as it was; what he said goes back cleaned.
+    turns: lookup.turns
+      .map((turn) => (turn.role === 'technician' ? { role: turn.role, text: onlyKnownWords(turn.text, lex) } : turn))
+      .filter((turn) => turn.text.trim()),
   };
 }
 

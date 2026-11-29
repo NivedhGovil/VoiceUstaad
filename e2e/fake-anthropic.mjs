@@ -21,6 +21,7 @@ const cite = (url, title) => ({ type: 'web_search_result_location', url, title, 
 const text = (value, citations = null) => ({ type: 'text', text: value, citations });
 
 const ARCING = 'https://repair.example.org/microwave/arcing';
+const WAVEGUIDE = 'https://repair.example.org/microwave/waveguide';
 
 /** What the stand-in says, decided from what it was asked. */
 function replyTo(body) {
@@ -37,8 +38,15 @@ function replyTo(body) {
     };
   }
   if (turns > 1) {
-    // A follow-up: the pages were given with the first answer.
-    return { stop_reason: 'end_turn', content: [text('STATUS: FOUND\nToh waveguide ke aas-paas jala hua paint dekho.')] };
+    // A follow-up searches again: the app takes no answer without a page from the same turn.
+    return {
+      stop_reason: 'end_turn',
+      content: [
+        { type: 'server_tool_use', id: 'srvtoolu_2', name: 'web_search', input: { query: 'microwave waveguide burnt paint' } },
+        { type: 'web_search_tool_result', tool_use_id: 'srvtoolu_2', content: [page(WAVEGUIDE, 'Waveguide damage in a microwave oven')] },
+        text('STATUS: FOUND\nToh waveguide ke aas-paas jala hua paint dekho.', [cite(WAVEGUIDE, 'Waveguide damage in a microwave oven')]),
+      ],
+    };
   }
   return {
     stop_reason: 'end_turn',

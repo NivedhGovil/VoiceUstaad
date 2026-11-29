@@ -38,7 +38,7 @@ export type ComposerPhase = 'idle' | 'listening' | 'countdown' | 'thinking';
 export interface ComposerOptions {
   micLang: string;
   /** Picks among the speech engine's guesses; see `voice/rerank.ts`. */
-  chooseHeard?(alternatives: string[]): number;
+  chooseHeard?(alternatives: string[], info: { alone: boolean }): number;
   /** Words the speech engine should lean towards, where it can. */
   phrases?: string[];
   /** `replyTo` is set for a tap: the message whose button was pressed. */
@@ -233,7 +233,7 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases 
       {
         lang: micLang,
         // Read at the moment of choosing, so the guess is judged against the question now on screen.
-        choose: (alternatives) => chooseRef.current?.(alternatives) ?? 0,
+        choose: (alternatives, info) => chooseRef.current?.(alternatives, info) ?? 0,
         phrases: phrasesRef.current,
       },
       {

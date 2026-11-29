@@ -133,6 +133,49 @@ test('nothing found, or the search fails: it says so and goes to the standard li
   await expect(replies(page).nth(-2)).toHaveText('Internet se jawab nahi aa paya.');
 });
 
+test('"theek hai" while it searches does not cancel the search', async ({ page }) => {
+  const sent = await internet(page, [{ text: MICA, sources: SOURCES }]);
+  await open(page);
+  await say(page, 'IFB microwave mein sparking');
+  await expectReply(page, SEARCHING);
+  await say(page, 'theek hai');
+  await expect(replies(page).filter({ hasText: 'Abhi internet par dhoondh raha hoon. Ek pal ruko.' })).toHaveCount(1);
+  // The answer still arrives, and only one search was made.
+  await expect(page.getByTestId('web-card')).toBeVisible();
+  await expectReply(page, /Internet se mila, shop ka pakka record nahi: Sparking aksar jali hui mica sheet se hoti hai\./);
+  expect(sent).toHaveLength(1);
+});
+
+test('a reload while it searches: the search is asked again by itself', async ({ page }) => {
+  // The first request is never answered in time: the page is reloaded while it is out.
+  const sent = await internet(page, [{ text: 'never seen' }, { text: MICA, sources: SOURCES }]);
+  await open(page);
+  await say(page, 'IFB microwave mein sparking');
+  await expectReply(page, SEARCHING);
+  await page.reload();
+  await expect(page.getByTestId('web-card')).toBeVisible();
+  await expectReply(page, /Internet se mila, shop ka pakka record nahi: Sparking aksar jali hui mica sheet se hoti hai\./);
+  expect(sent).toHaveLength(2);
+});
+
+test('an answer that comes back while he is on Records is spoken when he returns, warning first', async ({ page }) => {
+  await captureSpeech(page);
+  await internet(page, [{ text: MICA, sources: SOURCES }]);
+  await open(page);
+  await say(page, 'IFB microwave mein sparking');
+  await expectReply(page, SEARCHING);
+  await page.getByTestId('nav-records').click();
+  // Long enough for the answer to have come back while he is elsewhere.
+  await page.waitForTimeout(900);
+  // (Replies are spoken in Devanagari to the Hindi voice.)
+  expect((await spokenLines(page)).map((line) => line.text).join(' ')).not.toContain('इंटरनेट से मिला');
+  await page.getByTestId('nav-technician').click();
+  await expect(page.getByTestId('web-card')).toBeVisible();
+  await expect
+    .poll(async () => (await spokenLines(page)).map((line) => line.text).join(' '))
+    .toMatch(/प्लग निकालो, कैपेसिटर डिस्चार्ज करो। इंटरनेट से मिला, दुकान का पक्का रिकॉर्ड नहीं/);
+});
+
 test('a fault the shop knows never goes to the internet', async ({ page }) => {
   const sent = await internet(page, []);
   await open(page);

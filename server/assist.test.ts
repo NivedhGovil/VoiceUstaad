@@ -125,45 +125,97 @@ describe('what Claude is asked', () => {
 });
 
 describe('what comes back', () => {
+  const after = (text: string, citations: unknown[] | null = null) => ({
+    stop_reason: 'end_turn',
+    content: [...search('s1', [result('https://a.example.org/1', 'A')]), { type: 'text', text, citations }],
+  });
+
   it('keeps only the answer written after the search, without the status line or markdown', () => {
-    const reply = readReply(FOUND, { firstTurn: true });
+    const reply = readReply(FOUND);
     expect(reply.status).toBe('found');
     expect(reply.text).toBe(
       'Sparking aksar jali hui mica sheet (waveguide cover) se hoti hai. Pehle andar khana ya tel jama hai kya dekho, phir mica sheet par jalne ka nishaan dekho.',
     );
   });
   it('names at most three pages: the cited one first, and only pages the search returned', () => {
-    const reply = readReply(FOUND, { firstTurn: true });
+    const reply = readReply(FOUND);
     expect(reply.sources).toEqual([
       { title: 'Why a microwave arcs', url: 'https://repair.example.org/microwave/arcing' },
       { title: 'IFB support: sparking inside the oven', url: 'https://www.ifbappliances.com/support/microwave-sparking' },
       { title: 'Forum thread', url: 'https://forum.example.com/t/123' },
     ]);
-    const invented = readReply(
-      { stop_reason: 'end_turn', content: [...search('s1', [result('https://real.example.org/a', '')]), { type: 'text', text: 'STATUS: FOUND\nDekho.', citations: [cite('https://made-up.example.com/x', 'Not returned'), cite('javascript:alert(1)', 'bad')] }] },
-      { firstTurn: true },
-    );
+    const invented = readReply({
+      stop_reason: 'end_turn',
+      content: [
+        ...search('s1', [result('https://real.example.org/a', '')]),
+        { type: 'text', text: 'STATUS: FOUND\nDekho.', citations: [cite('https://made-up.example.com/x', 'Not returned'), cite('javascript:alert(1)', 'bad')] },
+      ],
+    });
     expect(invented.sources).toEqual([{ title: 'real.example.org', url: 'https://real.example.org/a' }]);
   });
-  it('an answer with no page behind it is not an internet answer', () => {
+  it('an answer with no page behind it is not an internet answer, on the first turn or any later one', () => {
     const noSearch = { stop_reason: 'end_turn', content: [{ type: 'text', text: 'STATUS: FOUND\nMica sheet badal do.', citations: null }] };
-    expect(readReply(noSearch, { firstTurn: true })).toMatchObject({ status: 'not_found', sources: [] });
-    // In a follow-up the pages were already given, so a short reply without a new search is fine.
-    expect(readReply(noSearch, { firstTurn: false })).toMatchObject({ status: 'found', text: 'Mica sheet badal do.' });
-    const searchFailed = { stop_reason: 'end_turn', content: [...search('s1', { type: 'web_search_tool_result_error', error_code: 'unavailable' }), { type: 'text', text: 'STATUS: FOUND\nShayad mica sheet.', citations: null }] };
-    expect(readReply(searchFailed, { firstTurn: true }).status).toBe('not_found');
+    expect(readReply(noSearch)).toEqual({ status: 'not_found', text: 'Mica sheet badal do.', sources: [], unsourced: true });
+    const searchFailed = {
+      stop_reason: 'end_turn',
+      content: [...search('s1', { type: 'web_search_tool_result_error', error_code: 'unavailable' }), { type: 'text', text: 'STATUS: FOUND\nShayad mica sheet.', citations: null }],
+    };
+    expect(readReply(searchFailed).status).toBe('not_found');
+    const searchEmpty = { stop_reason: 'end_turn', content: [...search('s1', []), { type: 'text', text: 'STATUS: FOUND\nShayad mica sheet.', citations: null }] };
+    expect(readReply(searchEmpty).status).toBe('not_found');
   });
   it('reads the hand-over lines, and treats a missing line as an ordinary answer', () => {
-    const say = (text: string) => ({ stop_reason: 'end_turn', content: [...search('s1', [result('https://a.example.org/1', 'A')]), { type: 'text', text, citations: null }] });
-    expect(readReply(say('STATUS: NOT_FOUND\nIs model ke baare mein kuch pakka nahi mila.'), { firstTurn: true })).toEqual({
+    expect(readReply(after('STATUS: NOT_FOUND\nIs model ke baare mein kuch pakka nahi mila.'))).toEqual({
       status: 'not_found', text: 'Is model ke baare mein kuch pakka nahi mila.', sources: [],
     });
-    expect(readReply(say('status: ask ustaad\nYe high voltage ka kaam hai.'), { firstTurn: true })).toMatchObject({ status: 'ask_ustaad', text: 'Ye high voltage ka kaam hai.' });
-    expect(readReply(say('Mica sheet dekho.'), { firstTurn: true })).toMatchObject({ status: 'found', text: 'Mica sheet dekho.' });
-    expect(readReply(say('STATUS: FOUND\n   '), { firstTurn: true }).status).toBe('not_found');
+    expect(readReply(after('status: ask ustaad\nYe high voltage ka kaam hai.'))).toMatchObject({ status: 'ask_ustaad', text: 'Ye high voltage ka kaam hai.' });
+    expect(readReply(after('Mica sheet dekho.'))).toMatchObject({ status: 'found', text: 'Mica sheet dekho.' });
+    expect(readReply(after('STATUS: FOUND\n   ')).status).toBe('not_found');
+  });
+  it('finds the status line however it is dressed and wherever it stands', () => {
+    expect(readReply(after('**STATUS: NOT_FOUND**\nKuch pakka nahi mila.'))).toEqual({ status: 'not_found', text: 'Kuch pakka nahi mila.', sources: [] });
+    expect(readReply(after('`STATUS: ASK_USTAAD`\nYe Ustaad ka kaam hai.'))).toMatchObject({ status: 'ask_ustaad', text: 'Ye Ustaad ka kaam hai.' });
+    expect(readReply(after('## Status - NOT FOUND\nKuch nahi mila.'))).toMatchObject({ status: 'not_found', text: 'Kuch nahi mila.' });
+    expect(readReply(after('Kuch pakka nahi mila.\nSTATUS: NOT_FOUND'))).toMatchObject({ status: 'not_found', text: 'Kuch pakka nahi mila.' });
+    expect(readReply(after('STATUS: FOUND\nMica sheet dekho.'))).toMatchObject({ status: 'found', text: 'Mica sheet dekho.' });
+  });
+  it('"nothing found" written before the search still counts when nothing after it says otherwise', () => {
+    const early = (word: string, later: string) => ({
+      stop_reason: 'end_turn',
+      content: [{ type: 'text', text: `STATUS: ${word}`, citations: null }, ...search('s1', [result('https://a.example.org/1', 'A')]), { type: 'text', text: later, citations: null }],
+    });
+    expect(readReply(early('NOT_FOUND', 'Is fault ke liye koi bharosemand page nahi mila.'))).toMatchObject({ status: 'not_found', sources: [] });
+    expect(readReply(early('ASK_USTAAD', 'Ye high voltage ka kaam hai.'))).toMatchObject({ status: 'ask_ustaad' });
+    // A later line wins over an earlier one, and an early "found" promises nothing.
+    expect(readReply(early('NOT_FOUND', 'STATUS: FOUND\nMica sheet dekho.'))).toMatchObject({ status: 'found', text: 'Mica sheet dekho.' });
+    expect(readReply(early('FOUND', 'STATUS: NOT_FOUND\nKuch nahi mila.'))).toMatchObject({ status: 'not_found' });
+  });
+  it('takes out markdown and nothing else', () => {
+    const text = (said: string) => readReply(after(`STATUS: FOUND\n${said}`)).text;
+    expect(text('Resistance > 1 megaohm ho toh **magnetron** theek hai.')).toBe('Resistance > 1 megaohm ho toh magnetron theek hai.');
+    expect(text('Part number WB27X_10017 dekho, fuse #2 ke paas.')).toBe('Part number WB27X_10017 dekho, fuse #2 ke paas.');
+    expect(text('# Jawab\n- Pehle *mica sheet* dekho\n- Phir `waveguide`\n> dhyaan se')).toBe('Jawab Pehle mica sheet dekho Phir waveguide dhyaan se');
+    expect(text('Yahan dekho: [IFB support](https://www.ifbappliances.com/x) aur https://example.org/y bhi.')).toBe('Yahan dekho: IFB support aur bhi.');
+    expect(text('5 * 2 = 10 ohm, a_b aur c_d alag part hain.')).toBe('5 * 2 = 10 ohm, a_b aur c_d alag part hain.');
+  });
+  it('when another model takes over part-way, only what it wrote and found counts', () => {
+    const handedOver = {
+      stop_reason: 'end_turn',
+      content: [
+        ...search('s1', [result('https://first.example.org/a', 'Found by the first model')]),
+        { type: 'text', text: 'STATUS: FOUND\nPehle model ka adhura jawab', citations: null },
+        { type: 'fallback', from: { model: 'claude-opus-5-5' }, to: { model: 'claude-opus-5' }, trigger: { type: 'refusal' } },
+        ...search('s2', [result('https://second.example.org/b', 'Found by the second model')]),
+        { type: 'text', text: 'STATUS: FOUND\nMica sheet dekho.', citations: null },
+      ],
+    };
+    expect(readReply(handedOver)).toEqual({ status: 'found', text: 'Mica sheet dekho.', sources: [{ title: 'Found by the second model', url: 'https://second.example.org/b' }] });
+    // The second model wrote without searching: nothing of the first model's is borrowed.
+    const noSecondSearch = { ...handedOver, content: [...handedOver.content.slice(0, 4), handedOver.content[6]] };
+    expect(readReply(noSecondSearch)).toMatchObject({ status: 'not_found', sources: [] });
   });
   it('a declined request is reported as declined, with nothing to show', () => {
-    expect(readReply({ stop_reason: 'refusal', content: [{ type: 'text', text: 'partial', citations: null }] }, { firstTurn: true })).toEqual({ status: 'declined', text: '', sources: [] });
+    expect(readReply({ stop_reason: 'refusal', content: [{ type: 'text', text: 'partial', citations: null }] })).toEqual({ status: 'declined', text: '', sources: [] });
   });
 });
 
@@ -215,8 +267,9 @@ function streamOf(message: { stop_reason: string; content: Array<Record<string, 
 let api: Server;
 let apiUrl = '';
 const seen: Seen[] = [];
-/** What the stand-in answers next: a message to stream, or an error status. */
-let script: Array<{ message?: typeof FOUND; status?: number }> = [];
+/** What the stand-in answers next: a message to stream, an error status, or nothing at all (it never replies). */
+type Scripted = { message?: { stop_reason: string; content: Array<Record<string, any>> }; status?: number; hang?: boolean };
+let script: Scripted[] = [];
 
 beforeAll(async () => {
   api = createServer((req, res) => {
@@ -224,7 +277,8 @@ beforeAll(async () => {
     req.on('data', (chunk) => (raw += chunk));
     req.on('end', () => {
       seen.push({ headers: req.headers, body: JSON.parse(raw || '{}') });
-      const next = script.shift() ?? { message: FOUND };
+      const next: Scripted = script.shift() ?? { message: FOUND };
+      if (next.hang) return;
       if (next.status) {
         res.writeHead(next.status, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ type: 'error', error: { type: 'error', message: 'scripted failure' } }));
@@ -237,7 +291,13 @@ beforeAll(async () => {
   await new Promise<void>((resolve) => api.listen(0, '127.0.0.1', resolve));
   apiUrl = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
 });
-afterAll(() => new Promise<void>((resolve) => api.close(() => resolve())));
+afterAll(
+  () =>
+    new Promise<void>((resolve) => {
+      api.closeAllConnections();
+      api.close(() => resolve());
+    }),
+);
 
 const settings = assistSettings({ INTERNET_ANSWERS_API_KEY: 'test-key' });
 const client = () => new Anthropic({ apiKey: 'test-key', baseURL: apiUrl, maxRetries: 0 });
@@ -350,6 +410,51 @@ describe('the call, through the real SDK', () => {
     // Nothing was learnt from that, so the next question starts with the full form again.
     expect((await assist(validateRequest(REQUEST))).status).toBe('found');
     expect(seen[3].body).toMatchObject({ fallbacks: 'default', tools: [{ type: 'web_search_20260209' }] });
+  });
+
+  it('gives up after the time allowed for the whole lookup, however the API behaves', async () => {
+    script = [{ hang: true }];
+    const started = Date.now();
+    const assist = createAssist({ client: client(), settings: { ...settings, timeoutMs: 400 } });
+    const reason = await assist(validateRequest(REQUEST)).then(
+      () => 'no error',
+      (error) => `${toAssistError(error, Anthropic).reason} ${toAssistError(error, Anthropic).status}`,
+    );
+    expect(reason).toBe('timeout 504');
+    expect(Date.now() - started).toBeLessThan(3000);
+  });
+
+  it('a lookup that pauses keeps to its number of searches', async () => {
+    seen.length = 0;
+    // Two searches before the pause: one is left for the rest of the lookup.
+    const paused = { stop_reason: 'pause_turn', content: [...search('s1', [result('https://a.example.org/1', 'A')]), ...search('s2', [result('https://b.example.org/2', 'B')])] };
+    script = [{ message: paused }, { message: { stop_reason: 'end_turn', content: [{ type: 'text', text: 'STATUS: FOUND\nMica sheet dekho.', citations: null }] } }];
+    const reply = await createAssist({ client: client(), settings })(validateRequest(REQUEST));
+    expect(reply).toMatchObject({ status: 'found', sources: [{ url: 'https://a.example.org/1' }, { url: 'https://b.example.org/2' }] });
+    expect(seen.map((request) => request.body.tools[0].max_uses)).toEqual([3, 1]);
+
+    // All three used before the pause: it is not resumed, and what was found stands as it is.
+    seen.length = 0;
+    const spent = { stop_reason: 'pause_turn', content: [...search('s1', []), ...search('s2', []), ...search('s3', [result('https://c.example.org/3', 'C')])] };
+    script = [{ message: spent }];
+    expect((await createAssist({ client: client(), settings })(validateRequest(REQUEST))).status).toBe('not_found');
+    expect(seen).toHaveLength(1);
+  });
+
+  it('a request refused while a turn is being resumed is reported, and says nothing about the form', async () => {
+    seen.length = 0;
+    const paused = { stop_reason: 'pause_turn', content: [{ type: 'server_tool_use', id: 'srvtoolu_9', name: 'web_search', input: { query: 'q' } }] };
+    script = [{ message: paused }, { status: 400 }, { message: FOUND }];
+    const assist = createAssist({ client: client(), settings });
+    const reason = await assist(validateRequest(REQUEST)).then(
+      () => 'no error',
+      (error) => toAssistError(error, Anthropic).reason,
+    );
+    expect(reason).toBe('upstream_rejected');
+    expect(seen).toHaveLength(2);
+    // The next lookup still goes out in the full form.
+    expect((await assist(validateRequest(REQUEST))).status).toBe('found');
+    expect(seen[2].body).toMatchObject({ fallbacks: 'default', tools: [{ type: 'web_search_20260209' }] });
   });
 
   it('says why when the API cannot be used', async () => {

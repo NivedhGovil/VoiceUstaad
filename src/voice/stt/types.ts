@@ -44,8 +44,11 @@ export interface SttStartOptions {
    * Given the engine's guesses for a finished stretch of speech, best first,
    * return the index to keep. Lets the app prefer the guess its own word
    * lists understand. Engines that offer one guess never call it.
+   *
+   * `alone` is true when the stretch is, so far, the whole of what was said.
+   * A stretch is asked about again when more speech joins it.
    */
-  choose?(alternatives: string[]): number;
+  choose?(alternatives: string[], info: { alone: boolean }): number;
   /** Words to lean towards (machines, brands, parts), where the engine supports that. */
   phrases?: string[];
 }

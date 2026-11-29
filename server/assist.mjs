@@ -176,6 +176,7 @@ export function systemPrompt(request) {
     `- Reply in ${LANGUAGE[request.lang]}`,
     '- It is spoken, so keep it short: two or three sentences, about 60 words at most. Plain sentences only: no lists, headings, links or markdown.',
     '- Give the most likely cause or two and the first, cheapest thing to check, in the order a technician would check them.',
+    '- Search the web before every reply, follow-ups included. You are not shown the pages from earlier turns, and the app discards any answer that does not come with pages found in the same turn.',
     '- Only say what the pages you found support. Give no price, part number or measurement unless a page you found gives it.',
     '- If he tells you what he checked or that something did not work, move on to the next thing worth checking. Do not repeat what he has ruled out.',
     '',
@@ -186,7 +187,7 @@ export function systemPrompt(request) {
     "- He is inexperienced. Do not give step-by-step instructions for work on live mains, on high-voltage parts (a microwave's capacitor, diode, transformer or magnetron), on refrigerant or gas, or for bypassing a fuse or safety switch. When the likely fix needs that kind of work, name the likely cause and say it should be done with the senior technician.",
     '',
     'When to hand over',
-    'Start your reply with exactly one of these lines, alone on the first line:',
+    'Write nothing before you search. After you have searched, the first line of your answer must be exactly one of these lines, alone:',
     'STATUS: FOUND (you found credible guidance and are giving a next check)',
     'STATUS: NOT_FOUND (the search turned up nothing credible for this fault)',
     'STATUS: ASK_USTAAD (this needs the senior technician: it is beyond safe guidance, or he has tried what the web suggests without success, or he says he cannot follow it)',
@@ -220,7 +221,19 @@ export function buildMessages(request) {
 /* What comes back                                                     */
 /* ------------------------------------------------------------------ */
 
-const STATUS_LINE = /^\s*STATUS:\s*(FOUND|NOT[_ ]FOUND|ASK[_ ]USTAAD)\b[^\n]*\n?/i;
+/** The status line, wherever it stands in the answer and however it is dressed ("**STATUS: NOT FOUND**"). */
+const STATUS_LINE = /(^|\n)[ \t>*_`#-]*STATUS\s*[:\-]\s*[*_`]*\s*(FOUND|NOT[_ ]?FOUND|ASK[_ ]?USTAAD)\b[^\n]*/i;
+
+/**
+ * @param {string} written
+ * @returns {{ word: '' | 'FOUND' | 'NOTFOUND' | 'ASKUSTAAD', rest: string }}
+ */
+function statusOf(written) {
+  const marker = STATUS_LINE.exec(written);
+  if (!marker) return { word: '', rest: written };
+  const word = /** @type {'FOUND' | 'NOTFOUND' | 'ASKUSTAAD'} */ (marker[2].toUpperCase().replace(/[^A-Z]/g, ''));
+  return { word, rest: `${written.slice(0, marker.index)}\n${written.slice(marker.index + marker[0].length)}` };
+}
 
 /**
  * @param {string} url
@@ -240,8 +253,9 @@ function hostOf(url) {
   }
 }
 
-/** Spoken text has no use for markdown. */
 /**
+ * Spoken text has no use for markdown. Only markdown is taken out: a ">" in
+ * "resistance > 1 megaohm" or a "_" in a part number is part of the answer.
  * @param {string} reply
  * @returns {string}
  */
@@ -249,22 +263,28 @@ const plain = (reply) =>
   reply
     .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '$1')
     .replace(/https?:\/\/\S+/g, '')
-    .replace(/[*_`#>]+/g, '')
-    .replace(/^\s*[-•]\s+/gm, '')
+    // **bold**, __bold__, then *emphasis*, _emphasis_ and `code`: the marks go, the words stay.
+    .replace(/(\*\*|__)(?=\S)([^\n]*?\S)\1/g, '$2')
+    .replace(/(^|[\s(])([*_])(?=\S)([^*_\n]*?\S)\2(?=[\s).,;:!?]|$)/gm, '$1$3')
+    .replace(/`([^`\n]+)`/g, '$1')
+    // Headings, quotes and list marks at the start of a line.
+    .replace(/^[ \t]{0,3}(#{1,6}|>)[ \t]+/gm, '')
+    .replace(/^[ \t]*[-•*][ \t]+/gm, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 900);
 
 /**
  * Turn Claude's message into what the app shows. Only the text written after
- * the last search counts as the answer, and only pages the search actually
- * returned can be sources.
+ * the last search counts as the answer, only pages the search actually
+ * returned can be sources, and an answer needs a page from this very turn:
+ * one written without searching is the model's own knowledge, not the
+ * internet's, and is dropped.
  *
  * @param {{ stop_reason?: string | null, content: ReadonlyArray<Record<string, any>> }} message
- * @param {{ firstTurn: boolean }} options On the first turn an answer needs a page behind it.
  * @returns {AssistResult & { unsourced?: boolean }} `unsourced` marks an answer dropped because it named no page.
  */
-export function readReply(message, { firstTurn }) {
+export function readReply(message) {
   if (message.stop_reason === 'refusal') return { status: 'declined', text: '', sources: [] };
 
   /** @type {Source[]} */
@@ -272,6 +292,14 @@ export function readReply(message, { firstTurn }) {
   /** @type {Source[]} */
   const cited = [];
   let answer = '';
+  /** A "nothing found" or "ask the Ustaad" written before the last search still counts, if nothing after it says otherwise. */
+  let earlier = '';
+  const setAside = () => {
+    const { word } = statusOf(answer);
+    if (word === 'NOTFOUND' || word === 'ASKUSTAAD') earlier = word;
+    answer = '';
+    cited.length = 0;
+  };
   for (const block of message.content) {
     if (block.type === 'text') {
       answer += block.text ?? '';
@@ -290,17 +318,21 @@ export function readReply(message, { firstTurn }) {
         }
       }
       // Anything written before a search is preamble, not the answer.
-      answer = '';
-      cited.length = 0;
+      setAside();
     } else if (block.type === 'server_tool_use' || block.type === 'tool_use') {
+      setAside();
+    } else if (block.type === 'fallback') {
+      // The model that was asked declined part-way and another took over: what
+      // came before this point, pages included, is not behind the answer that follows.
       answer = '';
+      earlier = '';
       cited.length = 0;
+      returned.length = 0;
     }
   }
 
-  const marker = STATUS_LINE.exec(answer);
-  const word = marker ? marker[1].toUpperCase().replace(' ', '_') : '';
-  const body = plain(marker ? answer.slice(marker[0].length) : answer);
+  const { word, rest } = statusOf(answer);
+  const body = plain(rest);
 
   // Cited pages first; they must be pages the search returned.
   const known = new Set(returned.map((source) => source.url));
@@ -311,10 +343,11 @@ export function readReply(message, { firstTurn }) {
     if (sources.length === 3) break;
   }
 
+  const said = word || earlier;
   /** @type {AssistResult['status']} */
-  let status = word === 'NOT_FOUND' ? 'not_found' : word === 'ASK_USTAAD' ? 'ask_ustaad' : 'found';
+  let status = said === 'NOTFOUND' ? 'not_found' : said === 'ASKUSTAAD' ? 'ask_ustaad' : 'found';
   // An answer with no page behind it is the model's own knowledge, not the internet's.
-  const unsourced = status === 'found' && !!body && firstTurn && !sources.length;
+  const unsourced = status === 'found' && !!body && !sources.length;
   if (status === 'found' && (!body || unsourced)) status = 'not_found';
   return {
     status,
@@ -348,11 +381,12 @@ const FORMS = /** @type {const} */ (['full', 'plain', 'bare']);
  * @param {AssistSettings} settings
  * @param {AssistRequest} request
  * @param {import('@anthropic-ai/sdk/resources/beta/messages/messages').BetaMessageParam[]} messages
+ * @param {number} searches How many web searches this request may still make.
  * @returns {import('@anthropic-ai/sdk/resources/beta/messages/messages').BetaMessageStreamParams}
  */
-function paramsFor(form, settings, request, messages) {
+function paramsFor(form, settings, request, messages, searches) {
   const base = { model: settings.model, max_tokens: 16000, system: systemPrompt(request), messages };
-  const limits = { max_uses: settings.maxSearches, user_location: /** @type {const} */ ({ type: 'approximate', country: 'IN' }) };
+  const limits = { max_uses: searches, user_location: /** @type {const} */ ({ type: 'approximate', country: 'IN' }) };
   if (form === 'full') {
     return {
       ...base,
@@ -391,39 +425,63 @@ export function createAssist({ client, settings, log = () => {} }) {
      */
     const content = [];
     const used = { searches: 0, input: 0, output: 0 };
-    for (let resumes = 0; ; ) {
-      let message;
-      try {
-        message = await client.beta.messages.stream(paramsFor(FORMS[form], settings, request, messages), { signal, timeout: settings.timeoutMs }).finalMessage();
-      } catch (error) {
-        if (!isBadRequest(error)) throw error;
-        // The first refusal is the one worth reporting if no form gets through.
-        refused ??= error;
-        if (form === FORMS.length - 1) throw refused;
-        form += 1;
-        continue;
+
+    // One limit for the whole lookup, however many requests it takes: a technician is waiting.
+    const deadline = new AbortController();
+    let late = false;
+    const timer = setTimeout(() => {
+      late = true;
+      deadline.abort();
+    }, settings.timeoutMs);
+    const gone = () => deadline.abort();
+    if (signal?.aborted) deadline.abort();
+    signal?.addEventListener('abort', gone, { once: true });
+
+    try {
+      for (let resumes = 0; ; ) {
+        let message;
+        try {
+          const params = paramsFor(FORMS[form], settings, request, messages, Math.max(1, settings.maxSearches - used.searches));
+          message = await client.beta.messages.stream(params, { signal: deadline.signal, timeout: settings.timeoutMs }).finalMessage();
+        } catch (error) {
+          // Only the first request of a lookup tells us anything about the form: once a
+          // turn is being resumed, a 400 is about that turn, and is reported as it is.
+          if (!isBadRequest(error) || resumes > 0) throw error;
+          // The first refusal is the one worth reporting if no form gets through.
+          refused ??= error;
+          if (form === FORMS.length - 1) throw refused;
+          form += 1;
+          continue;
+        }
+        if (form !== settled) {
+          settled = form;
+          log(`The model ${settings.model} did not take the full request, so internet answers now use the "${FORMS[form]}" form.`);
+        }
+        content.push(...message.content);
+        used.searches += message.usage?.server_tool_use?.web_search_requests ?? 0;
+        used.input += message.usage?.input_tokens ?? 0;
+        used.output += message.usage?.output_tokens ?? 0;
+        // Sending the paused turn back lets the server carry on where it stopped,
+        // for as long as it still has searches left for this lookup.
+        if (message.stop_reason === 'pause_turn' && resumes < MAX_RESUMES && used.searches < settings.maxSearches) {
+          resumes += 1;
+          messages.push({ role: 'assistant', content: message.content });
+          continue;
+        }
+        const { unsourced, ...result } = readReply({ stop_reason: message.stop_reason, content });
+        // What was asked is never logged: only what the lookup came to, and what it used.
+        log(
+          `Internet answer: ${unsourced ? 'dropped, it named no page it came from' : result.status}. ` +
+            `Web searches: ${used.searches}. Tokens: ${used.input} in, ${used.output} out.`,
+        );
+        return result;
       }
-      if (form !== settled) {
-        settled = form;
-        log(`The model ${settings.model} did not take the full request, so internet answers now use the "${FORMS[form]}" form.`);
-      }
-      content.push(...message.content);
-      used.searches += message.usage?.server_tool_use?.web_search_requests ?? 0;
-      used.input += message.usage?.input_tokens ?? 0;
-      used.output += message.usage?.output_tokens ?? 0;
-      // Sending the paused turn back lets the server carry on where it stopped.
-      if (message.stop_reason === 'pause_turn' && resumes < MAX_RESUMES) {
-        resumes += 1;
-        messages.push({ role: 'assistant', content: message.content });
-        continue;
-      }
-      const { unsourced, ...result } = readReply({ stop_reason: message.stop_reason, content }, { firstTurn: request.turns.length === 0 });
-      // What was asked is never logged: only what the lookup came to, and what it used.
-      log(
-        `Internet answer: ${unsourced ? 'dropped, it named no page it came from' : result.status}. ` +
-          `Web searches: ${used.searches}. Tokens: ${used.input} in, ${used.output} out.`,
-      );
-      return result;
+    } catch (error) {
+      if (late) throw new AssistError('timeout', 504, 'The search took too long.');
+      throw error;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', gone);
     }
   };
 }

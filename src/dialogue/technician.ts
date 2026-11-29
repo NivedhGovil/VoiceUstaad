@@ -7,6 +7,8 @@ import {
   diagnose, findFixRecord, nextFix, recheckOfJobs, reviewerOfFix, sharesSymptoms, ustaadIdFor, usualBill, verifiedJobs,
   withRuledOut,
 } from '../kb/kb';
+import { ASK_MORE } from '../lexicon/common';
+import { tokenize } from '../nlu/normalize';
 import { parse, type Parsed } from '../nlu/parse';
 import {
   clarifyChoices, isStaleTap, learnWord, M, machineChoices, nameOf, newId, nextSeq, openCtx, parsedFromPayload,
@@ -114,9 +116,7 @@ function route(ctx: Ctx, parsed: Parsed): void {
     case 'web_followup':
       return onWebFollowup(ctx, pending, parsed);
     case 'web_lookup':
-      // Something new was said before the internet answered: that takes over, and the late answer is dropped.
-      ctx.convo.pending = null;
-      return fresh(ctx, parsed);
+      return onWebWaiting(ctx, pending, parsed);
     default:
       return fresh(ctx, parsed);
   }
@@ -141,6 +141,29 @@ function fresh(ctx: Ctx, parsed: Parsed): void {
   if (last && parsed.both && parsed.approves && !parsed.negated && !parsed.parts.length && !parsed.machine && !parsed.symptoms.length) {
     const remaining = knownFixes(ctx.db, last).filter((fix) => !last.ruledOut.includes(fix));
     if (remaining.length >= 2) return onPartStatus(ctx, remaining.slice(0, 2).map((fix) => splitFix(fix).part));
+  }
+  // An internet conversation that was set aside (a word was taught, "ho gaya" was said too
+  // soon) is picked up where it was: "nahi bana" still leads to the Ustaad, and what was
+  // checked still goes back to the same search.
+  const web = webLast(ctx);
+  if (web && !isJobLine(parsed)) {
+    if (parsed.worked) {
+      heard(ctx);
+      say(ctx, M.webWorked, { tone: 'success' });
+      return;
+    }
+    if (continuesWeb(parsed, web)) {
+      const pending: Extract<TechPending, { kind: 'web_followup' }> = {
+        kind: 'web_followup',
+        query: { machine: web.machine, brand: web.brand, symptoms: [...web.symptoms] },
+        statement: web.statement ?? '',
+        ruledOut: [...web.ruledOut],
+        turns: [...(web.webTurns ?? [])],
+        sources: [...(web.webSources ?? [])],
+      };
+      ctx.convo.pending = pending;
+      return onWebFollowup(ctx, pending, parsed);
+    }
   }
   if (parsed.yes || parsed.no || parsed.soft) {
     say(ctx, M.nothingPending, { tone: 'info' });
@@ -313,14 +336,8 @@ function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statem
   const { db, convo, user } = ctx;
   // The Ustaad varies by product: a fridge question goes to the fridge Ustaad.
   const ustaad = ustaadFor(db, user, query.machine);
-  const waiting = db.questions.some(
-    (q) =>
-      q.status === 'pending' &&
-      q.machine === query.machine &&
-      (q.brand ?? '') === (query.brand ?? '') &&
-      sharesSymptoms(query.symptoms, q.symptoms),
-  );
-  if (ctx.turn.web && !web && !waiting) {
+  const already = waitingQuestion(db, query);
+  if (ctx.turn.web && !web && !already) {
     startWebLookup(ctx, query, ruledOut, statement, [], []);
     return;
   }
@@ -329,13 +346,6 @@ function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statem
     say(ctx, M.noRecordNoUstaad, { tone: 'warning' });
     return;
   }
-  const already = db.questions.find(
-    (q) =>
-      q.status === 'pending' &&
-      q.machine === query.machine &&
-      (q.brand ?? '') === (query.brand ?? '') &&
-      sharesSymptoms(query.symptoms, q.symptoms),
-  );
   if (already) {
     convo.pending = null;
     reply(ctx, M.alreadySent, { ustaad: nameOf(db, already.ustaadId) || ustaad.name }, { tone: 'warning', card: { type: 'escalated', questionId: already.id } });
@@ -345,9 +355,46 @@ function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statem
   reply(ctx, M.noRecord, { ustaad: ustaad.name }, { tone: 'question', choices: yesNoChoices() });
 }
 
+/** A question on this fault that is already with an Ustaad. */
+const waitingQuestion = (db: DB, query: QuerySlots): Question | undefined =>
+  db.questions.find(
+    (q) =>
+      q.status === 'pending' &&
+      q.machine === query.machine &&
+      (q.brand ?? '') === (query.brand ?? '') &&
+      sharesSymptoms(query.symptoms, q.symptoms),
+  );
+
 /* ------------------------------------------------------------------ */
 /* The internet, when the shop has no record                           */
 /* ------------------------------------------------------------------ */
+
+/** How long an internet answer stays "the fault in hand": long enough for one visit, not for the next customer. */
+const WEB_CARRY_MS = 3 * 60 * 60 * 1000;
+
+/** The internet answer this conversation last had, while it is still about the job in hand. */
+function webLast(ctx: Ctx): Diagnosis | null {
+  const last = ctx.convo.lastDiagnosis;
+  return last?.fromWeb && ctx.now - last.at <= WEB_CARRY_MS ? last : null;
+}
+
+const MORE_CUES = new Set(ASK_MORE.flatMap((word) => tokenize(word).map((token) => token.norm)));
+
+/** "Aur batao", "ab kya dekhun", "wo bhi dekh liya": a line that asks for more. */
+const asksMore = (parsed: Parsed): boolean => parsed.tokens.some((token) => MORE_CUES.has(token.norm));
+
+/** Is this line about the fault the internet was last asked about, rather than something new? */
+function continuesWeb(parsed: Parsed, last: Diagnosis): boolean {
+  if (parsed.machine && parsed.machine !== last.machine) return false;
+  if (parsed.brand && last.brand && parsed.brand !== last.brand) return false;
+  if (parsed.symptoms.some(isFault) && !sharesSymptoms(parsed.symptoms, last.symptoms)) return false;
+  if (parsed.yes || parsed.no) return false;
+  if (parsed.toUstaad) return true;
+  // "Nahi bana", "samajh nahi aaya". A lone "nahi" answers nothing when nothing was asked.
+  if (parsed.negated && parsed.bare) return parsed.tokens.filter((token) => token.norm !== ',').length >= 2;
+  if (parsed.soft || parsed.bare) return false;
+  return parsed.about;
+}
 
 /**
  * Say that the shop has nothing and that the internet is being searched.
@@ -357,7 +404,9 @@ function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statem
 function startWebLookup(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: string, turns: WebTurn[], sources: WebSource[]): void {
   heard(ctx);
   ctx.convo.tapMode = false;
-  ctx.convo.pending = { kind: 'web_lookup', id: `web-${nextSeq(ctx.db, 'web')}`, query, statement, ruledOut, turns, sources };
+  // The time is part of the id, so a lookup started after a demo reset can never be taken for an earlier one.
+  const id = `web-${ctx.now.toString(36)}-${nextSeq(ctx.db, 'web')}`;
+  ctx.convo.pending = { kind: 'web_lookup', id, query, statement, ruledOut, turns, sources };
   say(ctx, turns.length ? M.webSearchingMore : M.webSearching, { tone: 'info' });
 }
 
@@ -396,10 +445,13 @@ export function technicianWebResult(source: DB, userId: string, lookupId: string
     const answer = result.text.trim();
     const sources = result.sources.length ? result.sources : pending.sources;
     const ustaad = ustaadFor(ctx.db, ctx.user, machine);
-    ctx.convo.pending = { kind: 'web_followup', query, statement, ruledOut, turns: [...turns, { role: 'assistant', text: answer }], sources };
-    // Kept so a job logged next knows which machine and fault it was about.
+    const said: WebTurn[] = [...turns, { role: 'assistant', text: answer }];
+    ctx.convo.pending = { kind: 'web_followup', query, statement, ruledOut, turns: said, sources };
+    // Kept so a job logged next knows which machine and fault it was about, and so the
+    // conversation can be picked up again if something else comes in between.
     ctx.convo.lastDiagnosis = {
-      machine, brand: query.brand, symptoms: [...query.symptoms], group: null, total: 0, fixes: [], ruledOut: [...ruledOut], statement, fromWeb: true, at: now,
+      machine, brand: query.brand, symptoms: [...query.symptoms], group: null, total: 0, fixes: [], ruledOut: [...ruledOut], statement,
+      fromWeb: true, webTurns: [...said], webSources: [...sources], at: now,
     };
     reply(
       ctx,
@@ -416,14 +468,43 @@ export function technicianWebResult(source: DB, userId: string, lookupId: string
   return ctx.db;
 }
 
+/**
+ * While the internet is being searched. Only something new takes over: a
+ * different question, a job, a word to teach. "Theek hai", "haan" or a cough
+ * does not cancel the search; the answer is still on its way.
+ */
+function onWebWaiting(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_lookup' }>, parsed: Parsed): void {
+  const { query, statement, ruledOut, turns } = pending;
+  // "Rameshbhai ko bhejo": he would rather not wait. The search is dropped and the standard offer follows.
+  if (ctx.turn.payload?.kind === 'escalate' || (parsed.toUstaad && !parsed.negated)) {
+    heard(ctx);
+    return offerEscalation(ctx, query, ruledOut, statement, { text: lastWebAnswer(turns) });
+  }
+  const otherMachine = !!parsed.machine && parsed.machine !== query.machine;
+  const otherFault = parsed.symptoms.some(isFault) && !sharesSymptoms(parsed.symptoms, query.symptoms);
+  const somethingNew = !parsed.empty && (!!parsed.newWord || !!parsed.unsure || isJobLine(parsed) || otherMachine || otherFault);
+  if (!somethingNew) {
+    say(ctx, M.webStillSearching, { tone: 'info' });
+    return;
+  }
+  // The late answer, when it comes, is for a lookup that is no longer open, and is dropped.
+  ctx.convo.pending = null;
+  return fresh(ctx, parsed);
+}
+
 /** After an internet answer: it worked, it did not, there is more to ask, or it goes to the Ustaad. */
 function onWebFollowup(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_followup' }>, parsed: Parsed): void {
   const { query, statement, ruledOut, turns, sources } = pending;
   const tapped = ctx.turn.payload?.kind;
   const ustaad = ustaadFor(ctx.db, ctx.user, query.machine);
   const handOver = () => offerEscalation(ctx, query, ruledOut, statement, { text: lastWebAnswer(turns) });
+  // Not understood: say so and keep the three buttons. They are the way on, so the
+  // follow-up is never swapped for the machine picker, however often this happens.
+  const again = (): void => {
+    say(ctx, M.noise, { tone: 'warning', choices: webChoices(ctx, ustaad?.name) });
+  };
 
-  if (parsed.empty) return noiseReply(ctx, { choices: webChoices(ctx, ustaad?.name) });
+  if (parsed.empty) return again();
   if (parsed.newWord) return startNewWord(ctx, parsed.newWord);
   if (isJobLine(parsed)) return startJob(ctx, parsed);
   // A different machine or a different fault is a new question. A line of small
@@ -432,6 +513,8 @@ function onWebFollowup(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_foll
   const sameFault = parsed.bare || !parsed.symptoms.some(isFault) || sharesSymptoms(parsed.symptoms, query.symptoms);
   if (!sameMachine || !sameFault) {
     ctx.convo.pending = null;
+    // The new question is asked in its own right, not as more of this conversation.
+    ctx.convo.lastDiagnosis = null;
     return fresh(ctx, parsed);
   }
 
@@ -458,8 +541,13 @@ function onWebFollowup(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_foll
     say(ctx, M.webAck, { tone: 'info', choices: webChoices(ctx, ustaad?.name) });
     return;
   }
-  // Anything else is more for the internet: what was checked, what happened, a question back.
-  if (!ctx.turn.web || webAnswers(turns) >= MAX_WEB_ANSWERS) return handOver();
+  // Only what is about the repair goes back to the internet: what was checked, what
+  // happened, a question. A stray line ("customer aa gaya", a phone number, noise) does not.
+  // "Ho gaya kya?" asks nothing about the repair either.
+  if (!parsed.about && (parsed.saidDone || !asksMore(parsed))) return again();
+  // Once the question is with the Ustaad, or the internet has had its turns, it is his.
+  if (!ctx.turn.web || webAnswers(turns) >= MAX_WEB_ANSWERS || waitingQuestion(ctx.db, query)) return handOver();
+  heard(ctx);
   const okParts = parsed.partStatus.filter((status) => status.ok).map((status) => `replace:${status.part}`);
   startWebLookup(ctx, query, unique([...ruledOut, ...okParts]), statement, [...turns, { role: 'technician', text: ctx.turn.text.trim() }], sources);
 }
@@ -641,7 +729,8 @@ function onConfirmWord(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_
 /* ------------------------------------------------------------------ */
 
 function startJob(ctx: Ctx, parsed: Parsed): void {
-  const last = ctx.convo.lastDiagnosis;
+  // An internet answer is "the job in hand" for a few hours, not for the next customer's machine.
+  const last = ctx.convo.lastDiagnosis?.fromWeb ? webLast(ctx) : ctx.convo.lastDiagnosis;
   const draft: JobDraft = {
     technicianId: ctx.user.id,
     machine: parsed.machine,

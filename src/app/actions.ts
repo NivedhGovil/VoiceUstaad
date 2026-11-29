@@ -2,8 +2,8 @@ import { askInternet, assistRequest, webAvailable } from '../assist/client';
 import { technicianEnter, technicianTurn, technicianWebResult, undoLastJob } from '../dialogue/technician';
 import { ustaadEnter, ustaadOpen, ustaadTurn } from '../dialogue/ustaad';
 import { newId, ustaadFor } from '../dialogue/core';
-import type { DB, InputSource, Job, Lang, LearnedWord, Payload, Role, Shop, TechPending, User, WordTargetKind } from '../domain/types';
-import { activeUstaads, recheckIfRepeated, sendForRecheck, ustaadIdFor, ustaadQueue } from '../kb/kb';
+import type { DB, InputSource, Job, Lang, LearnedWord, Payload, Role, Shop, TechPending, User, WebResult, WordTargetKind } from '../domain/types';
+import { activeUstaads, canSetUp, followUstaads, recheckIfRepeated, sendForRecheck, ustaadQueue } from '../kb/kb';
 import { getTrade } from '../lexicon';
 import { buildLexicon, hasTag, scan } from '../nlu/lexindex';
 import { foldKey, tokenize, words as wordTokens } from '../nlu/normalize';
@@ -36,8 +36,33 @@ export function sendTurnAs(userId: string, text: string, source: InputSource, pa
   runWebLookup(userId);
 }
 
+/**
+ * The screen actually shown. Technician and Ustaad are role screens, so the
+ * screen always matches the person; Setup is the owner's page.
+ */
+export function screenShown(db: DB, screen: Prefs['screen']): Prefs['screen'] {
+  const user = currentUser(db);
+  if (screen === 'setup' && !canSetUp(db, user)) return user.role === 'ustaad' ? 'ustaad' : 'technician';
+  if (screen === 'ustaad' && user.role !== 'ustaad') return 'technician';
+  if (screen === 'technician' && user.role === 'ustaad') return 'ustaad';
+  return screen;
+}
+
 /** Internet lookups that are on their way, so one is never sent twice. */
 const lookupsInFlight = new Set<string>();
+/**
+ * Answers that came back while their technician was looking at something
+ * else (Records, the login page, another person). They are given when he is
+ * back on his screen, so the reply, and the safety warning it starts with, is
+ * spoken and not just left in the list.
+ */
+const answersHeld = new Map<string, WebResult>();
+
+const onTechnicianScreen = (userId: string): boolean => {
+  const prefs = getPrefs();
+  const db = getDB();
+  return prefs.loggedIn && currentUser(db).id === userId && screenShown(db, prefs.screen) === 'technician';
+};
 
 /**
  * If this person's conversation is waiting for the internet, go and ask.
@@ -48,17 +73,30 @@ export function runWebLookup(userId: string): void {
   const db = getDB();
   const user = db.users.find((u) => u.id === userId);
   const pending = db.convos[userId]?.pending as TechPending | null | undefined;
-  if (!user || pending?.kind !== 'web_lookup' || lookupsInFlight.has(pending.id)) return;
+  if (!user || pending?.kind !== 'web_lookup') return;
   const id = pending.id;
+  const give = (result: WebResult) => update((current) => technicianWebResult(current, userId, id, result, Date.now()));
+
+  const held = answersHeld.get(id);
+  if (held) {
+    if (!onTechnicianScreen(userId)) return;
+    answersHeld.delete(id);
+    give(held);
+    return;
+  }
+  if (lookupsInFlight.has(id)) return;
   lookupsInFlight.add(id);
   void askInternet(assistRequest(db, user, pending))
-    .then((result) => update((current) => technicianWebResult(current, userId, id, result, Date.now())))
+    .then((result) => {
+      if (onTechnicianScreen(userId)) give(result);
+      else answersHeld.set(id, result);
+    })
     .finally(() => lookupsInFlight.delete(id));
 }
 
 /** Deliver anything that arrived while the person was away. */
 export function enterScreen(): void {
-  const screen = getPrefs().screen;
+  const screen = screenShown(getDB(), getPrefs().screen);
   update((db) => {
     const user = currentUser(db);
     const now = Date.now();
@@ -66,7 +104,8 @@ export function enterScreen(): void {
     if (screen === 'technician' && user.role !== 'ustaad') return technicianEnter(db, user.id, now);
     return db;
   });
-  // A lookup that was open when the page was closed or refreshed is asked again.
+  // A lookup that was open when the page was closed or refreshed is asked again,
+  // and an answer that was held back is given now.
   if (screen === 'technician') runWebLookup(currentUser(getDB()).id);
 }
 
@@ -118,7 +157,10 @@ export function login(userId: string, ustaadByMachine?: Record<string, string>):
     const user = next.users.find((u) => u.id === userId && u.active !== false);
     if (!user) return db;
     role = user.role;
-    if (ustaadByMachine && user.role !== 'ustaad') user.ustaadByMachine = ownChoices(next, ustaadByMachine);
+    if (ustaadByMachine && user.role !== 'ustaad') {
+      user.ustaadByMachine = ownChoices(next, ustaadByMachine);
+      followUstaads(next);
+    }
     return becoming(next, user);
   });
   if (!role) return;
@@ -229,7 +271,10 @@ export function saveProfile(input: ProfileInput): void {
     person.name = input.name.trim();
     person.lang = input.lang;
     person.micLang = input.micLang || undefined;
-    if (input.ustaadByMachine && person.role !== 'ustaad') person.ustaadByMachine = ownChoices(next, input.ustaadByMachine);
+    if (input.ustaadByMachine && person.role !== 'ustaad') {
+      person.ustaadByMachine = ownChoices(next, input.ustaadByMachine);
+      followUstaads(next);
+    }
     return next;
   });
 }
@@ -258,32 +303,58 @@ export interface PersonInput {
   machines?: string[];
 }
 
-/** Add a newly empanelled technician or Ustaad, or change an existing one. Returns the person's id. */
-export function savePerson(input: PersonInput): string {
-  let id = input.id ?? '';
+export type SavePersonResult = 'ok' | 'last-ustaad' | 'last-technician';
+
+/**
+ * Add a newly empanelled technician or Ustaad, or change an existing one.
+ * The shop always keeps at least one Ustaad and one technician, so the last
+ * of either cannot be turned into the other.
+ */
+export function savePerson(input: PersonInput): SavePersonResult {
+  let result: SavePersonResult = 'ok';
   update((db) => {
     const name = input.name.trim();
     if (!name) return db;
     const next = structuredClone(db);
     let person = next.users.find((u) => u.id === input.id);
     if (person) {
+      const was = person;
+      if (was.role !== 'owner' && was.role !== input.role) {
+        const others = next.users.filter((u) => u.role === was.role && u.active !== false && u.id !== was.id);
+        if (!others.length) {
+          result = was.role === 'ustaad' ? 'last-ustaad' : 'last-technician';
+          return db;
+        }
+      }
       person.name = name;
       person.lang = input.lang;
       if (person.role !== 'owner') person.role = input.role;
     } else {
-      id = newId(next, 'user', 'u', 2).toLowerCase().replace('-', '_');
+      const id = newId(next, 'user', 'u', 2).toLowerCase().replace('-', '_');
       person = { id, name, role: input.role, lang: input.lang };
       next.users.push(person);
       next.convos[id] = emptyConversation();
     }
     if (person.role === 'ustaad') {
+      const self = person.id;
       delete person.ustaadByMachine;
       delete person.ustaadId;
-      for (const machine of input.machines ?? []) next.shop.ustaadByMachine = { ...next.shop.ustaadByMachine, [machine]: person.id };
+      if (input.machines) {
+        const covers = new Set(input.machines);
+        const another = activeUstaads(next).find((u) => u.id !== self);
+        const byMachine: Record<string, string> = { ...next.shop.ustaadByMachine };
+        for (const machine of getTrade(next.shop.trade).machines) {
+          if (covers.has(machine.id)) byMachine[machine.id] = self;
+          // A machine he no longer covers passes to another Ustaad. With no other Ustaad it stays his:
+          // every machine must have someone.
+          else if (byMachine[machine.id] === self && another) byMachine[machine.id] = another.id;
+        }
+        next.shop.ustaadByMachine = byMachine;
+      }
     }
     return settle(next);
   });
-  return id;
+  return result;
 }
 
 /** Say which Ustaad covers a machine. */
@@ -332,11 +403,8 @@ function settle(db: DB): DB {
       if (!ustaads.some((u) => u.id === byMachine[machine.id])) byMachine[machine.id] = ustaads[0].id;
     }
     db.shop.ustaadByMachine = byMachine;
-    for (const question of db.questions) {
-      if (question.status === 'pending' && !ustaads.some((u) => u.id === question.ustaadId)) {
-        question.ustaadId = ustaadIdFor(db, question.askedBy, question.machine) ?? ustaads[0].id;
-      }
-    }
+    // Waiting questions go with the machine, as waiting fixes do.
+    followUstaads(db);
   }
   if (!db.users.some((u) => u.id === db.currentUserId && u.active !== false)) {
     db.currentUserId = (db.users.find((u) => u.role === 'owner') ?? db.users[0]).id;
@@ -402,4 +470,5 @@ export function removeWord(id: string): void {
 export function resetEverything(): void {
   resetDemo();
   resetPrefs();
+  answersHeld.clear();
 }

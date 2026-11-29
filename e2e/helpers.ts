@@ -110,6 +110,8 @@ export async function fakeMic(
             return;
           }
           const steps = s.steps ?? [];
+          // Stretches of speech the engine has finished with stay in the list, as they do in a real engine.
+          const finished: Array<Record<string, unknown>> = [];
           let i = 0;
           const next = () => {
             if (this.stopped) return;
@@ -122,7 +124,10 @@ export async function fakeMic(
             const guesses = [step.text, ...(step.alternatives ?? [])].slice(0, Math.max(1, this.maxAlternatives));
             const result: Record<string, unknown> = { isFinal: !!step.final, length: guesses.length };
             guesses.forEach((transcript, index) => (result[index] = { transcript }));
-            this.onresult?.({ resultIndex: 0, results: { 0: result, length: 1 } });
+            const results: Record<string | number, unknown> = { length: finished.length + 1 };
+            [...finished, result].forEach((entry, index) => (results[index] = entry));
+            if (step.final) finished.push(result);
+            this.onresult?.({ resultIndex: finished.length ? finished.length - 1 : 0, results });
             window.setTimeout(next, step.delay ?? 120);
           };
           next();

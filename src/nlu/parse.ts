@@ -68,6 +68,8 @@ export interface Parsed {
   both: boolean;
   /** "Kaam ban gaya", "theek ho gaya": what was tried worked. Only when nothing else in the line says otherwise. */
   worked: boolean;
+  /** "Ho gaya", "ban gaya" was said, whether or not the line as a whole says it worked ("ho gaya kya?"). */
+  saidDone: boolean;
   /** "Bhej do", "Ustaad se poochho": hand this to the Ustaad. */
   toUstaad: boolean;
   /**
@@ -75,6 +77,8 @@ export interface Parsed {
    * only small words ("nahi hua", "ho gaya", "samajh nahi aaya").
    */
   bare: boolean;
+  /** The line names something about a machine: the machine, a part, a fault, or something done to it. */
+  about: boolean;
   /** Words no list knows, numbers aside. */
   unknown: string[];
   field?: 'machine' | 'part' | 'amount';
@@ -386,6 +390,13 @@ export function editDistance(a: string, b: string, max = 3): number {
   return d[a.length][b.length];
 }
 
+/** Words that turn "ho gaya" into a question or into something that did not last. */
+const NOT_SURE = new Set(
+  [
+    'kya', 'kyun', 'kyon', 'kyu', 'kaise', 'kab', 'kahan', 'tha', 'thi', 'the', 'lekin', 'par', 'magar', 'but', 'phir', 'shayad', 'maybe', 'did', 'does',
+    'क्या', 'क्यों', 'कैसे', 'कब', 'था', 'थी', 'थे', 'लेकिन', 'पर', 'मगर', 'फिर', 'शायद', 'શું', 'કેમ', 'પણ', 'હતું',
+  ].flatMap((word) => tokenize(word).map((token) => token.norm)),
+);
 const STATUS_CONCEPTS = ['OK', 'FAULTY', 'BURNT'];
 /** Concepts that name nothing by themselves: "theek ho gaya", "chalu nahi hua", "start ho gaya". */
 const BARE_CONCEPTS = new Set(['OK', 'ON', 'START']);
@@ -515,7 +526,7 @@ export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): P
     raw: text, tokens, empty: false, yes: false, no: false, soft: false, leading: null, rest: '',
     symptoms: [], parts: [], adviceNegated: false, partStatus: [], numbers: [], next: false, cancel: false, other: false,
     noWarranty: false, still: false, negated: false, negWord: false, approves: false, saysWrong: false, both: false,
-    worked: false, toUstaad: false, bare: false, unknown: [],
+    worked: false, saidDone: false, toUstaad: false, bare: false, about: false, unknown: [],
   };
   const wordToks = tokens.filter((t) => t.norm !== ',');
   if (!wordToks.length) {
@@ -561,8 +572,14 @@ export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): P
           ['machine', 'brand', 'part', 'symptom', 'action'].includes(tag.t) || (tag.t === 'concept' && !tag.aux && !BARE_CONCEPTS.has(tag.id)),
       ),
   );
+  out.about = content.some((s) =>
+    s.tags.some((tag) => ['machine', 'brand', 'part', 'symptom', 'action'].includes(tag.t) || (tag.t === 'concept' && !tag.aux)),
+  );
   // "Band ho gaya" and "kharab ho gaya" are not "it worked"; "nahi ho gaya" is not either.
-  out.worked = out.bare && !denied && content.some((s) => !!hasTag(s, 'worked'));
+  // Nor is a question ("ho gaya kya?") or something that held only for a while ("ho gaya tha, lekin…").
+  const unsure = wordToks.some((t) => NOT_SURE.has(t.norm));
+  out.saidDone = content.some((s) => !!hasTag(s, 'worked'));
+  out.worked = out.bare && !denied && !unsure && out.saidDone;
   if (short && !substance.length) {
     // "Yes" saves only when nothing next to it takes it back: "yes nahi", "yes galat hai" do not.
     if (saidYes && !saidNo && !denied) out.yes = true;
