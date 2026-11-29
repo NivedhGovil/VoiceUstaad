@@ -171,3 +171,78 @@ test('offline: the status is visible and tap buttons take over', async ({ page, 
   await context.setOffline(false);
   await expect(page.getByTestId('offline-banner')).toBeHidden();
 });
+
+test('mic: of the engine\'s guesses, the one the shop\'s word list understands is kept', async ({ page }) => {
+  await fakeMic(page, {
+    steps: [
+      {
+        text: 'LG micro wave garam nahin ho raha magnet run theek hai',
+        alternatives: ['LG microwave garam nahi ho raha magnetron theek hai', 'algae microwave garam nahi'],
+        final: true,
+      },
+    ],
+  });
+  await open(page);
+  await page.getByTestId('bolo').click();
+  await expect(page.getByTestId('composer-input')).toHaveValue('LG microwave garam nahi ho raha magnetron theek hai');
+  // Magnetron was ruled out in the same breath, so the diode is still the first thing to check.
+  await expectReply(page, /LG ke aise 11 mein se 9 mein HV diode kharab nikla\./);
+});
+
+test('mic: a "yes" the engine wrote as a name is recovered; "haan" is still not a yes', async ({ page }) => {
+  await fakeMic(page, { steps: [{ text: 'यश', alternatives: ['yes', 'यस'], final: true }] });
+  await open(page);
+  await say(page, 'LG microwave, heating issue, HV diode badla, 350 rupaye.');
+  await expectReply(page, 'Shah ji ka LG microwave, HV diode badla, bill ₹350. Yes ya no?');
+  await page.getByTestId('bolo').click();
+  await expectReply(page, 'Ho gaya. Bill tayyar hai.');
+});
+
+test('mic: when the engine heard "haan", a guess of "yes" further down does not save', async ({ page }) => {
+  await fakeMic(page, { steps: [{ text: 'हां', alternatives: ['yes', 'han'], final: true }] });
+  await open(page);
+  await say(page, 'LG microwave, heating issue, HV diode badla, 350 rupaye.');
+  await page.getByTestId('bolo').click();
+  await expectReply(page, 'Yes ya no boliye.');
+  await expect(page.getByTestId('job-done-card')).toHaveCount(0);
+});
+
+test('mic: one tap changes the language it listens in', async ({ page }) => {
+  await fakeMic(page, { steps: [{ text: 'माइक्रोवेव नहीं चल रहा', final: true }] });
+  await open(page);
+  const chip = page.getByTestId('mic-lang');
+  await expect(chip).toHaveText('Mic: हिंदी');
+  await chip.click();
+  await expect(chip).toHaveText('Mic: English');
+  await chip.click();
+  await expect(chip).toHaveText('Mic: ગુજરાતી');
+  await page.getByTestId('bolo').click();
+  await expectReply(page, 'Display band hai, ya light chalu hai par garam nahi ho raha?');
+  expect(await page.evaluate(() => (window as unknown as { __micStarts: string[] }).__micStarts)).toEqual(['gu-IN']);
+  // The choice is kept with the person.
+  await page.reload();
+  await expect(page.getByTestId('mic-lang')).toHaveText('Mic: ગુજરાતી');
+});
+
+test('mic: the shop\'s words are offered to engines that take them, and an engine that refuses still works', async ({ page, browser }) => {
+  await fakeMic(page, { phrases: 'accept', steps: [{ text: 'माइक्रोवेव नहीं चल रहा', final: true }] });
+  await open(page);
+  await page.getByTestId('bolo').click();
+  await expectReply(page, 'Display band hai, ya light chalu hai par garam nahi ho raha?');
+  const offered = await page.evaluate(() => (window as unknown as { __micPhrases: string[][] }).__micPhrases);
+  expect(offered).toHaveLength(1);
+  expect(offered[0]).toEqual(expect.arrayContaining(['माइक्रोवेव', 'magnetron', 'LG', 'HV diode', 'yes']));
+
+  // A separate device whose engine has the phrase API but refuses the list.
+  const device = await browser.newContext({ baseURL: new URL('./', page.url()).href });
+  const older = await device.newPage();
+  await fakeMic(older, { phrases: 'refuse', steps: [{ text: 'माइक्रोवेव नहीं चल रहा', final: true }] });
+  await open(older);
+  await older.getByTestId('bolo').click();
+  await expectReply(older, 'Display band hai, ya light chalu hai par garam nahi ho raha?');
+  // Asked once with the list, refused, asked again without it. No error is shown.
+  const tries = await older.evaluate(() => (window as unknown as { __micPhrases: string[][] }).__micPhrases);
+  expect(tries.map((list) => list.length > 0)).toEqual([true, false]);
+  await expect(older.getByTestId('mic-error')).toHaveCount(0);
+  await device.close();
+});

@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react';
+import { setMicLang } from '../app/actions';
 import { onComposerRequest } from '../app/uiState';
 import { setPrefs, usePrefs } from '../store/prefs';
 import type { Choice } from '../domain/types';
 import type { UiKey } from '../i18n/ui';
 import type { Composer as ComposerApi } from '../voice/useComposer';
 import type { Speaker } from '../voice/useSpeaker';
+import { MIC_LANGUAGES, micLangFor, nextMicLang } from '../voice/stt/registry';
 import type { SttErrorCode } from '../voice/stt/types';
 import { SourceBadge } from './Conversation';
 import { useApp } from './context';
@@ -50,9 +52,11 @@ interface Props {
  * about to send, working, or speaking.
  */
 export function Composer({ composer, speaker, choices, replyTo, samples, hero, micDisabled }: Props) {
-  const { t } = useApp();
+  const { t, user } = useApp();
   const prefs = usePrefs();
   const box = useRef<HTMLTextAreaElement>(null);
+  const micLang = micLangFor(user);
+  const micLabel = MIC_LANGUAGES.find((m) => m.code === micLang)?.short ?? micLang;
   const finePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches;
 
   // The box is ready when the page opens, so dictation tools can type straight in.
@@ -162,6 +166,21 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
         {speaker.speaking && composer.phase === 'idle' && (
           <button type="button" className="status__stop" onClick={speaker.stop} data-testid="stop-speaking">
             <StopIcon size={14} /> {t('status.quiet')}
+          </button>
+        )}
+        {/* One tap changes the language the microphone listens in. */}
+        {!micDisabled && (
+          <button
+            type="button"
+            className="status__mic"
+            onClick={() => setMicLang(user.id, nextMicLang(micLang))}
+            disabled={listening}
+            title={t('mic.chip.title')}
+            aria-label={`${t('mic.chip', { lang: micLabel })}. ${t('mic.chip.title')}`}
+            data-testid="mic-lang"
+            data-lang={micLang}
+          >
+            <MicIcon size={13} /> {t('mic.chip', { lang: micLabel })}
           </button>
         )}
       </div>

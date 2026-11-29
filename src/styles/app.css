@@ -2749,3 +2749,26 @@ button:disabled {
   border-color: var(--ink);
   color: #fff;
 }
+
+/* The language the microphone listens in, changed with one tap. */
+.status__mic {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  margin-left: auto;
+  min-height: 30px;
+  padding: 3px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #d5d9e3;
+  white-space: nowrap;
+}
+.status__mic:disabled {
+  opacity: 0.5;
+}
+.status__stop + .status__mic {
+  margin-left: 0;
+}

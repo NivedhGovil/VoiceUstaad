@@ -42,15 +42,25 @@ export interface Span {
   tags: Tag[];
 }
 
+const NAME_TAGS = new Set<Tag['t']>(['machine', 'brand', 'part']);
+
 export class LexIndex {
   exact = new Map<string, Tag[]>();
   folded = new Map<string, Tag[]>();
   maxLen = 1;
+  /** Every word that is a machine, brand or part name, or part of one ("washing" in "washing machine"). */
+  vocab = new Set<string>();
+  /** Two-word names run together: "washingmachine" → ["washing", "machine"]. */
+  pairs = new Map<string, [string, string]>();
 
   add(variant: string, tag: Tag): void {
     const toks = words(tokenize(variant));
     if (!toks.length) return;
     this.maxLen = Math.max(this.maxLen, toks.length);
+    if (NAME_TAGS.has(tag.t)) {
+      for (const tok of toks) this.vocab.add(tok.norm);
+      if (toks.length === 2) this.pairs.set(`${toks[0].norm}${toks[1].norm}`, [toks[0].norm, toks[1].norm]);
+    }
     push(this.exact, toks.map((t) => t.norm).join(' '), tag);
     if (!EXACT_ONLY.has(tag.t)) push(this.folded, toks.map((t) => t.fold).join(' '), tag);
   }
