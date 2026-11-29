@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { currentUser, goScreen, leaveShop, logout, resetDemoData, savePerson, saveProfile, saveShop, switchUser } from '../app/actions';
+import { stopStory } from '../app/story';
 import { closeSheet, openSheet, requestSample, showToast } from '../app/uiState';
 import { line, type LineKey } from '../dialogue/samples';
 import type { DB, Lang, User } from '../domain/types';
@@ -9,7 +10,7 @@ import { canSetUp, ustaadIdFor, ustaadQueue } from '../kb/kb';
 import { tradeOf } from '../lexicon';
 import { DEFAULT_SHOP_NAME, runtimeConfig } from '../store/config';
 import { getDB } from '../store/db';
-import { setPrefs, usePrefs } from '../store/prefs';
+import { setPrefs, usePrefs, langFor } from '../store/prefs';
 import { IDS } from '../store/seed';
 import { activeSttProvider, micLangFor, micLanguagesFor, STT_PROVIDERS } from '../voice/stt/registry';
 import { speak, ttsStatus } from '../voice/tts/browserTts';
@@ -123,9 +124,10 @@ export function UsersSheet() {
 
 /** A person's own settings: name, language, microphone language, and their Ustaad for each machine. */
 export function ProfileSheet() {
-  const { db, user, t } = useApp();
+  const { db, user, t, lang: shown } = useApp();
   const [name, setName] = useState(user.name);
-  const [lang, setLang] = useState<Lang>(user.lang);
+  // Starts at the language the app is in now, so saving without a change changes nothing.
+  const [lang, setLang] = useState<Lang>(shown);
   const [micLang, setMicLang] = useState(user.micLang ?? '');
   const [changed, setChanged] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
@@ -362,6 +364,41 @@ export function ShopSheet() {
 /* Reset                                                               */
 /* ------------------------------------------------------------------ */
 
+/** Leaving for the main page while a recording runs: ask first. */
+export function HomeSheet() {
+  const { t } = useApp();
+  return (
+    <Sheet
+      title={t('home.title')}
+      closeLabel={t('close')}
+      onClose={closeSheet}
+      testId="home-sheet"
+      footer={
+        <>
+          <Button
+            variant="primary"
+            size="lg"
+            block
+            onClick={() => {
+              closeSheet();
+              stopStory();
+              leaveShop();
+            }}
+            data-testid="home-confirm"
+          >
+            {t('home.go')}
+          </Button>
+          <Button variant="plain" size="lg" onClick={closeSheet} data-testid="home-stay">
+            {t('home.stay')}
+          </Button>
+        </>
+      }
+    >
+      <p className="sheet__text">{t('home.recording')}</p>
+    </Sheet>
+  );
+}
+
 export function ResetSheet() {
   const { t } = useApp();
   return (
@@ -431,7 +468,7 @@ export function VoiceSheet() {
               <span>{provider.id === 'sarvam' ? t('voice.sarvam.body') : t('voice.browser.body')}</span>
               {inUse && (
                 <span>
-                  {provider.requiresKey ? t('voice.sarvam.on') : t('voice.key')} · {t('voice.micLang')}: {micLangFor(user, provider)}
+                  {provider.requiresKey ? t('voice.sarvam.on') : t('voice.key')} · {t('voice.micLang')}: {micLangFor({ ...user, lang: langFor(user.lang) }, provider)}
                 </span>
               )}
             </div>
@@ -582,7 +619,7 @@ export function DemoSheet() {
     if (currentUser(getDB()).id !== person.id) return;
     closeSheet();
     if (!step.say) return;
-    const text = step.say === 'yes' ? 'Yes' : step.say === 'no' ? 'No' : line(step.say, person.lang);
+    const text = step.say === 'yes' ? 'Yes' : step.say === 'no' ? 'No' : line(step.say, langFor(person.lang));
     requestSample(text);
   };
 
@@ -596,7 +633,7 @@ export function DemoSheet() {
           {section.steps.map((step) => {
             const person = personOf(step.who);
             const ready = !!person && (step.ready ? step.ready(db) : true);
-            const said = step.say ? (step.say === 'yes' ? 'Yes' : step.say === 'no' ? 'No' : line(step.say, person?.lang ?? 'hinglish')) : null;
+            const said = step.say ? (step.say === 'yes' ? 'Yes' : step.say === 'no' ? 'No' : line(step.say, langFor(person?.lang))) : null;
             return (
               <div key={step.n} className={`demo__step${ready ? '' : ' demo__step--blocked'}`}>
                 <span className="demo__n">{step.n}</span>

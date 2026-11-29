@@ -4747,3 +4747,93 @@ textarea[data-review='unsure'] {
     transform: none;
   }
 }
+
+/* After speech: the countdown to sending, restarted whenever the person speaks again. */
+.recbar__send,
+.recbar__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 650;
+}
+.recbar__hint {
+  color: var(--muted);
+}
+.recbar__send {
+  color: var(--brand-2);
+}
+.recbar__ring {
+  --p: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: conic-gradient(var(--brand-2) calc(var(--p) * 360deg), rgba(251, 133, 0, 0.18) 0);
+}
+
+/* Home and language, in the top bar on every screen */
+.iconbtn--home {
+  flex-shrink: 0;
+}
+.langselect {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  background: var(--card);
+}
+.langselect select {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  min-height: 36px;
+  padding: 0 8px 0 2px;
+  max-width: 150px;
+}
+@media (max-width: 400px) {
+  .topbar .brand__text {
+    display: none;
+  }
+}
+.onboard__later {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0 18px;
+  text-align: center;
+}
+.onboard__later small {
+  color: var(--muted);
+  max-width: 34em;
+}
+.setup__todo {
+  border: 2px solid var(--brand);
+  background: var(--brand-soft);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.setup__todo .list__item {
+  justify-content: space-between;
+}
+.lp__resume {
+  justify-content: space-between;
+  border: 2px solid var(--brand);
+}
+.lp__resume > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+.lp__resume small {
+  color: var(--muted);
+}

@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { currentUser, enterScreen, leaveShop, screenShown } from './app/actions';
 import { useUi } from './app/uiState';
-import { ustaadFor } from './dialogue/core';
+import { setDeviceLang, ustaadFor } from './dialogue/core';
 import { tr, type UiKey } from './i18n/ui';
 import { ustaadIdFor, ustaadQueue } from './kb/kb';
 import { shopOf } from './store/config';
 import { isExtraLang, type DB } from './domain/types';
 import { setCurrency } from './i18n/format';
 import { isPersistent, useActiveDB } from './store/db';
-import { usePrefs } from './store/prefs';
+import { langFor, usePrefs } from './store/prefs';
 import { useSpeaker } from './voice/useSpeaker';
-import { DemoSheet, HowSheet, MenuSheet, PersonSheet, ProfileSheet, ResetSheet, ShopSheet, UsersSheet, VoiceSheet } from './ui/appSheets';
+import { DemoSheet, HowSheet, MenuSheet, PersonSheet, ProfileSheet, HomeSheet, ResetSheet, ShopSheet, UsersSheet, VoiceSheet } from './ui/appSheets';
 import { startStory, stopStory, useStory } from './app/story';
 import { BottomNav } from './ui/BottomNav';
 import { StoryPanel } from './ui/Story';
@@ -53,6 +53,8 @@ const EMPTY: never[] = [];
  */
 export default function App() {
   const db = useActiveDB();
+  // One language for the whole device, replies included, once someone has chosen it.
+  setDeviceLang(usePrefs().lang);
   if (!db) {
     return (
       <div className="app" data-screen="welcome">
@@ -66,7 +68,7 @@ export default function App() {
 /** The demo shop says so on every screen, so its sample records are never taken for real ones. */
 function DemoBar() {
   const db = useActiveDB();
-  const lang = db?.users.find((u) => u.id === db.currentUserId)?.lang ?? 'hinglish';
+  const lang = langFor(db?.users.find((u) => u.id === db.currentUserId)?.lang, usePrefs().lang);
   const story = useStory();
   return (
     <div className="demobar" role="status" data-testid="demo-bar">
@@ -93,7 +95,7 @@ function ShopApp({ db }: { db: DB }) {
   const online = useOnline();
   const wide = useWide();
   const user = currentUser(db);
-  const lang = user.lang;
+  const lang = langFor(user.lang, prefs.lang);
 
   // Technician and Ustaad are role screens: the screen always matches the person.
   // Setup is the owner's page.
@@ -119,7 +121,7 @@ function ShopApp({ db }: { db: DB }) {
   }, [db, user, lang, online]);
 
   useEffect(() => {
-    document.documentElement.lang = lang === 'en' ? 'en' : 'hi';
+    document.documentElement.lang = lang === 'hinglish' ? 'hi-Latn' : lang;
   }, [lang]);
 
   // Bring in whatever arrived while this person was away: a new fix or
@@ -209,6 +211,7 @@ function ShopApp({ db }: { db: DB }) {
         {sheet?.type === 'shop' && <ShopSheet />}
         {sheet?.type === 'demo' && <DemoSheet />}
         {sheet?.type === 'reset' && <ResetSheet />}
+        {sheet?.type === 'home' && <HomeSheet />}
         {sheet?.type === 'voice' && <VoiceSheet />}
         {sheet?.type === 'how' && <HowSheet />}
         {sheet?.type === 'bill' && <BillSheet key={`bill-${sheet.jobId}`} jobId={sheet.jobId} />}
