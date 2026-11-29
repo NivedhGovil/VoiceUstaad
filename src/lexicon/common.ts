@@ -73,6 +73,21 @@ export const TO_USTAAD = [
   'મોકલો', 'ઉસ્તાદ',
 ];
 
+/**
+ * After an internet answer: words that ask for more ("aur batao", "ab kya
+ * dekhun", "kaise", "wo bhi dekh liya"). They are not part of the word lists
+ * the parser reads, so they change nothing about how a line is understood;
+ * the internet conversation alone looks for them, to tell a follow-up from a
+ * stray remark.
+ */
+export const ASK_MORE = [
+  'aur', 'aage', 'ab', 'phir', 'next', 'more', 'else', 'kya', 'kaise', 'kahan', 'kidhar', 'kaun', 'kaunsa', 'kyun', 'kyon',
+  'batao', 'bataiye', 'bolo', 'samjhao', 'dikhao', 'dekh', 'dekha', 'dekhun', 'dekhu', 'dekhna', 'karun', 'karu', 'karna', 'check', 'checked',
+  'what', 'how', 'where', 'why', 'which', 'then', 'explain',
+  'और', 'आगे', 'अब', 'फिर', 'क्या', 'कैसे', 'कहाँ', 'कहां', 'किधर', 'कौन', 'क्यों', 'बताओ', 'बताइए', 'समझाओ', 'देख', 'देखा', 'देखूँ', 'करूँ',
+  'હવે', 'શું', 'કેવી', 'ક્યાં', 'કેમ', 'બતાવો', 'જોયું',
+];
+
 /** "Dono theek hain": both of the fixes just named. Also ordinary filler words. */
 export const BOTH = ['dono', 'donon', 'both', 'banne', 'दोनों', 'दोनो', 'બંને'];
 

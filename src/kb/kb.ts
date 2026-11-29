@@ -206,6 +206,29 @@ export function ustaadIdFor(db: DB, userId: string | undefined, machine: string 
   return ustaads[0]?.id;
 }
 
+/**
+ * A waiting question is always with the Ustaad who would be asked today. Run
+ * after the shop's list, the people or someone's own choices change, so that
+ * questions move with the machine exactly as waiting fixes do. Changes the
+ * questions in place.
+ */
+export function followUstaads(db: DB): void {
+  for (const question of db.questions) {
+    if (question.status !== 'pending') continue;
+    const target = ustaadIdFor(db, question.askedBy, question.machine);
+    if (target && target !== question.ustaadId) question.ustaadId = target;
+  }
+}
+
+/**
+ * The Setup page is the owner's. A shop with no owner at all (possible in
+ * data saved by an early build) leaves it open to whoever is there, so the
+ * shop can still be put right.
+ */
+export function canSetUp(db: DB, user: User): boolean {
+  return user.role === 'owner' || !db.users.some((u) => u.role === 'owner' && u.active !== false);
+}
+
 /** The Ustaad who decides on a fix: the one for its machine, as seen by whoever logged it. */
 export function reviewerOfFix(db: DB, record: FixRecord): string | undefined {
   return ustaadIdFor(db, record.submittedBy, record.machine);

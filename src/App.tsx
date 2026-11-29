@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { currentUser, enterScreen } from './app/actions';
+import { currentUser, enterScreen, screenShown } from './app/actions';
 import { useUi } from './app/uiState';
 import { ustaadFor } from './dialogue/core';
 import { tr, type UiKey } from './i18n/ui';
@@ -48,11 +48,7 @@ export default function App() {
 
   // Technician and Ustaad are role screens: the screen always matches the person.
   // Setup is the owner's page.
-  const screen =
-    prefs.screen === 'setup' && user.role !== 'owner' ? (user.role === 'ustaad' ? 'ustaad' : 'technician')
-    : prefs.screen === 'ustaad' && user.role !== 'ustaad' ? 'technician'
-    : prefs.screen === 'technician' && user.role === 'ustaad' ? 'ustaad'
-    : prefs.screen;
+  const screen = screenShown(db, prefs.screen);
 
   const convo = db.convos[user.id];
   const talking = prefs.loggedIn && (screen === 'technician' || screen === 'ustaad');
@@ -81,11 +77,14 @@ export default function App() {
   // question for the Ustaad, or the Ustaad's decision for a technician.
   const undelivered = db.notices.filter((n) => n.to === user.id && !n.delivered).length;
   const queueWaiting = user.role === 'ustaad' && !convo?.pending ? ustaadQueue(db, user.id).length : 0;
+  // An internet lookup that is still open: after a reload, or on coming back to
+  // this screen, it is asked again or its answer is given.
+  const lookupOpen = (convo?.pending as { kind?: string } | null | undefined)?.kind === 'web_lookup';
   const loggedIn = prefs.loggedIn;
   useEffect(() => {
     if (!loggedIn) return;
-    if ((screen === 'technician' && undelivered > 0) || (screen === 'ustaad' && queueWaiting > 0)) enterScreen();
-  }, [loggedIn, screen, user.id, undelivered, queueWaiting]);
+    if ((screen === 'technician' && (undelivered > 0 || lookupOpen)) || (screen === 'ustaad' && queueWaiting > 0)) enterScreen();
+  }, [loggedIn, screen, user.id, undelivered, queueWaiting, lookupOpen]);
 
   const sheet = ui.sheet;
   // The login portal comes first: nobody is anybody until they have said who they are.

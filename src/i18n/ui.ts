@@ -520,6 +520,11 @@ const S = {
   'demo.s3': ['Rameshbhai fursat mein', 'Rameshbhai फ़ुर्सत में', 'Rameshbhai is free'],
   'demo.s4': ['Shor, lehja, mili-juli bhasha, galat suna', 'शोर, लहजा, मिली-जुली भाषा, ग़लत सुना', 'Noise, accents, mixed languages, misheard'],
   'demo.needs': ['Pehle: {step}', 'पहले: {step}', 'First: {step}'],
+  'demo.gone': [
+    'Ye step jiska hai, wo ab shop ki list mein nahi hain. Demo data reset karo.',
+    'यह स्टेप जिनका है, वे अब दुकान की लिस्ट में नहीं हैं। डेमो डेटा रीसेट करें।',
+    'The person this step belongs to is no longer in the shop. Reset the demo data.',
+  ],
   'demo.reset.hint': [
     'Count asli record se bante hain, isliye job save karne ke baad "11 mein se 9" badal kar "12 mein se 10" ho jaata hai. Script par lautne ke liye reset karo.',
     'काउंट असली रिकॉर्ड से बनते हैं, इसलिए जॉब सेव करने के बाद "11 में से 9" बदलकर "12 में से 10" हो जाता है। स्क्रिप्ट पर लौटने के लिए रीसेट करें।',

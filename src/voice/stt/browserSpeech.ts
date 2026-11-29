@@ -104,15 +104,16 @@ export const browserSpeech: SttProvider = {
 
     /** Guesses already chosen for a stretch of speech, so the text does not flicker between events. */
     const chosen = new Map<string, number>();
-    const best = (result: RecognitionResult): string => {
+    /** `alone`: this stretch is, so far, everything that was said. The choice is made afresh once it is not. */
+    const best = (result: RecognitionResult, alone: boolean): string => {
       if (!options.choose || !result.isFinal || result.length < 2) return result[0]?.transcript ?? '';
       const alternatives: string[] = [];
       for (let j = 0; j < result.length; j++) alternatives.push(result[j]?.transcript ?? '');
-      const key = alternatives.join('\u0001');
+      const key = `${alone ? 1 : 0}\u0001${alternatives.join('\u0001')}`;
       let index = chosen.get(key);
       if (index === undefined) {
         try {
-          index = options.choose(alternatives);
+          index = options.choose(alternatives, { alone });
         } catch {
           index = 0;
         }
@@ -148,9 +149,10 @@ export const browserSpeech: SttProvider = {
         // text as "final" again, and appending would duplicate it.
         let finalText = '';
         let interim = '';
+        const alone = event.results.length === 1;
         for (let i = 0; i < event.results.length; i++) {
           const result = event.results[i];
-          const piece = best(result);
+          const piece = best(result, alone);
           if (result.isFinal) finalText += piece.endsWith(' ') ? piece : `${piece} `;
           else interim += piece;
         }
