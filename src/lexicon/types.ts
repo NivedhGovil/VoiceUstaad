@@ -95,6 +95,11 @@ export interface ConceptDef {
   /** Auxiliary concepts ("aa raha", "kaam") never capture a negation on their own. */
   aux?: boolean;
   words: string[];
+  /**
+   * Single words that are the concept and its negation at once, as Kannada
+   * says them: ತಿರುಗುತ್ತಿಲ್ಲ is "ghoom nahi raha" in one word.
+   */
+  negWords?: string[];
 }
 
 export interface ActionDef {

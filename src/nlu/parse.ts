@@ -174,9 +174,10 @@ function buildClauses(spans: Span[]): Clause[] {
       const conceptTags = span.tags.filter((tag) => tag.t === 'concept') as Array<Extract<Tag, { t: 'concept' }>>;
       const action = hasTag(span, 'action');
       if (conceptTags.length) {
+        // A word that carries its own negation (Kannada ತಿರುಗುತ್ತಿಲ್ಲ, "not turning") starts out negated.
         bindables.push({
           span, pos, concepts: conceptTags.map((c) => c.id), aux: conceptTags.every((c) => c.aux),
-          isAction: false, isCheck: false, negated: false,
+          isAction: false, isCheck: false, negated: !!hasTag(span, 'neg'),
         });
       } else if (action) {
         bindables.push({ span, pos, concepts: [], aux: false, isAction: true, isCheck: action.action === 'check', negated: false });
@@ -665,7 +666,7 @@ export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): P
     if (!chosen) {
       // "Service ki", "safai ki": the work is the whole machine, not one part.
       const said = tokens.slice(span.start, span.end).map((t) => t.fold).join(' ');
-      if (/servi[sc]|safai/.test(said)) chosen = 'service';
+      if (/s[ae]rvh?i[sc]|safai/.test(said)) chosen = 'service';
     }
     const act = action.action as FixAction;
     if (action.done) {
