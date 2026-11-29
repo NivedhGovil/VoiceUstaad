@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { A1, captureSpeech, expectReply, fakeMic, login, open, openMenu, Q1, replies, say, sendHeard, spokenLines } from './helpers';
+import { A1, captureSpeech, expectReply, fakeMic, login, open, openMenu, Q1, replies, sample, say, sendHeard, spokenLines } from './helpers';
 
 /**
  * The voice layer: microphone, dictation, typing, spoken replies, and every
@@ -123,7 +123,7 @@ test('one box, four ways in: each line shows how it arrived', async ({ page }) =
   await page.getByTestId('composer-input').press('Enter');
   await expect(page.getByTestId('source-typed')).toBeVisible();
   // A demo sample is always labelled as a sample.
-  await page.locator('.sample', { hasText: 'IFB microwave mein sparking' }).click();
+  await sample(page, 'IFB microwave mein sparking');
   await expect(page.getByTestId('source-sample').last()).toContainText('Sample');
 });
 

@@ -11,6 +11,7 @@ export type SheetState =
   | { type: 'demo' }
   | { type: 'reset' }
   | { type: 'voice' }
+  | { type: 'how' }
   | { type: 'bill'; jobId: string }
   | { type: 'hisaab'; jobId: string }
   | { type: 'skill'; jobId: string }

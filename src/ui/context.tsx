@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { DB, Lang, User } from '../domain/types';
-import type { UiKey } from '../i18n/ui';
+import { tr, type UiKey } from '../i18n/ui';
 import type { EffectiveShop } from '../store/config';
 
 export interface AppContext {
@@ -22,4 +22,13 @@ export function useApp(): AppContext {
   const value = useContext(AppCtx);
   if (!value) throw new Error('AppCtx is missing');
   return value;
+}
+
+/**
+ * Interface text for parts used both inside a shop and outside one (the
+ * welcome page): the shop's language when there is one, else `lang`.
+ */
+export function useText(lang: Lang = 'hinglish'): AppContext['t'] {
+  const value = useContext(AppCtx);
+  return value ? value.t : (key, vars) => tr(key, lang, vars);
 }

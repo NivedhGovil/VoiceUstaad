@@ -3,6 +3,7 @@ import { enterDemo, setUpShop, switchShop } from '../../app/actions';
 import type { CurrencyCode, Lang } from '../../domain/types';
 import { capitalize, CURRENCIES, makeFmt } from '../../i18n/format';
 import { tr, type UiKey } from '../../i18n/ui';
+import { HowItWorks } from '../HowItWorks';
 import { ALL_MACHINES, packOf, SHOP_TYPES, tradeName } from '../../lexicon';
 import { runtimeConfig } from '../../store/config';
 import { useShops } from '../../store/db';
@@ -60,6 +61,17 @@ export function Welcome() {
       <LangPicker value={lang} onChange={setLang} lang={lang} testPrefix="welcome-lang" />
       <h1>{t('welcome.title')}</h1>
       <p className="login__sub">{t('welcome.sub')}</p>
+      <ul className="welcome__points" data-testid="welcome-points">
+        <li>
+          <strong>{t('welcome.who')}</strong> {t('welcome.who.body')}
+        </li>
+        <li>
+          <strong>{t('welcome.voice')}</strong> {t('welcome.voice.body')}
+        </li>
+        <li>
+          <strong>{t('welcome.verified')}</strong> {t('welcome.verified.body')}
+        </li>
+      </ul>
 
       <button type="button" className="welcome__choice welcome__choice--main" onClick={() => setSetting(true)} data-testid="welcome-setup">
         <span>
@@ -96,6 +108,10 @@ export function Welcome() {
       <p className="hero__source">
         <ShieldIcon size={16} /> {tr('hero.source', lang)}
       </p>
+      <details className="welcome__how">
+        <summary data-testid="welcome-how">{t('how.title')}</summary>
+        <HowItWorks lang={lang} />
+      </details>
     </main>
   );
 }

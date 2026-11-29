@@ -13,6 +13,7 @@ import { Composer } from '../Composer';
 import { Conversation } from '../Conversation';
 import { Dashboard } from '../Dashboard';
 import { useApp } from '../context';
+import { useWide } from '../useWide';
 import { HelpIcon, PlayIcon, TapIcon, WrenchIcon } from '../icons';
 
 /**
@@ -44,7 +45,9 @@ export function TechnicianScreen({ speaker }: { speaker: Speaker }) {
   useEffect(() => {
     if (count) setDash(false);
   }, [count]);
-  const full = empty || dash;
+  // On a wide screen the dashboard is in the side panel, so it is not repeated here.
+  const wide = useWide();
+  const full = empty || (dash && !wide);
 
   // Offline, or after two unclear tries: tap buttons instead of speech.
   const tapMachines = !convo.pending && (!online || convo.tapMode);
@@ -71,7 +74,7 @@ export function TechnicianScreen({ speaker }: { speaker: Speaker }) {
         {full ? (
           <div className="hero">
             {jobStrip}
-            <Dashboard compact={false} onToggle={() => setDash(false)} />
+            {!wide && <Dashboard compact={false} onToggle={() => setDash(false)} />}
             <h2 className="hero__ask">{t('hero.title')}</h2>
             <p className="hero__sub">{t('hero.sub')}</p>
             {db.shop.demo && (
@@ -93,7 +96,7 @@ export function TechnicianScreen({ speaker }: { speaker: Speaker }) {
           </div>
         ) : (
           <>
-            <Dashboard compact onToggle={() => setDash(true)} />
+            {!wide && <Dashboard compact onToggle={() => setDash(true)} />}
             {jobStrip}
             {/* The dots stay up while the internet is being searched. */}
             <Conversation messages={convo.messages} speaker={speaker} thinking={composer.thinking || convo.pending?.kind === 'web_lookup'} />

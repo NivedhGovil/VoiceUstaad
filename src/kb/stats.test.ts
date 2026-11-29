@@ -101,3 +101,34 @@ describe('figures move with the records', () => {
     expect(periodStart('all', d.getTime())).toBe(0);
   });
 });
+
+describe('the knowledge map is the records, read as relationships', () => {
+  it('counts every verified job once per machine, never counts a rejected fix, and shows waiting ones apart', async () => {
+    const { knowledgeMap, partsMap } = await import('./map');
+    const db = createSeed(NOW);
+    const map = knowledgeMap(db);
+    const verified = db.jobs.filter((j) => j.status === 'done' && j.machine && j.fix && verificationOf(db, j) === 'verified');
+    expect(map.reduce((sum, m) => sum + m.verified, 0)).toBe(verified.length);
+    const pending = db.jobs.filter((j) => j.status === 'done' && j.machine && j.fix && verificationOf(db, j) === 'pending');
+    expect(map.reduce((sum, m) => sum + m.pending, 0)).toBe(pending.length);
+    // LG and other microwaves that light up but do not heat: the brief's fifteen, by fix.
+    const microwave = map.find((m) => m.machine === 'microwave')!;
+    const notHeating = microwave.faults.find((f) => f.symptom === 'not_heating')!;
+    expect(notHeating.fixes[0]).toMatchObject({ fix: 'replace:hv_diode' });
+    expect(notHeating.fixes[0].verified).toBeGreaterThanOrEqual(12);
+    // Each fix lists who did the jobs and who approved it.
+    expect(notHeating.fixes[0].technicians.length).toBeGreaterThan(0);
+    // Read from the other end, the same totals.
+    const parts = partsMap(db);
+    expect(parts.find((p) => p.part === 'hv_diode')!.verified).toBe(
+      microwave.faults.flatMap((f) => f.fixes).filter((x) => x.part === 'hv_diode').reduce((sum, x) => sum + x.verified, 0),
+    );
+  });
+
+  it('a new shop has an empty map', async () => {
+    const { knowledgeMap } = await import('./map');
+    const { newShop } = await import('../store/newShop');
+    const db = newShop({ name: 'X', ownerName: 'Y', city: 'Z', trade: 'electronics', lang: 'en', currency: 'INR' }, { name: 'U', lang: 'en' }, [{ name: 'T', lang: 'en' }], NOW);
+    expect(knowledgeMap(db)).toEqual([]);
+  });
+});

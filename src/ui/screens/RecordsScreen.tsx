@@ -6,7 +6,9 @@ import { capitalize, customerName, fixDone, machinePhrase, makeFmt, pickLocal, r
 import type { UiKey } from '../../i18n/ui';
 import { buildHisaab, formatDate } from '../../jobs/outputs';
 import { awaitingInfo, jobsOfFix, reviewerOfFix, ustaadQueue, verificationOf, type Verification } from '../../kb/kb';
-import { jobStats } from '../../kb/stats';
+import { customersOf, jobStats, type CustomerSummary } from '../../kb/stats';
+import { knowledgeMap } from '../../kb/map';
+import { KnowledgeMap } from '../KnowledgeMap';
 import { getBrand, getMachine, getPart, getSymptom, tradeOf } from '../../lexicon';
 import { foldKey } from '../../nlu/normalize';
 import { SourceBadge } from '../Conversation';
@@ -22,9 +24,9 @@ import { Button, Field, Row, StatusChip } from '../kit';
  * is counted from the records; nothing is estimated or filled in.
  */
 
-type Section = 'jobs' | 'knowledge' | 'approvals' | 'technicians' | 'finance' | 'dictionary';
-const SECTIONS: Section[] = ['jobs', 'knowledge', 'approvals', 'technicians', 'finance', 'dictionary'];
-type Detail = { kind: 'job' | 'fix' | 'tech' | 'bill'; id: string } | null;
+type Section = 'jobs' | 'knowledge' | 'map' | 'approvals' | 'technicians' | 'finance' | 'customers' | 'dictionary';
+const SECTIONS: Section[] = ['jobs', 'knowledge', 'map', 'approvals', 'technicians', 'finance', 'customers', 'dictionary'];
+type Detail = { kind: 'job' | 'fix' | 'tech' | 'bill' | 'customer'; id: string } | null;
 type Open = (detail: Detail) => void;
 
 type JobStatus = 'open' | Verification;
@@ -38,8 +40,19 @@ interface Filters {
   date: DateRange;
   from: string;
   to: string;
+  sort: SortOrder;
 }
-const NO_FILTERS: Filters = { machine: '', brand: '', tech: '', status: '', date: 'any', from: '', to: '' };
+type SortOrder = 'new' | 'old' | 'high' | 'low';
+const NO_FILTERS: Filters = { machine: '', brand: '', tech: '', status: '', date: 'any', from: '', to: '', sort: 'new' };
+
+/** Newest first by default; or oldest first, or by amount. */
+function sortJobs(jobs: Job[], order: SortOrder): Job[] {
+  const at = (j: Job) => j.doneAt ?? j.openedAt;
+  const amount = (j: Job) => j.amount ?? -1;
+  return [...jobs].sort((a, b) =>
+    order === 'old' ? at(a) - at(b) : order === 'high' ? amount(b) - amount(a) || at(b) - at(a) : order === 'low' ? amount(a) - amount(b) || at(b) - at(a) : at(b) - at(a),
+  );
+}
 type SetFilters = (patch: Partial<Filters>) => void;
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -123,6 +136,8 @@ export function RecordsScreen() {
     approvals: db.fixes.filter((f) => f.status === 'pending' || f.recheck).length + db.questions.filter((q) => q.status === 'pending').length,
     technicians: db.users.filter((u) => u.role === 'technician' && u.active !== false).length,
     finance: db.jobs.filter((j) => j.status === 'done').length,
+    customers: customersOf(db).length,
+    map: knowledgeMap(db).length,
     dictionary: db.words.length,
   };
 
@@ -150,10 +165,11 @@ export function RecordsScreen() {
           {detail.kind === 'fix' && <FixDetail fixId={detail.id} open={setDetail} />}
           {detail.kind === 'tech' && <TechDetail userId={detail.id} open={setDetail} />}
           {detail.kind === 'bill' && <BillDetail jobId={detail.id} open={setDetail} />}
+          {detail.kind === 'customer' && <CustomerDetail customerKey={detail.id} open={setDetail} />}
         </section>
       ) : (
         <>
-          {section !== 'technicians' && (
+          {section !== 'technicians' && section !== 'map' && (
             <div className="searchbar">
               <SearchIcon size={18} />
               <input
@@ -171,6 +187,8 @@ export function RecordsScreen() {
           {section === 'approvals' && <Approvals query={query} open={setDetail} />}
           {section === 'technicians' && <Technicians open={setDetail} />}
           {section === 'finance' && <Finance query={query} filters={filters} set={set} reset={reset} open={setDetail} />}
+          {section === 'customers' && <Customers query={query} open={setDetail} />}
+          {section === 'map' && <KnowledgeMap openJob={(id) => setDetail({ kind: 'job', id })} />}
           {section === 'dictionary' && <Dictionary query={query} />}
         </>
       )}
@@ -216,7 +234,7 @@ function SampleChip({ show }: { show: boolean }) {
   ) : null;
 }
 
-type FilterKind = 'machine' | 'brand' | 'tech' | 'status' | 'date';
+type FilterKind = 'machine' | 'brand' | 'tech' | 'status' | 'date' | 'sort';
 
 function FilterBar({
   filters, set, reset, show, statuses, isFiltered,
@@ -278,6 +296,14 @@ function FilterBar({
           <option value="custom">{t('portal.custom')}</option>
         </select>
       )}
+      {show.includes('sort') && (
+        <select value={filters.sort} onChange={(e) => set({ sort: e.target.value as SortOrder })} aria-label={t('sort.label')} data-testid="filter-sort">
+          <option value="new">{t('sort.new')}</option>
+          <option value="old">{t('sort.old')}</option>
+          <option value="high">{t('sort.high')}</option>
+          <option value="low">{t('sort.low')}</option>
+        </select>
+      )}
       {filters.date === 'custom' && (
         <span className="filters__dates">
           <label>
@@ -297,7 +323,8 @@ function FilterBar({
   );
 }
 
-const anyFilter = (filters: Filters, query: string): boolean => query !== '' || JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);
+const anyFilter = (filters: Filters, query: string): boolean =>
+  query !== '' || JSON.stringify({ ...filters, sort: 'new' }) !== JSON.stringify(NO_FILTERS);
 
 /* ------------------------------------------------------------------ */
 /* A. All jobs                                                         */
@@ -316,8 +343,7 @@ function Jobs({ query, filters, set, reset, open }: { query: string; filters: Fi
           if (filters.status && jobStatus(db, job) !== filters.status) return false;
           if (!inRange(job.doneAt ?? job.openedAt, filters)) return false;
           return matches(haystacks.get(job.id) ?? '', query);
-        })
-        .sort((a, b) => (b.doneAt ?? b.openedAt) - (a.doneAt ?? a.openedAt)),
+        }),
     [db, filters, query, haystacks],
   );
   // The figures follow the search and filters: they describe the jobs listed below.
@@ -358,7 +384,7 @@ function Jobs({ query, filters, set, reset, open }: { query: string; filters: Fi
         set={set}
         reset={reset}
         isFiltered={anyFilter(filters, query)}
-        show={['machine', 'brand', 'tech', 'status', 'date']}
+        show={['machine', 'brand', 'tech', 'status', 'date', 'sort']}
         statuses={[
           ['', t('rec.allStatus')],
           ...(['open', 'verified', 'pending', 'rejected'] as const).map((s) => [s, t(`status.${s}`)] as [string, string]),
@@ -368,7 +394,7 @@ function Jobs({ query, filters, set, reset, open }: { query: string; filters: Fi
         {t('rec.count', { n: jobs.length })}
       </p>
       <div className="list">
-        {jobs.map((job) => (
+        {sortJobs(jobs, filters.sort).map((job) => (
           <div key={job.id} className="list__item" data-testid="job-row">
             <JobLine job={job} onOpen={() => open({ kind: 'job', id: job.id })} />
             <span className="chiprow">
@@ -984,7 +1010,7 @@ function Finance({ query, filters, set, reset, open }: { query: string; filters:
         set={set}
         reset={reset}
         isFiltered={anyFilter(filters, query)}
-        show={['tech', 'status', 'date']}
+        show={['tech', 'status', 'date', 'sort']}
         statuses={[
           ['', t('fin.allPayments')],
           ['cash', t('hisaab.cash')],
@@ -997,7 +1023,7 @@ function Finance({ query, filters, set, reset, open }: { query: string; filters:
         {t('fin.withAmount', { n: done.length, m: done.filter((j) => j.amount !== undefined).length })} · {t('rec.total')} <strong>{rupees(st.billed)}</strong>
       </p>
       <div className="list">
-        {done.map((job) => {
+        {sortJobs(done, filters.sort).map((job) => {
           const entry = buildHisaab(db, job, lang);
           return (
             <button key={job.id} type="button" className="list__item list__item--button" onClick={() => open({ kind: 'bill', id: job.id })} data-testid="hisaab-row">
@@ -1256,5 +1282,76 @@ function Dictionary({ query }: { query: string }) {
         ))}
       </details>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* F. Customers                                                        */
+/* ------------------------------------------------------------------ */
+
+/** Customers, as the jobs name them. Nobody is listed who is not on a job. */
+function Customers({ query, open }: { query: string; open: Open }) {
+  const { db, lang, t } = useApp();
+  const f = makeFmt(lang, 'show');
+  const all = customersOf(db);
+  const list = all.filter((c) =>
+    matches(foldKey(`${c.customer.name} ${c.customer.phone ?? ''} ${c.customer.area ?? ''} ${c.machines.map((m) => getMachine(m)?.label.en ?? m).join(' ')}`), query),
+  );
+  const unnamed = db.jobs.filter((j) => !j.customer?.name).length;
+  return (
+    <>
+      <Stats
+        items={[
+          [t('cust.count'), list.length],
+          [t('cust.repeat'), list.filter((c) => c.jobs.length > 1).length],
+          [t('stat.due'), rupees(list.reduce((sum, c) => sum + c.due, 0))],
+        ]}
+      />
+      {unnamed > 0 && <p className="setup__hint">{t('cust.unnamed', { n: unnamed })}</p>}
+      <div className="list" data-testid="customer-list">
+        {list.map((c) => (
+          <button key={c.key} type="button" className="list__item list__item--stack list__item--button" onClick={() => open({ kind: 'customer', id: c.key })} data-testid="customer-row">
+            <span className="jobline__main">
+              <strong>{customerName(lang, c.customer)}</strong>
+              {c.customer.area ? ` · ${c.customer.area}` : ''}
+            </span>
+            <span className="jobline__meta">
+              {[
+                t('cust.jobs', { n: c.jobs.length }),
+                c.machines.map((m) => capitalize(f.machine(m))).join(', '),
+                c.billed ? rupees(c.billed) : '',
+                c.due ? `${t('stat.due')} ${rupees(c.due)}` : '',
+                formatDate(c.lastAt, lang),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </button>
+        ))}
+        {!list.length && <Empty />}
+      </div>
+    </>
+  );
+}
+
+function CustomerDetail({ customerKey, open }: { customerKey: string; open: Open }) {
+  const { db, lang, t } = useApp();
+  const c: CustomerSummary | undefined = customersOf(db).find((x) => x.key === customerKey);
+  if (!c) return <Empty />;
+  return (
+    <article className="detail" data-testid="customer-detail">
+      <h2>{customerName(lang, c.customer)}</h2>
+      <Row label={t('cust.phone')} value={c.customer.phone ?? ''} missing={t('portal.missing')} />
+      <Row label={t('cust.area')} value={c.customer.area ?? ''} missing={t('portal.missing')} />
+      <Row label={t('cust.jobs.label')} value={`${c.done} / ${c.jobs.length}`} missing={t('portal.missing')} />
+      <Row label={t('stat.billed')} value={rupees(c.billed)} missing={t('portal.missing')} />
+      <Row label={t('stat.due')} value={rupees(c.due)} missing={t('portal.missing')} />
+      <p className="sheet__label">{t('cust.history')}</p>
+      <div className="list">
+        {sortJobs(c.jobs, 'new').map((job) => (
+          <JobLine key={job.id} job={job} onOpen={() => open({ kind: 'job', id: job.id })} />
+        ))}
+      </div>
+    </article>
   );
 }

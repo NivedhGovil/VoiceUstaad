@@ -10,8 +10,14 @@ import { setCurrency } from './i18n/format';
 import { isPersistent, useActiveDB } from './store/db';
 import { usePrefs } from './store/prefs';
 import { useSpeaker } from './voice/useSpeaker';
-import { DemoSheet, MenuSheet, PersonSheet, ProfileSheet, ResetSheet, ShopSheet, UsersSheet, VoiceSheet } from './ui/appSheets';
+import { DemoSheet, HowSheet, MenuSheet, PersonSheet, ProfileSheet, ResetSheet, ShopSheet, UsersSheet, VoiceSheet } from './ui/appSheets';
+import { startStory, stopStory, useStory } from './app/story';
 import { BottomNav } from './ui/BottomNav';
+import { StoryPanel } from './ui/Story';
+import { Dashboard } from './ui/Dashboard';
+import { HowItWorks } from './ui/HowItWorks';
+import { UstaadDashboard } from './ui/UstaadDashboard';
+import { useWide } from './ui/useWide';
 import { AppCtx, type AppContext } from './ui/context';
 import { Header } from './ui/Header';
 import { AlertIcon, WifiOffIcon } from './ui/icons';
@@ -61,12 +67,20 @@ export default function App() {
 function DemoBar() {
   const db = useActiveDB();
   const lang = db?.users.find((u) => u.id === db.currentUserId)?.lang ?? 'hinglish';
+  const story = useStory();
   return (
     <div className="demobar" role="status" data-testid="demo-bar">
       <span>{tr('demo.banner', lang)}</span>
-      <button type="button" onClick={() => leaveShop()} data-testid="demo-leave">
-        {tr('demo.leave', lang)}
-      </button>
+      <span className="demobar__actions">
+        {!story && (
+          <button type="button" onClick={() => startStory()} data-testid="story-start" title={tr('story.reset', lang)}>
+            {tr('story.start', lang)}
+          </button>
+        )}
+        <button type="button" onClick={() => (stopStory(), leaveShop())} data-testid="demo-leave">
+          {tr('demo.leave', lang)}
+        </button>
+      </span>
     </div>
   );
 }
@@ -77,6 +91,7 @@ function ShopApp({ db }: { db: DB }) {
   const prefs = usePrefs();
   const ui = useUi();
   const online = useOnline();
+  const wide = useWide();
   const user = currentUser(db);
   const lang = user.lang;
 
@@ -134,9 +149,10 @@ function ShopApp({ db }: { db: DB }) {
   }
   return (
     <AppCtx.Provider value={context}>
-      <div className="app" data-screen={screen} data-lang={lang}>
+      <div className="app" data-screen={screen} data-lang={lang} data-wide={wide ? 'yes' : 'no'}>
         <Header />
         {db.shop.demo && <DemoBar />}
+        {db.shop.demo && <StoryPanel />}
         {(!online || !isPersistent() || (speaker.fallback && !prefs.muted) || !speaker.status.supported) && (
           <div className="banners">
             {!online && (
@@ -162,10 +178,27 @@ function ShopApp({ db }: { db: DB }) {
           </div>
         )}
 
-        {screen === 'technician' && <TechnicianScreen key={`technician-${user.id}`} speaker={speaker} />}
-        {screen === 'ustaad' && <UstaadScreen key={`ustaad-${user.id}`} speaker={speaker} />}
-        {screen === 'records' && <RecordsScreen />}
-        {screen === 'setup' && <SetupScreen />}
+        <div className="workspace">
+          <div className="workspace__main">
+            {screen === 'technician' && <TechnicianScreen key={`technician-${user.id}`} speaker={speaker} />}
+            {screen === 'ustaad' && <UstaadScreen key={`ustaad-${user.id}`} speaker={speaker} />}
+            {screen === 'records' && <RecordsScreen />}
+            {screen === 'setup' && <SetupScreen />}
+          </div>
+          {/* On a wide screen the dashboard sits beside the conversation instead of above it. */}
+          {wide && (screen === 'technician' || screen === 'ustaad') && (
+            <aside className="workspace__aside" data-testid="side-panel">
+              {screen === 'technician' ? (
+                <>
+                  <Dashboard compact={false} />
+                  <HowItWorks compact />
+                </>
+              ) : (
+                <UstaadDashboard />
+              )}
+            </aside>
+          )}
+        </div>
 
         <BottomNav screen={screen} />
 
@@ -177,6 +210,7 @@ function ShopApp({ db }: { db: DB }) {
         {sheet?.type === 'demo' && <DemoSheet />}
         {sheet?.type === 'reset' && <ResetSheet />}
         {sheet?.type === 'voice' && <VoiceSheet />}
+        {sheet?.type === 'how' && <HowSheet />}
         {sheet?.type === 'bill' && <BillSheet key={`bill-${sheet.jobId}`} jobId={sheet.jobId} />}
         {sheet?.type === 'hisaab' && <HisaabSheet jobId={sheet.jobId} />}
         {sheet?.type === 'skill' && <SkillSheet jobId={sheet.jobId} />}
