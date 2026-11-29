@@ -1,5 +1,5 @@
-import type { LearnedWord } from '../domain/types';
-import { getTrade } from '../lexicon';
+import type { LearnedWord, Shop } from '../domain/types';
+import { tradeOf } from '../lexicon';
 
 /**
  * Words the recogniser should lean towards: the shop's machines, brands and
@@ -20,11 +20,17 @@ function inScript(words: string[], lang: string): string | undefined {
 
 const MAX_PHRASES = 160;
 
-export function biasPhrases(tradeId: string, micLang: string, learned: LearnedWord[] = []): string[] {
-  const trade = getTrade(tradeId);
-  // What matters most comes first, in case an engine takes only part of the list:
-  // the confirm words, the shop's own words, then machines, parts and brands.
+/**
+ * Words for the engine to lean towards, most important first, because an
+ * engine may take only the start of the list (Sarvam takes 50):
+ * the confirm words, the terms the shop added for speech, the words it
+ * taught, then its parts (the hardest technical words), brands and machines.
+ * Only the shop's own equipment is included, its own additions with it.
+ */
+export function biasPhrases(shop: Pick<Shop, 'trade' | 'equipment' | 'catalog' | 'speechTerms'>, micLang: string, learned: LearnedWord[] = []): string[] {
+  const trade = tradeOf(shop);
   const out = new Set<string>(['yes', 'no']);
+  for (const term of shop.speechTerms ?? []) out.add(term.term);
   for (const word of learned) out.add(word.phrase);
   const add = (words: string[], plain: string) => {
     const native = inScript(words, micLang);
@@ -32,8 +38,8 @@ export function biasPhrases(tradeId: string, micLang: string, learned: LearnedWo
     // Brand names and part names are often written in Latin letters even in Hindi mode.
     if (LATIN.test(plain)) out.add(plain);
   };
-  for (const machine of trade.machines) add(machine.words, machine.label.en);
   for (const part of trade.parts) add(part.words, part.label.en);
   for (const brand of trade.brands) add(brand.words, brand.name);
+  for (const machine of trade.machines) add(machine.words, machine.label.en);
   return [...out].slice(0, MAX_PHRASES);
 }

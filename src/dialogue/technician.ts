@@ -13,7 +13,7 @@ import { tokenize } from '../nlu/normalize';
 import { parse, type Parsed } from '../nlu/parse';
 import {
   clarifyChoices, isStaleTap, learnWord, M, machineChoices, nameOf, newId, nextSeq, openCtx, parsedFromPayload,
-  pushUser, repeat, reply, say, symptomChoices, ustaadFor, word, yesNoChoices, type Ctx,
+  pushUser, repeat, reply, say, sayUnclear, symptomChoices, ustaadFor, word, yesNoChoices, type Ctx,
 } from './core';
 
 /**
@@ -200,7 +200,7 @@ const openJobOf = (ctx: Ctx): Job | undefined =>
 function noiseReply(ctx: Ctx, keep?: { machine?: string; choices?: Choice[] }): void {
   ctx.convo.noiseTries += 1;
   if (ctx.convo.noiseTries < 2) {
-    say(ctx, M.noise, { tone: 'warning', choices: keep?.choices });
+    sayUnclear(ctx, { choices: keep?.choices });
     return;
   }
   ctx.convo.tapMode = true;
@@ -503,7 +503,7 @@ function onWebFollowup(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_foll
   // Not understood: say so and keep the three buttons. They are the way on, so the
   // follow-up is never swapped for the machine picker, however often this happens.
   const again = (): void => {
-    say(ctx, M.noise, { tone: 'warning', choices: webChoices(ctx, ustaad?.name) });
+    sayUnclear(ctx, { choices: webChoices(ctx, ustaad?.name) });
   };
 
   if (parsed.empty) return again();

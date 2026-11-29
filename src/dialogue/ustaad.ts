@@ -2,7 +2,7 @@ import type { Choice, DB, FixRecord, Question, TechPending, Turn, UstaadPending 
 import { findFixRecord, jobsOfFix, repeatVisitsOfFix, ustaadQueue, type QueueItem } from '../kb/kb';
 import { parse, type Parsed } from '../nlu/parse';
 import {
-  isStaleTap, learnWord, M, nameOf, newId, openCtx, parsedFromPayload, pushUser, reply, say, word, yesNoChoices,
+  isStaleTap, learnWord, M, nameOf, newId, openCtx, parsedFromPayload, pushUser, reply, say, sayUnclear, word, yesNoChoices,
   type Ctx,
 } from './core';
 
@@ -216,7 +216,7 @@ function onTipWindow(ctx: Ctx, pending: Extract<UstaadPending, { kind: 'tip_wind
   }
   const text = tidy(ctx.turn.text);
   if (parsed.empty || !text) {
-    say(ctx, M.noise, { tone: 'warning', choices: nextChoice(ctx) });
+    sayUnclear(ctx, { choices: nextChoice(ctx) }, true);
     return;
   }
   ctx.convo.pending = { kind: 'tip_confirm', fixRecordId: pending.fixRecordId, text };
@@ -250,7 +250,7 @@ function onAnswerQuestion(ctx: Ctx, pending: Extract<UstaadPending, { kind: 'ans
   }
   const text = tidy(ctx.turn.text);
   if (parsed.empty || !text) {
-    say(ctx, M.noise, { tone: 'warning' });
+    sayUnclear(ctx, {}, true);
     return;
   }
   if (parsed.yes || parsed.no || parsed.soft) {

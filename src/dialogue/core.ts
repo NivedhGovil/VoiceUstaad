@@ -81,6 +81,8 @@ export function pushUser(ctx: Ctx, parsed: Parsed | null, textOverride?: string)
     from: 'user',
     text: textOverride ?? ctx.turn.text.trim(),
     source: ctx.turn.source,
+    // The engine's raw transcript is kept beside what was sent.
+    heard: ctx.turn.source === 'mic' ? ctx.turn.heard : undefined,
     understood: hasAny ? understood : undefined,
   });
 }
@@ -114,6 +116,34 @@ export function reply<P>(ctx: Ctx, tpl: Record<Lang, (f: ReturnType<typeof makeF
 /** Reply with a template that takes no parameters. */
 export function say(ctx: Ctx, tpl: Record<Lang, (f: ReturnType<typeof makeFmt>, p: void) => string>, extra: ReplyExtra = {}): Message {
   return reply(ctx, tpl, undefined, extra);
+}
+
+/**
+ * A line that could not be used, answered with its real cause:
+ *
+ * - no words, with the microphone level measured: weak input (the brief's
+ *   "Phone paas laakar…"), a noisy room, a silent microphone, a recording too
+ *   short to hold a word, no speech at all, or speech the engine could not
+ *   turn into words;
+ * - no words, with nothing measured: just that no words came;
+ * - words that name no machine or fault: what was heard is shown, to correct.
+ *   Only a measured weak level adds "bring the phone closer" here.
+ */
+export function sayUnclear(ctx: Ctx, extra: ReplyExtra = {}, forUstaad = false): Message {
+  const text = ctx.turn.text.trim();
+  const audio = ctx.turn.source === 'mic' ? ctx.turn.heard?.audio : undefined;
+  if (audio === 'weak') return say(ctx, M.noise, { tone: 'warning', ...extra });
+  if (!text) {
+    if (audio === 'noisy') return say(ctx, M.noisyAudio, { tone: 'warning', ...extra });
+    if (audio === 'silent') return say(ctx, M.silentMic, { tone: 'warning', ...extra });
+    if (audio === 'too-short') return say(ctx, M.tooShort, { tone: 'warning', ...extra });
+    if (audio === 'no-speech') return say(ctx, M.noSpeech, { tone: 'warning', ...extra });
+    if (audio === 'ok') return say(ctx, M.unclearWords, { tone: 'warning', ...extra });
+    return say(ctx, forUstaad ? M.unclearForUstaad : M.noWords, { tone: 'warning', ...extra });
+  }
+  if (forUstaad) return say(ctx, M.unclearForUstaad, { tone: 'warning', ...extra });
+  if (ctx.turn.source === 'typed') return say(ctx, M.notUnderstoodTyped, { tone: 'warning', ...extra });
+  return reply(ctx, M.notUnderstoodHeard, { text }, { tone: 'warning', ...extra });
 }
 
 /* ------------------------------------------------------------------ */

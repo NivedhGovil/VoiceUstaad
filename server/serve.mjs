@@ -10,7 +10,10 @@
  * no record of (server/assist.mjs). With INTERNET_ANSWERS_API_KEY set (an
  * Anthropic API key), the page may POST to /api/assist; without it that route
  * is off and the app behaves exactly as it does with no key at all. The key
- * never leaves this process.
+ * never leaves this process. *
+ * A second optional key, SARVAM_API_KEY, switches the Bolo button from the
+ * browser's own speech recognition to Sarvam AI's Saaras v4 (server/transcribe.mjs):
+ * the page records the audio and POSTs it to /api/transcribe.
  */
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -19,6 +22,9 @@ import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { AssistError, assistSettings, createAssist, createLimiter, toAssistError, validateRequest } from './assist.mjs';
+import {
+  createTranscriber, MAX_AUDIO_BYTES, toTranscribeError, TranscribeError, transcribeSettings, validateRequest as validateSpeech,
+} from './transcribe.mjs';
 
 const ROOT = resolve(process.env.STATIC_DIR ?? fileURLToPath(new URL('../dist', import.meta.url)));
 const PORT = Number(process.env.PORT ?? 8080);
@@ -92,6 +98,18 @@ const allowAssist = createLimiter({ max: 40, windowMs: 10 * 60_000 });
 /** And at most this many in a day from everyone together, so the bill has a ceiling. */
 const allowToday = createLimiter({ max: assist.dailyLimit, windowMs: 24 * 60 * 60_000 });
 const MAX_BODY = 16 * 1024;
+
+/* ---------- optional: Sarvam speech to text (needs a key, see transcribe.mjs) ---------- */
+
+const speech = transcribeSettings(process.env);
+const runTranscribe = speech.enabled
+  ? createTranscriber({ apiKey: String(process.env.SARVAM_API_KEY).trim(), settings: speech, log: (line) => console.log(line) })
+  : null;
+// The page learns which engine to use, never the key.
+if (runTranscribe) config.stt = { provider: 'sarvam', model: speech.model };
+/** A person speaks a few times a minute at most; this is far above that and far below abuse. */
+const allowSpeech = createLimiter({ max: 120, windowMs: 10 * 60_000 });
+const allowSpeechToday = createLimiter({ max: speech.dailyLimit, windowMs: 24 * 60 * 60_000 });
 // JSON is valid JavaScript; "<" is escaped so the value can never close a script tag.
 const CONFIG_JS = `window.__VU_CONFIG__ = ${JSON.stringify(config).replace(/</g, '\\u003c')};\n`;
 
@@ -229,10 +247,62 @@ async function handleAssist(req, res) {
   }
 }
 
+/** Read the recording. A body over the limit is refused, not cut. */
+function readAudio(req) {
+  return new Promise((resolveBody, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_AUDIO_BYTES * 4) req.destroy();
+      else if (size <= MAX_AUDIO_BYTES) chunks.push(chunk);
+    });
+    req.on('end', () => (size > MAX_AUDIO_BYTES ? reject(new TranscribeError('too_large', 413)) : resolveBody(Buffer.concat(chunks))));
+    req.on('error', () => reject(new TranscribeError('bad_request', 400)));
+  });
+}
+
+/**
+ * POST /api/transcribe: the recording as the body (Content-Type audio/...),
+ * the options in X-Speech-* headers. An audio content type cannot be sent by
+ * another site without the browser asking first, and this server never says yes.
+ */
+async function handleTranscribe(req, res) {
+  if (!runTranscribe) return sendJson(res, 404, { status: 'error', reason: 'disabled' });
+  if (!fromThisPage(req) || !/^audio\//i.test(String(req.headers['content-type'] ?? ''))) {
+    return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
+  }
+  if (!allowSpeech(req.socket.remoteAddress ?? 'unknown')) return sendJson(res, 429, { status: 'error', reason: 'busy' });
+  const abort = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) abort.abort();
+  });
+  try {
+    const request = validateSpeech({
+      audio: await readAudio(req),
+      type: String(req.headers['content-type'] ?? ''),
+      language: String(req.headers['x-speech-language'] ?? ''),
+      mode: String(req.headers['x-speech-mode'] ?? ''),
+      keyterms: req.headers['x-speech-keyterms'] ? String(req.headers['x-speech-keyterms']) : undefined,
+    });
+    if (!allowSpeechToday('all')) throw new TranscribeError('daily_limit', 429, 'The daily limit for Sarvam speech (SPEECH_DAILY_LIMIT) was reached.');
+    sendJson(res, 200, await runTranscribe(request, abort.signal));
+  } catch (error) {
+    const failure = toTranscribeError(error);
+    // What was said is never logged; only why it failed.
+    if (failure.reason !== 'cancelled') console.warn(`Speech to text failed: ${failure.reason}${failure.message !== failure.reason ? ` (${failure.message})` : ''}`);
+    if (!res.headersSent && !res.destroyed) sendJson(res, failure.status === 499 ? 400 : failure.status, { status: 'error', reason: failure.reason });
+  }
+}
+
 const server = createServer((req, res) => {
   const head = req.method === 'HEAD';
   if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/assist') {
     void handleAssist(req, res);
+    return;
+  }
+  if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/transcribe') {
+    void handleTranscribe(req, res);
     return;
   }
   if (req.method !== 'GET' && !head) {
@@ -295,6 +365,11 @@ const server = createServer((req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(`Voice Ustaad is running on http://localhost:${PORT}`);
   console.log('No API keys are needed to run. Shop data stays in each browser (localStorage).');
+  console.log(
+    runTranscribe
+      ? `Speech to text: Sarvam AI ${speech.model} (SARVAM_API_KEY is set), at most ${speech.dailyLimit} recordings a day. The browser's own recognition stays as the fallback.`
+      : "Speech to text: the browser's own recognition (the fallback). Set SARVAM_API_KEY to use Sarvam AI Saaras v4 for Hindi, Gujarati, English and mixed speech.",
+  );
   console.log(
     runAssist
       ? `Internet answers: ON (${assist.model}, up to ${assist.maxSearches} web searches per lookup, at most ${assist.dailyLimit} lookups a day). Used only when the shop has no record.`

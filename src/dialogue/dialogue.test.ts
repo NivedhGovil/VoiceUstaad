@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DB, Message, Payload } from '../domain/types';
+import type { AudioVerdict, DB, Message, Payload } from '../domain/types';
 import { diagnose, recheckIfRepeated, repeatVisitsOfFix, ustaadQueue, usualBill, verificationOf, verifiedJobs } from '../kb/kb';
 import { createSeed, IDS } from '../store/seed';
 import { technicianEnter, technicianTurn, undoLastJob } from './technician';
@@ -16,6 +16,9 @@ const tick = () => (clock += 1000);
 
 const tech = (db: DB, text: string, userId: string = IDS.rohan, payload?: Payload): DB =>
   technicianTurn(db, { userId, text, source: payload ? 'tap' : 'typed', payload, now: tick() });
+/** A line from the microphone, with what was measured. `audio` absent = not measured. */
+const spoken = (db: DB, text: string, audio?: AudioVerdict, userId: string = IDS.rohan): DB =>
+  technicianTurn(db, { userId, text, source: 'mic', heard: { engine: 'sarvam', raw: text, shown: text, audio }, now: tick() });
 const ust = (db: DB, text: string, payload?: Payload): DB =>
   ustaadTurn(db, { userId: IDS.ramesh, text, source: payload ? 'tap' : 'typed', payload, now: tick() });
 
@@ -504,9 +507,9 @@ describe('the main risk: a fix that was followed but did not work', () => {
 describe('noise, accents, mixed languages and misheard input', () => {
   it('noise: empty or unintelligible input, then tap buttons after two tries', () => {
     let db = tech(seed(), '');
-    expect(said(db)).toBe('Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.');
+    expect(said(db)).toBe('Koi shabd nahi mila. Dobara bolo, ya likh do.');
     db = tech(db, 'khrrr shhh');
-    expect(said(db)).toBe('Awaaz saaf nahi aa rahi. Button dabakar batao: kaunsi machine hai?');
+    expect(said(db)).toBe('Abhi bhi samajh nahi aaya. Button dabakar batao: kaunsi machine hai?');
     expect(db.convos[IDS.rohan].tapMode).toBe(true);
     expect(last(db).choices?.[0].label).toBe('Microwave'); // the open job's machine comes first
     db = tech(db, 'Microwave', IDS.rohan, { kind: 'machine', id: 'microwave' });
@@ -518,8 +521,62 @@ describe('noise, accents, mixed languages and misheard input', () => {
   });
 
   it('a job with neither machine nor symptom is not saved', () => {
-    const db = tech(seed(), 'badla 350 rupaye');
-    expect(said(db)).toBe('Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.');
+    const before = seed();
+    const db = tech(before, 'badla 350 rupaye');
+    expect(said(db)).toBe('Ye samajh nahi aaya. Machine aur dikkat likho, jaise "LG microwave garam nahi ho raha".');
+    expect(db.jobs.filter((j) => j.status === 'done')).toHaveLength(seed().jobs.filter((j) => j.status === 'done').length);
+  });
+
+  describe('a line that could not be used gets its real cause, never a guess about distance', () => {
+    it.each<[AudioVerdict | undefined, string]>([
+      ['weak', 'Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.'],
+      ['no-speech', 'Koi bolta hua sunai nahi diya. Bolo dabao aur dobara bolo.'],
+      ['silent', 'Mic se koi awaaz nahi aayi. Dekho mic band ya dhaka toh nahi hai, phir dobara bolo.'],
+      ['too-short', 'Recording bahut chhoti thi. Bolo dabao, poori baat bolo, phir Ruko dabao.'],
+      ['noisy', 'Peeche shor bahut hai. Thoda shaant jagah se dobara bolo.'],
+      ['ok', 'Awaaz aayi, par shabd saaf samajh nahi aaye. Dobara bolo, ya likh do.'],
+      [undefined, 'Koi shabd nahi mila. Dobara bolo, ya likh do.'],
+    ])('no words, measured as %s', (audio, line) => {
+      expect(said(spoken(seed(), '', audio))).toBe(line);
+    });
+
+    it('words that name no machine or fault are shown back, with no advice about the phone', () => {
+      const db = spoken(seed(), 'check the capacitor but first verify the power supply', 'ok');
+      expect(said(db)).toBe(
+        'Suna: "check the capacitor but first verify the power supply". Par machine ya dikkat samajh nahi aayi. Machine aur dikkat bolo, ya upar likha theek karo.',
+      );
+      expect(said(db)).not.toMatch(/paas|closer/i);
+      // Spoken without repeating the misheard words.
+      expect(last(db).say?.en).toBe('Suna, par machine ya dikkat samajh nahi aayi. Machine aur dikkat bolo.');
+    });
+
+    it('only a measured weak level brings up the phone, and a typed line never does', () => {
+      expect(said(spoken(seed(), 'khrrr shhh', 'weak'))).toBe('Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.');
+      expect(said(spoken(seed(), 'khrrr shhh'))).not.toMatch(/paas/);
+      expect(said(tech(seed(), 'khrrr shhh'))).not.toMatch(/paas/);
+    });
+
+    it('the raw transcript is stored on the message beside what was sent', () => {
+      const db = technicianTurn(seed(), {
+        userId: IDS.rohan,
+        text: 'LG microwave garam nahi ho raha',
+        source: 'mic',
+        heard: { engine: 'sarvam', raw: 'L G micro wave garam nahi ho raha', shown: 'LG microwave garam nahi ho raha', audio: 'ok' },
+        now: tick(),
+      });
+      const mine = messages(db, IDS.rohan).filter((m) => m.from === 'user').at(-1) as Message;
+      expect(mine.text).toBe('LG microwave garam nahi ho raha');
+      expect(mine.heard?.raw).toBe('L G micro wave garam nahi ho raha');
+    });
+
+    it('in English and Hindi too', () => {
+      let db = seed();
+      db.users = db.users.map((u) => (u.id === IDS.rohan ? { ...u, lang: 'en' } : u));
+      expect(said(spoken(db, '', 'no-speech'))).toBe("I couldn't detect speech. Please try speaking again.");
+      db = seed();
+      db.users = db.users.map((u) => (u.id === IDS.rohan ? { ...u, lang: 'hi' } : u));
+      expect(said(spoken(db, '', 'noisy'))).toBe('पीछे शोर बहुत है। थोड़ी शांत जगह से दोबारा बोलें।');
+    });
   });
 
   it('accents: built-in mispronunciations are understood', () => {

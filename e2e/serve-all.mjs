@@ -4,6 +4,8 @@
  *   :4173  the app as it ships, with no key
  *   :4174  the same app with internet answers switched on, pointed at
  *   :4175  a stand-in for the Anthropic API (fake-anthropic.mjs)
+ *   :4177  the same app with Sarvam speech to text switched on, pointed at
+ *   :4176  a stand-in for Sarvam's API (fake-sarvam.mjs)
  *
  * The app with no key starts last, because that is the address Playwright
  * waits for.
@@ -43,6 +45,14 @@ start('../server/serve.mjs', {
   INTERNET_ANSWERS_BASE_URL: 'http://127.0.0.1:4175',
 });
 await ready('http://localhost:4174/healthz');
+start('./fake-sarvam.mjs', { PORT: '4176' });
+await ready('http://127.0.0.1:4176/__seen');
+start('../server/serve.mjs', {
+  PORT: '4177',
+  SARVAM_API_KEY: 'e2e-test-key-not-real',
+  SARVAM_BASE_URL: 'http://127.0.0.1:4176',
+});
+await ready('http://localhost:4177/healthz');
 start('../server/serve.mjs', { PORT: '4173' });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

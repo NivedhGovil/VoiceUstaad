@@ -6,23 +6,57 @@ import type { Choice } from '../domain/types';
 import type { UiKey } from '../i18n/ui';
 import type { Composer as ComposerApi } from '../voice/useComposer';
 import type { Speaker } from '../voice/useSpeaker';
-import { MIC_LANGUAGES, micLangFor, nextMicLang } from '../voice/stt/registry';
+import { activeSttProvider, MIC_LANGUAGES, micLangFor, nextMicLang } from '../voice/stt/registry';
 import type { SttErrorCode } from '../voice/stt/types';
 import { SourceBadge } from './Conversation';
 import { useApp } from './context';
 import { ChevronDown, CrossIcon, MicIcon, PlayIcon, SendIcon, StopIcon } from './icons';
 
+/** Each failure has its own words: a missing permission is never "speak louder". */
 const MIC_ERROR: Record<SttErrorCode, UiKey> = {
   'permission-denied': 'mic.denied',
   'not-supported': 'mic.unsupported',
   'insecure-context': 'mic.insecure',
   'no-microphone': 'mic.nomic',
+  'mic-busy': 'mic.busy',
   network: 'mic.network',
+  offline: 'mic.offline',
+  timeout: 'mic.timeout',
+  'service-unavailable': 'mic.service',
+  'service-busy': 'mic.serviceBusy',
+  'key-rejected': 'mic.key',
+  quota: 'mic.quota',
+  'daily-limit': 'mic.daily',
+  'not-configured': 'mic.notConfigured',
+  'bad-audio': 'mic.badAudio',
+  'unsupported-format': 'mic.format',
   'language-not-supported': 'mic.lang',
-  'no-speech': 'mic.unknown',
-  aborted: 'mic.unknown',
+  'no-speech': 'mic.stopped',
+  aborted: 'mic.stopped',
   unknown: 'mic.unknown',
 };
+
+/** Failures that may go away on a second try, so a Retry button makes sense. */
+const RETRYABLE = new Set<SttErrorCode>([
+  'mic-busy', 'network', 'timeout', 'service-unavailable', 'service-busy', 'bad-audio', 'no-speech', 'aborted', 'unknown', 'no-microphone',
+]);
+
+const clock = (ms: number): string => {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+};
+
+/** Five bars that light up with the input level. */
+function LevelMeter({ level, label }: { level: number; label: string }) {
+  const lit = Math.round(level * 5);
+  return (
+    <span className="meter" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)} data-testid="mic-level">
+      {[0, 1, 2, 3, 4].map((i) => (
+        <i key={i} className={i < lit ? 'meter__on' : ''} style={{ height: `${6 + i * 3}px` }} />
+      ))}
+    </span>
+  );
+}
 
 /** Up to three short answers sit side by side as big buttons; longer lists wrap. */
 function answersClass(choices: Choice[]): string {
@@ -55,7 +89,8 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
   const { t, user } = useApp();
   const prefs = usePrefs();
   const box = useRef<HTMLTextAreaElement>(null);
-  const micLang = micLangFor(user);
+  const provider = activeSttProvider();
+  const micLang = micLangFor(user, provider);
   const micLabel = MIC_LANGUAGES.find((m) => m.code === micLang)?.short ?? micLang;
   const finePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches;
 
@@ -96,13 +131,18 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
   }, [composer.text]);
 
   const listening = composer.phase === 'listening';
+  const processing = composer.phase === 'processing';
+  const review = composer.phase === 'review';
   const statusKey: UiKey =
     composer.phase === 'thinking' ? 'status.thinking'
-    : listening ? (composer.text ? 'status.sending' : 'status.listening')
-    : composer.phase === 'countdown' ? (composer.source === 'mic' ? 'status.heard' : 'status.sending')
+    : listening ? 'rec.listening'
+    : processing ? 'rec.processing'
+    : review ? (composer.hold === 'unsure' ? 'rec.unsure' : composer.hold || composer.countdownMs === null ? 'rec.hold' : 'rec.review')
+    : composer.phase === 'countdown' ? 'status.sending'
     : speaker.speaking ? 'status.speaking'
     : 'status.idle';
   const state = composer.phase !== 'idle' ? composer.phase : speaker.speaking ? 'speaking' : 'idle';
+  const left = composer.maxMs - composer.elapsedMs;
 
   return (
     <div className={`dock${hero ? ' dock--hero' : ''}`} data-phase={state} data-testid="dock">
@@ -147,12 +187,34 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
       )}
 
       {composer.micError && (
-        <div className="micerror" role="alert" data-testid="mic-error">
+        <div className="micerror" role="alert" data-testid="mic-error" data-code={composer.micError}>
           <span>{t(MIC_ERROR[composer.micError])}</span>
+          {RETRYABLE.has(composer.micError) && !micDisabled && (
+            <button type="button" className="micerror__retry" onClick={composer.retry} data-testid="mic-retry">
+              <MicIcon size={14} /> {t('rec.retry')}
+            </button>
+          )}
           <button type="button" onClick={composer.dismissMicError} aria-label={t('close')}>
             <CrossIcon size={16} />
           </button>
         </div>
+      )}
+
+      {listening && (
+        <div className="recbar" data-testid="recording">
+          <span className="recbar__dot" aria-hidden="true" />
+          <span className="recbar__time" data-testid="rec-timer">
+            {clock(composer.elapsedMs)}
+          </span>
+          <LevelMeter level={composer.level} label={t('rec.level')} />
+          {composer.maxMs > 0 && left <= 5000 && <span className="recbar__left">{t('rec.left', { n: Math.max(0, Math.ceil(left / 1000)) })}</span>}
+        </div>
+      )}
+
+      {review && composer.heard?.cut && (
+        <p className="recnote" data-testid="rec-cut">
+          {t('rec.cut', { max: Math.round(composer.maxMs / 1000) })}
+        </p>
       )}
 
       <div className="status" data-testid="status" aria-live="polite">
@@ -162,7 +224,7 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
           <i />
         </span>
         <span className="status__text">{t(statusKey)}</span>
-        {composer.text && composer.source !== 'typed' && <SourceBadge source={composer.source} />}
+        {composer.text && composer.source !== 'typed' && <SourceBadge source={composer.source} engine={composer.heard?.engineLabel} />}
         {speaker.speaking && composer.phase === 'idle' && (
           <button type="button" className="status__stop" onClick={speaker.stop} data-testid="stop-speaking">
             <StopIcon size={14} /> {t('status.quiet')}
@@ -194,6 +256,8 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
             placeholder={t('composer.placeholder')}
             aria-label={t('composer.placeholder')}
             onChange={composer.onChange}
+            onFocus={composer.pauseReview}
+            onPointerDown={composer.pauseReview}
             onCompositionStart={composer.onCompositionStart}
             onCompositionEnd={composer.onCompositionEnd}
             onKeyDown={(event) => {
@@ -208,6 +272,7 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
             autoComplete="off"
             enterKeyHint="send"
             data-testid="composer-input"
+            data-review={review ? (composer.hold ?? 'countdown') : undefined}
           />
           {composer.text && (
             <>
@@ -225,12 +290,19 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
             </>
           )}
         </div>
+        {review && (
+          <button type="button" className="composer__retry" onClick={composer.retry} data-testid="rec-retry" title={t('rec.retry')}>
+            <MicIcon size={16} />
+            <span>{t('rec.retry')}</span>
+          </button>
+        )}
         <button
           type="button"
-          className={`bolo${listening ? ' bolo--on' : ''}`}
+          className={`bolo${listening ? ' bolo--on' : ''}${processing ? ' bolo--busy' : ''}`}
           onClick={composer.toggleMic}
-          disabled={micDisabled}
+          disabled={micDisabled || processing}
           aria-pressed={listening}
+          aria-busy={processing}
           data-testid="bolo"
         >
           <span className="bolo__rings" aria-hidden="true" />

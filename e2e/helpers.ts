@@ -52,6 +52,17 @@ export async function answer(page: Page, label: string): Promise<void> {
 
 export const replies = (page: Page) => page.getByTestId('reply-text');
 
+/**
+ * What the microphone heard is shown for review before it is sent. Wait for
+ * it, then tap "Send now", as a person who has read the words would.
+ */
+export async function sendHeard(page: Page, value?: string | RegExp): Promise<void> {
+  const box = page.getByTestId('composer-input');
+  await expect(box).toHaveAttribute('data-review', /.+/, { timeout: 8000 });
+  if (value !== undefined) await expect(box).toHaveValue(value);
+  await page.getByTestId('send-now').click();
+}
+
 export async function expectReply(page: Page, text: string | RegExp): Promise<void> {
   await expect(replies(page).last()).toHaveText(text);
 }

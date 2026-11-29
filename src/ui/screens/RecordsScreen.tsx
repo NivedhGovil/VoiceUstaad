@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { addWord, canEditWords, editWord, goScreen, openQueueItem, recheckFix, removeWord, reviewFromRecords } from '../../app/actions';
+import { addSpeechTerm, addWord, canEditWords, editWord, goScreen, openQueueItem, recheckFix, removeSpeechTerm, removeWord, reviewFromRecords } from '../../app/actions';
 import { openSheet, showToast, takeRecordsSection } from '../../app/uiState';
 import type { DB, FixRecord, Job, Lang, LearnedWord, Question, User } from '../../domain/types';
 import { capitalize, customerName, fixDone, machinePhrase, makeFmt, pickLocal, rupees } from '../../i18n/format';
@@ -1068,6 +1068,64 @@ function alternatives(db: DB, word: LearnedWord): string[] {
   return [...shop, ...(def?.words ?? [])].filter((w) => w !== word.phrase).slice(0, 6);
 }
 
+/** Terms the speech engine should listen for: added by the owner or an Ustaad. */
+function SpeechTerms({ allowed }: { allowed: boolean }) {
+  const { db, lang, t } = useApp();
+  const [term, setTerm] = useState('');
+  const [error, setError] = useState('');
+  const terms = db.shop.speechTerms ?? [];
+  const nameOf = (id?: string) => db.users.find((u) => u.id === id)?.name ?? '';
+  const submit = () => {
+    const result = addSpeechTerm(term);
+    if (result === 'ok') {
+      setTerm('');
+      setError('');
+    } else if (result !== 'not-allowed') setError(t(`terms.err.${result}` as UiKey));
+  };
+  return (
+    <section className="terms" data-testid="speech-terms">
+      <p className="sheet__label">{t('terms.title')}</p>
+      <p className="setup__hint">{t('terms.hint')}</p>
+      <div className="chips">
+        {terms.map((item) => (
+          <span key={item.id} className="chipbtn chipbtn--static" data-testid="speech-term" title={[nameOf(item.addedBy), formatDate(item.addedAt, lang)].filter(Boolean).join(' · ')}>
+            {item.term}
+            {allowed && (
+              <button type="button" className="chipbtn__x" onClick={() => removeSpeechTerm(item.id)} aria-label={`${t('terms.remove')} ${item.term}`} data-testid="speech-term-remove">
+                ×
+              </button>
+            )}
+          </span>
+        ))}
+        {!terms.length && <p className="empty">{t('terms.none')}</p>}
+      </div>
+      {allowed && (
+        <div className="wordform">
+          <Field label={t('terms.title')} error={error}>
+            <input
+              value={term}
+              placeholder={t('terms.placeholder')}
+              onChange={(e) => {
+                setTerm(e.target.value);
+                setError('');
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') submit();
+              }}
+              autoCapitalize="none"
+              autoComplete="off"
+              data-testid="speech-term-input"
+            />
+          </Field>
+          <Button variant="dark" size="md" icon={<PlusIcon size={18} />} onClick={submit} data-testid="speech-term-add">
+            {t('terms.add')}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Dictionary({ query }: { query: string }) {
   const { db, user, lang, t } = useApp();
   const [phrase, setPhrase] = useState('');
@@ -1171,6 +1229,8 @@ function Dictionary({ query }: { query: string }) {
           {t('rec.addWord')}
         </Button>
       </div>
+
+      <SpeechTerms allowed={allowed} />
 
       <details className="builtin">
         <summary>

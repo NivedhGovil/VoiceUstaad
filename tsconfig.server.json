@@ -12,5 +12,5 @@
     "noEmit": true,
     "strict": true
   },
-  "include": ["server/assist.mjs", "server/assist.test.ts"]
+  "include": ["server/assist.mjs", "server/assist.test.ts", "server/transcribe.mjs", "server/transcribe.test.ts"]
 }

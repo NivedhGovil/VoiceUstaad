@@ -14,7 +14,7 @@ docker compose up
 
 Then open **http://localhost:8080**. A new device opens on a welcome page: **Set up my shop** or **Explore the demo shop**. No `.env` file, no API keys and no passwords are needed, in the app or in onboarding.
 
-One feature is optional and off until you switch it on: with your own Anthropic API key, a fault the shop has no record of is looked up on the internet before it is offered to the Ustaad. See [Internet answers](#internet-answers-optional).
+Two optional features are off until you switch them on, each with your own key on the server: **Sarvam AI speech to text** for the Bolo button (Hindi, Gujarati, English and mixed speech; without it the browser's own recognition is used, see [How the voice works](#how-the-voice-works)); and **internet answers** (Anthropic), see [Internet answers](#internet-answers-optional).
 
 ---
 
@@ -98,7 +98,7 @@ More to try:
 | `Naya shabd: pankho matlab fan` | `Pankho matlab fan?` After `Yes`, "pankho" works for everyone. |
 | `Samsung microwave, garam nahi ho raha, megnetron badla, 2400 rupaye` | `Magnetron bola?` After `Yes`, the shop remembers "megnetron". |
 | `LG microwave garam nathi thatu` / `LG microwave not heating` | The same answer as step 1. One symptom, three languages. |
-| Noise twice (`khrrr… shhh…`) | `Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.` then tap buttons: machine, symptom. |
+| Noise twice (`khrrr… shhh…`) | `Suna: "khrrr… shhh…". Par machine ya dikkat samajh nahi aayi…` then tap buttons: machine, symptom. "Phone paas laakar" is said only when the microphone level was measured and was weak. |
 
 **Counts are real.** After you save the job in step 7, step 1 honestly answers "12 mein se 10". **Menu → Demo data reset** (or **Settings → Reset the demo data**) restores the script and returns you to the login page. It replaces only the demo shop; a real shop on the same device is not touched.
 
@@ -176,77 +176,96 @@ The pilot's own measures, recorded by the product, stay at the top of All jobs: 
 
 ## How the voice works
 
-### The stack
+### What was wrong: why it kept saying "bring the phone closer"
+
+An audit of the first voice build found that the line `Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.` had nothing to do with the microphone:
+
+1. **It was the parser's "I don't understand", not an audio measurement.** The brief scripts that line for any question or job "with neither machine nor symptom". So every sentence with an unknown word, every slightly misheard transcript, and every instruction such as "Check the capacitor, but first verify the power supply" was answered with "bring the phone closer". The app never measured the microphone at all.
+2. **Empty sessions got the same line.** When the browser's engine ended with no words (its own "no speech" timeout, a ten-second watchdog, or Android stopping at the first pause), an empty line was sent, and it got the same "closer" reply.
+3. **Speech was cut and sent too early.** On Android the engine stops at the first pause; the app then sent whatever had been heard two seconds later, with no chance to read it. Half a sentence became a turn.
+4. **Errors were mislabelled.** "No speech" and "aborted" showed "the mic did not start", and every unknown engine error looked the same.
+
+There was no audio upload, MIME type, sample rate or threshold involved: the first build never touched the audio. The browser's engine did all of it.
+
+### What changed
+
+- **"Bring the phone closer" only after a measured weak level.** The app now measures the microphone (RMS level of every 50 ms, the room's background level, how long sound stood above it) in `src/voice/audio/analyse.ts`. Each unusable line gets its real cause, in Hinglish, Hindi and English:
+
+  | What happened | What the app says |
+  |---|---|
+  | Speech present but very quiet, measured (below −48 dBFS after the browser's gain control) | The brief's `Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.` |
+  | Only the room's own sound | `Koi bolta hua sunai nahi diya. Bolo dabao aur dobara bolo.` (I couldn't detect speech.) |
+  | No signal at all | `Mic se koi awaaz nahi aayi. Dekho mic band ya dhaka toh nahi hai…` (muted or covered) |
+  | Loud background, speech hardly above it | `Peeche shor bahut hai…` (background noise) |
+  | Speech present, but the engine returned no words | `Awaaz aayi, par shabd saaf samajh nahi aaye…` (heard you, couldn't understand) |
+  | No words, and nothing could be measured (e.g. Android) | `Koi shabd nahi mila. Dobara bolo, ya likh do.` |
+  | A tap and an immediate stop | `Recording bahut chhoti thi…` (too short) |
+  | Words, but no machine or fault in them | `Suna: "…". Par machine ya dikkat samajh nahi aayi…`, showing what was heard so it can be corrected (typed text gets its own wording) |
+  | Permission refused, no microphone, microphone busy, offline, network, timeout, service down or busy, key rejected, no credit, daily limit, unsupported format | Each its own message in the dock; **Record again** where a retry can help |
+
+  After two unusable lines the tap buttons still take over, as the brief asks.
+- **Nothing with sound in it is thrown away.** A recording is held back from the speech service only when it is too short to hold a word or has no signal at all. Weak and noisy recordings are sent.
+- **Review before sending.** Tap **Bolo**, speak, tap **Ruko** (or pause for two seconds). The words appear in the box for review, with a four-second countdown, **Record again** and **Send now**. Touching the words stops the countdown, so they can be corrected; a transcript the engine itself marked as unsure never sends on its own. Typed text still sends two seconds after the keys stop, as the brief says.
+- **Android no longer cuts a sentence at the first pause.** The engine is started again, keeping what was heard, until the person taps Stop.
+- **Raw and tidied transcripts are kept apart.** Each spoken line stores exactly what the engine returned (`heard.raw`) beside what was sent. The tidied text only rejoins names the engine split (`L G micro wave` → `LG microwave`), applies spelling corrections the shop confirmed (`megnetron` → `magnetron`), and writes Indian digits as 0–9 (`src/nlu/normalizeTranscript.ts`). Nothing is translated or added. **Original transcript** under a line shows the raw text, which engine heard it, and whether it was edited.
+- **The shop's speech terms.** Records → Dictionary → *Words for speech recognition*: the owner or an Ustaad adds parts, brands and abbreviations (`thermistor`, `PCB`, `HV diode`). They are offered to the engine first, before the trade's own parts, brands and machines.
+- **Spoken replies** skip web addresses, code and markup symbols, and stop after five sentences (the safety line always comes first, so it is never the part cut). Every reply has a replay button.
+
+### The engines
 
 | Job | What is used | API key |
 |-----|--------------|---------|
-| **Dictation into the text box** | **Wispr Flow**, or any keyboard microphone. The text box is always ready, so hold the Flow hotkey (or use the Flow keyboard on a phone) and talk. The line is sent two seconds after the text lands. | None in this app |
-| **The Bolo button (speech to text)** | The browser's own speech recognition, the **Web Speech API** (`SpeechRecognition`). Hindi mode (`hi-IN`) for Hinglish and Hindi, `en-IN` for English, `gu-IN` for Gujarati; one tap on the **Mic** chip beside the button changes it. The app asks the engine for several guesses and keeps the one its word lists understand ([below](#what-the-app-does-to-hear-better)). | None |
-| **Spoken replies (text to speech)** | The browser's own voices, the **Web Speech API** (`speechSynthesis`). A Hindi voice for Hinglish and Hindi, an English voice for English. | None |
-| **Understanding** | A rule-based parser in this repository (`src/nlu`). No language model. | None |
-| **Internet answers** (optional, off by default) | Claude (`claude-opus-5-5`) with its web search tool, through the Anthropic API, called from this app's own server. Used only when the shop has no record. See [Internet answers](#internet-answers-optional). | Your own Anthropic key, only if you want this |
+| **The Bolo button, primary** | **Sarvam AI, Saaras v4** (`saaras:v4`), through this app's server (`POST /api/transcribe`, `server/transcribe.mjs`). The page records the audio itself (`src/voice/audio/recorder.ts`: mono, echo cancellation and gain control on, Opus in WebM/Ogg or AAC in MP4, whichever the browser can record, nothing converted) and the server forwards it with `mode=codemix`, the language, word timings and up to 50 shop terms as `keyterms`. | `SARVAM_API_KEY`, on the server only |
+| **The Bolo button, fallback** | The browser's own **Web Speech API** (`SpeechRecognition`). Used when no Sarvam key is set, or when the browser cannot record audio. Several guesses per stretch, the shop's words as a phrase list where the engine takes one. | None |
+| **Dictation into the text box** | **Wispr Flow**, or any keyboard microphone. The box is always ready; the line is sent two seconds after the text lands. | None in this app |
+| **Spoken replies** | The browser's own voices (`speechSynthesis`): a Hindi voice for Hinglish and Hindi, an English voice for English. | None |
+| **Understanding** | The rule-based parser in `src/nlu`. No language model. | None |
 
-The app does not embed Wispr Flow and makes no calls to it. Wispr Flow is a dictation tool that types into whatever text field has focus; Voice Ustaad is built to be a good target for it (an always-ready box, no send button to press, tolerant of Roman-script Hinglish *and* Devanagari).
+The engine in use, and whether it is the primary or the fallback, is on **Menu → Voice status**, with the reason when Sarvam is off. The two are not presented as equally accurate.
 
-### Why this stack
+**Why Sarvam.** It was chosen for this use, not for popularity: one model covering Hindi, Gujarati, English and 19 more Indian languages; a code-mix mode that keeps English words in English and Hindi or Gujarati words in their own script, which is how technicians speak (`मेरा phone number है`); language detection per recording (`language_code=unknown`), so mixed speech is never forced into one language; shop terms as hints; a 30-second synchronous REST endpoint that suits short workshop lines. The request and reply follow Sarvam's official SDK (`sarvamai` 1.1.23 on npm, which documents the endpoint, fields, languages, formats, limits and error codes). Sarvam's documentation site could not be reached from the build environment.
 
-The brief asks for an app that keeps data in localStorage and uses no API keys, and that starts with `docker compose up` and nothing else. The hackathon partner is a dictation tool that already handles Hinglish. That makes the practical choice: **be the best possible target for dictation, and ship a zero-key microphone for everyone who does not have it.**
+| Option | Hindi / Gujarati / mixed | Key | Cost (as listed when checked) | Verdict |
+|--------|--------------------------|-----|------|---------|
+| **Sarvam Saaras v4** | 22 Indian languages and English; code-mix mode; detection | Yes | about ₹30 per hour of audio | **Primary.** |
+| Deepgram Nova-3 | Multilingual code-switching includes Hindi; Gujarati supported as a single language, not documented inside the mixed mode | Yes | per minute | Good; weaker for Gujarati-English mixing. |
+| OpenAI transcription | Strong Hindi; Gujarati and Indian code-mixing less documented | Yes | per minute | Possible later. |
+| Google Speech-to-Text v2 | `hi-IN`, `gu-IN`, `en-IN` | Yes (service account) | per minute | Heaviest setup. |
+| Bhashini | Indian languages | Yes, after approval | free tier for trials | Approval wait. |
+| Browser Web Speech API | One language per recording; Hindi mode returns English words mixed in | No | Free | **Fallback.** |
 
-Voice still needs no key. The one keyed service the project owner later asked for does a different job, internet answers, and the app is the same without it.
+### Languages
 
-Options weighed (facts gathered on 28 November 2026; prices and model names change, so follow the links):
+| | Sarvam (primary) | Browser (fallback) |
+|---|---|---|
+| Hindi, Hinglish | `hi-IN`, or detected; codemix output | `hi-IN` |
+| Gujarati, Gujarati-English | `gu-IN`, or detected; codemix output | `gu-IN` |
+| English (Indian) | `en-IN`, or detected | `en-IN` |
+| Mixed in one recording | Yes: **Mic: Auto** (the default with Sarvam) detects the language of each recording | No: one language per recording; tap the **Mic** chip to change it |
 
-| Option | Hindi / Gujarati / Hinglish | Needs a key | Cost | Verdict |
-|--------|-----------------------------|-------------|------|---------|
-| **Web Speech API** (browser) | Chrome sends audio to Google's speech service; `hi-IN`, `gu-IN`, `en-IN` are accepted language tags in practice, though no official list is published. One language per session; Hindi mode returns English words mixed in. | No | Free | **Chosen.** Zero key, zero install, streams words as they are heard. |
-| **Wispr Flow** dictation | Hinglish is a manual language option; Hindi auto-detected; 100+ languages ([docs](https://docs.wisprflow.ai/articles/3191899797-use-flow-with-multiple-languages)). macOS, Windows, iPhone, Android ([devices](https://docs.wisprflow.ai/articles/1036674442-supported-devices-and-system-requirements)). | Not in this app (the user has their own install) | Free tier with a weekly word cap; Pro from ₹320/month in India ([pricing](https://wisprflow.ai/india)) | **Supported as an input path.** Its developer API is limited to partners ([docs](https://api-docs.wisprflow.ai/quickstart)), so there is nothing to integrate against. |
-| Sarvam AI (`saaras:v4`) | 23 Indian languages incl. Hindi and Gujarati, with a code-mix mode ([docs](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe)) | Yes | ₹0.49/min; ₹100 signup credit ([pricing](https://docs.sarvam.ai/api/getting-started/pricing)) | Best fit *if* a key were allowed. The natural next provider. |
-| Deepgram Nova-3 | `language=multi` covers Hindi and Gujarati with code-switching ([docs](https://developers.deepgram.com/docs/models-languages-overview)) | Yes | from $0.0048/min; $200 credit ([pricing](https://deepgram.com/pricing)) | Good, but a key. |
-| OpenAI speech-to-text | Hindi and Gujarati supported; Hinglish quality not published | Yes | from $0.003/min ([pricing](https://developers.openai.com/api/docs/pricing)); the current models are scheduled to shut down on 26 Feb 2027 ([deprecations](https://developers.openai.com/api/docs/deprecations)) | A key, and a moving target. |
-| Google Cloud Speech-to-Text v2 | `chirp_3` lists `hi-IN`, `gu-IN`, `en-IN` ([languages](https://docs.cloud.google.com/speech-to-text/docs/speech-to-text-supported-languages)) | Yes (service account) | $0.016/min ([pricing](https://cloud.google.com/speech-to-text/pricing)) | Heaviest setup. |
-| Bhashini | Indian languages; access after registration and approval ([onboarding](https://bhashini.gitbook.io/bhashini-apis/pre-requisites-and-onboarding)) | Yes | Free tier described as proof-of-concept only | Approval wait; not practical for a hackathon. |
-| Self-hosted Whisper | Multilingual; `small` is 466 MiB and took 1m42s for 13 minutes of audio on a desktop CPU ([benchmark](https://github.com/SYSTRAN/faster-whisper#benchmark)) | No | Free | Too slow and too large for `docker compose up` on a judge's laptop. |
-| Whisper in the browser | Quantised `tiny` 41 MB, `base` 77 MB, `small` 249 MB ([source](https://github.com/xenova/whisper-web/blob/main/src/components/AudioManager.tsx)) | No | Free | Too heavy for a phone on mobile data; small models are weak on Hinglish. |
+The interface language (Hinglish, Hindi, English) and the listening language are set separately, per person. The parser reads Roman, Devanagari and Gujarati script, so codemix output needs no translation.
 
-### What the app does to hear better
+### Setting up Sarvam
 
-The browser's engine cannot be retrained, so the app works on what it returns. All of this is free and needs no key.
+1. Get a key from Sarvam AI (dashboard.sarvam.ai).
+2. Put it in `.env` next to `docker-compose.yml`: `SARVAM_API_KEY=…` (see `.env.example`; optional: `SARVAM_STT_MODEL`, `SPEECH_DAILY_LIMIT`, `SARVAM_BASE_URL`).
+3. `docker compose up --build`. The server log says `Speech to text: Sarvam AI saaras:v4 …`, and **Menu → Voice status** shows Sarvam *In use*.
 
-- **Several guesses, not one, and only to add understanding.** The engine is asked for up to five guesses for each stretch of speech (`maxAlternatives`). A first guess made entirely of words the app knows is left alone. A lower guess replaces it only when it says the same thing with fewer unknown words: every name, number and "nahi" the first guess had must still be there, in the same order. So `algae microwave garam nahin ho raha` becomes `LG microwave garam nahi ho raha`, and at "Kitna paisa liya?" `dinner so pachas` becomes `teen sau pachaas`; but `paanch sau` is never swapped for `pump sau`, `HV diode nahi badla` never loses its "nahi", and when two lower guesses disagree (`LG…` and `IFB…`) the first one stays.
-- **"Yes" is recovered only from a sound-alike that stands alone.** A recogniser in Hindi mode sometimes writes a spoken "yes" as `यश` or `s`. At a "Yes ya no?" question that is read as "yes" only when all of this holds: it is the whole of what was said; it is a known sound-alike that is on none of the app's lists and is not the name of anyone in the shop or of a customer; and the engine itself offers a plain "yes" lower down, and no "no". A real word is never turned into "yes", whatever the engine lists under it: not `ruko`, not `ye`, not `haan`, not an amount, not a part.
-- **Broken words are put back together.** Engines split, join and spell out trade words: `micro wave`, `washingmachine`, `L G`, `h v diode`. Before anything is matched these are rejoined or split, and only when the result is a name already on the shop's lists. Nothing is guessed: `megnet ron` is still not "magnetron", and gets the "Magnetron bola?" question.
-- **The shop's words are offered to the engine.** Where an engine accepts a phrase list (`SpeechRecognition.phrases`, an experimental part of the Web Speech API: [MDN](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/phrases), [Chrome's intent to ship](https://groups.google.com/a/chromium.org/g/blink-dev/c/FAoeEf5hcTg)), the machines, brands, parts and taught words are passed to it. An engine that refuses the list is restarted without it, so nothing breaks either way.
-- **One tap changes the listening language.** The **Mic** chip beside the Bolo button cycles Hindi, English and Gujarati, for the moment a customer's phrase is being heard in the wrong language.
+The key never reaches the browser; the page only learns that Sarvam is on. Each recording is up to 28 seconds (Sarvam's REST endpoint takes under 30); a longer one stops at the limit and says so. `SPEECH_DAILY_LIMIT` (default 2,000 recordings a day) caps the bill. What leaves the device: the recording and the shop's speech terms, sent by the server to Sarvam. No names, customers or amounts are added to it.
 
-### Limits of the chosen stack, stated plainly
+### Limits, stated plainly
 
-- **Browser support for the Bolo button.** Chrome on desktop and Android; Safari 14.1+ on Mac and iPhone (needs Siri enabled); Edge follows Chrome. Firefox desktop 160+ has an on-device engine only. Firefox on Android and Brave do not work ([compat data](https://github.com/mdn/browser-compat-data/blob/main/api/SpeechRecognition.json)). The app detects this and says so.
-- **It needs a network.** Chrome's default engine uploads audio to Google's servers ([source](https://github.com/chromium/chromium/blob/main/content/browser/speech/network_speech_recognition_engine_impl.cc)). Offline, the Bolo button is disabled and the tap buttons take over. The app does not claim offline speech.
-- **It needs a secure page.** Microphones are only offered on `https://` or `http://localhost` ([spec](https://webaudio.github.io/web-speech-api/)). `http://<your-laptop-IP>:8080` opened from a phone will not get a microphone; see [On a phone](#on-a-phone).
-- **Custom vocabulary is a hint at best.** The phrase list is experimental and not every engine takes it, so "megnetron" may still come back misspelt. That is what choosing among guesses, word repair and the shop word list are for. Whether a given browser acts on the list could not be measured in the build environment.
-- **Spoken replies depend on the device's voices.** Desktop Chrome ships a Hindi network voice; Android uses the device's text-to-speech engine. If a device has no Hindi voice, an English voice reads the Roman-script form and a banner says so. If a browser cannot speak at all, replies are still on screen.
-- **Dependency risk.** The Web Speech API is a browser feature run by the browser vendor, with no service-level agreement. If it stops working, nothing breaks except the Bolo button: dictation, typing and tap buttons need no speech service.
-
-### What happens when voice fails
-
-| Failure | What the person hears or sees | Fallback |
-|---------|-------------------------------|----------|
-| Noise, or nothing with a machine or symptom in it | `Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.` | After two tries: tap buttons (machine, then symptom) |
-| Nothing heard at all | The same line; it counts as a try | Same |
-| Microphone permission refused | `Mic ki ijazat nahi mili. Browser mein mic allow karo, ya yahan likho, ya button dabao.` | Type, dictate, tap |
-| Browser has no speech recognition | `Is browser mein bolkar likhna nahi chalta. Chrome kholo, ya Wispr Flow / keyboard ke mic se bolo, ya likho.` | Type, dictate, tap |
-| Speech service unreachable | `Speech service tak nahi pahunch paya. Internet dekho, ya likho, ya button dabao.` | Type, dictate, tap |
-| The engine never responds | After 5 seconds: `Mic chalu nahi hua. Likho ya button dabao.` | Type, dictate, tap |
-| Offline | A banner; the Bolo button is disabled | Tap buttons; the shop record is on the device |
-| Accent: a word close to a known name | `Magnetron bola?` | After "yes" the shop list remembers it |
-| A misheard amount | `₹3,500 ya ₹350?` | Tap or say the right one |
-| A misheard "yes" | Only the word "yes" saves, in every language | `Yes ya no boliye.` |
-
-A failed voice request never creates a job. A job is saved only after it has been read back and answered with "yes", and the last save can be undone in one tap.
+- **Sarvam has not been called for real.** No Sarvam key was available while this was built, so no real recording was ever transcribed by it, and no accuracy, latency or cost was measured. What was tested: the server's request against Sarvam's documented shape and every documented error, with a stand-in (`server/transcribe.test.ts`, 18 tests).
+- **The Sarvam recording path in the browser is unfinished.** Work on it was paused at the project owner's request. Its browser tests (`e2e/speech.spec.ts`, 13 tests that play WAV files into Chromium's fake microphone and check capture, upload length, review, errors and retry) are kept but marked *fixme*: the first one fails, with the recording ending without a result. Until it is finished, treat the Sarvam option as not ready; the browser fallback is what the app uses without a key, and it is fully tested.
+- **The level thresholds were set on synthetic speech.** The clips in `test-audio/` are espeak-ng voices (Hindi, Gujarati, English) at normal, bench (−14 dB) and faint (−34 dB) levels, over workshop-like hum and noise, made by `scripts/make-test-audio.sh`. On them, normal and bench speech is "ok", faint speech is "weak", speech in loud noise is "noisy", the quiet room is "no speech", silence is "silent" (`src/voice/audio/analyse.node.test.ts`). They are not human recordings from a real workshop.
+- **Noise suppression starts off.** Browser noise suppression is tuned for calls and can remove parts of speech, so it is a switch on **Voice status** (*Background noise filter*). Its effect on recognition was not measured.
+- **No accuracy figures.** Word or character error rates, technical-term accuracy and false "closer" prompts were not measured, because neither engine could be reached from the build environment with real speech. No improvement percentage is claimed.
+- **No word-level confidence.** Sarvam returns word timings but no per-word confidence, and the app does not invent one. Uncertain words are handled by the shop's word lists (`Magnetron bola?`) and by review.
+- **The browser fallback** keeps its old limits: Chrome sends audio to Google's service and needs a network; one language per recording; Safari needs Siri enabled; Firefox Android and Brave do not work; microphones need `https://` or `http://localhost` (see [On a phone](#on-a-phone)).
 
 ### Real speech versus samples
 
-Every line shows how it arrived: **Mic** (browser speech recognition), **Dictation** (Wispr Flow, a keyboard mic, or paste: text that landed in one burst), **Likha** (typed), **Button** (tapped), or **Sample** (a demo button). The app has no mock transcription mode and never shows prepared text as if it had been heard.
+Every line shows how it arrived: **Mic** (with the engine named under *Original transcript*), **Dictation** (Wispr Flow, a keyboard mic, or paste), **Likha** (typed), **Button** (tapped), or **Sample** (a demo button). There is no mock transcription mode, and prepared text is never shown as if it had been heard.
 
 ## How an answer is produced
 
@@ -316,7 +335,7 @@ A fault the shop knows never goes to the internet.
 | 5 | `Yes` | `Bhej diya. Jawab aane tak part mat badlo.` |
 
 - The card under an internet answer looks different from a shop answer on purpose: a chip reading **Internet se · pakka record nahi**, the safety warning, up to three links to the pages the answer came from, no counts and no "verified".
-- What the technician says about the repair goes back to the search with the conversation so far, for up to three internet answers per fault: a part, what he checked, what he sees, or a question such as `aur batao` or `kaise check karun`. A stray remark (`customer aa gaya`, a phone number, noise) starts no search: it gets `Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.` and the three buttons stay, however often it happens.
+- What the technician says about the repair goes back to the search with the conversation so far, for up to three internet answers per fault: a part, what he checked, what he sees, or a question such as `aur batao` or `kaise check karun`. A stray remark (`customer aa gaya`, a phone number, noise) starts no search: it gets the "not understood" line for how it arrived and the three buttons stay, however often it happens.
 - While the search is out, `theek hai`, `haan` or a cough does not cancel it (`Abhi internet par dhoondh raha hoon. Ek pal ruko.`); only a new question, a job or `Rameshbhai ko bhejo` takes over. A reload asks the search again. An answer that comes back while the technician is on Records or logged out is held, and spoken when he is back on his screen, warning first.
 - The standard line also follows when the search finds nothing (`Internet par bhi pakka jawab nahi mila.`), fails (`Internet se jawab nahi aa paya.`), or says the job needs a senior hand (`Internet ke hisaab se ye Ustaad ke saath karne ka kaam hai.`).
 - The question still goes to the Ustaad only on "yes". It arrives with what the internet suggested, under **Internet ne ye bataya tha**, so he can see what was tried.
@@ -436,7 +455,7 @@ docker build --secret id=npm_ca,src=/path/to/ca.crt -t voice-ustaad .
 
 ## Environment variables
 
-**None are required.** `docker compose up` works with no `.env` file. Exactly one variable is a secret, and it is optional: the key for [internet answers](#internet-answers-optional). Every variable is listed in [`.env.example`](.env.example) with an empty placeholder; no real key is in this repository.
+**None are required.** `docker compose up` works with no `.env` file. Two variables are secrets, and both are optional: the key for [internet answers](#internet-answers-optional) and the key for [Sarvam speech to text](#setting-up-sarvam). Every variable is listed in [`.env.example`](.env.example) with an empty placeholder; no real key is in this repository.
 
 | Variable | Default | What it does |
 |----------|---------|--------------|
@@ -450,10 +469,14 @@ docker build --secret id=npm_ca,src=/path/to/ca.crt -t voice-ustaad .
 | `INTERNET_ANSWERS_MAX_SEARCHES` | `3` | Most web searches for one question (1 to 10). |
 | `INTERNET_ANSWERS_DAILY_LIMIT` | `300` | Most lookups in a day from everyone together: a ceiling on the bill. |
 | `INTERNET_ANSWERS_BASE_URL` | `https://api.anthropic.com` | Only if your organisation reaches the Anthropic API through its own gateway. |
+| `SARVAM_API_KEY` | *(empty: browser speech recognition)* | **Secret.** Your own Sarvam AI key. Set it to use Sarvam Saaras v4 for the Bolo button. It stays on the server. |
+| `SARVAM_STT_MODEL` | `saaras:v4` | `saaras:v4` or `saaras:v3`. Key terms and word timings need v4. |
+| `SPEECH_DAILY_LIMIT` | `2000` | Most recordings sent to Sarvam in a day from everyone together. |
+| `SARVAM_BASE_URL` | `https://api.sarvam.ai` | Only for a gateway or a local stand-in; `https://` or `http://localhost` only. |
 
 The three shop settings can also be set per device in **Menu → Shop settings**; those win over the server's.
 
-There is no "voice API key not set" message because there is no voice API key to set. **Menu → Voice status** shows, for this browser, whether speech recognition and spoken replies are available, which voices were found, and whether internet answers are on (**Band hai: server par key nahi lagi** when no key is set).
+**Menu → Voice status** shows which speech engine is in use (Sarvam, primary, or the browser's, fallback), and says **Band hai: server par SARVAM_API_KEY nahi lagi** when no Sarvam key is set; whether spoken replies are available and which voices were found; the background-noise switch; and whether internet answers are on.
 
 ## Architecture
 
@@ -500,8 +523,12 @@ src/
                          shown form and spoken form of every reply
   jobs/outputs.ts        The four outputs, as views of one job record
   store/                 One storage slot per shop, the demo seed, a new shop from onboarding, optional server settings
+  nlu/normalizeTranscript.ts  The tidied transcript for review; the raw one is kept beside it
   app/actions.ts         Everything the interface can do: log in, send a line, add a person
   voice/
+    audio/recorder.ts    Microphone capture: constraints, container choice, level frames, pause and length limits, clean-up
+    audio/analyse.ts     What the level shows: ok, weak, noisy, no speech, silent, too short
+    stt/sarvam.ts        Sarvam Saaras v4 through POST /api/transcribe (primary, with a key)
     stt/types.ts         Speech-to-text provider interface
     stt/browserSpeech.ts Web Speech API adapter
     stt/registry.ts      The list of providers and microphone languages
@@ -513,8 +540,9 @@ src/
   ui/                    React components, cards and sheets
     screens/             Welcome and onboarding, Login, Technician (with the dashboard), Ustaad, Records Portal, Settings
 server/
-  serve.mjs              Serves the built app (+ /config.js, /healthz, POST /api/assist)
+  serve.mjs              Serves the built app (+ /config.js, /healthz, POST /api/assist, POST /api/transcribe)
   assist.mjs             Internet answers: the request to Claude, and reading the reply
+  transcribe.mjs         Sarvam speech to text: the request, limits, and honest error reasons
 e2e/                     Browser tests
 ```
 
@@ -537,9 +565,9 @@ e2e/                     Browser tests
 
 Every record carries the person's id rather than their name, so renaming someone changes the name everywhere at once. A backend would replace the storage functions in `src/store/db.ts` and keep everything else. Data saved by the first builds (`voice-ustaad:db:v1`) is moved into the demo slot on first load, and the device opens on the welcome page; it never becomes a real shop's identity. Two tabs stay in step, so you can keep a technician in one window and the Ustaad in another. A service worker caches the app shell so the app opens without a signal; shop data never passes through it. The server stores nothing.
 
-**What leaves the device.** Nothing, with one exception you switch on yourself: an [internet lookup](#what-leaves-the-device) sends the machine, the fault and what was said about it. Speech recognition is the browser's own feature and sends audio to the browser vendor, as described [above](#limits-of-the-chosen-stack-stated-plainly).
+**What leaves the device.** Nothing beyond what you switch on: with a Sarvam key, each recording and the shop's speech terms go through this app's server to Sarvam; an [internet lookup](#what-leaves-the-device) sends the machine, the fault and what was said about it. Without a Sarvam key, the browser's own speech recognition sends audio to the browser vendor, as described [above](#limits-stated-plainly).
 
-**Stack.** TypeScript, React 19, Vite 8. Tests with Vitest and Playwright. The container is `node:22-alpine` running a small Node server. The server has one runtime dependency, the Anthropic SDK, and loads it only when a key is set.
+**Stack.** TypeScript, React 19, Vite 8. Tests with Vitest and Playwright. The container is `node:22-alpine` running a small Node server. The server has one runtime dependency, the Anthropic SDK, and loads it only when that key is set; the Sarvam call uses Node's built-in `fetch` and `FormData`, so it adds no dependency.
 
 ## Third-party dependencies
 
@@ -572,7 +600,7 @@ No other network calls are made. There is no analytics and no font CDN, and the 
 npm test
 ```
 
-483 unit and acceptance tests (Vitest). They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
+532 unit and acceptance tests (Vitest). They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
 
 Two independent reviews shaped them. The first, of the conversation logic, found twenty ways the app could save, approve or say something nobody meant; each is fixed and has its test in `src/dialogue/hardening.test.ts` (107 tests). The second, of the login page, Ustaads by product, the speech changes and internet answers, found a dozen more, among them a speech guess that could become "yes" and a demo step that could speak as the wrong person; those fixes are tested in `src/voice/rerank.test.ts`, `src/app/people.test.ts`, `src/dialogue/web.test.ts` and `server/assist.test.ts`.
 
@@ -586,7 +614,7 @@ The rest cover who a question goes to (`routing.test.ts`), the owner's changes a
 npm run e2e
 ```
 
-75 browser tests (Playwright): builds the app, serves it, and drives it in Chromium. Three of them (`e2e/web-chain.spec.ts`) run internet answers as a whole chain: the real page, the app's real server and the official SDK, with only the Anthropic API itself replaced by a stand-in (`e2e/fake-anthropic.mjs`). They also read what went over the wire and check that no customer name, amount, person or key is in it.
+77 browser tests (Playwright), plus 13 for the Sarvam recording path that are kept but paused (`e2e/speech.spec.ts`, see [Limits](#limits-stated-plainly)),: builds the app, serves it, and drives it in Chromium. Three of them (`e2e/web-chain.spec.ts`) run internet answers as a whole chain: the real page, the app's real server and the official SDK, with only the Anthropic API itself replaced by a stand-in (`e2e/fake-anthropic.mjs`). They also read what went over the wire and check that no customer name, amount, person or key is in it.
 
 To test a running copy instead, for example the Docker container:
 
@@ -676,6 +704,9 @@ Added with the shop-configurable version, at the project owner's request (`e2e/s
 | The brief's names, shop and machines, versus "these are examples, not the app's data" | The brief's shop is the **demo shop**, a separate, labelled slot with every scripted line intact. A real shop is set up by its owner and starts empty. The brief's escalation line keeps its wording with the shop's own Ustaad's name. |
 | "A new shop has no invented fixes", versus "a fix is offered after it is approved" | A new shop's answers follow the brief's evidence rule unchanged: a fix is offered once three verified jobs share the machine and fault, and an Ustaad's answer to a question is offered at once. One approved job is in Verified knowledge straight away, but is not yet spoken as "x mein se y". |
 | Records Portal "customers, transactions, warranty records, skill logs" as entities, versus one job record behind all four outputs | They are **views of the job**, not separate stores, so a bill, its hisaab entry and its skill line can never disagree. |
+| Zero-key voice (chosen earlier), versus "browser speech should not be the only production engine" | **Sarvam Saaras v4 when the server has a key, the browser engine as the labelled fallback** (chosen by the project owner). The app still starts and works with no key. |
+| "Process speech about two seconds after it stops", versus "do not send a transcript before it can be reviewed" | **Review with a short countdown** (chosen by the project owner): two seconds of quiet end the recording, the words then wait four seconds on screen, touching them stops the countdown, and an unsure transcript never sends by itself. Typed text keeps the brief's two seconds. |
+| The brief's "Awaaz saaf nahi aayi. Phone paas laakar dobara bolo." for any line with no machine or symptom, versus "never say bring the phone closer merely because transcription failed" | **The brief's line only after a measured weak level** (chosen by the project owner). Every other cause has its own message. |
 | "Start nahi ho raha" | Not treated as "completely dead": the display may be showing the time. The app asks the machine's either-or question instead of assuming. |
 | "Each sample returns its quoted reply", versus "every count comes from real records" | Counts are always real. On fresh or reset data every sample returns its quoted reply; after you save a job, the count moves on. |
 | "A job with neither machine nor symptom gets 'Awaaz saaf nahi aayi'", versus a clear line such as "HV diode badla, 350 rupaye" | Followed literally: without a machine or a symptom, nothing is guessed from the open job. Said right after an answer, the same line works, because the machine and fault were already given. |
@@ -690,7 +721,7 @@ Added with the shop-configurable version, at the project owner's request (`e2e/s
 - **Data from an earlier version becomes the demo shop.** If this browser already holds records from an earlier build, they are kept as the demo shop and the device opens on the welcome page. Nobody is added to them unless they are still the untouched demo, and everyone keeps the Ustaad they had. For the seven-person demo with Mukeshbhai, use **Demo data reset** or a fresh browser profile.
 - **Internet answers need this app's server.** They work with Docker and `npm start`. On a plain static host, or under `npm run dev`, the app runs without them.
 - **The phrase list is experimental.** Offering the shop's words to the speech engine depends on a part of the Web Speech API that not every browser has, and its effect was not measured.
-- **The Bolo button depends on the browser.** See [the limits above](#limits-of-the-chosen-stack-stated-plainly). Real-voice transcription was not exercised in the build environment.
+- **The Bolo button.** Without a Sarvam key it depends on the browser (see [the limits above](#limits-stated-plainly)). With one, the recording path is unfinished: work on it was paused before its browser tests passed. Real-voice transcription was not exercised with either engine in the build environment.
 - **The parser is rule-based.** It knows the words in its lists and the shop's own list. A sentence built entirely from unknown words gets "Awaaz saaf nahi aayi", and the shop can teach the words. This is a deliberate trade: nothing in the shop's own path can invent a fix.
 - **After a shop answer, "nahi bana" is not understood as a follow-up.** Say what was checked ("diode theek hai") and the app moves to the next recorded fix. Only after an internet answer does a bare "nahi bana" or "samajh nahi aaya" lead to the Ustaad.
 - **Trade word lists are a starting point.** Appliance repair is the deepest (it carries the brief's scripted lines). The other shop types have their main equipment, parts, brands and common faults, written for this build and not tested with real shops. Words a trade uses that are missing can be taught (**Naya shabd: … matlab …**) or added in Settings; machine-specific either-or questions exist only for appliances, and other machines show the fault buttons instead.

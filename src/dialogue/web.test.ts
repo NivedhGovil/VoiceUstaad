@@ -299,14 +299,15 @@ describe('while the search is out', () => {
 });
 
 describe('after an answer: only what is about the repair goes back to the internet', () => {
-  const NOISE = 'Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.';
+  // A typed line that is not about the repair; an empty one gets "no words".
+  const NOISE = /^(Ye samajh nahi aaya\. Machine aur dikkat likho|Koi shabd nahi mila\.)/;
   const BUTTONS = ['Kaam ban gaya', 'Nahi bana', 'Rameshbhai ko bhejo'];
 
   it.each(['khrrr shhh', 'customer aa gaya', 'Shah ji ka phone aaya tha 9876543210', '', 'ho gaya kya', 'kaam ho gaya tha lekin'])(
     '"%s" starts no search and keeps the three buttons',
     (line) => {
       const db = tech(answered(), line);
-      expect(said(db)).toBe(NOISE);
+      expect(said(db)).toMatch(NOISE);
       expect(last(db).choices?.map((choice) => choice.label)).toEqual(BUTTONS);
       expect(db.convos[IDS.rohan].pending).toMatchObject({ kind: 'web_followup' });
     },

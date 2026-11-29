@@ -178,10 +178,11 @@ test('a rejected fix never enters the knowledge base', async ({ page }) => {
 });
 
 test('noise: two unclear tries switch to tap buttons, machine then symptom', async ({ page }) => {
+  // Typed, so nothing about the microphone or the phone: only that it was not understood.
   await say(page, 'khrrr shhh');
-  await expectReply(page, 'Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.');
+  await expectReply(page, 'Ye samajh nahi aaya. Machine aur dikkat likho, jaise "LG microwave garam nahi ho raha".');
   await say(page, 'bzzzt krrr');
-  await expectReply(page, 'Awaaz saaf nahi aa rahi. Button dabakar batao: kaunsi machine hai?');
+  await expectReply(page, 'Abhi bhi samajh nahi aaya. Button dabakar batao: kaunsi machine hai?');
   await answer(page, 'Microwave');
   await expectReply(page, 'Microwave mein kya dikkat hai?');
   await answer(page, 'Garam nahi ho raha');
