@@ -14,7 +14,7 @@ The people, shop and machines in the original brief (Rohan, Rameshbhai, Vadodara
 docker compose up
 ```
 
-Then open **http://localhost:8080**. A new device opens on a welcome page: **Set up my shop** or **Explore the demo shop**. No `.env` file, no API keys and no passwords are needed, in the app or in onboarding.
+Then open **http://localhost:8080**. A new device opens on the landing page, in any of the six languages: what the app is in one sentence, **Start free: set up my shop**, **Watch the 3-minute demo** (opens the demo shop and runs the guided story), and **Explore the demo shop**. Below that, in plain words: what it does in three steps beside a real reply worked out by the app's own engine on the demo shop, how a shop starts in three steps, the free launch plan (₹0 during the launch phase; the optional Sarvam, internet and WhatsApp services use the shop's own keys and are billed by those companies), and a few folded questions, one of which explains the four buttons at the bottom of the app. The page shows no user counts, ratings or savings figures, because none have been measured. No `.env` file, no API keys and no passwords are needed, in the app or in onboarding.
 
 Three optional features are off until you switch them on, each with your own key on the server: **Sarvam AI speech to text** for the Bolo button (Hindi, Gujarati, Marathi, Kannada, English and mixed speech; without it the browser's own recognition is used, see [How the voice works](#how-the-voice-works)); **internet answers** (Anthropic web search), see [Internet answers](#internet-answers-optional); and **sending records and receipts by WhatsApp** (WhatsApp Cloud API), see [Sending records by WhatsApp](#sending-records-by-whatsapp-optional). Without a key, each says plainly that it is not set up, and never pretends.
 
@@ -715,7 +715,7 @@ The rest cover who a question goes to (`routing.test.ts`), the owner's changes a
 npm run e2e
 ```
 
-115 browser tests (Playwright), including the 13 for the Sarvam recording path (`e2e/speech.spec.ts`), 12 for the six languages (`e2e/languages.spec.ts`) and 4 for sending by WhatsApp (`e2e/send.spec.ts`): builds the app, serves it, and drives it in Chromium. Three of them (`e2e/web-chain.spec.ts`) run internet answers as a whole chain: the real page, the app's real server and the official SDK, with only the Anthropic API itself replaced by a stand-in (`e2e/fake-anthropic.mjs`). They also read what went over the wire and check that no customer name, amount, person or key is in it.
+119 browser tests (Playwright), including 4 for the landing page (`e2e/landing.spec.ts`), including the 13 for the Sarvam recording path (`e2e/speech.spec.ts`), 12 for the six languages (`e2e/languages.spec.ts`) and 4 for sending by WhatsApp (`e2e/send.spec.ts`): builds the app, serves it, and drives it in Chromium. Three of them (`e2e/web-chain.spec.ts`) run internet answers as a whole chain: the real page, the app's real server and the official SDK, with only the Anthropic API itself replaced by a stand-in (`e2e/fake-anthropic.mjs`). They also read what went over the wire and check that no customer name, amount, person or key is in it.
 
 To test a running copy instead, for example the Docker container:
 
