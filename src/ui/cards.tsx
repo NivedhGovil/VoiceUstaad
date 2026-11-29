@@ -10,11 +10,12 @@ import { jobsOfFix, nextFix, recheckOfJobs, reviewerOfFix, verificationOf, type 
 import { getMachine, getSymptom } from '../lexicon';
 import { useApp, useText } from './context';
 import {
-  AlertIcon, BadgeIcon, CardIcon, ChatIcon, CheckIcon, ChevronRight, ClockIcon, CrossIcon, GlobeIcon, RupeeIcon,
+  AlertIcon, BadgeIcon, BoltIcon, CardIcon, ChatIcon, CheckIcon, ChevronRight, ClockIcon, CrossIcon, GlobeIcon, RupeeIcon,
   ShieldIcon, UndoIcon,
   HelpIcon,
 } from './icons';
 import { Row, StatusChip, type Tone } from './kit';
+import { MachineIcon } from './machineIcons';
 
 /* ------------------------------------------------------------------ */
 /* Small shared pieces                                                 */
@@ -39,7 +40,12 @@ export function Slots({ machine, brand, symptoms = [], fix, amount }: { machine?
   const title = machinePhrase(f, machine, brand);
   return (
     <span className="slots">
-      {title && <span className="slot slot--machine">{capitalize(title)}</span>}
+      {title && (
+        <span className="slot slot--machine">
+          <MachineIcon id={machine} size={18} />
+          {capitalize(title)}
+        </span>
+      )}
       {symptoms.map((id) => (
         <span key={id} className={`slot ${getSymptom(id)?.kind === 'observation' ? 'slot--obs' : 'slot--fault'}`}>
           {(() => { const s = getSymptom(id); return s ? labelText(s.short, lang) : id; })()}
@@ -105,11 +111,17 @@ export function SafetyBox({ machine }: { machine?: string }) {
   if (!def) return null;
   return (
     <div className="safety" role="note">
-      <AlertIcon size={20} />
+      <span className="safety__sign">
+        <AlertIcon size={20} />
+      </span>
       <div>
         <strong>{t('diag.safety')}</strong>
         <p>{labelText(def.safety, lang)}</p>
-        {def.trainedOnly && <p className="safety__small">{t('diag.trained', { name: ustaadNameFor(machine) })}</p>}
+        {def.trainedOnly && (
+          <p className="safety__small safety__hv">
+            <BoltIcon size={14} /> {t('diag.trained', { name: ustaadNameFor(machine) })}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -140,6 +152,7 @@ export function DiagnosisCard({ d }: { d: Diagnosis }) {
           </StatusChip>
         )}
         <span className="card__title">
+          <MachineIcon id={d.machine} size={24} />
           {capitalize(machinePhrase(f, d.machine, d.brand))} · {faultPhrase(f, d.symptoms)}
         </span>
       </header>
@@ -295,6 +308,7 @@ export function NoRecordCard({ machine, symptoms, webOff }: { machine: string; s
           <span data-testid="provenance">{t('prov.none')}</span>
         </StatusChip>
         <span className="card__title">
+          <MachineIcon id={machine} size={24} />
           {capitalize(f.machine(machine))} · {faultPhrase(f, symptoms)}
         </span>
       </header>
@@ -614,6 +628,7 @@ export function WebAnswerCard({ machine, brand, symptoms, sources }: { machine: 
           {t('web.chip')}
         </StatusChip>
         <span className="card__title">
+          <MachineIcon id={machine} size={24} />
           {capitalize(machinePhrase(f, machine, brand))} · {faultPhrase(f, symptoms)}
         </span>
       </header>
@@ -649,6 +664,7 @@ function GuideCard({ card }: { card: Extract<Card, { type: 'guide' }> }) {
           <span data-testid="provenance">{t('guide.prov')}</span>
         </StatusChip>
         <span className="card__title">
+          <MachineIcon id={card.machine} size={24} />
           {capitalize(f.machine(card.machine))} · {faultPhrase(f, card.symptoms)}
         </span>
       </header>
