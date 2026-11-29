@@ -11,7 +11,7 @@ import { DEFAULT_SHOP_NAME, runtimeConfig } from '../store/config';
 import { getDB } from '../store/db';
 import { setPrefs, usePrefs } from '../store/prefs';
 import { IDS } from '../store/seed';
-import { activeSttProvider, MIC_LANGUAGES, micLangFor, STT_PROVIDERS } from '../voice/stt/registry';
+import { activeSttProvider, micLangFor, micLanguagesFor, STT_PROVIDERS } from '../voice/stt/registry';
 import { speak, ttsStatus } from '../voice/tts/browserTts';
 import { useApp } from './context';
 import {
@@ -168,7 +168,7 @@ export function ProfileSheet() {
       <Field label={t('profile.mic')}>
         <select value={micLang} onChange={(e) => setMicLang(e.target.value)} data-testid="profile-mic">
           <option value="">{t('profile.mic.auto')}</option>
-          {MIC_LANGUAGES.map((m) => (
+          {micLanguagesFor(activeSttProvider()).map((m) => (
             <option key={m.code} value={m.code}>
               {m.label}
             </option>
@@ -402,6 +402,7 @@ export function ResetSheet() {
 
 export function VoiceSheet() {
   const { user, lang, online, t } = useApp();
+  const prefs = usePrefs();
   const tts = ttsStatus();
   const active = activeSttProvider();
   return (
@@ -409,21 +410,41 @@ export function VoiceSheet() {
       <p className="sheet__label">{t('voice.stt')}</p>
       {STT_PROVIDERS.map((provider) => {
         const availability = provider.availability();
+        const inUse = active?.id === provider.id;
+        const chip = availability.available
+          ? inUse
+            ? t('voice.inUse')
+            : t('voice.ok')
+          : availability.reason === 'not-configured'
+            ? t('voice.sarvam.off')
+            : availability.reason === 'insecure-context'
+              ? t('voice.insecure')
+              : t('voice.no');
         return (
-          <div key={provider.id} className="statusrow" data-testid={`stt-${provider.id}`}>
+          <div key={provider.id} className="statusrow" data-testid={`stt-${provider.id}`} data-in-use={inUse ? 'yes' : 'no'}>
             <div>
-              <strong>{provider.label}</strong>
-              <span>
-                {provider.requiresKey ? 'API key' : t('voice.key')} · {t('voice.micLang')}: {micLangFor(user)}
-              </span>
+              <strong>
+                {provider.label} · {provider.role === 'primary' ? t('voice.primary') : t('voice.fallbackTag')}
+              </strong>
+              <span>{provider.id === 'sarvam' ? t('voice.sarvam.body') : t('voice.browser.body')}</span>
+              {inUse && (
+                <span>
+                  {provider.requiresKey ? t('voice.sarvam.on') : t('voice.key')} · {t('voice.micLang')}: {micLangFor(user, provider)}
+                </span>
+              )}
             </div>
-            <StatusChip tone={availability.available ? 'ok' : 'warn'}>
-              {availability.available ? t('voice.ok') : availability.reason === 'insecure-context' ? t('voice.insecure') : t('voice.no')}
-            </StatusChip>
+            <StatusChip tone={availability.available ? (inUse ? 'ok' : 'muted') : availability.reason === 'not-configured' ? 'muted' : 'warn'}>{chip}</StatusChip>
           </div>
         );
       })}
       {!active && <p className="sheet__hint">{t('mic.unsupported')}</p>}
+      <label className="checkrow" data-testid="noise-filter">
+        <input type="checkbox" checked={prefs.noiseFilter} onChange={(e) => setPrefs({ noiseFilter: e.target.checked })} />
+        <span>
+          <strong>{t('voice.noiseFilter')}</strong>
+          <small>{t('voice.noiseFilter.body')}</small>
+        </span>
+      </label>
 
       <p className="sheet__label">{t('voice.flow')}</p>
       <p className="sheet__text">{t('voice.flow.body')}</p>
@@ -533,7 +554,7 @@ const SECTIONS: Array<{ title: UiKey; steps: DemoStep[] }> = [
   {
     title: 'demo.s4',
     steps: [
-      { n: 15, who: 'rohan', say: 'noise', hear: 'Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.' },
+      { n: 15, who: 'rohan', say: 'noise', hear: 'Suna: "khrrr… shhh…". Par machine ya dikkat samajh nahi aayi. Machine aur dikkat bolo, ya upar likha theek karo.' },
       { n: 16, who: 'rohan', say: 'newWord', hear: 'Pankho matlab fan?' },
       { n: 17, who: 'rohan', say: 'unsure', hear: 'Magnetron bola?' },
       { n: 18, who: 'rohan', say: 'gujarati', hear: 'LG microwave, garam nahi ho raha. … (wahi jawab)' },
