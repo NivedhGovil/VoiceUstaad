@@ -1,3 +1,4 @@
+import { labelText } from '../../i18n/format';
 import type { Lang } from '../../domain/types';
 import { applianceTrade } from '../appliance';
 import type { Label } from '../types';
@@ -12,9 +13,9 @@ import { L } from './shared';
  */
 export interface Pack {
   id: string;
-  label: Record<Lang, string>;
+  label: Label;
   /** One line under the choice in onboarding. */
-  hint: Record<Lang, string>;
+  hint: Label;
   machines: string[];
   parts: string[];
   brands: string[];
@@ -172,6 +173,6 @@ export const packOf = (id: string | undefined): Pack => PACK_BY_ID.get(id ?? '')
 
 /** "Other" with the shop's own name for its trade. */
 export const tradeName = (trade: string, custom: string | undefined, lang: Lang): string =>
-  trade === 'other' && custom?.trim() ? custom.trim() : packOf(trade).label[lang];
+  trade === 'other' && custom?.trim() ? custom.trim() : labelText(packOf(trade).label, lang);
 
 export { L };

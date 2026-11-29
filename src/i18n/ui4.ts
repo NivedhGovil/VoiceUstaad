@@ -66,9 +66,9 @@ export const S4 = {
   'voice.sarvam.on': ['Chalu hai (server par Sarvam key lagi hai)', 'चालू है (सर्वर पर Sarvam key लगी है)', 'On (a Sarvam key is set on the server)'],
   'voice.sarvam.off': ['Band hai: server par SARVAM_API_KEY nahi lagi', 'बंद है: सर्वर पर SARVAM_API_KEY नहीं लगी', 'Off: SARVAM_API_KEY is not set on the server'],
   'voice.sarvam.body': [
-    'Hindi, Gujarati, English aur mili-juli boli ke liye. Server se Sarvam ko jaati hai; lagbhag ₹30 prati ghanta awaaz.',
-    'हिन्दी, गुजराती, अंग्रेज़ी और मिली-जुली बोली के लिए। सर्वर से Sarvam को जाती है; लगभग ₹30 प्रति घंटा आवाज़।',
-    'For Hindi, Gujarati, English and mixed speech. Audio goes from the server to Sarvam; about ₹30 per hour of audio.',
+    'Hindi, Gujarati, Marathi, Kannada, English aur mili-juli boli ke liye. Server se Sarvam ko jaati hai; lagbhag ₹30 prati ghanta awaaz.',
+    'हिन्दी, गुजराती, मराठी, कन्नड़, अंग्रेज़ी और मिली-जुली बोली के लिए। सर्वर से Sarvam को जाती है; लगभग ₹30 प्रति घंटा आवाज़।',
+    'For Hindi, Gujarati, Marathi, Kannada, English and mixed speech. Audio goes from the server to Sarvam; about ₹30 per hour of audio.',
   ],
   'voice.browser.body': [
     'Bina key ke chalta hai. Ek recording mein ek hi bhasha sunta hai, aur mili-juli boli mein kam sahi hai.',

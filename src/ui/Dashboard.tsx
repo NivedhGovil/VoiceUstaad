@@ -1,7 +1,7 @@
 import { goScreen } from '../app/actions';
 import { openSheet } from '../app/uiState';
 import type { DB, Lang, User } from '../domain/types';
-import { capitalize, makeFmt } from '../i18n/format';
+import { capitalize, makeFmt, labelText } from '../i18n/format';
 import { activeUstaads, ustaadIdFor, ustaadQueue } from '../kb/kb';
 import { getSymptom, tradeName, tradeOf } from '../lexicon';
 import { JobLine, Slots } from './cards';
@@ -24,7 +24,7 @@ export function examplesFor(db: DB, lang: Lang): string[] {
   const out: string[] = [];
   for (const machine of trade.machines.slice(0, 2)) {
     const fault = machine.symptoms.map((id) => getSymptom(id)).find((s) => s?.kind === 'fault');
-    if (fault) out.push(`${capitalize(f.machine(machine.id))} ${lang === 'en' ? '' : 'mein '}${fault.label[lang]}`.replace(/\s+/g, ' '));
+    if (fault) out.push(`${capitalize(f.machine(machine.id))} ${lang === 'hinglish' ? 'mein ' : lang === 'hi' ? 'में ' : ''}${labelText(fault.label, lang)}`.replace(/\s+/g, ' '));
   }
   const machine = trade.machines[0];
   const part = trade.parts.find((p) => p.id !== 'service');

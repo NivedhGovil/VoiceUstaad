@@ -1,4 +1,4 @@
-import type { Customer, FixKey, Lang, LocalText } from '../domain/types';
+import { isExtraLang, type BaseLang, type Customer, type ExtraLang, type FixKey, type Lang, type LocalText } from '../domain/types';
 import { getMachine } from '../lexicon';
 import {
   capitalize, customerPossessive, faultPhrase, fixCheck, fixDone, fixFinding, fixTally, machinePhrase,
@@ -18,9 +18,19 @@ export interface Rendered {
   say: { hi: string; en: string };
 }
 
-type Tpl<P> = Record<Lang, (f: Fmt, p: P) => string>;
+/**
+ * A reply in every language. The three base languages are written here; the
+ * others (Gujarati, Marathi, Kannada) are added from src/i18n/locales, where
+ * the type makes every template required.
+ */
+export type Tpl<P> = Record<BaseLang, (f: Fmt, p: P) => string> & Partial<Record<ExtraLang, (f: Fmt, p: P) => string>>;
 
 export function render<P>(tpl: Tpl<P>, lang: Lang, p: P): Rendered {
+  if (isExtraLang(lang)) {
+    const fn = tpl[lang] ?? tpl.en;
+    // Spoken by a voice for that language, from the same native-script text.
+    return { text: fn(makeFmt(lang, 'show'), p), say: { hi: fn(makeFmt(lang, 'say'), p), en: '' } };
+  }
   const text = tpl[lang](makeFmt(lang, 'show'), p);
   if (lang === 'en') return { text, say: { hi: '', en: tpl.en(makeFmt('en', 'say'), p) } };
   return {

@@ -28,6 +28,8 @@ export const MIC_LANGUAGES: Array<{ code: string; label: string; short: string; 
   { code: 'hi-IN', label: 'Hindi + Hinglish (हिन्दी)', short: 'हिंदी' },
   { code: 'en-IN', label: 'English (India)', short: 'English' },
   { code: 'gu-IN', label: 'Gujarati (ગુજરાતી)', short: 'ગુજરાતી' },
+  { code: 'mr-IN', label: 'Marathi (मराठी)', short: 'मराठी' },
+  { code: 'kn-IN', label: 'Kannada (ಕನ್ನಡ)', short: 'ಕನ್ನಡ' },
 ];
 
 /** The languages this engine can listen in. */
@@ -41,7 +43,7 @@ export function nextMicLang(current: string, provider?: SttProvider): string {
   return list[(at + 1) % list.length].code;
 }
 
-const DEFAULT_MIC: Record<Lang, string> = { hinglish: 'hi-IN', hi: 'hi-IN', en: 'en-IN' };
+const DEFAULT_MIC: Record<Lang, string> = { hinglish: 'hi-IN', hi: 'hi-IN', en: 'en-IN', gu: 'gu-IN', mr: 'mr-IN', kn: 'kn-IN' };
 
 /**
  * The language to listen in. A person's own choice wins; without one, an

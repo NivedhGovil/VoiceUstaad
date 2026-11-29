@@ -2,9 +2,10 @@ import type {
   AnswerEvent, Card, Choice, Conversation, DB, FixAction, Lang, LearnedWord, Message, Payload, Tone, Turn, Understood,
   User, WordTargetKind,
 } from '../domain/types';
-import { makeFmt, setCurrency } from '../i18n/format';
+import { makeFmt, setCurrency, labelText } from '../i18n/format';
 import * as M from '../i18n/messages';
-import { render, type Rendered } from '../i18n/messages';
+import { render, type Rendered, type Tpl } from '../i18n/messages';
+import '../i18n/locales';
 import { activeUstaads, ustaadIdFor } from '../kb/kb';
 import { getMachine, getSymptom, getTrade, tradeOf } from '../lexicon';
 import { buildLexicon, type Lexicon } from '../nlu/lexindex';
@@ -108,7 +109,7 @@ export interface ReplyExtra {
   choices?: Choice[];
 }
 
-export function reply<P>(ctx: Ctx, tpl: Record<Lang, (f: ReturnType<typeof makeFmt>, p: P) => string>, params: P, extra: ReplyExtra = {}): Message {
+export function reply<P>(ctx: Ctx, tpl: Tpl<P>, params: P, extra: ReplyExtra = {}): Message {
   const rendered: Rendered = render(tpl, ctx.lang, params);
   return push(ctx, { from: 'app', text: rendered.text, say: rendered.say, ...extra });
 }
@@ -125,7 +126,7 @@ export function logAnswer(ctx: Ctx, machine: string | undefined, symptoms: strin
 }
 
 /** Reply with a template that takes no parameters. */
-export function say(ctx: Ctx, tpl: Record<Lang, (f: ReturnType<typeof makeFmt>, p: void) => string>, extra: ReplyExtra = {}): Message {
+export function say(ctx: Ctx, tpl: Tpl<void>, extra: ReplyExtra = {}): Message {
   return reply(ctx, tpl, undefined, extra);
 }
 
@@ -169,13 +170,13 @@ export function yesNoChoices(): Choice[] {
 }
 
 const T = {
-  more: { hinglish: 'Kuch aur', hi: 'कुछ और', en: 'Something else' },
-  skip: { hinglish: 'Pata nahi', hi: 'पता नहीं', en: "Don't know" },
-  next: { hinglish: 'Next', hi: 'अगला', en: 'Next' },
-  machine: { hinglish: 'Machine', hi: 'मशीन', en: 'Machine' },
-  part: { hinglish: 'Part', hi: 'पार्ट', en: 'Part' },
-  amount: { hinglish: 'Paisa', hi: 'पैसा', en: 'Amount' },
-  askInfo: { hinglish: 'Aur jaankari maango', hi: 'और जानकारी माँगें', en: 'Ask for more info' },
+  more: { hinglish: 'Kuch aur', hi: 'कुछ और', en: 'Something else', gu: 'બીજું કંઈ', mr: 'दुसरे काही', kn: 'ಬೇರೆ ಏನಾದರೂ' },
+  skip: { hinglish: 'Pata nahi', hi: 'पता नहीं', en: "Don't know", gu: 'ખબર નથી', mr: 'माहीत नाही', kn: 'ಗೊತ್ತಿಲ್ಲ' },
+  next: { hinglish: 'Next', hi: 'अगला', en: 'Next', gu: 'આગળ', mr: 'पुढे', kn: 'ಮುಂದೆ' },
+  machine: { hinglish: 'Machine', hi: 'मशीन', en: 'Machine', gu: 'મશીન', mr: 'मशीन', kn: 'ಯಂತ್ರ' },
+  part: { hinglish: 'Part', hi: 'पार्ट', en: 'Part', gu: 'પાર્ટ', mr: 'पार्ट', kn: 'ಪಾರ್ಟ್' },
+  amount: { hinglish: 'Paisa', hi: 'पैसा', en: 'Amount', gu: 'રકમ', mr: 'रक्कम', kn: 'ಮೊತ್ತ' },
+  askInfo: { hinglish: 'Aur jaankari maango', hi: 'और जानकारी माँगें', en: 'Ask for more info', gu: 'વધુ માહિતી માંગો', mr: 'अधिक माहिती मागा', kn: 'ಹೆಚ್ಚಿನ ಮಾಹಿತಿ ಕೇಳಿ' },
 } as const;
 
 export const word = (key: keyof typeof T, lang: Lang): string => T[key][lang];
@@ -200,7 +201,7 @@ export function clarifyChoices(ctx: Ctx, machine: string): Choice[] {
   // Equipment with no either-or question shows its faults as buttons instead.
   if (!def.clarify) return symptomChoices(ctx, machine);
   const choices: Choice[] = def.clarify.options.map((option) => ({
-    label: option.label[ctx.lang],
+    label: labelText(option.label, ctx.lang),
     payload: { kind: 'symptoms', ids: option.symptoms },
     tone: 'plain',
   }));
@@ -213,7 +214,7 @@ export function symptomChoices(ctx: Ctx, machine: string, withSkip = false): Cho
   const def = getMachine(machine);
   if (!def) return [];
   const choices: Choice[] = def.symptoms.map((id) => ({
-    label: getSymptom(id)?.short[ctx.lang] ?? id,
+    label: (() => { const s = getSymptom(id); return s ? labelText(s.short, ctx.lang) : id; })(),
     payload: { kind: 'symptoms', ids: [id] } as Payload,
     tone: 'plain',
   }));

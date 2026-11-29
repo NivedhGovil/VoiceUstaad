@@ -7,7 +7,13 @@
  */
 
 /** Reply / interface language chosen once per person. */
-export type Lang = 'hinglish' | 'hi' | 'en';
+/** The three languages the app was first written in; every other language is translated from them. */
+export type BaseLang = 'hinglish' | 'hi' | 'en';
+/** Gujarati, Marathi, Kannada: full translations in src/i18n/locales. */
+export type ExtraLang = 'gu' | 'mr' | 'kn';
+export type Lang = BaseLang | ExtraLang;
+export const EXTRA_LANGS: readonly ExtraLang[] = ['gu', 'mr', 'kn'];
+export const isExtraLang = (lang: Lang): lang is ExtraLang => lang === 'gu' || lang === 'mr' || lang === 'kn';
 
 export type Role = 'technician' | 'ustaad' | 'owner';
 
@@ -66,7 +72,7 @@ export type FixAction = 'replace' | 'repair' | 'clean' | 'refill';
 export type FixKey = string;
 
 /** Text that is either the same in every language or has one variant per language. */
-export type LocalText = string | Record<Lang, string>;
+export type LocalText = string | (Record<BaseLang, string> & Partial<Record<ExtraLang, string>>);
 
 export interface User {
   id: string;
@@ -181,6 +187,8 @@ export interface Job {
   billNo?: string;
   status: 'open' | 'done';
   technicianId: string;
+  /** Each time the record was sent, and WhatsApp accepted it. */
+  sent?: Array<{ to: string; by: string; at: number; channel: 'whatsapp'; messages: number }>;
   customer?: Customer;
   machine?: MachineId;
   brand?: BrandId;
@@ -390,7 +398,32 @@ export interface JobDraft {
   duplicateChecked?: boolean;
   /** The optional "what was the fault?" question has been asked. */
   symptomAsked?: boolean;
+  /** "...aur receipt malik ko bhejo": once saved, offer to send it. */
+  sendAfter?: SendDraft;
 }
+
+/** "Send that record to the owner with the receipt", as far as it is known. */
+export interface SendDraft {
+  /** The person it goes to. */
+  to?: string;
+  jobId?: string;
+  amount?: number;
+  machine?: MachineId;
+  brand?: BrandId;
+  receipt: boolean;
+}
+
+/** What goes to the server's /api/send. */
+export interface SendRequest {
+  /** Digits with the country code. */
+  to: string;
+  text: string;
+  receipt: { filename: string; body: string; caption: string };
+}
+
+export type SendResult =
+  | { status: 'ok'; messageIds: string[] }
+  | { status: 'error'; reason: 'interrupted' | 'not_set_up' | 'key_rejected' | 'window_closed' | 'bad_recipient' | 'busy' | 'unreachable' | 'error'; sent: number };
 
 /** A tap button. The payload is handled exactly like the matching spoken answer. */
 export type Payload =
@@ -431,8 +464,10 @@ export type Card =
   | { type: 'fix_decided'; fixRecordId: string }
   | { type: 'web_answer'; machine: MachineId; brand?: BrandId; symptoms: SymptomId[]; sources: WebSource[] }
   /** The shop has no verified answer for this fault. */
-  | { type: 'no_record'; machine: MachineId; symptoms: SymptomId[] }
+  | { type: 'no_record'; machine: MachineId; symptoms: SymptomId[]; webOff?: 'not_set_up' | 'offline' }
   /** What a spoken command found, taken from the records when it was asked. */
+  /** A record sent, or about to be sent, to someone in the shop. `share` is a wa.me link for sending it by hand. */
+  | { type: 'send'; jobId: string; to: string; status: 'confirm' | 'sending' | 'sent' | 'failed' | 'not_set_up' | 'no_phone'; text: string; share?: string }
   | { type: 'results'; rows: ResultRow[]; open?: { section: 'jobs' | 'knowledge' | 'approvals' | 'technicians' | 'finance' | 'customers'; query?: string } };
 
 export type ResultRow =
@@ -510,6 +545,12 @@ export type TechPending =
   /** The Ustaad asked about a fix; the technician's reply is awaited, then read back. */
   | { kind: 'info_reply'; fixRecordId: string }
   | { kind: 'info_reply_confirm'; fixRecordId: string; text: string }
+  /** "Send that record to the owner": which job is it? */
+  | { kind: 'send_which_job'; send: SendDraft }
+  /** The record to send, read back and waiting for "yes". */
+  | { kind: 'confirm_send'; send: SendDraft }
+  /** On its way to WhatsApp. `id` ties the answer to this send. */
+  | { kind: 'sending'; id: string; send: SendDraft; request: SendRequest }
   /** A change asked for by voice, read back and waiting for "yes". */
   | { kind: 'confirm_command'; command: Extract<Command, { kind: 'complete_job' | 'record_payment' }> }
   | {
@@ -598,6 +639,10 @@ export interface Turn {
   heard?: Heard;
   /** Internet answers are switched on and the device is online, so a fault with no record may be looked up. */
   web?: boolean;
+  /** The server can send WhatsApp messages (WhatsApp Cloud API keys are set). */
+  messaging?: boolean;
+  /** Why the internet cannot be searched now, when it cannot. */
+  webOff?: 'not_set_up' | 'offline';
   /**
    * For a tap: the message whose button was pressed. A tap on a question that
    * is no longer the one in front of the person (a double tap, a stale tab)

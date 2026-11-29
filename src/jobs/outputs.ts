@@ -1,8 +1,7 @@
 import type { DB, FixKey, Job, Lang, LocalText } from '../domain/types';
 import {
   capitalize, customerName, evidenceLine, faultPhrase, fixDone, machinePhrase, makeFmt, pickLocal, rupees,
-  splitFix,
-} from '../i18n/format';
+  splitFix, labelText } from '../i18n/format';
 import { diagnose, fixRecordOf, median, verificationOf, type Verification } from '../kb/kb';
 import { getMachine } from '../lexicon';
 import type { EffectiveShop } from '../store/config';
@@ -16,7 +15,7 @@ import type { EffectiveShop } from '../store/config';
  * (customer, warranty, payment) is shown as missing rather than guessed.
  */
 
-const LOCALE: Record<Lang, string> = { hinglish: 'en-IN', hi: 'hi-IN', en: 'en-IN' };
+const LOCALE: Record<Lang, string> = { hinglish: 'en-IN', hi: 'hi-IN', en: 'en-IN', gu: 'gu-IN', mr: 'mr-IN', kn: 'kn-IN' };
 
 export function formatDate(at: number | undefined, lang: Lang, withTime = false): string {
   if (!at) return '';
@@ -29,43 +28,46 @@ export function formatDate(at: number | undefined, lang: Lang, withTime = false)
 }
 
 const L = {
-  bill: { hinglish: 'Bill', hi: 'बिल', en: 'Bill' },
-  date: { hinglish: 'Date', hi: 'तारीख़', en: 'Date' },
-  customer: { hinglish: 'Customer', hi: 'ग्राहक', en: 'Customer' },
-  machine: { hinglish: 'Machine', hi: 'मशीन', en: 'Machine' },
-  fault: { hinglish: 'Dikkat', hi: 'दिक्कत', en: 'Fault' },
-  work: { hinglish: 'Kaam', hi: 'काम', en: 'Work done' },
-  part: { hinglish: 'Part', hi: 'पार्ट', en: 'Part' },
-  amount: { hinglish: 'Amount', hi: 'रक़म', en: 'Amount' },
-  warranty: { hinglish: 'Warranty', hi: 'वारंटी', en: 'Warranty' },
-  technician: { hinglish: 'Technician', hi: 'टेक्नीशियन', en: 'Technician' },
-  payUpi: { hinglish: 'UPI se pay karein', hi: 'UPI से पे करें', en: 'Pay by UPI' },
-  thanks: { hinglish: 'Dhanyavaad!', hi: 'धन्यवाद!', en: 'Thank you!' },
-  months: { hinglish: 'mahine', hi: 'महीने', en: 'months' },
-  month: { hinglish: 'mahina', hi: 'महीना', en: 'month' },
-  noWarranty: { hinglish: 'Warranty nahi', hi: 'वारंटी नहीं', en: 'No warranty' },
-  fix: { hinglish: 'Fix', hi: 'फ़िक्स', en: 'Fix' },
-  record: { hinglish: 'Record', hi: 'रिकॉर्ड', en: 'Record' },
-  tip: { hinglish: 'ki tip', hi: 'की टिप', en: "'s tip" },
-  usual: { hinglish: 'Usual bill', hi: 'आम बिल', en: 'Usual bill' },
-  card: { hinglish: 'Diagnostic card', hi: 'डायग्नोस्टिक कार्ड', en: 'Diagnostic card' },
+  bill: { hinglish: 'Bill', hi: 'बिल', en: 'Bill', gu: 'બિલ', mr: 'बिल', kn: 'ಬಿಲ್' },
+  date: { hinglish: 'Date', hi: 'तारीख़', en: 'Date', gu: 'તારીખ', mr: 'तारीख', kn: 'ದಿನಾಂಕ' },
+  customer: { hinglish: 'Customer', hi: 'ग्राहक', en: 'Customer', gu: 'ગ્રાહક', mr: 'ग्राहक', kn: 'ಗ್ರಾಹಕರು' },
+  machine: { hinglish: 'Machine', hi: 'मशीन', en: 'Machine', gu: 'મશીન', mr: 'मशीन', kn: 'ಯಂತ್ರ' },
+  fault: { hinglish: 'Dikkat', hi: 'दिक्कत', en: 'Fault', gu: 'ખામી', mr: 'बिघाड', kn: 'ದೋಷ' },
+  work: { hinglish: 'Kaam', hi: 'काम', en: 'Work done', gu: 'કરેલું કામ', mr: 'केलेले काम', kn: 'ಮಾಡಿದ ಕೆಲಸ' },
+  part: { hinglish: 'Part', hi: 'पार्ट', en: 'Part', gu: 'પાર્ટ', mr: 'पार्ट', kn: 'ಪಾರ್ಟ್' },
+  amount: { hinglish: 'Amount', hi: 'रक़म', en: 'Amount', gu: 'રકમ', mr: 'रक्कम', kn: 'ಮೊತ್ತ' },
+  warranty: { hinglish: 'Warranty', hi: 'वारंटी', en: 'Warranty', gu: 'વૉરંટી', mr: 'वॉरंटी', kn: 'ವಾರಂಟಿ' },
+  technician: { hinglish: 'Technician', hi: 'टेक्नीशियन', en: 'Technician', gu: 'ટેક્નિશિયન', mr: 'तंत्रज्ञ', kn: 'ತಂತ್ರಜ್ಞ' },
+  payUpi: { hinglish: 'UPI se pay karein', hi: 'UPI से पे करें', en: 'Pay by UPI', gu: 'UPI થી ચૂકવો', mr: 'UPI ने पैसे भरा', kn: 'UPI ಮೂಲಕ ಪಾವತಿಸಿ' },
+  thanks: { hinglish: 'Dhanyavaad!', hi: 'धन्यवाद!', en: 'Thank you!', gu: 'આભાર!', mr: 'धन्यवाद!', kn: 'ಧನ್ಯವಾದಗಳು!' },
+  months: { hinglish: 'mahine', hi: 'महीने', en: 'months', gu: 'મહિના', mr: 'महिने', kn: 'ತಿಂಗಳು' },
+  month: { hinglish: 'mahina', hi: 'महीना', en: 'month', gu: 'મહિનો', mr: 'महिना', kn: 'ತಿಂಗಳು' },
+  noWarranty: { hinglish: 'Warranty nahi', hi: 'वारंटी नहीं', en: 'No warranty', gu: 'વૉરંટી નથી', mr: 'वॉरंटी नाही', kn: 'ವಾರಂಟಿ ಇಲ್ಲ' },
+  fix: { hinglish: 'Fix', hi: 'फ़िक्स', en: 'Fix', gu: 'ફિક્સ', mr: 'फिक्स', kn: 'ಫಿಕ್ಸ್' },
+  record: { hinglish: 'Record', hi: 'रिकॉर्ड', en: 'Record', gu: 'રેકોર્ડ', mr: 'रेकॉर्ड', kn: 'ದಾಖಲೆ' },
+  tip: { hinglish: 'ki tip', hi: 'की टिप', en: "'s tip", gu: 'ની ટિપ', mr: 'यांची टिप', kn: 'ಅವರ ಸಲಹೆ' },
+  usual: { hinglish: 'Usual bill', hi: 'आम बिल', en: 'Usual bill', gu: 'સામાન્ય બિલ', mr: 'नेहमीचे बिल', kn: 'ಸಾಮಾನ್ಯ ಬಿಲ್' },
+  card: { hinglish: 'Diagnostic card', hi: 'डायग्नोस्टिक कार्ड', en: 'Diagnostic card', gu: 'ડાયગ્નોસ્ટિક કાર્ડ', mr: 'डायग्नोस्टिक कार्ड', kn: 'ಡಯಾಗ್ನೋಸ್ಟಿಕ್ ಕಾರ್ಡ್' },
   pendingNote: {
     hinglish: 'Ustaad ka approval baaki hai. Abhi verified nahi.',
     hi: 'उस्ताद का अप्रूवल बाक़ी है। अभी वेरिफ़ाइड नहीं।',
     en: 'Waiting for the Ustaad. Not verified yet.',
+    gu: 'ઉસ્તાદની મંજૂરી બાકી છે. હજી વેરિફાઇડ નથી.', mr: 'उस्तादांची मंजुरी बाकी आहे. अजून व्हेरिफाइड नाही.', kn: 'ಉಸ್ತಾದ್ ಅವರ ಅನುಮೋದನೆ ಬಾಕಿ ಇದೆ. ಇನ್ನೂ ಪರಿಶೀಲಿಸಿಲ್ಲ.',
   },
   rejectedNote: {
     hinglish: 'Ustaad ne ye fix pakka nahi kiya. Is par bharosa mat karo.',
     hi: 'उस्ताद ने यह फ़िक्स पक्का नहीं किया। इस पर भरोसा मत करो।',
     en: 'The Ustaad did not confirm this fix. Do not rely on it.',
+    gu: 'ઉસ્તાદે આ ફિક્સ પાકો કર્યો નથી. તેના પર ભરોસો ન કરો.', mr: 'उस्तादांनी हा फिक्स पक्का केला नाही. त्यावर विसंबून राहू नका.', kn: 'ಉಸ್ತಾದ್ ಈ ಫಿಕ್ಸ್ ಅನ್ನು ಖಚಿತಪಡಿಸಿಲ್ಲ. ಇದನ್ನು ನಂಬಬೇಡಿ.',
   },
   notGuarantee: {
     hinglish: 'Ye pichhle kaam ka record hai, guarantee nahi.',
     hi: 'यह पिछले काम का रिकॉर्ड है, गारंटी नहीं।',
     en: 'This is a record of past jobs, not a guarantee.',
+    gu: 'આ જૂના કામનો રેકોર્ડ છે, ગેરંટી નથી.', mr: 'हा मागील कामांचा रेकॉर्ड आहे, हमी नाही.', kn: 'ಇದು ಹಿಂದಿನ ಕೆಲಸಗಳ ದಾಖಲೆ, ಖಾತರಿ ಅಲ್ಲ.',
   },
-  source: { hinglish: 'Source', hi: 'स्रोत', en: 'Source' },
-  verifiedJobs: { hinglish: 'verified jobs', hi: 'के वेरिफ़ाइड जॉब', en: 'verified jobs' },
+  source: { hinglish: 'Source', hi: 'स्रोत', en: 'Source', gu: 'સ્રોત', mr: 'स्रोत', kn: 'ಮೂಲ' },
+  verifiedJobs: { hinglish: 'verified jobs', hi: 'के वेरिफ़ाइड जॉब', en: 'verified jobs', gu: 'વેરિફાઇડ જોબ', mr: 'व्हेरिफाइड जॉब', kn: 'ಪರಿಶೀಲಿತ ಕೆಲಸಗಳು' },
 } as const;
 
 const t = (key: keyof typeof L, lang: Lang): string => L[key][lang];
@@ -270,7 +272,7 @@ export function buildDiagnostic(db: DB, job: Job, lang: Lang, shop: EffectiveSho
   const tipText: LocalText | undefined = status === 'verified' ? record?.tip?.text : undefined;
   const tip = tipText ? pickLocal(tipText, lang) : undefined;
   const tipBy = record?.tip ? db.users.find((u) => u.id === record.tip?.by)?.name : undefined;
-  const safety = def ? def.safety[lang] : undefined;
+  const safety = def ? labelText(def.safety, lang) : undefined;
   const note = status === 'verified' ? t('notGuarantee', lang) : status === 'rejected' ? t('rejectedNote', lang) : t('pendingNote', lang);
 
   const lines = [

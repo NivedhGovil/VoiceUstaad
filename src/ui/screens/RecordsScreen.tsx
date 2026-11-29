@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { addSpeechTerm, addWord, canEditWords, editWord, goScreen, openQueueItem, recheckFix, removeSpeechTerm, removeWord, reviewFromRecords } from '../../app/actions';
 import { openSheet, showToast, takeRecordsQuery, takeRecordsSection } from '../../app/uiState';
 import type { DB, FixRecord, Job, Lang, LearnedWord, Question, User } from '../../domain/types';
-import { capitalize, customerName, fixDone, machinePhrase, makeFmt, pickLocal, rupees } from '../../i18n/format';
+import { capitalize, customerName, fixDone, machinePhrase, makeFmt, pickLocal, rupees, labelText } from '../../i18n/format';
 import type { UiKey } from '../../i18n/ui';
 import { buildHisaab, formatDate } from '../../jobs/outputs';
 import { awaitingInfo, jobsOfFix, reviewerOfFix, ustaadQueue, verificationOf, type Verification } from '../../kb/kb';
@@ -1272,11 +1272,11 @@ function Dictionary({ query }: { query: string }) {
 
       <details className="builtin">
         <summary>
-          {t('rec.builtIn')} · {trade.label[lang]}
+          {t('rec.builtIn')} · {labelText(trade.label, lang)}
         </summary>
         {[...trade.machines, ...trade.parts].map((entry) => (
           <p key={entry.id}>
-            <strong>{entry.label[lang]}</strong>
+            <strong>{labelText(entry.label, lang)}</strong>
             <span>{entry.words.join(', ')}</span>
           </p>
         ))}

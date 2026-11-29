@@ -175,3 +175,19 @@ export const getSymptom = (id?: string): SymptomDef | undefined => (id ? (ADDED.
 
 export const DEFAULT_TRADE = DEFAULT_PACK;
 export type { BrandDef, MachineDef, PartDef, SymptomDef, Trade } from './types';
+
+/** Every label in the built-in catalogue, for translation and its completeness test. */
+export function allLabels(): Label[] {
+  const out: Label[] = [];
+  for (const m of MACHINES.values()) {
+    out.push(m.label, m.safety);
+    if (m.clarify) out.push(m.clarify.question, ...m.clarify.options.map((o) => o.label));
+  }
+  for (const p of PARTS.values()) out.push(p.label);
+  for (const s of SYMPTOMS.values()) out.push(s.label, s.short);
+  for (const pack of Object.values(PACKS)) {
+    out.push(pack.label, pack.hint);
+    if (pack.defaultSafety) out.push(pack.defaultSafety);
+  }
+  return out;
+}
