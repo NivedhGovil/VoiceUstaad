@@ -6,6 +6,7 @@ import { createSeed, IDS } from '../store/seed';
 import { line, LINES, samplesFor, type LineKey } from './samples';
 import { technicianTurn } from './technician';
 import { ustaadEnter, ustaadTurn } from './ustaad';
+import { pastGuide } from './testkit';
 
 /** Every sample button must do what it says, in each of the six languages. */
 
@@ -19,7 +20,8 @@ const seedIn = (lang: Lang): DB => {
   for (const user of db.users) user.lang = lang;
   return db;
 };
-const tech = (db: DB, text: string): DB => technicianTurn(db, { userId: IDS.rohan, text, source: 'sample', now: (clock += 1000) });
+// Through the guided troubleshooting to the Ustaad offer, as before it existed (testkit.ts).
+const tech = (db: DB, text: string): DB => pastGuide(technicianTurn(db, { userId: IDS.rohan, text, source: 'sample', now: (clock += 1000) }), IDS.rohan, () => (clock += 1000));
 const ust = (db: DB, text: string): DB => ustaadTurn(db, { userId: IDS.ramesh, text, source: 'sample', now: (clock += 1000) });
 const last = (db: DB, userId: string = IDS.rohan): Message => db.convos[userId].messages.at(-1) as Message;
 const pendingKind = (db: DB, userId: string = IDS.rohan) => db.convos[userId].pending?.kind;

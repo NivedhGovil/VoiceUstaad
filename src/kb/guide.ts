@@ -1,0 +1,163 @@
+import type { MachineId, PartId, SymptomId } from '../domain/types';
+import type { CheckKind, FixKind, ProbeKind } from './guideText';
+
+/**
+ * The built-in troubleshooting guide: for a machine and a fault, the usual
+ * causes in the order a technician checks them, and one question that tells
+ * the likelier one apart.
+ *
+ * This is general repair practice, written for this app, not the shop's own
+ * verified knowledge, and it is always shown as such ("General guidance, not
+ * the shop's record"). It has no percentages or success rates: only an order,
+ * cheapest and most common check first. A cause marked `expert` involves high
+ * voltage, refrigerant gas or mains earthing and is shown with a warning to do
+ * it with the Ustaad.
+ */
+
+export interface Cause {
+  part: PartId;
+  check: CheckKind;
+  fix: FixKind;
+  /** High voltage, gas or mains: not for a junior on his own. */
+  expert?: boolean;
+}
+
+export interface Probe {
+  kind: ProbeKind;
+  /** The part the question is about, when it names one. */
+  part?: PartId;
+  /** Which cause a "yes" points to, and which a "no" does (indexes into `causes`). */
+  yes: number;
+  no: number;
+}
+
+export interface GuideEntry {
+  causes: Cause[];
+  probe: Probe;
+}
+
+const c = (part: PartId, check: CheckKind, fix: FixKind, expert = false): Cause => ({ part, check, fix, ...(expert ? { expert } : {}) });
+const q = (kind: ProbeKind, yes: number, no: number, part?: PartId): Probe => ({ kind, yes, no, ...(part ? { part } : {}) });
+
+export const GUIDE: Record<string, GuideEntry> = {
+  /* ---------- microwave ---------- */
+  'microwave:plate_not_rotating': { causes: [c('coupler', 'visual', 'replace'), c('turntable_motor', 'continuity', 'replace'), c('roller_ring', 'seated', 'reseat')], probe: q('moves', 2, 1, 'coupler') },
+  'microwave:not_heating': { causes: [c('hv_diode', 'continuity', 'replace', true), c('hv_fuse', 'continuity', 'replace', true), c('magnetron', 'continuity', 'replace', true)], probe: q('hums', 0, 1, 'hv_transformer') },
+  'microwave:display_off': { causes: [c('fuse', 'continuity', 'replace'), c('door_switch', 'continuity', 'replace'), c('pcb', 'supply', 'repair')], probe: q('power_ok', 0, 2) },
+  'microwave:no_power': { causes: [c('fuse', 'continuity', 'replace'), c('door_switch', 'continuity', 'replace'), c('wire', 'seated', 'reseat')], probe: q('power_ok', 0, 2) },
+  'microwave:sparking': { causes: [c('mica_sheet', 'visual', 'replace'), c('cavity', 'blocked', 'clean'), c('cavity', 'visual', 'repair')], probe: q('damage', 0, 1, 'mica_sheet') },
+  'microwave:noise': { causes: [c('turntable_motor', 'visual', 'replace'), c('fan_motor', 'free', 'replace'), c('magnetron', 'visual', 'replace', true)], probe: q('from', 1, 0, 'fan_motor') },
+  'microwave:light_off': { causes: [c('bulb', 'continuity', 'replace'), c('door_switch', 'continuity', 'replace'), c('wire', 'seated', 'reseat')], probe: q('others_work', 0, 1) },
+  'microwave:buttons_not_working': { causes: [c('keypad', 'continuity', 'replace'), c('wire', 'seated', 'reseat'), c('pcb', 'supply', 'repair')], probe: q('some', 0, 1) },
+  'microwave:burning_smell': { causes: [c('mica_sheet', 'visual', 'replace'), c('cavity', 'blocked', 'clean'), c('wire', 'visual', 'repair')], probe: q('damage', 2, 1, 'wire') },
+
+  /* ---------- AC ---------- */
+  'ac:not_cooling': { causes: [c('air_filter', 'blocked', 'clean'), c('gas', 'pressure', 'regas', true), c('capacitor', 'capacitance', 'replace')], probe: q('moves', 1, 2, 'fan_motor') },
+  'ac:water_leak': { causes: [c('drain_pipe', 'blocked', 'clean'), c('air_filter', 'blocked', 'clean'), c('drain_pipe', 'seated', 'reseat')], probe: q('ice', 1, 0) },
+  'ac:no_power': { causes: [c('stabilizer', 'supply', 'repair'), c('fuse', 'continuity', 'replace'), c('pcb', 'supply', 'repair')], probe: q('power_ok', 1, 0) },
+  'ac:noise': { causes: [c('fan_motor', 'free', 'replace'), c('mounting', 'seated', 'tighten'), c('blade', 'visual', 'replace')], probe: q('from', 0, 1, 'fan_motor') },
+  'ac:ice_forming': { causes: [c('air_filter', 'blocked', 'clean'), c('gas', 'pressure', 'regas', true), c('fan_motor', 'free', 'replace')], probe: q('weak_air', 0, 1) },
+  'ac:auto_off': { causes: [c('sensor', 'continuity', 'replace'), c('stabilizer', 'supply', 'repair'), c('air_filter', 'blocked', 'clean')], probe: q('low_voltage', 1, 0) },
+  'ac:remote_not_working': { causes: [c('battery', 'known_good', 'replace'), c('sensor', 'continuity', 'replace'), c('pcb', 'supply', 'repair')], probe: q('ir_camera', 1, 0) },
+  'ac:trips_mcb': { causes: [c('compressor', 'continuity', 'replace', true), c('wire', 'visual', 'repair'), c('capacitor', 'capacitance', 'replace')], probe: q('at_start', 0, 1) },
+  'ac:burning_smell': { causes: [c('wire', 'visual', 'repair'), c('capacitor', 'visual', 'replace'), c('fan_motor', 'visual', 'replace')], probe: q('damage', 0, 2, 'wire') },
+
+  /* ---------- fridge ---------- */
+  'fridge:not_cooling': { causes: [c('relay', 'continuity', 'replace'), c('thermostat', 'continuity', 'replace'), c('gas', 'pressure', 'regas', true)], probe: q('hums', 2, 0, 'compressor') },
+  'fridge:ice_forming': { causes: [c('defrost_heater', 'continuity', 'replace'), c('timer', 'continuity', 'replace'), c('gasket', 'visual', 'replace')], probe: q('seal_ok', 0, 2) },
+  'fridge:water_leak': { causes: [c('drain_pipe', 'blocked', 'clean'), c('drip_tray', 'seated', 'reseat'), c('gasket', 'visual', 'replace')], probe: q('seal_ok', 0, 2) },
+  'fridge:noise': { causes: [c('fan_motor', 'free', 'replace'), c('mounting', 'seated', 'tighten'), c('drip_tray', 'seated', 'reseat')], probe: q('from', 0, 1, 'fan_motor') },
+  'fridge:no_power': { causes: [c('wire', 'continuity', 'repair'), c('stabilizer', 'supply', 'repair'), c('relay', 'continuity', 'replace')], probe: q('power_ok', 2, 1) },
+  'fridge:light_off': { causes: [c('bulb', 'continuity', 'replace'), c('door_switch', 'continuity', 'replace'), c('wire', 'seated', 'reseat')], probe: q('others_work', 0, 2) },
+  'fridge:auto_off': { causes: [c('stabilizer', 'supply', 'repair'), c('relay', 'continuity', 'replace'), c('thermostat', 'continuity', 'replace')], probe: q('low_voltage', 0, 1) },
+
+  /* ---------- washing machine ---------- */
+  'washing_machine:not_draining': { causes: [c('filter', 'blocked', 'clean'), c('drain_pipe', 'blocked', 'clean'), c('drain_pump', 'continuity', 'replace')], probe: q('hums', 0, 2, 'drain_pump') },
+  'washing_machine:not_spinning': { causes: [c('belt', 'visual', 'replace'), c('capacitor', 'capacitance', 'replace'), c('door_switch', 'continuity', 'replace')], probe: q('moves', 0, 1, 'motor') },
+  'washing_machine:water_leak': { causes: [c('pipe_fitting', 'leak', 'tighten'), c('drain_pipe', 'leak', 'replace'), c('gasket', 'visual', 'replace')], probe: q('when_filling', 0, 1) },
+  'washing_machine:noise': { causes: [c('bearing', 'free', 'replace'), c('shock_absorber', 'visual', 'replace'), c('belt', 'visual', 'replace')], probe: q('level_ok', 0, 1) },
+  'washing_machine:vibration': { causes: [c('stand', 'level', 'level'), c('shock_absorber', 'visual', 'replace'), c('bearing', 'free', 'replace')], probe: q('level_ok', 1, 0) },
+  'washing_machine:no_power': { causes: [c('wire', 'continuity', 'repair'), c('fuse', 'continuity', 'replace'), c('door_switch', 'continuity', 'replace')], probe: q('power_ok', 1, 0) },
+  'washing_machine:no_water': { causes: [c('filter', 'blocked', 'clean'), c('inlet_valve', 'continuity', 'replace'), c('inlet_valve', 'supply', 'repair')], probe: q('tap_ok', 1, 0) },
+
+  /* ---------- RO ---------- */
+  'ro:low_flow': { causes: [c('filter', 'blocked', 'replace'), c('membrane', 'blocked', 'replace'), c('pump', 'supply', 'replace')], probe: q('hums', 1, 2, 'pump') },
+  'ro:no_water': { causes: [c('adapter', 'supply', 'replace'), c('pump', 'continuity', 'replace'), c('inlet_valve', 'continuity', 'replace')], probe: q('hums', 2, 0, 'pump') },
+  'ro:water_leak': { causes: [c('pipe_fitting', 'leak', 'tighten'), c('filter', 'seated', 'reseat'), c('membrane', 'seated', 'reseat')], probe: q('damage', 0, 1, 'pipe_fitting') },
+  'ro:bad_taste': { causes: [c('filter', 'visual', 'replace'), c('membrane', 'visual', 'replace'), c('tank', 'blocked', 'clean')], probe: q('old', 0, 1, 'filter') },
+  'ro:noise': { causes: [c('mounting', 'seated', 'tighten'), c('pump', 'visual', 'replace'), c('inlet_valve', 'continuity', 'replace')], probe: q('from', 1, 0, 'pump') },
+  'ro:no_power': { causes: [c('adapter', 'supply', 'replace'), c('wire', 'continuity', 'repair'), c('float_valve', 'seated', 'reseat')], probe: q('power_ok', 0, 1) },
+
+  /* ---------- TV ---------- */
+  'tv:no_picture': { causes: [c('backlight', 'visual', 'replace'), c('power_board', 'supply', 'repair'), c('tcon_board', 'seated', 'reseat')], probe: q('torch', 0, 1) },
+  'tv:no_sound': { causes: [c('speaker', 'continuity', 'replace'), c('wire', 'seated', 'reseat'), c('motherboard', 'supply', 'repair')], probe: q('external', 0, 2) },
+  'tv:no_power': { causes: [c('power_board', 'supply', 'repair'), c('wire', 'continuity', 'repair'), c('motherboard', 'supply', 'repair')], probe: q('indicator', 2, 0) },
+  'tv:remote_not_working': { causes: [c('battery', 'known_good', 'replace'), c('sensor', 'continuity', 'replace'), c('keypad', 'blocked', 'clean')], probe: q('ir_camera', 1, 0) },
+  'tv:auto_off': { causes: [c('capacitor', 'visual', 'replace'), c('power_board', 'supply', 'repair'), c('motherboard', 'supply', 'repair')], probe: q('damage', 0, 1, 'capacitor') },
+
+  /* ---------- geyser ---------- */
+  'geyser:not_heating': { causes: [c('heating_element', 'continuity', 'replace'), c('thermostat', 'continuity', 'replace'), c('wire', 'seated', 'reseat')], probe: q('indicator', 0, 1) },
+  'geyser:water_leak': { causes: [c('safety_valve', 'leak', 'replace'), c('pipe_fitting', 'leak', 'tighten'), c('gasket', 'visual', 'replace')], probe: q('damage', 0, 1, 'safety_valve') },
+  'geyser:trips_mcb': { causes: [c('heating_element', 'continuity', 'replace', true), c('wire', 'visual', 'repair'), c('earthing', 'supply', 'repair', true)], probe: q('at_start', 0, 1) },
+  'geyser:shock': { causes: [c('earthing', 'supply', 'repair', true), c('heating_element', 'continuity', 'replace', true), c('wire', 'visual', 'repair', true)], probe: q('damage', 2, 0, 'wire') },
+  'geyser:no_power': { causes: [c('wire', 'continuity', 'repair'), c('thermostat', 'continuity', 'replace'), c('switch', 'continuity', 'replace')], probe: q('power_ok', 1, 0) },
+  'geyser:noise': { causes: [c('heating_element', 'visual', 'clean'), c('safety_valve', 'visual', 'replace'), c('pipe_fitting', 'seated', 'tighten')], probe: q('old', 0, 1, 'heating_element') },
+
+  /* ---------- fan ---------- */
+  'fan:slow_speed': { causes: [c('capacitor', 'capacitance', 'replace'), c('bearing', 'free', 'replace'), c('regulator', 'continuity', 'replace')], probe: q('hot', 1, 0, 'motor') },
+  'fan:not_rotating': { causes: [c('capacitor', 'capacitance', 'replace'), c('regulator', 'continuity', 'replace'), c('winding', 'continuity', 'replace')], probe: q('hums', 0, 1, 'motor') },
+  'fan:noise': { causes: [c('bearing', 'free', 'replace'), c('blade', 'visual', 'tighten'), c('mounting', 'seated', 'tighten')], probe: q('damage', 1, 0, 'blade') },
+  'fan:no_power': { causes: [c('regulator', 'continuity', 'replace'), c('switch', 'continuity', 'replace'), c('wire', 'seated', 'reseat')], probe: q('power_ok', 0, 2) },
+  'fan:burning_smell': { causes: [c('winding', 'visual', 'replace'), c('capacitor', 'visual', 'replace'), c('regulator', 'visual', 'replace')], probe: q('hot', 0, 1, 'motor') },
+  'fan:vibration': { causes: [c('blade', 'visual', 'tighten'), c('mounting', 'seated', 'tighten'), c('bearing', 'free', 'replace')], probe: q('damage', 0, 1, 'blade') },
+
+  /* ---------- mixer ---------- */
+  'mixer:no_power': { causes: [c('switch', 'continuity', 'replace'), c('fuse', 'continuity', 'replace'), c('wire', 'continuity', 'repair')], probe: q('power_ok', 0, 2) },
+  'mixer:noise': { causes: [c('bearing', 'free', 'replace'), c('coupler', 'visual', 'replace'), c('blade', 'visual', 'tighten')], probe: q('from', 0, 1, 'motor') },
+  'mixer:burning_smell': { causes: [c('carbon_brush', 'visual', 'replace'), c('winding', 'visual', 'replace'), c('coupler', 'visual', 'replace')], probe: q('damage', 2, 0, 'coupler') },
+  'mixer:not_rotating': { causes: [c('coupler', 'visual', 'replace'), c('carbon_brush', 'visual', 'replace'), c('switch', 'continuity', 'replace')], probe: q('moves', 0, 1, 'motor') },
+  'mixer:water_leak': { causes: [c('gasket', 'visual', 'replace'), c('blade', 'seated', 'tighten'), c('tank', 'visual', 'replace')], probe: q('damage', 0, 1, 'gasket') },
+  'mixer:auto_off': { causes: [c('fuse', 'continuity', 'replace'), c('carbon_brush', 'visual', 'replace'), c('winding', 'continuity', 'replace')], probe: q('hot', 0, 1, 'motor') },
+
+  /* ---------- cooler ---------- */
+  'cooler:not_cooling': { causes: [c('cooling_pad', 'visual', 'replace'), c('pump', 'continuity', 'replace'), c('pipe_fitting', 'blocked', 'clean')], probe: q('wet', 0, 1, 'cooling_pad') },
+  'cooler:no_water': { causes: [c('pump', 'continuity', 'replace'), c('pipe_fitting', 'blocked', 'clean'), c('float_valve', 'seated', 'reseat')], probe: q('hums', 1, 0, 'pump') },
+  'cooler:noise': { causes: [c('bearing', 'free', 'replace'), c('blade', 'visual', 'tighten'), c('pump', 'visual', 'replace')], probe: q('from', 2, 0, 'pump') },
+  'cooler:no_power': { causes: [c('switch', 'continuity', 'replace'), c('wire', 'continuity', 'repair'), c('capacitor', 'capacitance', 'replace')], probe: q('power_ok', 2, 1) },
+  'cooler:slow_speed': { causes: [c('capacitor', 'capacitance', 'replace'), c('bearing', 'free', 'replace'), c('switch', 'continuity', 'replace')], probe: q('hot', 1, 0, 'motor') },
+  'cooler:water_leak': { causes: [c('tank', 'visual', 'repair'), c('pipe_fitting', 'leak', 'tighten'), c('pump', 'seated', 'reseat')], probe: q('damage', 0, 1, 'tank') },
+
+  /* ---------- vacuum cleaner ---------- */
+  'vacuum_cleaner:weak_suction': { causes: [c('dust_bag', 'blocked', 'clean'), c('filter', 'blocked', 'clean'), c('hose', 'blocked', 'clean')], probe: q('full', 0, 2, 'dust_bag') },
+  'vacuum_cleaner:no_power': { causes: [c('wire', 'continuity', 'repair'), c('switch', 'continuity', 'replace'), c('fuse', 'continuity', 'replace')], probe: q('power_ok', 1, 0) },
+  'vacuum_cleaner:noise': { causes: [c('hose', 'blocked', 'clean'), c('bearing', 'free', 'replace'), c('carbon_brush', 'visual', 'replace')], probe: q('from', 1, 0, 'motor') },
+  'vacuum_cleaner:burning_smell': { causes: [c('carbon_brush', 'visual', 'replace'), c('filter', 'blocked', 'clean'), c('winding', 'visual', 'replace')], probe: q('full', 1, 0, 'filter') },
+  'vacuum_cleaner:auto_off': { causes: [c('filter', 'blocked', 'clean'), c('hose', 'blocked', 'clean'), c('dust_bag', 'blocked', 'clean')], probe: q('full', 2, 1, 'dust_bag') },
+
+  /* ---------- laptop ---------- */
+  'laptop:no_power': { causes: [c('charger', 'known_good', 'replace'), c('battery', 'visual', 'replace'), c('motherboard', 'supply', 'repair')], probe: q('other_charger', 0, 2) },
+  'laptop:not_charging': { causes: [c('charger', 'known_good', 'replace'), c('charging_port', 'visual', 'repair'), c('battery', 'visual', 'replace')], probe: q('other_charger', 0, 2) },
+  'laptop:battery_drain': { causes: [c('battery', 'visual', 'replace'), c('cooling_fan', 'blocked', 'clean')], probe: q('hot', 1, 0, 'laptop') },
+  'laptop:hanging': { causes: [c('cooling_fan', 'blocked', 'clean'), c('ram', 'seated', 'reseat'), c('hard_disk', 'known_good', 'replace')], probe: q('hot', 0, 2, 'laptop') },
+  'laptop:restarting': { causes: [c('cooling_fan', 'blocked', 'clean'), c('ram', 'seated', 'reseat'), c('charger', 'known_good', 'replace')], probe: q('hot', 0, 1, 'laptop') },
+  'laptop:lines_on_screen': { causes: [c('flex_cable', 'seated', 'reseat'), c('display_panel', 'visual', 'replace'), c('motherboard', 'supply', 'repair')], probe: q('external', 0, 2) },
+  'laptop:screen_damaged': { causes: [c('display_panel', 'visual', 'replace'), c('flex_cable', 'seated', 'reseat')], probe: q('external', 0, 1) },
+
+  /* ---------- mobile ---------- */
+  'mobile:not_charging': { causes: [c('charger', 'known_good', 'replace'), c('charging_port', 'blocked', 'clean'), c('battery', 'visual', 'replace')], probe: q('other_charger', 0, 1) },
+  'mobile:battery_drain': { causes: [c('battery', 'visual', 'replace'), c('motherboard', 'supply', 'repair')], probe: q('hot', 1, 0, 'mobile') },
+  'mobile:screen_damaged': { causes: [c('touch_glass', 'visual', 'replace'), c('display_panel', 'visual', 'replace')], probe: q('some', 0, 1) },
+  'mobile:touch_not_working': { causes: [c('touch_glass', 'visual', 'replace'), c('flex_cable', 'seated', 'reseat')], probe: q('damage', 0, 1, 'touch_glass') },
+  'mobile:camera_problem': { causes: [c('camera_module', 'seated', 'reseat'), c('flex_cable', 'seated', 'reseat')], probe: q('damage', 0, 1, 'camera_module') },
+  'mobile:mic_problem': { causes: [c('microphone', 'blocked', 'clean'), c('charging_port', 'visual', 'repair')], probe: q('damage', 1, 0, 'charging_port') },
+};
+
+/** The guide's entry for this machine and these faults, if it has one. */
+export function guideFor(machine: MachineId | undefined, symptoms: SymptomId[]): { key: string; entry: GuideEntry } | undefined {
+  if (!machine) return undefined;
+  for (const symptom of symptoms) {
+    const key = `${machine}:${symptom}`;
+    if (GUIDE[key]) return { key, entry: GUIDE[key] };
+  }
+  return undefined;
+}

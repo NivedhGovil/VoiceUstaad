@@ -8,6 +8,7 @@ import { shopOf } from '../store/config';
 import { createSeed, IDS } from '../store/seed';
 import { technicianEnter, technicianTurn, technicianWebResult } from './technician';
 import { ustaadEnter, ustaadTurn } from './ustaad';
+import { pastGuide } from './testkit';
 
 /**
  * Regression tests from an independent review of the conversation logic.
@@ -20,8 +21,9 @@ const NOW = Date.UTC(2026, 10, 28, 9, 0, 0);
 let clock = NOW;
 const tick = () => (clock += 1000);
 
+// Through the guided troubleshooting to the Ustaad offer, as before it existed (testkit.ts).
 const tech = (db: DB, text: string, userId: string = IDS.rohan, payload?: Payload, replyTo?: string): DB =>
-  technicianTurn(db, { userId, text, source: payload ? 'tap' : 'typed', payload, replyTo, now: tick() });
+  pastGuide(technicianTurn(db, { userId, text, source: payload ? 'tap' : 'typed', payload, replyTo, now: tick() }), userId, tick);
 const ust = (db: DB, text: string, payload?: Payload, replyTo?: string): DB =>
   ustaadTurn(db, { userId: IDS.ramesh, text, source: payload ? 'tap' : 'typed', payload, replyTo, now: tick() });
 const enter = (db: DB): DB => ustaadEnter(db, IDS.ramesh, tick());
@@ -103,7 +105,7 @@ describe("Rameshbhai's words are read back before they are kept", () => {
     db = tech(db, 'yes');
     db = enter(db);
     db = ust(db, 'Yes, next');
-    expect(replies(db, IDS.ramesh)).toEqual(['Pakka ho gaya.', 'Rohan ka sawaal: IFB microwave mein sparking.']);
+    expect(replies(db, IDS.ramesh)).toEqual(['Pakka ho gaya.', 'Rohan ka sawaal: IFB microwave mein sparking. mica sheet, andar ki body (cavity) check ho chuka hai.']);
     expect(samsungFix(db)).toMatchObject({ status: 'approved' });
     expect(samsungFix(db).tip).toBeUndefined();
   });
@@ -236,7 +238,7 @@ describe('ruling a part out', () => {
     db = tech(db, 'yes');
     db = enter(db);
     db = ust(db, 'no');
-    expect(said(db, IDS.ramesh)).toBe('Rohan ka sawaal: LG microwave mein garam nahi ho raha. HV diode, magnetron check ho chuka hai.');
+    expect(said(db, IDS.ramesh)).toBe('Rohan ka sawaal: LG microwave mein garam nahi ho raha. HV diode, magnetron, HV fuse check ho chuka hai.');
     db = ust(db, 'HV capacitor check karo, short hoga toh badal do');
     db = ust(db, 'yes');
 

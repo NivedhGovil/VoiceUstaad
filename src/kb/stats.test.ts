@@ -3,6 +3,7 @@ import { technicianTurn } from '../dialogue/technician';
 import type { DB } from '../domain/types';
 import { createSeed, IDS } from '../store/seed';
 import { verificationOf } from './kb';
+import { pastGuide } from '../dialogue/testkit';
 import {
   answerStats, customersOf, jobStats, knowledgeGaps, knowledgeStats, leaderboard, pendingPayments, periodStart, technicianStats, topFaults,
 } from './stats';
@@ -10,7 +11,8 @@ import {
 const NOW = Date.UTC(2026, 10, 29, 6, 0, 0);
 let clock = NOW;
 const tick = () => (clock += 1000);
-const ask = (db: DB, text: string, userId = IDS.rohan): DB => technicianTurn(db, { userId, text, source: 'typed', now: tick() });
+// Through the guided troubleshooting to the Ustaad offer (testkit.ts).
+const ask = (db: DB, text: string, userId = IDS.rohan): DB => pastGuide(technicianTurn(db, { userId, text, source: 'typed', now: tick() }), userId, tick);
 
 describe('every figure comes from the records, and they agree', () => {
   const db = createSeed(NOW);

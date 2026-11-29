@@ -19,6 +19,7 @@ import {
 } from './core';
 import { askDrumFault, askDrumPart, readDrum, readDrumVague } from './drum';
 import { GUESS, guessFault, guessMachine } from './guess';
+import { firstRound, GUIDE_MSG, guideFor, guideSteps, machineSafety, probeText, shopLeads } from './guide';
 import { detectSend, onConfirmSend, onSendWhichJob, sayStillSending, startSend } from './send';
 import { answerCommand, askToConfirm, commandCancelled, detectCommand, paymentSaved, refuseCommand } from './commands';
 
@@ -153,6 +154,8 @@ function route(ctx: Ctx, parsed: Parsed): void {
       return onClarify(ctx, pending, parsed);
     case 'confirm_guess':
       return onConfirmGuess(ctx, pending, parsed);
+    case 'guide':
+      return onGuide(ctx, pending, parsed);
     case 'ask_machine':
       return onAskMachine(ctx, pending, parsed);
     case 'web_followup':
@@ -475,11 +478,14 @@ function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
  * `web` is set when the internet was already tried for this fault: what it
  * said goes to the Ustaad with the question, and it is not tried again.
  */
-function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: string, web?: { text: string }): void {
+function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: string, web?: { text: string }, guided = false): void {
   const { db, convo, user } = ctx;
   // The Ustaad varies by product: a fridge question goes to the fridge Ustaad.
   const ustaad = ustaadFor(db, user, query.machine);
   const already = waitingQuestion(db, query);
+  // Without the internet, the shop's unconfirmed records and the guide's common causes come
+  // first: two rounds of troubleshooting before the Ustaad is asked.
+  if (!web && !guided && !already && !ctx.turn.web && startGuide(ctx, query, ruledOut, statement)) return;
   if (ctx.turn.web && !web && !already) {
     startWebLookup(ctx, query, ruledOut, statement, [], []);
     return;
@@ -495,7 +501,8 @@ function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statem
     return;
   }
   convo.pending = { kind: 'confirm_escalate', query, statement, ruledOut, web: web?.text ? web : undefined };
-  if (!web) logAnswer(ctx, query.machine, query.symptoms, 'none');
+  // Counted once: when the guide started, or here when there was none.
+  if (!web && !guided) logAnswer(ctx, query.machine, query.symptoms, 'none');
   reply(ctx, M.noRecord, { ustaad: ustaad.name }, {
     tone: 'question',
     choices: yesNoChoices(),
@@ -649,6 +656,108 @@ function onWebWaiting(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_looku
 }
 
 /** After an internet answer: it worked, it did not, there is more to ask, or it goes to the Ustaad. */
+/* ------------------------------------------------------------------ */
+/* Guided troubleshooting (dialogue/guide.ts)                          */
+/* ------------------------------------------------------------------ */
+
+/** Round one: the shop's own unconfirmed records, then the guide's two commonest causes. False when there is nothing to offer. */
+function startGuide(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: string): boolean {
+  const machine = query.machine;
+  if (!machine || !query.symptoms.length) return false;
+  const found = guideFor(machine, query.symptoms);
+  const leads = shopLeads(ctx.db, ctx.user, machine, query.symptoms, ruledOut, ctx.lang);
+  if (!found && !leads.length) return false;
+  const entry = found?.entry;
+  const checked = ruledOut.map((key) => splitFix(key).part);
+  const { steps, shown } = firstRound(entry, leads, ctx.lang, checked);
+  // Every cause in the guide already checked, and nothing in the shop's records: nothing left to suggest.
+  if (!steps.length) return false;
+  heard(ctx);
+  ctx.convo.pending = { kind: 'guide', query, statement, ruledOut, round: 1, stage: 'result', shown };
+  ctx.convo.lastDiagnosis = { machine, brand: query.brand, symptoms: [...query.symptoms], group: null, total: 0, fixes: [], ruledOut: [...ruledOut], statement, at: ctx.now, fromGuide: true };
+  logAnswer(ctx, machine, query.symptoms, 'none');
+  const ustaad = ustaadFor(ctx.db, ctx.user, machine);
+  reply(
+    ctx,
+    GUIDE_MSG.first,
+    { machine, brand: query.brand, symptoms: query.symptoms, safety: machineSafety(machine, ctx.lang), steps, expert: steps.some((s) => s.expert) },
+    { tone: 'answer', card: { type: 'guide', machine, symptoms: [...query.symptoms], round: 1, steps }, choices: webChoices(ctx, ustaad?.name) },
+  );
+  return true;
+}
+
+function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, parsed: Parsed): void {
+  const { query, statement } = pending;
+  const machine = query.machine as string;
+  const tapped = ctx.turn.payload?.kind;
+  const found = guideFor(machine, query.symptoms);
+  const entry = found?.entry;
+  const ustaad = ustaadFor(ctx.db, ctx.user, machine);
+  // What the guide suggested goes to the Ustaad as already checked.
+  const tried = unique([...pending.ruledOut, ...(entry ? pending.shown.map((i) => `replace:${entry.causes[i].part}`) : [])]) as FixKey[];
+  const toUstaad = () => offerEscalation(ctx, query, tried, statement, undefined, true);
+
+  if (tapped === 'escalate' || parsed.toUstaad) {
+    heard(ctx);
+    return toUstaad();
+  }
+  if (pending.stage === 'probe') {
+    // "Pata nahi", tapped or said: no answer to go on.
+    const skip = tapped === 'skip' || /\b(pata nahi|patha nahi|maloom nahi|malum nahi|don't know|dont know|not sure)\b/i.test(ctx.turn.text);
+    if (!parsed.yes && !parsed.no && !skip) {
+      if (parsed.machine && parsed.machine !== machine) return fresh(ctx, parsed);
+      say(ctx, M.yesOrNo, { tone: 'question', choices: [...yesNoChoices(), { label: word('skip', ctx.lang), payload: { kind: 'skip' }, tone: 'plain' }] });
+      return;
+    }
+    // The answer points at one cause; it comes first, then any cause not yet shown.
+    const checked = pending.ruledOut.map((key) => splitFix(key).part);
+    const all = entry ? entry.causes.map((_, i) => i).filter((i) => !checked.includes(entry.causes[i].part)) : [];
+    const pick = entry && !skip ? (parsed.yes ? entry.probe.yes : entry.probe.no) : undefined;
+    const order = unique([...(pick !== undefined ? [pick] : []), ...all.filter((i) => !pending.shown.includes(i))]).slice(0, 2);
+    if (!order.length) {
+      say(ctx, GUIDE_MSG.exhausted, { tone: 'info' });
+      return toUstaad();
+    }
+    const steps = guideSteps(entry, [], ctx.lang, order);
+    ctx.convo.pending = { ...pending, round: 2, stage: 'result', shown: unique([...pending.shown, ...order]) };
+    reply(ctx, GUIDE_MSG.second, { steps, expert: steps.some((s) => s.expert) }, {
+      tone: 'answer',
+      card: { type: 'guide', machine, symptoms: [...query.symptoms], round: 2, steps },
+      choices: webChoices(ctx, ustaad?.name),
+    });
+    return;
+  }
+  // Fixed: done here, and the job is logged as usual.
+  if (tapped === 'web_worked' || parsed.worked || (parsed.yes && !parsed.negated)) {
+    ctx.convo.pending = null;
+    say(ctx, GUIDE_MSG.worked, { tone: 'success' });
+    return;
+  }
+  // A repair said in full ("coupler badla, 200 rupaye") is the job.
+  if (isJobLine(parsed)) return startJob(ctx, parsed);
+  const failed = tapped === 'web_failed' || parsed.no || parsed.still || (parsed.negated && (parsed.bare || !parsed.symptoms.length)) || parsed.partStatus.length > 0;
+  if (failed) {
+    heard(ctx);
+    if (pending.round === 1 && entry) {
+      ctx.convo.pending = { ...pending, stage: 'probe' };
+      reply(ctx, GUIDE_MSG.probe, { question: probeText(entry, ctx.lang) }, {
+        tone: 'question',
+        choices: [...yesNoChoices(), { label: word('skip', ctx.lang), payload: { kind: 'skip' }, tone: 'plain' }],
+      });
+      return;
+    }
+    say(ctx, GUIDE_MSG.exhausted, { tone: 'info' });
+    return toUstaad();
+  }
+  // Another machine or fault: a new question.
+  if ((parsed.machine && parsed.machine !== machine) || (parsed.symptoms.length && !sharesSymptoms(parsed.symptoms, query.symptoms))) {
+    ctx.convo.pending = null;
+    return fresh(ctx, parsed);
+  }
+  heard(ctx);
+  say(ctx, M.webAck, { tone: 'info', choices: webChoices(ctx, ustaad?.name) });
+}
+
 function onWebFollowup(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_followup' }>, parsed: Parsed): void {
   const { query, statement, ruledOut, turns, sources } = pending;
   const tapped = ctx.turn.payload?.kind;
@@ -1026,7 +1135,7 @@ function startJob(ctx: Ctx, parsed: Parsed, sendAfter?: SendDraft): void {
     // The fault is carried over only when this job follows that answer: same
     // machine and one of the fixes it listed. Otherwise it may be a different
     // fault on a similar machine, and the app asks rather than assumes.
-    const followsAnswer = !draft.fix || !!last.fromWeb || last.fixes.some((ranked) => ranked.fix === draft.fix);
+    const followsAnswer = !draft.fix || !!last.fromWeb || !!last.fromGuide || last.fixes.some((ranked) => ranked.fix === draft.fix);
     if (!draft.symptoms.length && followsAnswer) draft.symptoms = [...last.symptoms];
   }
   // Something done or charged is a job even without the machine: ask for the machine and keep the rest.

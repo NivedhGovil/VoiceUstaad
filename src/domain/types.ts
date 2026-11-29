@@ -356,6 +356,8 @@ export interface Diagnosis {
   statement?: string;
   /** The last thing said on this fault came from the internet, not from the shop's records. */
   fromWeb?: boolean;
+  /** Came from guided troubleshooting: a job logged next carries this machine and fault. */
+  fromGuide?: boolean;
   /** That internet conversation so far, so it can be picked up again where it was left. */
   webTurns?: WebTurn[];
   webSources?: WebSource[];
@@ -471,6 +473,8 @@ export type Card =
   | { type: 'web_answer'; machine: MachineId; brand?: BrandId; symptoms: SymptomId[]; sources: WebSource[] }
   /** The shop has no verified answer for this fault. */
   | { type: 'no_record'; machine: MachineId; symptoms: SymptomId[]; webOff?: 'not_set_up' | 'offline' }
+  /** Guided troubleshooting: the shop's unconfirmed records and the guide's common causes, never shown as the shop's record. */
+  | { type: 'guide'; machine: MachineId; symptoms: SymptomId[]; round: 1 | 2; steps: Array<{ source: 'shop' | 'history' | 'guide'; text: string; expert?: boolean }> }
   /** What a spoken command found, taken from the records when it was asked. */
   /** A record sent, or about to be sent, to someone in the shop. `share` is a wa.me link for sending it by hand. */
   | { type: 'send'; jobId: string; to: string; status: 'confirm' | 'sending' | 'sent' | 'failed' | 'not_set_up' | 'no_phone'; text: string; share?: string }
@@ -553,6 +557,11 @@ export type TechPending =
   /** The Ustaad asked about a fix; the technician's reply is awaited, then read back. */
   | { kind: 'info_reply'; fixRecordId: string }
   | { kind: 'info_reply_confirm'; fixRecordId: string; text: string }
+  /**
+   * Guided troubleshooting before the Ustaad: round 1 shows the commonest causes, then one
+   * question (stage "probe"), then round 2. `shown` are the guide's causes already given.
+   */
+  | { kind: 'guide'; query: QuerySlots; statement: string; ruledOut: FixKey[]; round: 1 | 2; stage: 'result' | 'probe'; shown: number[] }
   /** "Send that record to the owner": which job is it? */
   | { kind: 'send_which_job'; send: SendDraft }
   /** The record to send, read back and waiting for "yes". */

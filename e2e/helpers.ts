@@ -65,7 +65,38 @@ export async function sendHeard(page: Page, value?: string | RegExp): Promise<vo
   await page.getByTestId('send-now').click();
 }
 
+/** The end of a guided-troubleshooting round, in every language: "…; na bane toh bolo." */
+const GUIDE_ROUND = /(na bane toh bolo|न बने तो बोलो|if it does not, say so|ન થાય તો બોલો|नाही झाले तर बोला|ಆಗದಿದ್ದರೆ ತಿಳಿಸಿ)\.?।?$/;
+const GUIDE_PROBE = /^(Theek hai, ek sawaal|ठीक है, एक सवाल|All right, one question|બરાબર, એક સવાલ|ठीक आहे, एका प्रश्न|ಸರಿ, ಒಂದು ಪ್ರಶ್ನೆ)/;
+/** The offer to ask the Ustaad, in every language. */
+const USTAAD_OFFER = /(ko bhejoon\?|को भेजूँ\?|Shall I send it to .+\?|ને મોકલું\?|यांना पाठवू\?|ಅವರಿಗೆ ಕಳುಹಿಸಲೇ\?)$/;
+
+/**
+ * Walk a conversation through guided troubleshooting, as a technician whose
+ * checks did not fix it: "did not work", "No" to the question, "did not work".
+ * A conversation that is not in the guide is left as it is.
+ */
+export async function throughGuide(page: Page): Promise<void> {
+  // The reply to the line just sent may still be on its way: wait briefly for a guide round.
+  await expect(replies(page).last()).toHaveText(new RegExp(`${GUIDE_ROUND.source}|${GUIDE_PROBE.source}`), { timeout: 3000 }).catch(() => undefined);
+  for (let i = 0; i < 3; i++) {
+    const last = replies(page).last();
+    if (!(await last.count())) return;
+    const text = (await last.innerText()).trim();
+    if (GUIDE_PROBE.test(text)) await page.getByTestId('answers').getByRole('button').nth(1).click();
+    else if (GUIDE_ROUND.test(text)) await page.getByTestId('answers').getByRole('button').nth(1).click();
+    else return;
+    await expect(replies(page).last()).not.toHaveText(text);
+  }
+}
+
 export async function expectReply(page: Page, text: string | RegExp): Promise<void> {
+  // Before the offer to ask the Ustaad come two rounds of guided troubleshooting: tests
+  // written for the offer walk through them first (the guide has its own tests).
+  if (typeof text === 'string' ? USTAAD_OFFER.test(text) : USTAAD_OFFER.test(text.source.replace(/\\/g, ''))) {
+    const already = typeof text === 'string' && (await replies(page).last().innerText().catch(() => '')).trim() === text;
+    if (!already) await throughGuide(page);
+  }
   await expect(replies(page).last()).toHaveText(text);
 }
 

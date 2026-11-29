@@ -11,6 +11,7 @@ import { useApp, useText } from './context';
 import {
   AlertIcon, BadgeIcon, CardIcon, ChatIcon, CheckIcon, ChevronRight, ClockIcon, CrossIcon, GlobeIcon, RupeeIcon,
   ShieldIcon, UndoIcon,
+  HelpIcon,
 } from './icons';
 import { Row, StatusChip, type Tone } from './kit';
 
@@ -576,6 +577,35 @@ export function WebAnswerCard({ machine, brand, symptoms, sources }: { machine: 
   );
 }
 
+/** Guided troubleshooting: what to check, marked as the shop's unconfirmed records or general guidance. */
+function GuideCard({ card }: { card: Extract<Card, { type: 'guide' }> }) {
+  const { lang, t } = useApp();
+  const f = makeFmt(lang, 'show');
+  return (
+    <section className="card card--guide" data-testid="guide-card" data-round={card.round}>
+      <header className="card__head">
+        <StatusChip tone="info" icon={<HelpIcon size={14} />}>
+          <span data-testid="provenance">{t('guide.prov')}</span>
+        </StatusChip>
+        <span className="card__title">
+          {capitalize(f.machine(card.machine))} · {faultPhrase(f, card.symptoms)}
+        </span>
+      </header>
+      <p className="card__eyebrow">{t(card.round === 1 ? 'guide.round1' : 'guide.round2')}</p>
+      <ol className="guide__steps">
+        {card.steps.map((step, i) => (
+          <li key={i} data-testid="guide-step" data-source={step.source}>
+            <span className={`chip chip--${step.source === 'guide' ? 'info' : 'warn'}`}>{t(`guide.src.${step.source}`)}</span>
+            <span>{step.text}</span>
+            {step.expert && <small className="guide__expert">{t('guide.expert')}</small>}
+          </li>
+        ))}
+      </ol>
+      <SafetyBox machine={card.machine} />
+    </section>
+  );
+}
+
 const SEND_TONE: Record<Extract<Card, { type: 'send' }>['status'], Tone> = {
   confirm: 'info', sending: 'info', sent: 'ok', failed: 'bad', not_set_up: 'warn', no_phone: 'warn',
 };
@@ -633,6 +663,8 @@ export function MessageCard({ card, forUstaad }: { card: Card; message: Message;
       return <NoRecordCard machine={card.machine} symptoms={card.symptoms} webOff={card.webOff} />;
     case 'send':
       return <SendCard card={card} />;
+    case 'guide':
+      return <GuideCard card={card} />;
     default:
       return null;
   }
