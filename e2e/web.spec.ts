@@ -79,10 +79,11 @@ test('a back-and-forth, and then the standard line when it still does not work',
 
   await say(page, 'mica sheet theek hai, ab kya dekhun');
   await expectReply(page, 'Internet par aur dekh raha hoon.');
-  await expectReply(
-    page,
+  await expect(replies(page).nth(-2)).toHaveText(
     'Internet se mila, shop ka pakka record nahi: Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
   );
+  // Two internet answers: the Ustaad is offered in so many words.
+  await expectReply(page, 'Internet par do baar dekh liya. Isse kaam na bane toh Rameshbhai se poochhna hi sahi rahega. Kaam bana, ya Rameshbhai ko bhejun?');
   expect(sent[1].turns).toEqual([
     { role: 'assistant', text: MICA },
     { role: 'technician', text: 'mica sheet theek hai, ab kya dekhun' },

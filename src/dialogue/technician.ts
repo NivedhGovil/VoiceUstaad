@@ -4,6 +4,7 @@ import type {
   SendDraft,
 } from '../domain/types';
 import { capitalize, fixDone, isFault, makeFmt, rupees, splitFix } from '../i18n/format';
+import type { Tpl } from '../i18n/messages';
 import {
   diagnose, findFixRecord, nextFix, recheckOfJobs, reviewerOfFix, sharesSymptoms, ustaadIdFor, usualBill, verifiedJobs,
   withRuledOut,
@@ -33,7 +34,18 @@ const MAX_AMOUNT = 500_000;
 /** A second identical job inside this window is treated as a double submission. */
 const DUPLICATE_WINDOW_MS = 10 * 60_000;
 /** How many internet answers one fault gets before the question goes to the Ustaad. */
-export const MAX_WEB_ANSWERS = 3;
+/** After this many internet answers on one fault without a fix, the Ustaad is the next step. */
+export const MAX_WEB_ANSWERS = 2;
+
+/** After the last internet answer: what to do if it does not work. */
+const WEB_LAST = {
+  hinglish: (_f, p) => `Internet par do baar dekh liya. Isse kaam na bane toh ${p.ustaad} se poochhna hi sahi rahega. Kaam bana, ya ${p.ustaad} ko bhejun?`,
+  hi: (_f, p) => `इंटरनेट पर दो बार देख लिया। इससे काम न बने तो ${p.ustaad} से पूछना ही सही रहेगा। काम बना, या ${p.ustaad} को भेजूँ?`,
+  en: (_f, p) => `That is two internet searches. If this does not fix it, asking ${p.ustaad} is the right next step. Did it work, or shall I send it to ${p.ustaad}?`,
+  gu: (_f, p) => `ઇન્ટરનેટ પર બે વાર જોઈ લીધું. આનાથી કામ ન થાય તો ${p.ustaad} ને પૂછવું જ યોગ્ય રહેશે. કામ થયું, કે ${p.ustaad} ને મોકલું?`,
+  mr: (_f, p) => `इंटरनेटवर दोनदा पाहिले. याने काम झाले नाही तर ${p.ustaad} यांना विचारणेच योग्य. काम झाले, की ${p.ustaad} यांना पाठवू?`,
+  kn: (_f, p) => `ಇಂಟರ್ನೆಟ್‌ನಲ್ಲಿ ಎರಡು ಬಾರಿ ನೋಡಿದೆ. ಇದರಿಂದ ಕೆಲಸ ಆಗದಿದ್ದರೆ ${p.ustaad} ಅವರನ್ನು ಕೇಳುವುದೇ ಸರಿ. ಕೆಲಸ ಆಯಿತೇ, ಅಥವಾ ${p.ustaad} ಅವರಿಗೆ ಕಳುಹಿಸಲೇ?`,
+} as Tpl<{ ustaad: string }>;
 
 const CONFIRM_KINDS = new Set(['confirm_send', 'confirm_word', 'confirm_escalate', 'confirm_job', 'confirm_duplicate', 'confirm_amount']);
 const SLOT_KINDS = new Set(['clarify_symptom', 'ask_machine', 'job_missing', 'fix_field']);
@@ -590,12 +602,15 @@ export function technicianWebResult(source: DB, userId: string, lookupId: string
       fromWeb: true, webTurns: [...said], webSources: [...sources], at: now,
     };
     if (webAnswers(turns) === 0) logAnswer(ctx, machine, query.symptoms, 'internet');
+    // The second internet answer is the last: after it, the Ustaad is offered in so many words.
+    const last = webAnswers(turns) + 1 >= MAX_WEB_ANSWERS && !!ustaad;
     reply(
       ctx,
       M.webAnswer,
       { machine, brand: query.brand, symptoms: query.symptoms, text: answer, first: webAnswers(turns) === 0, ustaad: ustaad?.name },
-      { tone: 'web', card: { type: 'web_answer', machine, brand: query.brand, symptoms: [...query.symptoms], sources }, choices: webChoices(ctx, ustaad?.name) },
+      { tone: 'web', card: { type: 'web_answer', machine, brand: query.brand, symptoms: [...query.symptoms], sources }, choices: last ? undefined : webChoices(ctx, ustaad?.name) },
     );
+    if (last) reply(ctx, WEB_LAST, { ustaad: ustaad.name }, { tone: 'question', choices: webChoices(ctx, ustaad.name) });
     return ctx.db;
   }
 

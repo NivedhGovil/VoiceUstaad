@@ -26,7 +26,10 @@ WORKDIR /app
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-COPY server/serve.mjs server/assist.mjs server/transcribe.mjs server/messaging.mjs ./server/
+COPY server/serve.mjs server/assist.mjs server/transcribe.mjs server/messaging.mjs server/shops.mjs ./server/
+# Real shops are kept here (a volume in docker-compose.yml), owned by the user the server runs as.
+ENV SHOP_DATA_DIR=/data/shops
+RUN mkdir -p /data/shops && chown -R node:node /data
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \

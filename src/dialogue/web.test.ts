@@ -160,11 +160,16 @@ describe('talking it through', () => {
     expect(lookup(db).ruledOut).toEqual(['replace:mica_sheet']);
     db = internet(db, { text: 'Toh waveguide ke aas-paas jala hua paint dekho' });
     // A second answer is shorter: no need to repeat the machine and the warning.
-    expect(said(db)).toBe(
+    const msgs = db.convos[IDS.rohan].messages;
+    const second = msgs.at(-2) as Message;
+    expect(second.text).toBe(
       'Internet se mila, shop ka pakka record nahi: Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
     );
     // The pages from the first answer are still shown when the second brings none.
-    expect(last(db).card).toMatchObject({ type: 'web_answer', sources: SOURCES });
+    expect(second.card).toMatchObject({ type: 'web_answer', sources: SOURCES });
+    // Two internet answers is the limit: the Ustaad is offered in so many words, with the buttons.
+    expect(said(db)).toBe('Internet par do baar dekh liya. Isse kaam na bane toh Rameshbhai se poochhna hi sahi rahega. Kaam bana, ya Rameshbhai ko bhejun?');
+    expect(last(db).choices?.length).toBeGreaterThan(0);
   });
 
   it('"band ho gaya" is not "it worked"', () => {

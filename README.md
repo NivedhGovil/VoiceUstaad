@@ -14,7 +14,7 @@ The people, shop and machines in the original brief (Rohan, Rameshbhai, Vadodara
 docker compose up
 ```
 
-Then open **http://localhost:8080**. A new device opens on the landing page, in any of the six languages: what the app is in one sentence, **Start free: set up my shop**, **Watch the 3-minute demo** (opens the demo shop and runs the guided story), and **Explore the demo shop**. Below that, in plain words: what it does in three steps beside a real reply worked out by the app's own engine on the demo shop, how a shop starts in three steps, the free launch plan (₹0 during the launch phase; the optional Sarvam, internet and WhatsApp services use the shop's own keys and are billed by those companies), and a few folded questions, one of which explains the four buttons at the bottom of the app. The page shows no user counts, ratings or savings figures, because none have been measured. No `.env` file, no API keys and no passwords are needed, in the app or in onboarding.
+Then open **http://localhost:8080**. A new device opens on the landing page, in any of the six languages: what the app is in one sentence, **Start free: set up my shop**, **Watch the 3-minute demo** (opens the demo shop and runs the guided story), and **Explore the demo shop**. Below that, in plain words: what it does in three steps beside a real reply worked out by the app's own engine on the demo shop, how a shop starts in three steps, the free launch plan (₹0 during the launch phase; the optional Sarvam, internet and WhatsApp services use the shop's own keys and are billed by those companies), a few folded questions, one of which explains the four buttons at the bottom of the app, and **Meet the founders** (Nivedh Govil and Jivesh Govil; only facts from their public profiles, see [Founders](#founders)). A **Home** button on every screen returns here, and the language chosen here stays for the whole app. The page shows no user counts, ratings or savings figures, because none have been measured. No `.env` file, no API keys and no passwords are needed, in the app or in onboarding.
 
 Three optional features are off until you switch them on, each with your own key on the server: **Sarvam AI speech to text** for the Bolo button (Hindi, Gujarati, Marathi, Kannada, English and mixed speech; without it the browser's own recognition is used, see [How the voice works](#how-the-voice-works)); **internet answers** (Anthropic web search), see [Internet answers](#internet-answers-optional); and **sending records and receipts by WhatsApp** (WhatsApp Cloud API), see [Sending records by WhatsApp](#sending-records-by-whatsapp-optional). Without a key, each says plainly that it is not set up, and never pretends.
 
@@ -246,6 +246,10 @@ An audit of the first voice build found that the line `Awaaz saaf nahi aayi. Pho
 
 There was no audio upload, MIME type, sample rate or threshold involved: the first build never touched the audio. The browser's engine did all of it.
 
+### Sending by itself after 3 seconds of quiet
+
+The Bolo button no longer needs a second tap. After the person has spoken, **3 seconds of quiet** ends the recording and sends it for transcription; a countdown ring shows *Sending in 3 s · speak to keep going*, and it starts again whenever the person speaks. The quiet is measured on the recorded audio itself (`src/voice/audio/recorder.ts`: speech is sound above the background level heard so far), and the countdown only starts once real speech was heard, so silence before speaking, a click or a cough never sends anything. A recording with no speech is not sent at all. The words still come back for review (with its own short countdown) before the line is sent, so they can be corrected; Stop sends at once; Retry is kept. With the browser's own engine, the same 3 seconds run from its last words, and any sound above the background restarts it. Browser tests play real clips into Chromium's microphone: a 6.3 s sentence is sent about 3 s after it ends without tapping Stop, a 2.5 s pause shows the countdown and then cancels it when speech resumes (the whole clip is sent once), and Home during a recording asks first.
+
 ### What changed
 
 - **"Bring the phone closer" only after a measured weak level.** The app now measures the microphone (RMS level of every 50 ms, the room's background level, how long sound stood above it) in `src/voice/audio/analyse.ts`. Each unusable line gets its real cause, in Hinglish, Hindi and English:
@@ -373,6 +377,14 @@ Other safeguards:
 ## Internet answers (optional)
 
 Off by default. The project owner asked for this after the first version: when the shop has no record, look on the internet, talk it through, and only then fall back to the Ustaad. It needs the owner's own Anthropic API key. Without a key the app behaves exactly as described everywhere else in this README.
+
+### What changed in Prompt 6
+
+- **The key was the problem.** On the deployment where search "did not work at all", no `INTERNET_ANSWERS_API_KEY` was set, so search was off; the app now says so on the "no confirmed record" card in every language, and offers the Ustaad.
+- **Pages are read, not only listed.** The request now has two server tools: web search, then web fetch, which opens the one or two most useful results so the answer rests on what the pages say. Pages that were opened are listed as sources right after the cited ones; a page that could not be opened is not a source.
+- **Two answers, then the Ustaad.** After two internet answers on one fault that did not fix it, the app says so and offers to send the question to the Ustaad for that machine (*Internet par do baar dekh liya… Rameshbhai ko bhejun?*).
+- **Every answer** names its sources as clickable links, is marked as internet and never as shop knowledge, gives a number only when a page publishes it from real data (whose figure, how many cases), and ends with what is uncertain.
+- **Not tested against the real API.** No Anthropic key was available in the build environment, so a real search was never run; the whole chain is tested against a stand-in that answers in the API's real format, web fetch results included (`server/assist.test.ts`, `e2e/web-chain.spec.ts`). Treat the first real lookup as the test.
 
 ### When it is used
 
@@ -569,6 +581,8 @@ docker build --secret id=npm_ca,src=/path/to/ca.crt -t voice-ustaad .
 | `WHATSAPP_PHONE_NUMBER_ID` | *(empty)* | The shop's WhatsApp Business phone number ID (digits, from Meta's API Setup page). |
 | `WHATSAPP_API_VERSION` | `v21.0` | Graph API version. |
 | `WHATSAPP_BASE_URL` | `https://graph.facebook.com` | Only for a local stand-in; `https://` or `http://localhost` only. |
+| `SHOP_STORAGE` | *(empty: on)* | `off` keeps real shops only in each browser. On, each real shop is also saved on this server, reached only with its shop key. |
+| `SHOP_DATA_DIR` | `./data/shops` (Docker: `/data/shops`, the `shop-data` volume) | Where the server keeps real shops, one JSON file each. Back it up like business data. |
 
 The three shop settings can also be set per device in **Menu → Shop settings**; those win over the server's.
 
@@ -840,6 +854,8 @@ Added for the hackathon build (Prompt 4):
 - **Internet answers need this app's server.** They work with Docker and `npm start`. On a plain static host, or under `npm run dev`, the app runs without them.
 - **The phrase list is experimental.** Offering the shop's words to the speech engine depends on a part of the Web Speech API that not every browser has, and its effect was not measured.
 - **The Bolo button.** Without a Sarvam key it depends on the browser (see [the limits above](#limits-stated-plainly)). With one, the recording path is tested against a stand-in, not against Sarvam itself. Real-voice transcription was not exercised with either engine in the build environment.
+- **Internet search has not met the real API** in this build (no key was available); it is tested against a stand-in in the API's own format.
+- **Shop keys are the only lock.** Anyone holding a shop's key can open that shop on the server; it is shown only in Settings, to whoever can open Settings on a device that has the shop. There are no accounts, by the brief's rule against a login wall.
 - **WhatsApp sending has not met the real API**, and free-form messages reach only someone who wrote to the shop's number in the last 24 hours (templates are not used). Delivery is not tracked.
 - **Gujarati, Marathi and Kannada** were written for this build and await review by native-speaking technicians. Spoken replies in them need a voice for that language on the phone.
 - **The parser and the commands are rule-based.** They know the words in their lists and the shop's own list. A sentence that names no machine or fault gets "I heard …, but couldn't tell the machine or the fault", with the words shown to correct, and the shop can teach new words. Commands work only in the phrasings their grammar knows (examples in [Key features](#who-it-is-for-and-what-it-does)). This is a deliberate trade: nothing in the shop's own path can invent a fix.
@@ -860,12 +876,20 @@ Added for the hackathon build (Prompt 4):
 
 ## Data handling and privacy
 
-- **Where data lives.** Each shop's records are in its own slot in the browser's localStorage on that device. The server keeps nothing: no database, no logs of what was said. Shops on one device never see each other's records; the demo shop is a separate slot, reset on its own.
+- **Where data lives.** Each shop's records are in its own slot in the browser's localStorage on that device, and each **real** shop is also saved on the app's own server (one file per shop in `SHOP_DATA_DIR`, a Docker volume) so it survives a cleared browser and opens on another phone with its **shop key** (`<shop id>.<secret>`, made on the device, shown to the owner in Settings with a copy button and the save status). The server stores only a hash of the secret, set by the first save; every later read or save needs the same key. The demo shop is never sent. There are no accounts and no logs of what was said. Shops on one device never see each other's records. `SHOP_STORAGE=off` turns server saving off.
 - **What leaves the device.** Without keys: only what the browser's own speech recognition sends to its vendor (Chrome sends audio to Google). With `SARVAM_API_KEY`: each recording and the shop's speech terms, from the app's server to Sarvam. With `INTERNET_ANSWERS_API_KEY`: the machine, the fault and what was said about it, to Anthropic; no customer, amount, person or key (checked by a browser test that reads what went over the wire). With `WHATSAPP_TOKEN`: only a record someone said "yes" to sending (the bill text and the recipient's number), from the app's server to Meta's WhatsApp Cloud API. The server logs only why a send failed, never who it was for or what it said.
 - **Keys** stay on the server and are never sent to the page or committed. `.env.example` holds only empty placeholders.
 - **No invented records.** Statistics, customers and answers are computed from the shop's own records; sample data exists only in the demo shop and is labelled. Transcripts are never made up: the raw text from the engine is kept beside any correction.
 - **Changes need a "yes".** Saving a job, recording a payment, completing a job, approving or rejecting a fix, saving a tip, an answer or a word.
 - **Safety.** Repair answers put the machine's safety line first (unplug, discharge the capacitor, high voltage); the app gives no procedures beyond the shop's own approved fixes and tells juniors to ask the Ustaad when in doubt.
+
+## Starting now, finishing setup later
+
+Shop setup no longer has to be finished in one go. On any step, **Start now, fill in the rest later** opens the real shop with only the owner's name: no shop name, Ustaad or technician is made up, and a shop without a name gets none on its bills or header ("Shop name not added yet"). **Save and finish later** keeps everything typed so far on the device, and the landing page offers **Continue setting up your shop** with what was entered. In the shop, Settings shows **Finish setting up your shop** with only what is still missing (shop name, city, type, an Ustaad, a technician), each with a button to the place to fill it in; what is saved is never asked again, the list disappears once nothing is missing, and the shop's details can be saved one at a time. With no Ustaad yet, a question that needs one says so. Tested in `e2e/later.spec.ts`, including a reload, clearing the browser and reopening the shop with its key, and that the demo shop never reaches the server.
+
+## Founders
+
+The landing page introduces **Nivedh Govil** and **Jivesh Govil**, co-founders of Voice Ustaad. Only public, verifiable facts are used. Nivedh's come from his public GitHub profile (github.com/NivedhGovil, which owns this repository and links to nivedhgovil.vercel.app): a student, writer and researcher interested in history, culture and mathematics, who builds hands-on technology projects (a 3D-printed robotic arm, an ESP32 synthesizer, Python tools for graphs and statistics) and started Voice Ustaad. His personal site could not be opened from the build environment, so nothing from it is quoted. No public information could be verified for Jivesh Govil, so the page shows his name and role only, and no biography. To add more, give the facts or links and they will be checked before they go on the page.
 
 ## Wispr Flow
 
