@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { goScreen } from '../app/actions';
-import { activeUstaads, ustaadQueue } from '../kb/kb';
+import { activeUstaads, canSetUp, ustaadQueue } from '../kb/kb';
 import type { Prefs } from '../store/prefs';
 import { useApp } from './context';
 import { BookIcon, MicIcon, StoreIcon, WrenchIcon } from './icons';
@@ -18,7 +18,7 @@ export function BottomNav({ screen }: { screen: Prefs['screen'] }) {
     { id: 'ustaad', icon: <WrenchIcon size={22} />, label: t('nav.ustaad'), badge: waiting },
     { id: 'records', icon: <BookIcon size={22} />, label: t('nav.records'), badge: 0 },
   ];
-  if (user.role === 'owner') tabs.push({ id: 'setup', icon: <StoreIcon size={22} />, label: t('nav.setup'), badge: 0 });
+  if (canSetUp(db, user)) tabs.push({ id: 'setup', icon: <StoreIcon size={22} />, label: t('nav.setup'), badge: 0 });
   return (
     <nav className="tabs" aria-label="Screens">
       {tabs.map((tab) => (

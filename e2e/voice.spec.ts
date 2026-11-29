@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { A1, captureSpeech, expectReply, fakeMic, open, openMenu, Q1, say, spokenLines } from './helpers';
+import { A1, captureSpeech, expectReply, fakeMic, login, open, openMenu, Q1, say, spokenLines } from './helpers';
 
 /**
  * The voice layer: microphone, dictation, typing, spoken replies, and every
@@ -205,6 +205,46 @@ test('mic: when the engine heard "haan", a guess of "yes" further down does not 
   await page.getByTestId('bolo').click();
   await expectReply(page, 'Yes ya no boliye.');
   await expect(page.getByTestId('job-done-card')).toHaveCount(0);
+});
+
+test('mic: a real word is never turned into "yes", even when the engine lists "yes" lower down', async ({ page }) => {
+  await fakeMic(page, { steps: [{ text: 'ruko', alternatives: ['roko', 'yes'], final: true }] });
+  await open(page);
+  await say(page, 'LG microwave, heating issue, HV diode badla, 350 rupaye.');
+  await expectReply(page, 'Shah ji ka LG microwave, HV diode badla, bill ₹350. Yes ya no?');
+  await page.getByTestId('bolo').click();
+  await expect(page.locator('.msg--user').last()).toContainText('ruko');
+  await expectReply(page, 'Yes ya no boliye.');
+  await expect(page.getByTestId('job-done-card')).toHaveCount(0);
+});
+
+test('mic: a sound-alike at the start of a longer line does not approve a fix', async ({ page }) => {
+  // Two stretches of speech. The engine offers "yes" for the first; then the Ustaad goes on talking.
+  await fakeMic(page, {
+    steps: [
+      { text: 'यश', alternatives: ['yes'], final: true, delay: 400 },
+      { text: 'capacitor nahi hota isme', final: true },
+    ],
+  });
+  await page.goto('./');
+  await login(page, 'u_ramesh', 'ustaad');
+  await expectReply(page, 'Rohan ka naya fix: Samsung microwave, garam nahi ho raha, HV capacitor badla. Yes ya no?');
+  await page.getByTestId('bolo').click();
+  // While it stood alone the stretch read as "yes"; once more was said, it is what the engine heard.
+  await expect(page.getByTestId('composer-input')).toHaveValue('यश capacitor nahi hota isme');
+  await expectReply(page, 'Yes ya no boliye.');
+  // Nothing was approved: the fix is still waiting.
+  await expect(page.getByTestId('queue')).toContainText('1 baaki');
+  await expect(page.getByTestId('queue')).toContainText('Samsung microwave');
+});
+
+test('mic: an amount heard whole is not swapped for a guess that names a part', async ({ page }) => {
+  await fakeMic(page, { steps: [{ text: 'paanch sau', alternatives: ['pump sau', 'punch so'], final: true }] });
+  await open(page);
+  await say(page, 'Voltas AC, thanda nahi kar raha, capacitor badla');
+  await expectReply(page, 'Kitna paisa liya?');
+  await page.getByTestId('bolo').click();
+  await expectReply(page, /bill ₹500\. Yes ya no\?$/);
 });
 
 test('mic: one tap changes the language it listens in', async ({ page }) => {

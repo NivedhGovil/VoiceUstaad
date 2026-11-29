@@ -239,6 +239,9 @@ export interface Diagnosis {
   statement?: string;
   /** The last thing said on this fault came from the internet, not from the shop's records. */
   fromWeb?: boolean;
+  /** That internet conversation so far, so it can be picked up again where it was left. */
+  webTurns?: WebTurn[];
+  webSources?: WebSource[];
   at: number;
 }
 

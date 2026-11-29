@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { DB } from '../domain/types';
+import { followUstaads } from '../kb/kb';
 import { getTrade } from '../lexicon';
 import { createSeed, DB_VERSION, emptyConversation, IDS } from './seed';
 
@@ -31,27 +32,81 @@ function isDB(value: unknown): value is DB {
 /** Two tips an earlier build seeded in the Ustaad's name. The brief gives him one; these are never spoken. */
 const RETIRED_SEED_TIPS = ['Fuse dobara ude toh door switch dekho.', 'Gas bharne se pehle leak dhoondho.'];
 
-/** Bring data saved by an earlier build in line with the current rules. */
-function upgrade(db: DB): DB {
+/** The six people the first build seeded. Ids, names and roles: all three must still match. */
+const FIRST_DEMO_PEOPLE: ReadonlyArray<readonly [string, string, string]> = [
+  [IDS.rohan, 'Rohan', 'technician'],
+  [IDS.imran, 'Imran', 'technician'],
+  [IDS.jignesh, 'Jignesh', 'technician'],
+  [IDS.sunil, 'Sunil', 'technician'],
+  [IDS.ramesh, 'Rameshbhai', 'ustaad'],
+  [IDS.owner, 'Hasmukhbhai', 'owner'],
+];
+
+/** Is this still the demo shop exactly as the first build seeded it, with nobody added, renamed or moved? */
+function isFirstDemoShop(db: DB): boolean {
+  return (
+    db.users.length === FIRST_DEMO_PEOPLE.length &&
+    FIRST_DEMO_PEOPLE.every(([id, name, role]) => {
+      const person = db.users.find((u) => u.id === id);
+      return !!person && person.name === name && person.role === role && (!person.ustaadId || person.ustaadId === IDS.ramesh);
+    })
+  );
+}
+
+/**
+ * Bring data saved by an earlier build in line with the current rules.
+ * Exported for its tests; the app calls it when it reads what the browser saved.
+ */
+export function upgrade(db: DB): DB {
   for (const record of db.fixes) {
     const tip = record.tip?.text;
     if (tip && typeof tip === 'object' && RETIRED_SEED_TIPS.includes(tip.hinglish)) delete record.tip;
     // A fix sent back after repeat visits was approved, and now stays approved while it is re-checked.
     if (record.status === 'pending' && record.recheck?.reason === 'repeat_visits') record.status = 'approved';
   }
-  // The Ustaad now varies by product. A shop saved before that gets the demo's
-  // second Ustaad for fridges, and every other machine stays with the first.
+
+  // The Ustaad now varies by product. Until now each person had one Ustaad for everything.
   if (!db.shop.ustaadByMachine) {
-    const first = db.users.find((u) => u.role === 'ustaad');
+    const machines = getTrade(db.shop.trade).machines;
+    // Only the demo shop nobody has touched gets the demo's second Ustaad, for fridges.
+    // A shop that has made the people its own keeps exactly the people it has: nobody is invented.
+    const demo = isFirstDemoShop(db);
+    if (demo) {
+      db.users.push({ id: IDS.mukesh, name: 'Mukeshbhai', role: 'ustaad', lang: 'hinglish' });
+      db.convos[IDS.mukesh] = emptyConversation();
+    }
+    const ustaads = db.users.filter((u) => u.role === 'ustaad' && u.active !== false);
+    const first = ustaads[0];
     if (first) {
-      if (db.users.filter((u) => u.role === 'ustaad').length === 1 && !db.users.some((u) => u.id === IDS.mukesh)) {
-        db.users.push({ id: IDS.mukesh, name: 'Mukeshbhai', role: 'ustaad', lang: 'hinglish' });
-        db.convos[IDS.mukesh] = emptyConversation();
+      db.shop.ustaadByMachine = Object.fromEntries(machines.map((m) => [m.id, demo && m.id === 'fridge' ? IDS.mukesh : first.id]));
+      if (!demo) {
+        // Everyone keeps the Ustaad they had: where that is not the shop's Ustaad for a
+        // machine, it becomes their own choice for it, so nothing moves to another queue.
+        for (const person of db.users) {
+          const own = person.ustaadId;
+          if (person.role === 'ustaad' || !own || own === first.id || !ustaads.some((u) => u.id === own)) continue;
+          person.ustaadByMachine = Object.fromEntries(machines.map((m) => [m.id, own]));
+        }
       }
-      const fridge = db.users.find((u) => u.id === IDS.mukesh && u.role === 'ustaad') ?? first;
-      db.shop.ustaadByMachine = Object.fromEntries(
-        getTrade(db.shop.trade).machines.map((m) => [m.id, m.id === 'fridge' ? fridge.id : first.id]),
-      );
+      followUstaads(db);
+    }
+  }
+
+  // The Setup page belongs to the owner. An early build let anyone change their role, so a
+  // shop may have none: the account that was created as the owner takes the role back,
+  // unless that would leave the shop without an Ustaad or a technician.
+  if (!db.users.some((u) => u.role === 'owner' && u.active !== false)) {
+    const was = db.users.find((u) => u.id === IDS.owner && u.active !== false);
+    const othersLikeHim = was ? db.users.filter((u) => u.role === was.role && u.active !== false && u.id !== was.id).length : 0;
+    if (was && othersLikeHim > 0) {
+      was.role = 'owner';
+      const ustaads = db.users.filter((u) => u.role === 'ustaad' && u.active !== false);
+      if (db.shop.ustaadByMachine && ustaads.length) {
+        for (const [machine, id] of Object.entries(db.shop.ustaadByMachine)) {
+          if (!ustaads.some((u) => u.id === id)) db.shop.ustaadByMachine[machine] = ustaads[0].id;
+        }
+        followUstaads(db);
+      }
     }
   }
   return db;

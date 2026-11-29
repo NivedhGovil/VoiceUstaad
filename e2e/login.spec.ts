@@ -153,6 +153,44 @@ test('someone who leaves is no longer offered at login, and the shop always keep
   await expect(page.getByTestId('login-name').locator('option')).toHaveText(['Naam chuniye', 'Rameshbhai']);
 });
 
+test('the last Ustaad cannot be turned into a technician', async ({ page }) => {
+  await page.goto('./');
+  await login(page, 'u_owner', 'owner');
+  await page.getByTestId('nav-setup').click();
+  await page.getByTestId('setup-remove-u_mukesh').click();
+  await page.getByTestId('setup-remove-u_mukesh').click();
+  await page.getByTestId('setup-edit-u_ramesh').click();
+  await page.getByTestId('person-role-technician').click();
+  await page.getByTestId('person-save').click();
+  await expect(page.getByTestId('person-sheet')).toContainText('Kam se kam ek Ustaad chahiye.');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('setup-ustaads')).toContainText('Rameshbhai');
+});
+
+test('the demo guide never speaks as someone else once its person has left the shop', async ({ page }) => {
+  await page.goto('./');
+  await login(page, 'u_owner', 'owner');
+  await page.getByTestId('nav-setup').click();
+  await page.getByTestId('setup-remove-u_ramesh').click();
+  await page.getByTestId('setup-remove-u_ramesh').click();
+  await expect(page.locator('.toast')).toContainText('Rameshbhai ko hata diya');
+
+  // Imran is at a read-back: a "Yes" now would save his job.
+  await page.getByTestId('user-chip').click();
+  await page.getByTestId('user-u_imran').click();
+  await say(page, 'LG microwave, heating issue, HV diode badla, 350 rupaye.');
+  await expectReply(page, 'LG microwave, HV diode badla, bill ₹350. Yes ya no?');
+
+  // Every demo step that was Rameshbhai's is switched off, and says why.
+  await page.getByTestId('menu-button').click();
+  await page.getByTestId('menu-demo').click();
+  for (const n of [8, 9, 10, 11, 12, 13]) await expect(page.getByTestId(`demo-step-${n}`)).toBeDisabled();
+  await expect(page.getByTestId('demo-sheet')).toContainText('wo ab shop ki list mein nahi hain');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('job-done-card')).toHaveCount(0);
+  await expect(page.getByTestId('user-chip')).toContainText('Imran');
+});
+
 test('only the owner has the Setup page', async ({ page }) => {
   await open(page);
   await expect(page.getByTestId('nav-setup')).toHaveCount(0);

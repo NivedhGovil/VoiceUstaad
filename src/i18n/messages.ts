@@ -490,6 +490,13 @@ export const webSearching = fixed(
   'The shop has no confirmed record for this. Searching the internet.',
 );
 
+/** Said when something is said while the search is still out: it has not been forgotten. */
+export const webStillSearching = fixed(
+  'Abhi internet par dhoondh raha hoon. Ek pal ruko.',
+  'अभी इंटरनेट पर ढूँढ रहा हूँ। एक पल रुकिए।',
+  'Still searching the internet. One moment.',
+);
+
 export const webSearchingMore = fixed('Internet par aur dekh raha hoon.', 'इंटरनेट पर और देख रहा हूँ।', 'Looking further on the internet.');
 
 /** The safety warning still comes first; then the answer, marked as coming from the internet. */

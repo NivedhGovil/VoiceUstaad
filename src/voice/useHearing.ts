@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import type { Conversation, DB, TechPending, UstaadPending, User } from '../domain/types';
 import { buildLexicon } from '../nlu/lexindex';
+import { tokenize, words } from '../nlu/normalize';
 import { biasPhrases } from './phrases';
 import { expectFrom, pickHeard } from './rerank';
 import { micLangFor } from './stt/registry';
@@ -16,13 +17,14 @@ export function useHearing(db: DB, user: User, convo: Conversation) {
   const phrases = useMemo(() => biasPhrases(db.shop.trade, micLang, db.words), [db.shop.trade, micLang, db.words]);
   const pending = convo.pending as TechPending | UstaadPending | null;
   const expect = expectFrom(pending);
-  const machineHint =
-    pending && 'draft' in pending ? pending.draft.machine
-    : pending?.kind === 'clarify_symptom' ? pending.query.machine
-    : undefined;
+  // Someone in the shop, or a customer, may be called Yash: a name is never read as "yes".
+  const names = useMemo(() => {
+    const all = [...db.users.map((person) => person.name), ...db.jobs.map((job) => job.customer?.name ?? '')];
+    return new Set(all.flatMap((name) => words(tokenize(name)).map((token) => token.norm)));
+  }, [db.users, db.jobs]);
   const chooseHeard = useCallback(
-    (alternatives: string[]) => pickHeard(alternatives, { lex, expect, machineHint }),
-    [lex, expect, machineHint],
+    (alternatives: string[], info: { alone: boolean }) => pickHeard(alternatives, { lex, expect, alone: info.alone, names }),
+    [lex, expect, names],
   );
   return { micLang, phrases, chooseHeard };
 }

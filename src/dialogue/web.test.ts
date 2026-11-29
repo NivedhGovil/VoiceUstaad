@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { askInternet, assistRequest } from '../assist/client';
+import { askInternet, assistRequest, onlyKnownWords } from '../assist/client';
 import type { DB, Message, Payload, TechPending, WebResult } from '../domain/types';
 import { verificationOf, verifiedJobs } from '../kb/kb';
+import { buildLexicon } from '../nlu/lexindex';
 import { createSeed, IDS } from '../store/seed';
 import { MAX_WEB_ANSWERS, technicianTurn, technicianWebResult } from './technician';
 import { ustaadEnter, ustaadTurn } from './ustaad';
@@ -258,6 +259,122 @@ describe('when it does not help: the standard line, then the Ustaad', () => {
   });
 });
 
+describe('while the search is out', () => {
+  const STILL = 'Abhi internet par dhoondh raha hoon. Ek pal ruko.';
+
+  it.each(['theek hai', 'haan', 'ok', 'hmm', 'accha', 'ek minute', '', 'khrrr', SPARK])('"%s" does not cancel it: the answer still arrives', (line) => {
+    const waiting = asked();
+    const id = lookup(waiting).id;
+    let db = tech(waiting, line);
+    expect(said(db)).toBe(STILL);
+    expect(lookup(db)).toMatchObject({ kind: 'web_lookup', id });
+    db = technicianWebResult(db, IDS.rohan, id, { status: 'found', text: MICA, sources: SOURCES }, tick());
+    expect(said(db)).toBe(WEB_ANSWER);
+  });
+
+  it('"Rameshbhai ko bhejo" stops waiting: the standard offer, and the late answer is dropped', () => {
+    const waiting = asked();
+    const id = lookup(waiting).id;
+    const db = tech(waiting, 'Rameshbhai ko bhejo');
+    expect(said(db)).toBe(NO_RECORD);
+    expect(db.questions).toHaveLength(0);
+    expect(technicianWebResult(db, IDS.rohan, id, { status: 'found', text: MICA, sources: SOURCES }, tick())).toBe(db);
+    // It is not searched for a second time.
+    expect(said(tech(db, 'yes'))).toBe('Bhej diya. Jawab aane tak part mat badlo.');
+  });
+
+  it('a job, a new word or another question does take over', () => {
+    expect(said(tech(asked(), 'LG microwave, heating issue, HV diode badla, 350 rupaye.'))).toBe('Shah ji ka LG microwave, HV diode badla, bill ₹350. Yes ya no?');
+    expect(said(tech(asked(), 'Naya shabd: pankho matlab fan'))).toBe('Pankho matlab fan?');
+    expect(said(tech(asked(), 'IFB microwave garam nahi ho raha'))).not.toBe(STILL);
+  });
+
+  it('a lookup started after a demo reset can never be taken for an earlier one', () => {
+    const before = asked();
+    const after = tech(createSeed(tick()), SPARK);
+    expect(lookup(after).id).not.toBe(lookup(before).id);
+    // The earlier search comes back late, into the new shop: it is not this lookup's answer.
+    expect(technicianWebResult(after, IDS.rohan, lookup(before).id, { status: 'found', text: MICA, sources: SOURCES }, tick())).toBe(after);
+  });
+});
+
+describe('after an answer: only what is about the repair goes back to the internet', () => {
+  const NOISE = 'Awaaz saaf nahi aayi. Phone paas laakar dobara bolo.';
+  const BUTTONS = ['Kaam ban gaya', 'Nahi bana', 'Rameshbhai ko bhejo'];
+
+  it.each(['khrrr shhh', 'customer aa gaya', 'Shah ji ka phone aaya tha 9876543210', '', 'ho gaya kya', 'kaam ho gaya tha lekin'])(
+    '"%s" starts no search and keeps the three buttons',
+    (line) => {
+      const db = tech(answered(), line);
+      expect(said(db)).toBe(NOISE);
+      expect(last(db).choices?.map((choice) => choice.label)).toEqual(BUTTONS);
+      expect(db.convos[IDS.rohan].pending).toMatchObject({ kind: 'web_followup' });
+    },
+  );
+
+  it('however often he is not understood, "Nahi bana" still leads to the Ustaad', () => {
+    let db = answered();
+    for (let n = 0; n < 5; n++) db = tech(db, n % 2 ? '' : 'khrrr shhh');
+    expect(db.convos[IDS.rohan].pending).toMatchObject({ kind: 'web_followup' });
+    expect(last(db).choices?.map((choice) => choice.label)).toEqual(BUTTONS);
+    expect(said(tech(db, 'Nahi bana'))).toBe(NO_RECORD);
+  });
+
+  it.each(['mica sheet theek hai, ab kya dekhun', 'wo bhi dekh liya, aur batao', 'kaise check karun', 'mica sheet kahan hoti hai', 'phir bhi sparking ho rahi hai'])(
+    '"%s" is a follow-up and goes back to the search',
+    (line) => {
+      const db = tech(answered(), line);
+      expect(said(db)).toBe('Internet par aur dekh raha hoon.');
+      expect(lookup(db).turns.at(-1)).toEqual({ role: 'technician', text: line });
+    },
+  );
+
+  it('a word taught in between does not lose it: "nahi bana" still leads to the Ustaad', () => {
+    let db = tech(answered(), 'Naya shabd: pankho matlab fan');
+    expect(said(db)).toBe('Pankho matlab fan?');
+    db = tech(db, 'yes');
+    expect(db.words.some((word) => word.phrase === 'pankho')).toBe(true);
+    expect(said(tech(db, 'nahi bana'))).toBe(NO_RECORD);
+    // And what he checked still goes back to the same conversation, not to a new one.
+    const more = tech(db, 'mica sheet theek hai, ab kya dekhun');
+    expect(lookup(more).turns).toEqual([
+      { role: 'assistant', text: MICA },
+      { role: 'technician', text: 'mica sheet theek hai, ab kya dekhun' },
+    ]);
+  });
+
+  it('"ho gaya" said too soon does not restart the count of internet answers', () => {
+    let db = tech(answered(), 'ho gaya');
+    for (let n = 1; n < MAX_WEB_ANSWERS; n++) {
+      db = tech(db, 'mica sheet theek hai, ab kya dekhun');
+      expect(said(db)).toBe('Internet par aur dekh raha hoon.');
+      db = internet(db, { text: `Agla check number ${n}`, sources: SOURCES });
+      db = tech(db, 'ho gaya');
+    }
+    // The internet has had its three turns on this fault: now it is the Ustaad's.
+    expect(said(tech(db, 'mica sheet theek hai, ab kya dekhun'))).toBe(NO_RECORD);
+  });
+
+  it('once the question is with the Ustaad, the internet is not asked again', () => {
+    let db = tech(tech(answered(), 'nahi bana'), 'yes');
+    expect(said(db)).toBe('Bhej diya. Jawab aane tak part mat badlo.');
+    db = tech(db, 'mica sheet theek hai, ab kya dekhun');
+    expect(said(db)).toBe('Ye sawaal pehle se Rameshbhai ke paas hai. Jawab aane tak part mat badlo.');
+    expect(db.questions).toHaveLength(1);
+  });
+
+  it('the fault is "the job in hand" for a few hours, not for the next customer', () => {
+    const soon = tech(tech(answered(), 'ho gaya'), 'mica sheet badli, 250 rupaye');
+    expect(said(soon)).toBe('IFB microwave, mica sheet badli, bill ₹250. Yes ya no?');
+    // The next day, a job on an IFB microwave is its own job: the fault is asked, not assumed.
+    const done = tech(answered(), 'ho gaya');
+    clock += 26 * 60 * 60 * 1000;
+    const later = tech(done, 'IFB microwave, fuse badla, 250 rupaye');
+    const draft = (later.convos[IDS.rohan].pending as { draft?: { symptoms: string[] } } | null)?.draft;
+    expect(draft?.symptoms ?? []).toEqual([]);
+  });
+});
+
 describe('answers that arrive late', () => {
   it('are dropped once the conversation has moved on', () => {
     const waiting = asked();
@@ -320,6 +437,28 @@ describe('what leaves the device', () => {
       safety: 'Unplug it and discharge the capacitor.', turns: [],
     });
     expect(JSON.stringify(request)).not.toMatch(/Shah|Vasna|Rohan/);
+  });
+
+  it('only words the app knows: a name, a phone number or noise is taken out first', () => {
+    const lex = buildLexicon('appliance', []);
+    expect(onlyKnownWords('Shah ji ke IFB microwave mein sparking ho rahi hai, phone 9876543210', lex)).toBe('ji ke IFB microwave mein sparking ho rahi hai');
+    expect(onlyKnownWords('mica sheet theek hai, ab kya dekhun', lex)).toBe('mica sheet theek hai, ab kya dekhun');
+    expect(onlyKnownWords('wo bhi dekh liya, aur batao', lex)).toContain('aur batao');
+    expect(onlyKnownWords('Sharma aunty 22 Alkapuri Society 9825012345', lex)).not.toMatch(/Sharma|Alkapuri|9825012345/);
+    expect(onlyKnownWords('2 saal purana hai, 350 rupaye', lex)).toBe('2 saal purana hai, 350 rupaye');
+    expect(onlyKnownWords('Zzkrrt Qwpl', lex)).toBe('');
+    expect(onlyKnownWords('माइका शीट ठीक है', lex)).toBe('माइका शीट ठीक है');
+  });
+
+  it('what he says in the conversation is cleaned the same way before it goes', () => {
+    let db = tech(seed(), 'Shah ji ke IFB microwave mein sparking ho rahi hai');
+    db = internet(db, { text: MICA, sources: SOURCES });
+    db = tech(db, 'mica sheet theek hai, Shah ji bol rahe hain 9876543210 par call karo');
+    const request = assistRequest(db, db.users[0], lookup(db));
+    expect(JSON.stringify(request)).not.toMatch(/Shah|9876543210/);
+    expect(request.statement).toContain('IFB microwave mein sparking');
+    expect(request.turns[0]).toEqual({ role: 'assistant', text: MICA });
+    expect(request.turns[1].text).toContain('mica sheet theek hai');
   });
 
   it('a failed or malformed reply from the server is an error, never an exception', async () => {

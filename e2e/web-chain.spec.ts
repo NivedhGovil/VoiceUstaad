@@ -66,6 +66,8 @@ test('a real lookup: the page asks its own server, the server asks the API, and 
     page,
     'Internet se mila, shop ka pakka record nahi: Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
   );
+  // The second answer comes with the page it was found on in that turn.
+  await expect(page.getByTestId('web-card').last().getByTestId('web-source')).toHaveText([/Waveguide damage in a microwave oven/]);
   const second = (await seen())[1];
   expect(second.body.messages.map((message) => message.role)).toEqual(['user', 'assistant', 'user']);
   expect(second.body.messages[0].content).toContain('Already checked and found fine: mica sheet');
@@ -96,4 +98,20 @@ test('nothing about the customer or the shop goes with a lookup', async ({ page 
   const sent = JSON.stringify((await seen()).map((request) => request.body));
   expect(sent).toContain('Machine: Whirlpool fridge');
   for (const secret of ['Shah', 'Vasna', 'Rohan', 'Mukesh', 'Ramesh', '350', 'upi', 'phone', 'e2e-test-key']) expect(sent, secret).not.toContain(secret);
+});
+
+test('a name and a phone number said in the question itself are taken out before it leaves', async ({ page }) => {
+  await page.goto('./');
+  await login(page, 'u_rohan');
+  await say(page, 'Sharma ji ke IFB microwave mein sparking ho rahi hai, unka number 9825012345 hai');
+  await expect(page.getByTestId('web-card').first()).toBeVisible();
+  await say(page, 'mica sheet theek hai, Sharma ji bol rahe hain 9825012345 par call karo');
+  await expect(page.getByTestId('web-card')).toHaveCount(2);
+
+  const requests = await seen();
+  expect(requests).toHaveLength(2);
+  const sent = JSON.stringify(requests.map((request) => request.body));
+  expect(sent).toContain('IFB microwave mein sparking');
+  expect(sent).toContain('mica sheet theek hai');
+  for (const secret of ['Sharma', '9825012345']) expect(sent, secret).not.toContain(secret);
 });

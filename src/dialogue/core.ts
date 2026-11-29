@@ -215,7 +215,7 @@ export function blankParsed(text: string): Parsed {
     raw: text, tokens: [], empty: false, yes: false, no: false, soft: false, leading: null, rest: '',
     symptoms: [], parts: [], adviceNegated: false, partStatus: [], numbers: [], next: false, cancel: false, other: false,
     noWarranty: false, still: false, negated: false, negWord: false, approves: false, saysWrong: false, both: false,
-    worked: false, toUstaad: false, bare: false, unknown: [],
+    worked: false, saidDone: false, toUstaad: false, bare: false, about: false, unknown: [],
   };
 }
 

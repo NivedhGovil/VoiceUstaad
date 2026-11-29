@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { logout, resetEverything, savePerson, saveProfile, saveShop, switchUser } from '../app/actions';
+import { currentUser, logout, resetEverything, savePerson, saveProfile, saveShop, switchUser } from '../app/actions';
 import { closeSheet, openSheet, requestSample, showToast } from '../app/uiState';
 import { line, LINES, type LineKey } from '../dialogue/samples';
 import type { DB, Lang, User } from '../domain/types';
@@ -8,6 +8,7 @@ import type { UiKey } from '../i18n/ui';
 import { ustaadIdFor, ustaadQueue } from '../kb/kb';
 import { getTrade } from '../lexicon';
 import { DEFAULT_SHOP_NAME, runtimeConfig } from '../store/config';
+import { getDB } from '../store/db';
 import { setPrefs, usePrefs } from '../store/prefs';
 import { IDS } from '../store/seed';
 import { activeSttProvider, MIC_LANGUAGES, micLangFor, STT_PROVIDERS } from '../voice/stt/registry';
@@ -193,7 +194,12 @@ export function PersonSheet({ userId, role: startRole }: { userId?: string; role
       setError(t('profile.nameNeeded'));
       return;
     }
-    savePerson({ id: person?.id, name, role, lang, machines: role === 'ustaad' ? covers : undefined });
+    const result = savePerson({ id: person?.id, name, role, lang, machines: role === 'ustaad' ? covers : undefined });
+    if (result !== 'ok') {
+      // The shop always keeps an Ustaad and a technician.
+      setError(t(result === 'last-ustaad' ? 'setup.remove.lastUstaad' : 'setup.remove.lastTechnician'));
+      return;
+    }
     showToast(t(person ? 'setup.saved' : 'setup.added', { name: name.trim() }));
     closeSheet();
   };
@@ -513,12 +519,16 @@ const SECTIONS: Array<{ title: UiKey; steps: DemoStep[] }> = [
 export function DemoSheet() {
   const { db, t } = useApp();
   const idOf = (who: DemoStep['who']) => (who === 'rohan' ? IDS.rohan : IDS.ramesh);
-  const personOf = (who: DemoStep['who']) => db.users.find((u) => u.id === idOf(who));
+  /** The person a step belongs to, if they are still in the shop. */
+  const personOf = (who: DemoStep['who']) => db.users.find((u) => u.id === idOf(who) && u.active !== false);
 
   const run = (step: DemoStep) => {
     const person = personOf(step.who);
     if (!person) return;
     switchUser(person.id);
+    // A step is said by the person it belongs to and by nobody else: if the app is
+    // not now that person, nothing is said.
+    if (currentUser(getDB()).id !== person.id) return;
     closeSheet();
     if (!step.say) return;
     const text = step.say === 'yes' ? 'Yes' : step.say === 'no' ? 'No' : line(step.say, person.lang);
@@ -545,7 +555,8 @@ export function DemoSheet() {
                   </span>
                   {said && <p className="demo__say">“{said}”</p>}
                   {person?.lang === 'hinglish' && <p className="demo__hear">→ {step.hear}</p>}
-                  {!ready && step.after && <p className="demo__need">{t('demo.needs', { step: `#${step.after}` })}</p>}
+                  {!ready && person && step.after && <p className="demo__need">{t('demo.needs', { step: `#${step.after}` })}</p>}
+                  {!person && <p className="demo__need">{t('demo.gone')}</p>}
                 </div>
                 <button type="button" className="demo__run" disabled={!ready} onClick={() => run(step)} data-testid={`demo-step-${step.n}`}>
                   <PlayIcon size={14} />
