@@ -38,7 +38,7 @@ export function TechnicianScreen({ speaker }: { speaker: Speaker }) {
   const openJob = db.jobs.find((j) => j.status === 'open' && j.technicianId === user.id);
   const empty = convo.messages.length === 0;
   // Sample lines belong to the demo shop. A real shop never sends a made-up line by accident.
-  const samples = db.shop.demo ? samplesFor(db, user, convo) : [];
+  const samples = db.shop.demo ? samplesFor(db, { ...user, lang }, convo) : [];
   // The dashboard is the first thing on Home; once the person talks, the conversation takes the space.
   const [dash, setDash] = useState(empty);
   const count = convo.messages.length;

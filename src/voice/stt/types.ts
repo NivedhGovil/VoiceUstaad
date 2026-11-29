@@ -63,8 +63,11 @@ export interface SttHandlers {
   onStart?(): void;
   /** Words heard so far, for engines that stream. `final` is true once the engine will not revise them. */
   onText?(text: string, final: boolean): void;
-  /** Input level 0..1, about twenty times a second, for the meter. `speaking` is sound above the background. */
-  onLevel?(level: number, elapsedMs: number, speaking: boolean): void;
+  /**
+   * Input level 0..1, about twenty times a second, for the meter. `speaking` is sound above the background.
+   * `quietMs`: once speech has been heard, how long it has been quiet since (0 while speaking or before any speech).
+   */
+  onLevel?(level: number, elapsedMs: number, speaking: boolean, quietMs?: number): void;
   /** Recording finished; the audio is on its way to the service. */
   onProcessing?(): void;
   /** The finished result, once. An empty `raw` means no words were made out. */
@@ -122,3 +125,10 @@ export interface SttProvider {
   availability(): SttAvailability;
   start(options: SttStartOptions, handlers: SttHandlers): SttSession;
 }
+
+/**
+ * After speech, this long with no speech ends the recording and sends it on.
+ * The countdown starts only once speech was heard, and starts again whenever
+ * the person speaks; pauses between words and sentences are shorter.
+ */
+export const END_OF_SPEECH_MS = 3000;

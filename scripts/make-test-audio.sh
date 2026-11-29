@@ -28,6 +28,11 @@ say en "but rotation is not happening" "$tmp/b.wav"
 ffmpeg -loglevel error -y -i "$tmp/a.wav" -f lavfi -t 1.5 -i "anullsrc=r=16000:cl=mono" -i "$tmp/b.wav" \
   -filter_complex "[0][1][2]concat=n=3:v=0:a=1" -ac 1 -ar 16000 -c:a pcm_s16le pauses.wav
 
+# A longer pause (2.5 s), still shorter than the 3 s that ends a recording: the countdown
+# shows during it and starts again when the second sentence begins.
+ffmpeg -loglevel error -y -i "$tmp/a.wav" -f lavfi -t 2.5 -i "anullsrc=r=16000:cl=mono" -i "$tmp/b.wav" \
+  -filter_complex "[0][1][2]concat=n=3:v=0:a=1" -ac 1 -ar 16000 -c:a pcm_s16le pause-2500.wav
+
 # A little quieter, as from a phone on the bench (-14 dB): must still count as fine.
 ffmpeg -loglevel error -y -i hindi-normal.wav -af "volume=-14dB" -c:a pcm_s16le hindi-bench.wav
 # Very quiet, as from across the room with no gain control (-34 dB): weak.

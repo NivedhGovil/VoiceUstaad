@@ -48,7 +48,11 @@ export function newCatalogItem(kind: 'm' | 'p' | 'b' | 'f', name: string, words:
   };
 }
 
-export function newShop(profile: ShopProfile, ustaad: PersonDraft, technicians: PersonDraft[], now: number, id = newShopId(now)): DB {
+/**
+ * `ustaad` may be null and `technicians` empty when the owner chose to start
+ * now and fill the rest in later (`incomplete`): nothing missing is made up.
+ */
+export function newShop(profile: ShopProfile, ustaad: PersonDraft | null, technicians: PersonDraft[], now: number, id = newShopId(now), incomplete = false): DB {
   let n = 0;
   const person = (draft: PersonDraft, role: User['role']): User => ({
     id: `u_${String(++n).padStart(2, '0')}`,
@@ -61,10 +65,12 @@ export function newShop(profile: ShopProfile, ustaad: PersonDraft, technicians: 
     createdAt: now,
   });
 
-  const theUstaad = person(ustaad, 'ustaad');
-  const owner: User = { ...person({ name: profile.ownerName, lang: profile.lang }, 'owner'), ustaadId: theUstaad.id, designation: undefined };
-  const team = technicians.filter((t) => t.name.trim()).map((t) => ({ ...person(t, 'technician'), ustaadId: theUstaad.id }));
-  const users = [owner, theUstaad, ...team];
+  // The Ustaad is numbered first, as shops set up before this have it (u_01, then the owner).
+  const theUstaad = ustaad?.name.trim() ? person(ustaad, 'ustaad') : undefined;
+  const owner: User = { ...person({ name: profile.ownerName, lang: profile.lang }, 'owner'), designation: undefined };
+  if (theUstaad) owner.ustaadId = theUstaad.id;
+  const team = technicians.filter((t) => t.name.trim()).map((t) => ({ ...person(t, 'technician'), ustaadId: theUstaad?.id }));
+  const users = [owner, ...(theUstaad ? [theUstaad] : []), ...team];
 
   const catalog: ShopCatalog = {};
   const own = (profile.ownEquipment ?? []).map((name) => name.trim()).filter(Boolean);
@@ -84,9 +90,10 @@ export function newShop(profile: ShopProfile, ustaad: PersonDraft, technicians: 
     equipment: profile.equipment,
     catalog: own.length ? catalog : undefined,
     createdAt: now,
+    ...(incomplete ? { setupIncomplete: true } : {}),
   };
   // Every machine the shop repairs starts with its one Ustaad.
-  shop.ustaadByMachine = Object.fromEntries(tradeOf(shop).machines.map((m) => [m.id, theUstaad.id]));
+  if (theUstaad) shop.ustaadByMachine = Object.fromEntries(tradeOf(shop).machines.map((m) => [m.id, theUstaad.id]));
 
   const convos: DB['convos'] = {};
   for (const user of users) convos[user.id] = emptyConversation();
@@ -99,7 +106,7 @@ export function newShop(profile: ShopProfile, ustaad: PersonDraft, technicians: 
     // The person who set the shop up is the one using it now.
     currentUserId: owner.id,
     lastTechnicianId: team[0]?.id ?? owner.id,
-    lastUstaadId: theUstaad.id,
+    lastUstaadId: theUstaad?.id,
     jobs: [],
     fixes: [],
     questions: [],
@@ -109,4 +116,18 @@ export function newShop(profile: ShopProfile, ustaad: PersonDraft, technicians: 
     convos,
     seq: { job: 0, bill: 0, fix: 0, question: 0, word: 0, message: 0, notice: 0, user: users.length },
   };
+}
+
+/** What a shop started early still lacks. Shown in Settings; never filled in for the owner. */
+export type SetupGap = 'name' | 'city' | 'trade' | 'ustaad' | 'tech';
+export function missingSetup(db: DB): SetupGap[] {
+  if (db.shop.demo) return [];
+  const active = db.users.filter((u) => u.active !== false);
+  const gaps: SetupGap[] = [];
+  if (!db.shop.name?.trim()) gaps.push('name');
+  if (!db.shop.city?.trim()) gaps.push('city');
+  if (!db.shop.trade) gaps.push('trade');
+  if (!active.some((u) => u.role === 'ustaad')) gaps.push('ustaad');
+  if (!active.some((u) => u.role === 'technician')) gaps.push('tech');
+  return gaps;
 }

@@ -148,6 +148,12 @@ export interface Shop {
   /** What the shop added itself. */
   catalog?: ShopCatalog;
   createdAt?: number;
+  /**
+   * The owner started using the app before filling in everything (shop name,
+   * city, Ustaad, technicians). Settings lists what is still missing; nothing
+   * missing is made up. Cleared once the details are in.
+   */
+  setupIncomplete?: boolean;
   /** UPI ID (VPA) the shop is paid on. Never invented: empty until someone sets it. */
   upiId?: string;
   /** Payee name shown in the customer's UPI app. */

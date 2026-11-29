@@ -229,6 +229,44 @@ test.describe('natural pauses', () => {
   }));
 });
 
+test.describe('sending by itself after 3 seconds of quiet', () => {
+
+  test('after speech, a countdown shows and the recording goes on its own, without tapping Stop', withMic('hindi-normal.wav', async (page) => {
+    await openAsRohan(page);
+    await willAnswer(transcript(Q1));
+    await page.getByTestId('bolo').click();
+    // While speaking: "listening", no countdown.
+    await expect(page.getByTestId('listening-hint')).toBeVisible({ timeout: 4000 });
+    // The clip ends: the countdown starts, and the recording ends by itself.
+    await expect(page.getByTestId('send-in')).toBeVisible({ timeout: 12000 });
+    await expect(page.getByTestId('recording')).toHaveCount(0, { timeout: 15000 });
+    await expect(page.getByTestId('composer-input')).toHaveValue(Q1, { timeout: 10000 });
+    expect(await seen()).toHaveLength(1);
+    // 6.3 s of clip, then about 3 s of quiet: not cut early, not held long.
+    const seconds = await lastRecordingSeconds();
+    if (seconds !== null) {
+      expect(seconds).toBeGreaterThan(8.5);
+      expect(seconds).toBeLessThan(11.5);
+    }
+  }));
+
+  test('a 2.5 s pause counts down, then speaking again cancels it; the whole of it is sent once', withMic('pause-2500.wav', async (page) => {
+    await openAsRohan(page);
+    await willAnswer(transcript('Motor start ho raha hai, but rotation nahi ho raha.'));
+    await page.getByTestId('bolo').click();
+    // The pause: the countdown appears…
+    await expect(page.getByTestId('send-in')).toBeVisible({ timeout: 8000 });
+    // …and the second sentence starts it again: back to listening, still recording.
+    await expect(page.getByTestId('listening-hint')).toBeVisible({ timeout: 4000 });
+    await expect(page.getByTestId('recording')).toBeVisible();
+    await expect(page.getByTestId('composer-input')).toHaveValue(/rotation/, { timeout: 20000 });
+    expect(await seen()).toHaveLength(1);
+    // 6.7 s with the 2.5 s pause inside: all of it recorded.
+    const seconds = await lastRecordingSeconds();
+    if (seconds !== null) expect(seconds).toBeGreaterThan(6.6);
+  }));
+});
+
 test.describe('a quiet room', () => {
 
   test('nobody speaks: nothing is sent to Sarvam, and the app says it heard no speech', withMic('room-tone.wav', async (page) => {

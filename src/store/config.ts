@@ -47,7 +47,8 @@ export interface EffectiveShop extends Shop {
 
 /** What this device should use: its own settings first, then the server's, then defaults. */
 export function shopOf(db: DB, config: RuntimeConfig = runtimeConfig()): EffectiveShop {
-  const name = db.shop.name?.trim() || config.shopName || DEFAULT_SHOP_NAME;
+  // A real shop whose name is not in yet has none: no other shop's name is put on its bills.
+  const name = db.shop.name?.trim() || config.shopName || (db.shop.demo ? DEFAULT_SHOP_NAME : '');
   const local = isValidUpiId(db.shop.upiId) ? db.shop.upiId.trim() : undefined;
   const server = isValidUpiId(config.upiId) ? config.upiId.trim() : undefined;
   const upiId = local ?? server;

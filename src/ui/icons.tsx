@@ -31,6 +31,12 @@ export const MicIcon = (p: IconProps) => (
     <path d="M12 17.5v4" />
   </Svg>
 );
+export const HomeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3.5 11 12 4l8.5 7" />
+    <path d="M5.5 9.5V20h5v-5.5h3V20h5V9.5" />
+  </Svg>
+);
 export const StopIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor" stroke="none" />

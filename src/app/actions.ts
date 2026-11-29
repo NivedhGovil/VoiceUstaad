@@ -14,7 +14,7 @@ import { buildLexicon, hasTag, scan } from '../nlu/lexindex';
 import { foldKey, tokenize, words as wordTokens } from '../nlu/normalize';
 import { isValidUpiId } from '../store/config';
 import { addShop, closeShop, getActive, getDB, openDemo, openShop, removeShop, resetDemo, update } from '../store/db';
-import { newCatalogItem, newShop, type PersonDraft, type ShopProfile } from '../store/newShop';
+import { missingSetup, newCatalogItem, newShop, newShopId, type PersonDraft, type ShopProfile } from '../store/newShop';
 import { getPrefs, resetPrefs, setPrefs, type Prefs } from '../store/prefs';
 import { DEMO_SHOP_ID, emptyConversation } from '../store/seed';
 
@@ -33,8 +33,9 @@ const homeScreen = (role: Role): Prefs['screen'] => (role === 'ustaad' ? 'ustaad
 /* ------------------------------------------------------------------ */
 
 /** Finish onboarding: the new shop is stored in its own slot and opened, with its owner logged in. */
-export function setUpShop(profile: ShopProfile, ustaad: PersonDraft, technicians: PersonDraft[]): void {
-  const db = newShop(profile, ustaad, technicians, Date.now());
+export function setUpShop(profile: ShopProfile, ustaad: PersonDraft | null, technicians: PersonDraft[], incomplete = false): void {
+  const now = Date.now();
+  const db = newShop(profile, ustaad, technicians, now, newShopId(now), incomplete);
   addShop(db);
   setCurrency(db.shop.currency);
   setPrefs({ loggedIn: true, screen: 'technician' });
@@ -346,6 +347,8 @@ export function saveProfile(input: ProfileInput): void {
     if (!person || !input.name.trim()) return db;
     person.name = input.name.trim();
     person.lang = input.lang;
+    // A person choosing their language chooses it for this device: the whole app follows.
+    if (input.id === next.currentUserId) setPrefs({ lang: input.lang });
     person.micLang = input.micLang || undefined;
     if (input.ustaadByMachine && person.role !== 'ustaad') {
       person.ustaadByMachine = ownChoices(next, input.ustaadByMachine);
@@ -482,6 +485,8 @@ export function removePerson(userId: string): RemoveResult {
  * answer them, and whoever is logged in still exists.
  */
 function settle(db: DB): DB {
+  // A shop started early is complete once nothing is missing; Settings stops asking.
+  if (db.shop.setupIncomplete && !missingSetup(db).length) delete db.shop.setupIncomplete;
   const ustaads = activeUstaads(db);
   if (ustaads.length) {
     const byMachine: Record<string, string> = { ...db.shop.ustaadByMachine };

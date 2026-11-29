@@ -1,7 +1,7 @@
 import { runtimeConfig } from '../../store/config';
 import { worthSending } from '../audio/analyse';
 import { canRecord, startRecorder, type RecorderFailure } from '../audio/recorder';
-import type { SttErrorCode, SttProvider, SttSession } from './types';
+import { END_OF_SPEECH_MS, type SttErrorCode, type SttProvider, type SttSession } from './types';
 
 /**
  * Sarvam AI speech to text (Saaras v4), through this app's server.
@@ -91,6 +91,7 @@ export const sarvamSpeech: SttProvider = {
     const recorder = startRecorder({
       record: true,
       maxMs: Math.min(options.maxMs ?? SARVAM_MAX_MS, SARVAM_MAX_MS),
+      pauseMs: END_OF_SPEECH_MS,
       settings: options.capture,
       onLevel: handlers.onLevel,
       onStart: handlers.onStart,

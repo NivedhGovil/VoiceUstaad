@@ -3,8 +3,9 @@ import type { Choice, Heard, InputSource, Payload } from '../domain/types';
 import type { CaptureSettings } from './audio/recorder';
 import { SARVAM_MAX_MS } from './stt/sarvam';
 import { activeSttProvider, STT_PROVIDERS } from './stt/registry';
-import type { SttErrorCode, SttResult, SttSession } from './stt/types';
+import { END_OF_SPEECH_MS, type SttErrorCode, type SttResult, type SttSession } from './stt/types';
 import { stopSpeaking } from './tts/browserTts';
+import { setVoiceBusy } from '../app/uiState';
 
 /** Typed text sends this long after the keys stop, as the brief asks. */
 export const SEND_DELAY_MS = 2000;
@@ -23,8 +24,8 @@ const BURST_CHARS = 12;
 const MIC_START_TIMEOUT_MS = 5000;
 /** The same, when the browser may still be showing its "allow microphone?" prompt. */
 const MIC_PROMPT_TIMEOUT_MS = 30000;
-/** For an engine that streams words: after words, this long with no new ones ends the recording. Pauses between words are shorter. */
-export const WORDS_PAUSE_MS = 2000;
+/** For an engine that streams words: after words, this long with no new words and no speech ends the recording. */
+export const WORDS_PAUSE_MS = END_OF_SPEECH_MS;
 /** Below this, the engine's own confidence means "check the words": the transcript is not sent by itself. */
 export const LOW_CONFIDENCE = 0.55;
 /** Longest the browser fallback listens. */
@@ -85,12 +86,20 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases,
   const [countdownMs, setCountdownMs] = useState<number | null>(null);
   const [micError, setMicError] = useState<SttErrorCode | null>(null);
   const [level, setLevel] = useState(0);
+  /** While listening, after speech: how long until the recording ends and is sent on. Null while speaking. */
+  const [sendInMs, setSendInMs] = useState<number | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [maxMs, setMaxMs] = useState(0);
   /** What the engine returned for the text now in the box. Null for typed text. */
   const [heard, setHeardState] = useState<Heard | null>(null);
   /** The transcript needs a look before it goes (the engine was unsure, or it was edited). */
   const [hold, setHold] = useState<'unsure' | 'edited' | null>(null);
+
+  // Going to the main page asks first while a recording is running or being transcribed.
+  useEffect(() => {
+    setVoiceBusy(listening || processing);
+    return () => setVoiceBusy(false);
+  }, [listening, processing]);
 
   const textRef = useRef('');
   const sourceRef = useRef<InputSource>('typed');
@@ -152,8 +161,9 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases,
     watchdogRef.current = null;
   }, []);
   const clearPause = useCallback(() => {
-    if (pauseRef.current !== null) window.clearTimeout(pauseRef.current);
+    if (pauseRef.current !== null) window.clearInterval(pauseRef.current);
     pauseRef.current = null;
+    setSendInMs(null);
   }, []);
   const stopClock = useCallback(() => {
     if (clockRef.current !== null) window.clearInterval(clockRef.current);
@@ -361,6 +371,22 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases,
       if (granted && micTokenRef.current === token && !startedRef.current) watch(MIC_START_TIMEOUT_MS);
     });
 
+    /** After the last words, wait for quiet; any speech starts the wait again. Shown as a countdown. */
+    const armPause = () => {
+      clearPause();
+      const until = Date.now() + WORDS_PAUSE_MS;
+      setSendInMs(WORDS_PAUSE_MS);
+      pauseRef.current = window.setInterval(() => {
+        if (micTokenRef.current !== token || !sessionRef.current) return clearPause();
+        const left = until - Date.now();
+        setSendInMs(Math.max(0, left));
+        if (left <= 0) {
+          clearPause();
+          endMic(false);
+        }
+      }, 100);
+    };
+
     const session = provider.start(
       {
         lang: micLang,
@@ -373,12 +399,21 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases,
       {
         onStart: () => {
           if (micTokenRef.current !== token) return;
+          setSendInMs(null);
           startedRef.current = true;
           clearWatchdog();
           startClock();
         },
-        onLevel: (value) => {
-          if (micTokenRef.current === token) setLevel(value);
+        onLevel: (value, _elapsed, speaking, quietMs) => {
+          if (micTokenRef.current !== token) return;
+          setLevel(value);
+          if (provider.streams) {
+            // The browser engine: speech heard again restarts the wait after the last words.
+            if (speaking && pauseRef.current !== null) armPause();
+            return;
+          }
+          // A recorded engine: the recorder measures the quiet after speech and stops by itself at the limit.
+          setSendInMs(quietMs ? Math.max(0, END_OF_SPEECH_MS - quietMs) : null);
         },
         onText: (words, final) => {
           if (micTokenRef.current !== token || !provider.streams) return;
@@ -390,14 +425,11 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases,
           // Live words, shown as they come. Nothing is sent while the person is speaking.
           setText(words, 'mic');
           clearPause();
-          if (words.trim() && final) {
-            pauseRef.current = window.setTimeout(() => {
-              if (micTokenRef.current === token && sessionRef.current) endMic(false);
-            }, WORDS_PAUSE_MS);
-          }
+          if (words.trim() && final) armPause();
         },
         onProcessing: () => {
           if (micTokenRef.current !== token) return;
+          setSendInMs(null);
           setListening(false);
           stopClock();
           setLevel(0);
@@ -510,7 +542,7 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases,
 
   return {
     text, source, phase, listening, processing, thinking, countdownKey, countdownMs, micError,
-    level, elapsedMs, maxMs, heard, hold,
+    level, elapsedMs, maxMs, heard, hold, sendInMs,
     onChange, onCompositionStart, onCompositionEnd, pauseReview, sendNow, clear, toggleMic, retry, runSample, tap,
     dismissMicError: () => setMicError(null),
   };

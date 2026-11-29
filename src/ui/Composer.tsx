@@ -10,6 +10,7 @@ import type { UiKey } from '../i18n/ui';
 import type { Composer as ComposerApi } from '../voice/useComposer';
 import type { Speaker } from '../voice/useSpeaker';
 import { activeSttProvider, MIC_LANGUAGES, micLangFor, nextMicLang } from '../voice/stt/registry';
+import { END_OF_SPEECH_MS } from '../voice/stt/types';
 import type { SttErrorCode } from '../voice/stt/types';
 import { SourceBadge } from './Conversation';
 import { useApp } from './context';
@@ -120,7 +121,7 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
   const prefs = usePrefs();
   const box = useRef<HTMLTextAreaElement>(null);
   const provider = activeSttProvider();
-  const micLang = micLangFor(user, provider);
+  const micLang = micLangFor({ ...user, lang }, provider);
   const micLabel = MIC_LANGUAGES.find((m) => m.code === micLang)?.short ?? micLang;
   const finePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches;
 
@@ -237,7 +238,15 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
             {clock(composer.elapsedMs)}
           </span>
           <LevelMeter level={composer.level} label={t('rec.level')} />
-          {composer.maxMs > 0 && left <= 5000 && <span className="recbar__left">{t('rec.left', { n: Math.max(0, Math.ceil(left / 1000)) })}</span>}
+          {composer.maxMs > 0 && left <= 5000 && composer.sendInMs === null && <span className="recbar__left">{t('rec.left', { n: Math.max(0, Math.ceil(left / 1000)) })}</span>}
+          {composer.sendInMs !== null ? (
+            <span className="recbar__send" data-testid="send-in" data-ms={composer.sendInMs}>
+              <span className="recbar__ring" style={{ ['--p' as string]: String(1 - composer.sendInMs / END_OF_SPEECH_MS) }} aria-hidden="true" />
+              {t('rec.sendIn', { n: Math.max(1, Math.ceil(composer.sendInMs / 1000)) })}
+            </span>
+          ) : (
+            <span className="recbar__hint" data-testid="listening-hint">{t('rec.speakNow')}</span>
+          )}
         </div>
       )}
 

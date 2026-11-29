@@ -139,7 +139,8 @@ export function buildBill(db: DB, job: Job, lang: Lang, shop: EffectiveShop): Bi
   const date = formatDate(job.doneAt, lang);
 
   const lines = [
-    `*${shop.name}${shop.city ? `, ${shop.city}` : ''}*`,
+    // A shop that has not put its name in yet gets no name on the bill, never someone else's.
+    shop.name ? `*${shop.name}${shop.city ? `, ${shop.city}` : ''}*` : undefined,
     `${t('bill', lang)}: ${billNo}`,
     `${t('date', lang)}: ${date}`,
     '',
