@@ -14,6 +14,8 @@ export const machines: MachineDef[] = [
       'grill microwave', 'oven', 'microwev', 'maikrowev', 'mikrovev', 'micro oven',
       'माइक्रोवेव', 'माइक्रोवेव ओवन', 'सोलो माइक्रोवेव', 'माइक्रो वेव', 'ओवन',
       'માઇક્રોવેવ', 'માઈક્રોવેવ', 'ઓવન',
+      'मायक्रोवेव्ह', 'मायक्रोवेव', 'माइक्रोवेव्ह', 'मायक्रोव्हेव', 'मायक्रोवेव्ह ओव्हन', 'ओव्हन',
+      'ಮೈಕ್ರೋವೇವ್', 'ಮೈಕ್ರೋವೇವ್ ಓವನ್', 'ಮೈಕ್ರೋ ವೇವ್', 'ಮೈಕ್ರೊವೇವ್', 'ಓವನ್',
     ],
     safety: {
       hinglish: 'Plug nikaalo, capacitor discharge karo.',
@@ -54,6 +56,7 @@ export const machines: MachineDef[] = [
     words: [
       'ac', 'a c', 'a.c', 'air conditioner', 'aircon', 'split ac', 'window ac', 'inverter ac',
       'air condition', 'एसी', 'ए सी', 'एयर कंडीशनर', 'स्प्लिट एसी', 'विंडो एसी', 'એસી', 'એ સી',
+      'एअर कंडिशनर', 'एसी मशीन', 'ಎಸಿ', 'ಏಸಿ', 'ಎ ಸಿ', 'ಏರ್ ಕಂಡಿಷನರ್', 'ಸ್ಪ್ಲಿಟ್ ಎಸಿ',
     ],
     safety: {
       hinglish: 'Main switch band karo, capacitor discharge karo.',
@@ -84,6 +87,7 @@ export const machines: MachineDef[] = [
     words: [
       'fridge', 'refrigerator', 'frij', 'freez', 'freeze', 'freezer', 'double door fridge',
       'single door fridge', 'फ्रिज', 'फ़्रिज', 'रेफ्रिजरेटर', 'फ्रीज', 'फ्रीज़र', 'ફ્રિજ', 'ફ્રીજ',
+      'फ्रीझ', 'ಫ್ರಿಜ್', 'ಫ್ರಿಡ್ಜ್', 'ಫ್ರಿಜ್ಜು', 'ರೆಫ್ರಿಜರೇಟರ್', 'ಫ್ರೀಜರ್',
     ],
     safety: {
       hinglish: 'Plug nikaalo.',
@@ -112,6 +116,8 @@ export const machines: MachineDef[] = [
       'washing masin', 'vasing masin', 'washing mashin', 'front load', 'top load',
       'semi automatic', 'fully automatic', 'वॉशिंग मशीन', 'वाशिंग मशीन', 'वॉशिंग', 'वाशिंग',
       'વોશિંગ મશીન', 'વૉશિંગ મશીન',
+      'वॉशिंग मशिन', 'ವಾಷಿಂಗ್ ಮೆಷಿನ್', 'ವಾಷಿಂಗ್ ಮಷೀನ್', 'ವಾಷಿಂಗ್ ಮಷಿನ್', 'ವಾಶಿಂಗ್ ಮೆಷಿನ್', 'ವಾಷಿಂಗ್',
+      'washing mashin', 'vashing meshin',
     ],
     safety: {
       hinglish: 'Plug nikaalo, paani ka nal band karo.',
@@ -138,6 +144,7 @@ export const machines: MachineDef[] = [
     words: [
       'ro', 'r o', 'r.o', 'water purifier', 'purifier', 'ro purifier', 'water filter machine',
       'आरओ', 'आर ओ', 'वाटर प्यूरीफायर', 'प्यूरीफायर', 'આરઓ', 'આર ઓ',
+      'वॉटर प्युरिफायर', 'प्युरिफायर', 'ಆರ್‌ಓ', 'ಆರ್ ಓ', 'ಆರ್ಒ', 'ವಾಟರ್ ಪ್ಯೂರಿಫೈಯರ್', 'ಪ್ಯೂರಿಫೈಯರ್',
     ],
     safety: {
       hinglish: 'Plug nikaalo, paani ki supply band karo.',
@@ -164,6 +171,7 @@ export const machines: MachineDef[] = [
     words: [
       'tv', 't v', 't.v', 'television', 'led tv', 'lcd tv', 'smart tv', 'टीवी', 'टी वी',
       'टेलीविजन', 'टेलीविज़न', 'ટીવી', 'ટી વી',
+      'टीव्ही', 'टी व्ही', 'टिव्ही', 'ಟಿವಿ', 'ಟೀವಿ', 'ಟಿ ವಿ', 'ಟೆಲಿವಿಷನ್',
     ],
     safety: {
       hinglish: 'Plug nikaalo, panel ke andar high voltage hota hai.',
@@ -191,6 +199,7 @@ export const machines: MachineDef[] = [
     words: [
       'geyser', 'geezer', 'gijar', 'gizer', 'geaser', 'water heater', 'गीजर', 'गीज़र',
       'वाटर हीटर', 'ગીઝર', 'ગીજર',
+      'गिझर', 'गीझर', 'ಗೀಸರ್', 'ಗೀಜರ್', 'ವಾಟರ್ ಹೀಟರ್',
     ],
     safety: {
       hinglish: 'Main switch band karo, paani thanda hone do.',
@@ -220,6 +229,7 @@ export const machines: MachineDef[] = [
     words: [
       'fan', 'ceiling fan', 'table fan', 'pankha', 'exhaust fan', 'pedestal fan',
       'फैन', 'फ़ैन', 'पंखा', 'सीलिंग फैन',
+      'फॅन', 'सिलिंग फॅन', 'ಫ್ಯಾನ್', 'ಫ್ಯಾನು', 'ಸೀಲಿಂಗ್ ಫ್ಯಾನ್', 'ಟೇಬಲ್ ಫ್ಯಾನ್',
     ],
     safety: {
       hinglish: 'Main switch band karo.',
@@ -246,6 +256,7 @@ export const machines: MachineDef[] = [
     words: [
       'mixer', 'mixer grinder', 'mixie', 'mixi', 'mixy', 'grinder', 'juicer', 'मिक्सर',
       'मिक्सी', 'मिक्सर ग्राइंडर', 'મિક્સર',
+      'ಮಿಕ್ಸರ್', 'ಮಿಕ್ಸಿ', 'ಮಿಕ್ಸರ್ ಗ್ರೈಂಡರ್', 'ಗ್ರೈಂಡರ್',
     ],
     safety: {
       hinglish: 'Plug nikaalo.',
@@ -269,7 +280,10 @@ export const machines: MachineDef[] = [
     id: 'cooler',
     label: { hinglish: 'cooler', hi: 'कूलर', en: 'air cooler' },
     gender: 'm',
-    words: ['cooler', 'air cooler', 'desert cooler', 'कूलर', 'एयर कूलर', 'કૂલર'],
+    words: [
+      'cooler', 'air cooler', 'desert cooler', 'कूलर', 'एयर कूलर', 'કૂલર',
+      'ಕೂಲರ್', 'ಏರ್ ಕೂಲರ್',
+    ],
     safety: {
       hinglish: 'Plug nikaalo.',
       hi: 'प्लग निकालो।',

@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { DB, Lang, Message } from '../domain/types';
+import { buildLexicon } from '../nlu/lexindex';
+import { parse } from '../nlu/parse';
 import { createSeed, IDS } from '../store/seed';
-import { line, samplesFor } from './samples';
+import { line, LINES, samplesFor, type LineKey } from './samples';
 import { technicianTurn } from './technician';
 import { ustaadEnter, ustaadTurn } from './ustaad';
 
-/** Every sample button must do what it says, in each of the three languages. */
+/** Every sample button must do what it says, in each of the six languages. */
+
+const LANGS: Lang[] = ['hinglish', 'hi', 'en', 'gu', 'mr', 'kn'];
 
 const NOW = Date.UTC(2026, 10, 28, 9, 0, 0);
 let clock = NOW;
@@ -20,7 +24,7 @@ const ust = (db: DB, text: string): DB => ustaadTurn(db, { userId: IDS.ramesh, t
 const last = (db: DB, userId: string = IDS.rohan): Message => db.convos[userId].messages.at(-1) as Message;
 const pendingKind = (db: DB, userId: string = IDS.rohan) => db.convos[userId].pending?.kind;
 
-describe.each(['hinglish', 'hi', 'en'] as Lang[])('sample lines in %s', (lang) => {
+describe.each(LANGS)('sample lines in %s', (lang) => {
   it('the question, then "the diode is fine"', () => {
     let db = tech(seedIn(lang), line('ask', lang));
     const card = last(db).card;
@@ -122,5 +126,47 @@ describe.each(['hinglish', 'hi', 'en'] as Lang[])('sample lines in %s', (lang) =
     expect(samplesFor(db, rohan, db.convos[IDS.rohan])[0]).toBe(line('ask', lang));
     const asked = tech(db, line('job', lang));
     expect(samplesFor(asked, rohan, asked.convos[IDS.rohan])).toEqual(['Yes', 'No', line('haan', lang), line('hmm', lang)]);
+  });
+});
+
+/** What a line means to the parser, without the words it was said in. */
+const meaning = (text: string, allowBareAmount: boolean) => {
+  const r = parse(text, buildLexicon('appliance', []), { allowBareAmount });
+  return {
+    machine: r.machine,
+    brand: r.brand,
+    symptoms: [...r.symptoms].sort(),
+    parts: [...r.parts].sort(),
+    fix: r.fix?.key,
+    doneAction: r.doneAction,
+    advice: r.advice?.key,
+    partStatus: r.partStatus,
+    amount: r.amount,
+    yes: r.yes,
+    no: r.no,
+    soft: r.soft,
+    cancel: r.cancel,
+    next: r.next,
+    field: r.field,
+    newWord: r.newWord && { phrase: r.newWord.phrase, target: r.newWord.target },
+    unsure: r.unsure,
+  };
+};
+
+describe('every sample line means the same in all six languages', () => {
+  const keys = Object.keys(LINES) as LineKey[];
+  it.each(keys.flatMap((key) => LANGS.filter((lang) => lang !== 'hinglish').map((lang) => [key, lang] as const)))('%s in %s', (key, lang) => {
+    const reference = meaning(line(key, 'hinglish'), true);
+    expect(meaning(line(key, lang), true), line(key, lang)).toEqual(reference);
+  });
+
+  it('each language has its own line where the words differ', () => {
+    for (const lang of ['gu', 'mr', 'kn'] as const) {
+      expect(line('ask', lang)).not.toBe(line('ask', 'hinglish'));
+      expect(line('job', lang)).not.toBe(line('job', 'hinglish'));
+    }
+    // The Hinglish, Hindi and English lines are unchanged.
+    expect(line('job', 'hinglish')).toBe('LG microwave, heating issue, HV diode badla, 350 rupaye.');
+    expect(line('job', 'hi')).toBe('LG माइक्रोवेव, हीटिंग इशू, HV डायोड बदला, 350 रुपये।');
   });
 });
