@@ -22,3 +22,4 @@ coverage
 !.vscode/extensions.json
 .idea
 *.log
+.claude/worktrees/
