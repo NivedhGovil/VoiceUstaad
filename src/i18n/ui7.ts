@@ -3,9 +3,12 @@
  * six languages at once: Hinglish, Hindi, English, Gujarati, Marathi, Kannada.
  * Merged into `ui.ts`.
  */
+import { LP } from './landing';
+
 type Six = readonly [string, string, string, string, string, string];
 
 export const S7 = {
+  ...LP,
   'lang.gu': ['ગુજરાતી', 'ગુજરાતી', 'ગુજરાતી', 'ગુજરાતી', 'ગુજરાતી', 'ગુજરાતી'],
   'lang.mr': ['मराठी', 'मराठी', 'मराठी', 'मराठी', 'मराठी', 'मराठी'],
   'lang.kn': ['ಕನ್ನಡ', 'ಕನ್ನಡ', 'ಕನ್ನಡ', 'ಕನ್ನಡ', 'ಕನ್ನಡ', 'ಕನ್ನಡ'],
