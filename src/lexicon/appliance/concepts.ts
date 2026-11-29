@@ -190,7 +190,8 @@ export const concepts: ConceptDef[] = [
     words: [
       'kharab', 'faulty', 'defective', 'bad', 'short', 'shorted', 'ud gaya', 'ud gayi', 'uda',
       'udi', 'phuk gaya', 'phunk gaya', 'phuka', 'bagdi', 'bagad', 'bigad', 'bigda', 'bigdi',
-      'damaged', 'damage', 'toota', 'tooti', 'tuta', 'tuti', 'broken', 'crack', 'cracked',
+      'damaged', 'damage', 'toota', 'tooti', 'tuta', 'tuti', 'toot', 'toot gaya', 'toot gayi', 'toot gai', 'tut gaya',
+      'tut gayi', 'broken', 'crack', 'cracked', 'टूट', 'टूट गया', 'टूट गई', 'टूट गयी',
       'ख़राब', 'खराब', 'बिगड़', 'बिगड़ा', 'बिगड़ी', 'टूटा', 'टूटी', 'उड़ गया', 'ખરાબ', 'બગડી',
       'બગડ્યું',
     ],

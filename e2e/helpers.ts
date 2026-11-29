@@ -63,16 +63,32 @@ export async function openMenu(page: Page, item: 'demo' | 'profile' | 'shop' | '
  */
 export async function fakeMic(
   page: Page,
-  script: { error?: string; steps?: Array<{ text: string; final?: boolean; delay?: number }> },
+  script: {
+    error?: string;
+    /** `alternatives` are the engine's other guesses for the same words, in its own order of preference. */
+    steps?: Array<{ text: string; alternatives?: string[]; final?: boolean; delay?: number }>;
+    /** How the engine treats a phrase list: takes it, or refuses it the way an older engine does. */
+    phrases?: 'accept' | 'refuse';
+  },
 ): Promise<void> {
   await page.addInitScript((s) => {
     const w = window as unknown as Record<string, unknown>;
     w.__micStarts = [];
+    w.__micPhrases = [];
+    if (s.phrases) {
+      w.SpeechRecognitionPhrase = class {
+        constructor(
+          public phrase: string,
+          public boost = 1,
+        ) {}
+      };
+    }
     class FakeRecognition {
       lang = '';
       continuous = false;
       interimResults = false;
       maxAlternatives = 1;
+      phrases: Array<{ phrase: string }> = [];
       onstart: (() => void) | null = null;
       onresult: ((event: unknown) => void) | null = null;
       onerror: ((event: unknown) => void) | null = null;
@@ -80,7 +96,13 @@ export async function fakeMic(
       private stopped = false;
       start() {
         (w.__micStarts as string[]).push(this.lang);
+        (w.__micPhrases as string[][]).push(this.phrases.map((p) => p.phrase));
         window.setTimeout(() => {
+          if (s.phrases === 'refuse' && this.phrases.length) {
+            this.onerror?.({ error: 'phrases-not-supported' });
+            this.onend?.();
+            return;
+          }
           this.onstart?.();
           if (s.error) {
             this.onerror?.({ error: s.error });
@@ -96,7 +118,10 @@ export async function fakeMic(
               return;
             }
             const step = steps[i++];
-            const result = { isFinal: !!step.final, 0: { transcript: step.text }, length: 1 };
+            // The engine gives as many guesses as it was asked for, and no more.
+            const guesses = [step.text, ...(step.alternatives ?? [])].slice(0, Math.max(1, this.maxAlternatives));
+            const result: Record<string, unknown> = { isFinal: !!step.final, length: guesses.length };
+            guesses.forEach((transcript, index) => (result[index] = { transcript }));
             this.onresult?.({ resultIndex: 0, results: { 0: result, length: 1 } });
             window.setTimeout(next, step.delay ?? 120);
           };

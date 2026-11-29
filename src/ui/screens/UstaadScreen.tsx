@@ -5,8 +5,8 @@ import type { Choice } from '../../domain/types';
 import { capitalize, fixDone, machinePhrase, makeFmt } from '../../i18n/format';
 import { ustaadQueue } from '../../kb/kb';
 import { emptyConversation } from '../../store/seed';
-import { micLangFor } from '../../voice/stt/registry';
 import { useComposer } from '../../voice/useComposer';
+import { useHearing } from '../../voice/useHearing';
 import type { Speaker } from '../../voice/useSpeaker';
 import { Composer } from '../Composer';
 import { Conversation } from '../Conversation';
@@ -23,7 +23,7 @@ export function UstaadScreen({ speaker }: { speaker: Speaker }) {
   const { db, user, lang, t } = useApp();
   const convo = db.convos[user.id] ?? emptyConversation();
   const composer = useComposer({
-    micLang: micLangFor(user),
+    ...useHearing(db, user, convo),
     // Bound to this person: a line is theirs even if the screen changes before it is handled.
     onSend: (text, source, payload, replyTo) => sendTurnAs(user.id, text, source, payload, replyTo),
     onActivity: speaker.stop,
