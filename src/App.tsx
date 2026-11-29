@@ -3,18 +3,20 @@ import { currentUser, enterScreen } from './app/actions';
 import { useUi } from './app/uiState';
 import { ustaadFor } from './dialogue/core';
 import { tr, type UiKey } from './i18n/ui';
-import { ustaadQueue } from './kb/kb';
+import { ustaadIdFor, ustaadQueue } from './kb/kb';
 import { shopOf } from './store/config';
 import { isPersistent, useDB } from './store/db';
 import { usePrefs } from './store/prefs';
 import { useSpeaker } from './voice/useSpeaker';
-import { DemoSheet, MenuSheet, ProfileSheet, ResetSheet, ShopSheet, UsersSheet, VoiceSheet } from './ui/appSheets';
+import { DemoSheet, MenuSheet, PersonSheet, ProfileSheet, ResetSheet, ShopSheet, UsersSheet, VoiceSheet } from './ui/appSheets';
 import { BottomNav } from './ui/BottomNav';
 import { AppCtx, type AppContext } from './ui/context';
 import { Header } from './ui/Header';
 import { AlertIcon, WifiOffIcon } from './ui/icons';
 import { Toast } from './ui/kit';
+import { LoginScreen } from './ui/screens/LoginScreen';
 import { RecordsScreen } from './ui/screens/RecordsScreen';
+import { SetupScreen } from './ui/screens/SetupScreen';
 import { TechnicianScreen } from './ui/screens/TechnicianScreen';
 import { UstaadScreen } from './ui/screens/UstaadScreen';
 import { BillSheet, DiagnosticSheet, EvidenceSheet, HisaabSheet, JobSheet, SkillSheet } from './ui/sheets';
@@ -45,22 +47,27 @@ export default function App() {
   const lang = user.lang;
 
   // Technician and Ustaad are role screens: the screen always matches the person.
+  // Setup is the owner's page.
   const screen =
-    prefs.screen === 'ustaad' && user.role !== 'ustaad' ? 'technician'
+    prefs.screen === 'setup' && user.role !== 'owner' ? (user.role === 'ustaad' ? 'ustaad' : 'technician')
+    : prefs.screen === 'ustaad' && user.role !== 'ustaad' ? 'technician'
     : prefs.screen === 'technician' && user.role === 'ustaad' ? 'ustaad'
     : prefs.screen;
 
   const convo = db.convos[user.id];
-  const speaker = useSpeaker(db, convo?.messages ?? EMPTY, lang, prefs.muted, screen !== 'records');
+  const talking = prefs.loggedIn && (screen === 'technician' || screen === 'ustaad');
+  const speaker = useSpeaker(db, convo?.messages ?? EMPTY, lang, prefs.muted, talking);
 
   const context = useMemo<AppContext>(() => {
     const ustaad = user.role === 'ustaad' ? user : ustaadFor(db, user);
+    const nameOf = (id?: string) => db.users.find((u) => u.id === id)?.name;
     return {
       db,
       user,
       lang,
       shop: shopOf(db),
       ustaadName: ustaad?.name ?? 'Ustaad',
+      ustaadNameFor: (machine?: string) => nameOf(ustaadIdFor(db, user.id, machine)) ?? ustaad?.name ?? 'Ustaad',
       online,
       t: (key: UiKey, vars?: Record<string, string | number>) => tr(key, lang, vars),
     };
@@ -74,11 +81,23 @@ export default function App() {
   // question for the Ustaad, or the Ustaad's decision for a technician.
   const undelivered = db.notices.filter((n) => n.to === user.id && !n.delivered).length;
   const queueWaiting = user.role === 'ustaad' && !convo?.pending ? ustaadQueue(db, user.id).length : 0;
+  const loggedIn = prefs.loggedIn;
   useEffect(() => {
+    if (!loggedIn) return;
     if ((screen === 'technician' && undelivered > 0) || (screen === 'ustaad' && queueWaiting > 0)) enterScreen();
-  }, [screen, user.id, undelivered, queueWaiting]);
+  }, [loggedIn, screen, user.id, undelivered, queueWaiting]);
 
   const sheet = ui.sheet;
+  // The login portal comes first: nobody is anybody until they have said who they are.
+  if (!loggedIn) {
+    return (
+      <AppCtx.Provider value={context}>
+        <div className="app" data-screen="login" data-lang={lang}>
+          <LoginScreen />
+        </div>
+      </AppCtx.Provider>
+    );
+  }
   return (
     <AppCtx.Provider value={context}>
       <div className="app" data-screen={screen} data-lang={lang}>
@@ -111,12 +130,14 @@ export default function App() {
         {screen === 'technician' && <TechnicianScreen key={`technician-${user.id}`} speaker={speaker} />}
         {screen === 'ustaad' && <UstaadScreen key={`ustaad-${user.id}`} speaker={speaker} />}
         {screen === 'records' && <RecordsScreen />}
+        {screen === 'setup' && <SetupScreen />}
 
         <BottomNav screen={screen} />
 
         {sheet?.type === 'menu' && <MenuSheet />}
         {sheet?.type === 'users' && <UsersSheet />}
-        {sheet?.type === 'profile' && <ProfileSheet key={`profile-${sheet.userId ?? user.id}`} userId={sheet.userId} />}
+        {sheet?.type === 'profile' && <ProfileSheet key={`profile-${user.id}`} />}
+        {sheet?.type === 'person' && <PersonSheet key={`person-${sheet.userId ?? sheet.role ?? 'new'}`} userId={sheet.userId} role={sheet.role} />}
         {sheet?.type === 'shop' && <ShopSheet />}
         {sheet?.type === 'demo' && <DemoSheet />}
         {sheet?.type === 'reset' && <ResetSheet />}

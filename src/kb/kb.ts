@@ -1,5 +1,5 @@
 import type {
-  DB, Diagnosis, FixKey, FixRecord, Job, Question, QuerySlots, RankedFix,
+  DB, Diagnosis, FixKey, FixRecord, Job, Question, QuerySlots, RankedFix, User,
 } from '../domain/types';
 import { getSymptom } from '../lexicon';
 
@@ -179,17 +179,36 @@ export type QueueItem =
   | { kind: 'fix'; at: number; record: FixRecord }
   | { kind: 'question'; at: number; question: Question };
 
+/** People who are Ustaads in this shop today. */
+export function activeUstaads(db: DB): User[] {
+  return db.users.filter((u) => u.role === 'ustaad' && u.active !== false);
+}
+
 /**
- * The Ustaad who reviews a person's work: their own Ustaad if they set one,
- * themselves if they are an Ustaad, otherwise the shop's first Ustaad. Nobody's
- * new fix is left without a reviewer.
+ * The Ustaad a person's question or new fix on a machine goes to. The Ustaad
+ * varies by product, so the order is: the person's own choice for that
+ * machine (made at login), the shop's list (set by the owner), the person's
+ * general Ustaad, then any Ustaad at all. An Ustaad answers for his own
+ * machines himself. Nobody's question or fix is left without someone to go to.
  */
-export function reviewerOf(db: DB, userId: string | undefined): string | undefined {
+export function ustaadIdFor(db: DB, userId: string | undefined, machine: string | undefined): string | undefined {
   const user = db.users.find((u) => u.id === userId);
-  const own = user?.ustaadId ? db.users.find((u) => u.id === user.ustaadId && u.role === 'ustaad') : undefined;
-  if (own && own.id !== user?.id) return own.id;
+  const ustaads = activeUstaads(db);
+  const candidates = [
+    machine ? user?.ustaadByMachine?.[machine] : undefined,
+    machine ? db.shop.ustaadByMachine?.[machine] : undefined,
+    user?.ustaadId,
+  ];
+  for (const id of candidates) {
+    if (id && ustaads.some((u) => u.id === id)) return id;
+  }
   if (user?.role === 'ustaad') return user.id;
-  return db.users.find((u) => u.role === 'ustaad')?.id;
+  return ustaads[0]?.id;
+}
+
+/** The Ustaad who decides on a fix: the one for its machine, as seen by whoever logged it. */
+export function reviewerOfFix(db: DB, record: FixRecord): string | undefined {
+  return ustaadIdFor(db, record.submittedBy, record.machine);
 }
 
 export function ustaadQueue(db: DB, ustaadId: string): QueueItem[] {
@@ -197,7 +216,7 @@ export function ustaadQueue(db: DB, ustaadId: string): QueueItem[] {
   for (const record of db.fixes) {
     // New fixes, and decided ones that were sent back for another look.
     if (record.status !== 'pending' && !record.recheck) continue;
-    if (reviewerOf(db, record.submittedBy) !== ustaadId) continue;
+    if (reviewerOfFix(db, record) !== ustaadId) continue;
     items.push({ kind: 'fix', at: record.recheck?.at ?? record.submittedAt, record });
   }
   for (const question of db.questions) {

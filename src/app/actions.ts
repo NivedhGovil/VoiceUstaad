@@ -2,7 +2,8 @@ import { technicianEnter, technicianTurn, undoLastJob } from '../dialogue/techni
 import { ustaadEnter, ustaadOpen, ustaadTurn } from '../dialogue/ustaad';
 import { newId, ustaadFor } from '../dialogue/core';
 import type { DB, InputSource, Job, Lang, LearnedWord, Payload, Role, Shop, User, WordTargetKind } from '../domain/types';
-import { recheckIfRepeated, sendForRecheck } from '../kb/kb';
+import { activeUstaads, recheckIfRepeated, sendForRecheck, ustaadIdFor, ustaadQueue } from '../kb/kb';
+import { getTrade } from '../lexicon';
 import { buildLexicon, hasTag, scan } from '../nlu/lexindex';
 import { foldKey, tokenize, words as wordTokens } from '../nlu/normalize';
 import { isValidUpiId } from '../store/config';
@@ -45,31 +46,91 @@ export function enterScreen(): void {
   });
 }
 
+/** Remember who was last on each role's screen, so one tap on a tab returns there. */
+function becoming(db: DB, user: User): DB {
+  return {
+    ...db,
+    currentUserId: user.id,
+    lastTechnicianId: user.role === 'technician' ? user.id : db.lastTechnicianId,
+    lastUstaadId: user.role === 'ustaad' ? user.id : db.lastUstaadId,
+  };
+}
+
+/** Change person without a password. The login portal does the same with the Ustaad choices on top. */
 export function switchUser(userId: string): void {
   let role: Role | undefined;
   update((db) => {
-    const user = db.users.find((u) => u.id === userId);
+    const user = db.users.find((u) => u.id === userId && u.active !== false);
     if (!user) return db;
     role = user.role;
     if (db.currentUserId === userId) return db;
-    return { ...db, currentUserId: userId, lastTechnicianId: user.role === 'technician' ? userId : db.lastTechnicianId };
+    return becoming(db, user);
   });
-  if (role) setPrefs({ screen: homeScreen(role) });
+  if (role) setPrefs({ loggedIn: true, screen: homeScreen(role) });
   enterScreen();
 }
 
-/** The three screens. Technician and Ustaad are role screens, so the person follows the screen. */
+/**
+ * A technician's own choice of Ustaad per machine. Only choices that differ
+ * from the shop's list are kept, so a later change by the owner still reaches
+ * everyone who did not choose otherwise.
+ */
+function ownChoices(db: DB, chosen: Record<string, string>): Record<string, string> | undefined {
+  const own: Record<string, string> = {};
+  for (const [machine, id] of Object.entries(chosen)) {
+    if (id && id !== db.shop.ustaadByMachine?.[machine] && activeUstaads(db).some((u) => u.id === id)) own[machine] = id;
+  }
+  return Object.keys(own).length ? own : undefined;
+}
+
+/**
+ * The login portal: who you are and, for a technician, which Ustaad you turn
+ * to for each machine. There is no password, as the brief asks.
+ */
+export function login(userId: string, ustaadByMachine?: Record<string, string>): void {
+  let role: Role | undefined;
+  update((db) => {
+    const next = structuredClone(db);
+    const user = next.users.find((u) => u.id === userId && u.active !== false);
+    if (!user) return db;
+    role = user.role;
+    if (ustaadByMachine && user.role !== 'ustaad') user.ustaadByMachine = ownChoices(next, ustaadByMachine);
+    return becoming(next, user);
+  });
+  if (!role) return;
+  setPrefs({ loggedIn: true, screen: homeScreen(role) });
+  enterScreen();
+}
+
+/** Back to the login portal. Nothing in the shop's records changes. */
+export function logout(): void {
+  setPrefs({ loggedIn: false });
+}
+
+/** The Ustaad whose screen a tap on the Ustaad tab opens: the one with the newest thing waiting. */
+export function ustaadToVisit(db: DB, user: User): User | undefined {
+  const ustaads = activeUstaads(db);
+  let newest: { ustaad: User; at: number } | undefined;
+  for (const ustaad of ustaads) {
+    for (const item of ustaadQueue(db, ustaad.id)) {
+      if (!newest || item.at > newest.at) newest = { ustaad, at: item.at };
+    }
+  }
+  return newest?.ustaad ?? ustaads.find((u) => u.id === db.lastUstaadId) ?? ustaadFor(db, user) ?? ustaads[0];
+}
+
+/** The screens. Technician and Ustaad are role screens, so the person follows the screen. */
 export function goScreen(screen: Prefs['screen']): void {
   const db = getDB();
   const user = currentUser(db);
   if (screen === 'technician' && user.role === 'ustaad') {
-    const tech = db.users.find((u) => u.id === db.lastTechnicianId && u.role !== 'ustaad') ?? db.users.find((u) => u.role === 'technician');
-    if (tech) update((d) => ({ ...d, currentUserId: tech.id }));
+    const tech =
+      db.users.find((u) => u.id === db.lastTechnicianId && u.role !== 'ustaad' && u.active !== false) ??
+      db.users.find((u) => u.role === 'technician' && u.active !== false);
+    if (tech) update((d) => becoming(d, tech));
   } else if (screen === 'ustaad' && user.role !== 'ustaad') {
-    const ustaad = ustaadFor(db, user) ?? db.users.find((u) => u.role === 'ustaad');
-    if (ustaad) {
-      update((d) => ({ ...d, currentUserId: ustaad.id, lastTechnicianId: user.role === 'technician' ? user.id : d.lastTechnicianId }));
-    }
+    const ustaad = ustaadToVisit(db, user);
+    if (ustaad) update((d) => becoming(d, ustaad));
   }
   setPrefs({ screen });
   enterScreen();
@@ -127,30 +188,136 @@ export function recheckFix(fixRecordId: string): void {
 }
 
 export interface ProfileInput {
-  id?: string;
+  id: string;
   name: string;
   lang: Lang;
-  role: Role;
-  ustaadId?: string;
   micLang?: string;
+  /** For a technician or the owner: their Ustaad for each machine. */
+  ustaadByMachine?: Record<string, string>;
 }
 
-export function saveProfile(input: ProfileInput): string {
-  let id = input.id ?? '';
+/** A person's own settings: name, language, microphone language and their Ustaads. */
+export function saveProfile(input: ProfileInput): void {
   update((db) => {
     const next = structuredClone(db);
-    const name = input.name.trim();
-    const existing = next.users.find((u) => u.id === input.id);
-    if (existing) {
-      Object.assign(existing, { name, lang: input.lang, role: input.role, ustaadId: input.ustaadId || undefined, micLang: input.micLang || undefined });
-    } else {
-      id = newId(next, 'user', 'u', 2).toLowerCase().replace('-', '_');
-      next.users.push({ id, name, lang: input.lang, role: input.role, ustaadId: input.ustaadId || undefined, micLang: input.micLang || undefined });
-      next.convos[id] = emptyConversation();
-    }
+    const person = next.users.find((u) => u.id === input.id);
+    if (!person || !input.name.trim()) return db;
+    person.name = input.name.trim();
+    person.lang = input.lang;
+    person.micLang = input.micLang || undefined;
+    if (input.ustaadByMachine && person.role !== 'ustaad') person.ustaadByMachine = ownChoices(next, input.ustaadByMachine);
     return next;
   });
+}
+
+/** One tap on the mic language chip next to the Bolo button. */
+export function setMicLang(userId: string, micLang: string): void {
+  update((db) => {
+    const next = structuredClone(db);
+    const person = next.users.find((u) => u.id === userId);
+    if (!person) return db;
+    person.micLang = micLang || undefined;
+    return next;
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* The owner's setup page: people, and which Ustaad covers which machine */
+/* ------------------------------------------------------------------ */
+
+export interface PersonInput {
+  id?: string;
+  name: string;
+  role: 'technician' | 'ustaad';
+  lang: Lang;
+  /** For an Ustaad: the machines he covers from now on. */
+  machines?: string[];
+}
+
+/** Add a newly empanelled technician or Ustaad, or change an existing one. Returns the person's id. */
+export function savePerson(input: PersonInput): string {
+  let id = input.id ?? '';
+  update((db) => {
+    const name = input.name.trim();
+    if (!name) return db;
+    const next = structuredClone(db);
+    let person = next.users.find((u) => u.id === input.id);
+    if (person) {
+      person.name = name;
+      person.lang = input.lang;
+      if (person.role !== 'owner') person.role = input.role;
+    } else {
+      id = newId(next, 'user', 'u', 2).toLowerCase().replace('-', '_');
+      person = { id, name, role: input.role, lang: input.lang };
+      next.users.push(person);
+      next.convos[id] = emptyConversation();
+    }
+    if (person.role === 'ustaad') {
+      delete person.ustaadByMachine;
+      delete person.ustaadId;
+      for (const machine of input.machines ?? []) next.shop.ustaadByMachine = { ...next.shop.ustaadByMachine, [machine]: person.id };
+    }
+    return settle(next);
+  });
   return id;
+}
+
+/** Say which Ustaad covers a machine. */
+export function setMachineUstaad(machine: string, ustaadId: string): void {
+  update((db) => {
+    if (!activeUstaads(db).some((u) => u.id === ustaadId)) return db;
+    const next = structuredClone(db);
+    next.shop.ustaadByMachine = { ...next.shop.ustaadByMachine, [machine]: ustaadId };
+    return settle(next);
+  });
+}
+
+export type RemoveResult = 'ok' | 'last-ustaad' | 'owner' | 'last-technician';
+
+/**
+ * Someone has left the shop. Their jobs, fixes and answers stay on record;
+ * they are no longer offered at login, and an Ustaad's machines and waiting
+ * questions pass to another Ustaad.
+ */
+export function removePerson(userId: string): RemoveResult {
+  let result: RemoveResult = 'ok';
+  update((db) => {
+    const person = db.users.find((u) => u.id === userId);
+    if (!person) return db;
+    const sameRole = db.users.filter((u) => u.role === person.role && u.active !== false && u.id !== userId);
+    if (person.role === 'owner') result = 'owner';
+    else if (!sameRole.length) result = person.role === 'ustaad' ? 'last-ustaad' : 'last-technician';
+    if (result !== 'ok') return db;
+    const next = structuredClone(db);
+    (next.users.find((u) => u.id === userId) as User).active = false;
+    return settle(next);
+  });
+  return result;
+}
+
+/**
+ * After any change to people or to the shop's list: every machine has an
+ * Ustaad who is still here, waiting questions are with someone who can
+ * answer them, and whoever is logged in still exists.
+ */
+function settle(db: DB): DB {
+  const ustaads = activeUstaads(db);
+  if (ustaads.length) {
+    const byMachine: Record<string, string> = { ...db.shop.ustaadByMachine };
+    for (const machine of getTrade(db.shop.trade).machines) {
+      if (!ustaads.some((u) => u.id === byMachine[machine.id])) byMachine[machine.id] = ustaads[0].id;
+    }
+    db.shop.ustaadByMachine = byMachine;
+    for (const question of db.questions) {
+      if (question.status === 'pending' && !ustaads.some((u) => u.id === question.ustaadId)) {
+        question.ustaadId = ustaadIdFor(db, question.askedBy, question.machine) ?? ustaads[0].id;
+      }
+    }
+  }
+  if (!db.users.some((u) => u.id === db.currentUserId && u.active !== false)) {
+    db.currentUserId = (db.users.find((u) => u.role === 'owner') ?? db.users[0]).id;
+  }
+  return db;
 }
 
 export function saveShop(input: Pick<Shop, 'name' | 'city' | 'upiId' | 'upiName'>): boolean {

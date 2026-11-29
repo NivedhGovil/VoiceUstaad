@@ -6,8 +6,19 @@ export const A1 =
 export const JOB = 'LG microwave, heating issue, HV diode badla, 350 rupaye.';
 export const JOB_CONFIRM = 'Shah ji ka LG microwave, HV diode badla, bill ₹350. Yes ya no?';
 
+/** The login portal: pick a role, pick a name from the list, start. There is no password. */
+export async function login(page: Page, userId: string, role: 'technician' | 'ustaad' | 'owner' = 'technician'): Promise<void> {
+  await expect(page.getByTestId('login-screen')).toBeVisible();
+  if (role !== 'technician') await page.getByTestId(`login-role-${role}`).click();
+  await page.getByTestId('login-name').selectOption(userId);
+  await page.getByTestId('login-start').click();
+  await expect(page.getByTestId('login-screen')).toBeHidden();
+}
+
+/** Open the app and log in as Rohan, the junior technician. */
 export async function open(page: Page): Promise<void> {
   await page.goto('./');
+  await login(page, 'u_rohan');
   await expect(page.getByTestId('screen-technician')).toBeVisible();
 }
 

@@ -3,7 +3,8 @@ import type {
 } from '../domain/types';
 import { capitalize, fixDone, isFault, makeFmt, rupees, splitFix } from '../i18n/format';
 import {
-  diagnose, findFixRecord, nextFix, recheckOfJobs, reviewerOf, sharesSymptoms, usualBill, verifiedJobs, withRuledOut,
+  diagnose, findFixRecord, nextFix, recheckOfJobs, reviewerOfFix, sharesSymptoms, ustaadIdFor, usualBill, verifiedJobs,
+  withRuledOut,
 } from '../kb/kb';
 import { parse, type Parsed } from '../nlu/parse';
 import {
@@ -233,7 +234,7 @@ function knownFixes(db: DB, d: Diagnosis): FixKey[] {
 function recheckNote(db: DB, jobIds: string[]): { repeatVisits: number; ustaad: string } | undefined {
   const record = recheckOfJobs(db, jobIds);
   if (!record?.recheck) return undefined;
-  return { repeatVisits: record.recheck.repeatVisits, ustaad: nameOf(db, reviewerOf(db, record.submittedBy)) };
+  return { repeatVisits: record.recheck.repeatVisits, ustaad: nameOf(db, reviewerOfFix(db, record)) };
 }
 
 function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
@@ -294,7 +295,8 @@ function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
 /** Nothing verified to say: admit it, offer to ask the Ustaad, and say what not to do meanwhile. */
 function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: string): void {
   const { db, convo, user } = ctx;
-  const ustaad = ustaadFor(db, user);
+  // The Ustaad varies by product: a fridge question goes to the fridge Ustaad.
+  const ustaad = ustaadFor(db, user, query.machine);
   if (!ustaad) {
     convo.pending = null;
     say(ctx, M.noRecordNoUstaad, { tone: 'warning' });
@@ -309,7 +311,7 @@ function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statem
   );
   if (already) {
     convo.pending = null;
-    reply(ctx, M.alreadySent, { ustaad: ustaad.name }, { tone: 'warning', card: { type: 'escalated', questionId: already.id } });
+    reply(ctx, M.alreadySent, { ustaad: nameOf(db, already.ustaadId) || ustaad.name }, { tone: 'warning', card: { type: 'escalated', questionId: already.id } });
     return;
   }
   convo.pending = { kind: 'confirm_escalate', query, statement, ruledOut };
@@ -319,7 +321,7 @@ function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statem
 function onConfirmEscalate(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_escalate' }>, parsed: Parsed): void {
   const { db, convo, user } = ctx;
   if (parsed.yes) {
-    const ustaad = ustaadFor(db, user);
+    const ustaad = ustaadFor(db, user, pending.query.machine);
     if (!ustaad) {
       convo.pending = null;
       say(ctx, M.noRecordNoUstaad, { tone: 'warning' });
@@ -806,7 +808,8 @@ function saveJob(ctx: Ctx, draft: JobDraft): void {
   let record = findFixRecord(db, machine, draft.symptoms, fix);
   let createdFixRecordId: string | undefined;
   if (!record) {
-    const byUstaad = user.role === 'ustaad';
+    // An Ustaad's own work on a machine he covers needs nobody else's yes.
+    const byUstaad = user.role === 'ustaad' && ustaadIdFor(db, user.id, machine) === user.id;
     const created: FixRecord = {
       id: newId(db, 'fix', 'F', 3),
       machine,

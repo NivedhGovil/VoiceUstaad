@@ -1,4 +1,5 @@
 import type { Conversation, Customer, DB, FixRecord, Job, LocalText, User } from '../domain/types';
+import { getTrade } from '../lexicon';
 
 export const DB_VERSION = 1;
 
@@ -11,6 +12,7 @@ export const IDS = {
   jignesh: 'u_jignesh',
   sunil: 'u_sunil',
   ramesh: 'u_ramesh',
+  mukesh: 'u_mukesh',
   owner: 'u_owner',
 } as const;
 
@@ -22,15 +24,23 @@ export const emptyConversation = (): Conversation => ({
   tapMode: false,
 });
 
-/** The six people of the pilot shop: four juniors, their Ustaad, and the owner. */
+/**
+ * The people of the pilot shop: four juniors, two Ustaads and the owner.
+ * The Ustaad varies by product: Mukeshbhai covers fridges, Rameshbhai the rest.
+ */
 const USERS: User[] = [
   { id: IDS.rohan, name: 'Rohan', role: 'technician', lang: 'hinglish', ustaadId: IDS.ramesh },
   { id: IDS.imran, name: 'Imran', role: 'technician', lang: 'hinglish', ustaadId: IDS.ramesh },
   { id: IDS.jignesh, name: 'Jignesh', role: 'technician', lang: 'hinglish', ustaadId: IDS.ramesh },
   { id: IDS.sunil, name: 'Sunil', role: 'technician', lang: 'hinglish', ustaadId: IDS.ramesh },
   { id: IDS.ramesh, name: 'Rameshbhai', role: 'ustaad', lang: 'hinglish' },
+  { id: IDS.mukesh, name: 'Mukeshbhai', role: 'ustaad', lang: 'hinglish' },
   { id: IDS.owner, name: 'Hasmukhbhai', role: 'owner', lang: 'hinglish', ustaadId: IDS.ramesh },
 ];
+
+/** Which Ustaad covers which machine in the demo shop. */
+const USTAAD_BY_MACHINE: Record<string, string> = { fridge: IDS.mukesh };
+const ustaadOf = (machine: string): string => USTAAD_BY_MACHINE[machine] ?? IDS.ramesh;
 
 const LIT_NOT_HEATING = ['light_on', 'plate_rotating', 'not_heating'];
 const DEAD = ['no_power', 'display_off'];
@@ -87,10 +97,10 @@ const VERIFIED: Row[] = [
   [86, IDS.ramesh, 'daikin', 'ac', ['water_leak'], 'clean:drain_pipe', 500, 'Kothari', 'Tandalja'],
   [9, IDS.rohan, 'lg', 'ac', ['water_leak'], 'clean:drain_pipe', 600, 'Soni', 'Harni'],
   // --- fridge, not cooling ---
-  [147, IDS.ramesh, 'whirlpool', 'fridge', ['not_cooling'], 'replace:relay', 550, 'Barot', 'Akota'],
-  [101, IDS.ramesh, 'godrej', 'fridge', ['not_cooling'], 'replace:relay', 500, 'Gohil', 'Manjalpur'],
+  [147, IDS.mukesh, 'whirlpool', 'fridge', ['not_cooling'], 'replace:relay', 550, 'Barot', 'Akota'],
+  [101, IDS.mukesh, 'godrej', 'fridge', ['not_cooling'], 'replace:relay', 500, 'Gohil', 'Manjalpur'],
   [52, IDS.sunil, 'samsung', 'fridge', ['not_cooling'], 'replace:relay', 600, 'Panchal', 'Waghodia Road'],
-  [33, IDS.ramesh, 'lg', 'fridge', ['not_cooling'], 'replace:thermostat', 750, 'Dalal', 'Sama'],
+  [33, IDS.mukesh, 'lg', 'fridge', ['not_cooling'], 'replace:thermostat', 750, 'Dalal', 'Sama'],
   // --- washing machine, not draining ---
   [125, IDS.ramesh, 'ifb', 'washing_machine', ['not_draining'], 'replace:drain_pump', 1200, 'Kansara', 'Gotri'],
   [77, IDS.imran, 'bosch', 'washing_machine', ['not_draining'], 'replace:drain_pump', 1300, 'Oza', 'Alkapuri'],
@@ -143,7 +153,7 @@ export function createSeed(now: number = Date.now()): DB {
         origin: 'seed',
         submittedBy: tech,
         submittedAt: doneAt,
-        decidedBy: IDS.ramesh,
+        decidedBy: ustaadOf(machine),
         decidedAt: doneAt,
       };
       const tip = SEED_TIPS[`${machine}|${fix}`];
@@ -227,7 +237,12 @@ export function createSeed(now: number = Date.now()): DB {
     seededAt: now,
     // The shop name and UPI ID are never invented: they come from the server
     // configuration or from Shop settings, and stay empty until someone sets them.
-    shop: { name: '', city: 'Vadodara', trade: 'appliance' },
+    shop: {
+      name: '',
+      city: 'Vadodara',
+      trade: 'appliance',
+      ustaadByMachine: Object.fromEntries(getTrade('appliance').machines.map((m) => [m.id, ustaadOf(m.id)])),
+    },
     users: USERS.map((u) => ({ ...u })),
     currentUserId: IDS.rohan,
     lastTechnicianId: IDS.rohan,
