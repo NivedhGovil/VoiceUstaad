@@ -44,6 +44,9 @@ export function UstaadScreen({ speaker }: { speaker: Speaker }) {
   return (
     <>
       <main className="screen" data-testid="screen-ustaad">
+        <p className="ustaad-inbox" data-testid="ustaad-inbox">
+          {queue.length ? t('ustaad.inbox', { name: user.name, n: queue.length }) : t('ustaad.inboxNone', { name: user.name })}
+        </p>
         <div className="queuebar" data-testid="queue">
           <StatusChip tone={queue.length ? 'warn' : 'ok'} icon={queue.length ? undefined : <CheckIcon size={14} />}>
             {queue.length ? t('ustaad.waiting', { n: queue.length }) : t('ustaad.none')}
@@ -82,7 +85,7 @@ export function UstaadScreen({ speaker }: { speaker: Speaker }) {
           <Conversation messages={convo.messages} speaker={speaker} forUstaad thinking={composer.thinking} />
         )}
       </main>
-      <Composer composer={composer} speaker={speaker} choices={live} replyTo={last?.id} samples={samplesFor(db, user, convo)} />
+      <Composer composer={composer} speaker={speaker} choices={live} replyTo={last?.id} samples={db.shop.demo ? samplesFor(db, user, convo) : []} />
     </>
   );
 }

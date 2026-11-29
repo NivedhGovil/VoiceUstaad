@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { login } from '../../app/actions';
+import { leaveShop, login } from '../../app/actions';
 import type { Role } from '../../domain/types';
 import { capitalize, makeFmt } from '../../i18n/format';
 import { ustaadIdFor } from '../../kb/kb';
-import { getTrade } from '../../lexicon';
+import { tradeOf } from '../../lexicon';
 import { useApp } from '../context';
 import { LogoMark } from '../icons';
 import { Button, Field } from '../kit';
@@ -26,7 +26,7 @@ export function LoginScreen() {
 
   const people = db.users.filter((u) => u.role === role && u.active !== false);
   const person = people.find((u) => u.id === userId);
-  const machines = getTrade(db.shop.trade).machines;
+  const machines = tradeOf(db.shop).machines;
 
   const ustaads = useMemo(() => {
     const filled: Record<string, string> = {};
@@ -120,6 +120,9 @@ export function LoginScreen() {
         {t('login.start')}
       </Button>
       <p className="login__foot">{t('login.noPassword', { owner: db.users.find((u) => u.role === 'owner')?.name ?? t('role.owner') })}</p>
+      <button type="button" className="why why--quiet login__switch" onClick={() => leaveShop()} data-testid="login-switch-shop">
+        {t('login.switchShop')}
+      </button>
     </main>
   );
 }

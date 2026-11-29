@@ -1,12 +1,12 @@
-import { useState } from 'react';
-import { currentUser, logout, resetEverything, savePerson, saveProfile, saveShop, switchUser } from '../app/actions';
+import { useState, type ReactNode } from 'react';
+import { currentUser, goScreen, leaveShop, logout, resetDemoData, savePerson, saveProfile, saveShop, switchUser } from '../app/actions';
 import { closeSheet, openSheet, requestSample, showToast } from '../app/uiState';
 import { line, LINES, type LineKey } from '../dialogue/samples';
 import type { DB, Lang, User } from '../domain/types';
 import { capitalize, makeFmt } from '../i18n/format';
 import type { UiKey } from '../i18n/ui';
-import { ustaadIdFor, ustaadQueue } from '../kb/kb';
-import { getTrade } from '../lexicon';
+import { canSetUp, ustaadIdFor, ustaadQueue } from '../kb/kb';
+import { tradeOf } from '../lexicon';
 import { DEFAULT_SHOP_NAME, runtimeConfig } from '../store/config';
 import { getDB } from '../store/db';
 import { setPrefs, usePrefs } from '../store/prefs';
@@ -27,15 +27,28 @@ const LANGS: Lang[] = ['hinglish', 'hi', 'en'];
 /* ------------------------------------------------------------------ */
 
 export function MenuSheet() {
-  const { t } = useApp();
+  const { db, user, t } = useApp();
   const prefs = usePrefs();
-  const items = [
-    { key: 'menu.demo', icon: <HelpIcon size={20} />, open: () => openSheet({ type: 'demo' }) },
+  const demo = !!db.shop.demo;
+  const admin = canSetUp(db, user);
+  const items: Array<{ key: UiKey; icon: ReactNode; open(): void }> = [
+    ...(demo ? [{ key: 'menu.demo' as const, icon: <HelpIcon size={20} />, open: () => openSheet({ type: 'demo' }) }] : []),
     { key: 'menu.profile', icon: <UserIcon size={20} />, open: () => openSheet({ type: 'profile' }) },
-    { key: 'menu.shop', icon: <StoreIcon size={20} />, open: () => openSheet({ type: 'shop' }) },
+    // The shop's details are the owner's: in a real shop they live on the Settings page.
+    ...(admin
+      ? [{ key: 'menu.shop' as const, icon: <StoreIcon size={20} />, open: () => (demo ? openSheet({ type: 'shop' }) : (closeSheet(), goScreen('setup'))) }]
+      : []),
     { key: 'menu.voice', icon: <MicIcon size={20} />, open: () => openSheet({ type: 'voice' }) },
-    { key: 'menu.reset', icon: <RefreshIcon size={20} />, open: () => openSheet({ type: 'reset' }) },
-  ] as const;
+    ...(demo ? [{ key: 'menu.reset' as const, icon: <RefreshIcon size={20} />, open: () => openSheet({ type: 'reset' }) }] : []),
+    {
+      key: 'menu.leave',
+      icon: <StoreIcon size={20} />,
+      open: () => {
+        closeSheet();
+        leaveShop();
+      },
+    },
+  ];
   return (
     <Sheet title={t('menu.title')} closeLabel={t('close')} onClose={closeSheet} testId="menu-sheet">
       <div className="menu">
@@ -114,7 +127,7 @@ export function ProfileSheet() {
   const [micLang, setMicLang] = useState(user.micLang ?? '');
   const [changed, setChanged] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
-  const machines = getTrade(db.shop.trade).machines;
+  const machines = tradeOf(db.shop).machines;
   const ustaads: Record<string, string> = Object.fromEntries(
     machines.map((m) => [m.id, changed[m.id] ?? ustaadIdFor(db, user.id, m.id) ?? '']),
   );
@@ -182,10 +195,13 @@ export function PersonSheet({ userId, role: startRole }: { userId?: string; role
   const { db, lang: uiLang, t } = useApp();
   const f = makeFmt(uiLang, 'show');
   const person: User | undefined = db.users.find((u) => u.id === userId);
-  const machines = getTrade(db.shop.trade).machines;
+  const machines = tradeOf(db.shop).machines;
   const [name, setName] = useState(person?.name ?? '');
-  const [lang, setLang] = useState<Lang>(person?.lang ?? 'hinglish');
+  const [lang, setLang] = useState<Lang>(person?.lang ?? db.shop.lang ?? 'hinglish');
   const [role, setRole] = useState<'technician' | 'ustaad'>(person?.role === 'ustaad' ? 'ustaad' : person?.role === 'technician' ? 'technician' : startRole ?? 'technician');
+  const [designation, setDesignation] = useState(person?.designation ?? '');
+  const [experience, setExperience] = useState(person?.experience ?? '');
+  const [phone, setPhone] = useState(person?.phone ?? '');
   const [covers, setCovers] = useState<string[]>(() => (person ? machines.filter((m) => db.shop.ustaadByMachine?.[m.id] === person.id).map((m) => m.id) : []));
   const [error, setError] = useState('');
 
@@ -194,7 +210,7 @@ export function PersonSheet({ userId, role: startRole }: { userId?: string; role
       setError(t('profile.nameNeeded'));
       return;
     }
-    const result = savePerson({ id: person?.id, name, role, lang, machines: role === 'ustaad' ? covers : undefined });
+    const result = savePerson({ id: person?.id, name, role, lang, machines: role === 'ustaad' ? covers : undefined, designation, experience, phone });
     if (result !== 'ok') {
       // The shop always keeps an Ustaad and a technician.
       setError(t(result === 'last-ustaad' ? 'setup.remove.lastUstaad' : 'setup.remove.lastTechnician'));
@@ -218,6 +234,17 @@ export function PersonSheet({ userId, role: startRole }: { userId?: string; role
     >
       <Field label={t('profile.name')} error={error}>
         <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" data-testid="person-name" />
+      </Field>
+      <div className="formgrid formgrid--2">
+        <Field label={`${t('set.person.designation')} (${t('ob.optional')})`}>
+          <input value={designation} onChange={(e) => setDesignation(e.target.value)} autoComplete="off" data-testid="person-designation" />
+        </Field>
+        <Field label={`${t('set.person.experience')} (${t('ob.optional')})`}>
+          <input value={experience} onChange={(e) => setExperience(e.target.value)} autoComplete="off" data-testid="person-experience" />
+        </Field>
+      </div>
+      <Field label={`${t('set.person.phone')} (${t('ob.optional')})`}>
+        <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="off" data-testid="person-phone" />
       </Field>
       {person?.role !== 'owner' && (
         <>
@@ -348,7 +375,8 @@ export function ResetSheet() {
             size="lg"
             block
             onClick={() => {
-              resetEverything();
+              // Only the demo shop's records come back; no real shop is touched.
+              resetDemoData();
               closeSheet();
               showToast(t('reset.done'));
             }}

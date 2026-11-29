@@ -1,10 +1,12 @@
 import type { Lang } from '../domain/types';
+import { S2 } from './ui2';
+import { S3 } from './ui3';
 
 /**
  * Interface text in Hinglish, Hindi and English. Written to be said the way
  * a technician would say it, not translated word for word.
  */
-const S = {
+const S1 = {
   // --- roles and navigation ---
   'role.technician': ['Technician', 'टेक्नीशियन', 'Technician'],
   'role.ustaad': ['Ustaad', 'उस्ताद', 'Ustaad'],
@@ -531,6 +533,8 @@ const S = {
     'Counts come from real records, so after you save the job "9 of 11" honestly becomes "10 of 12". Reset to return to the script.',
   ],
 } as const satisfies Record<string, readonly [string, string, string]>;
+
+const S = { ...S1, ...S2, ...S3 };
 
 export type UiKey = keyof typeof S;
 
