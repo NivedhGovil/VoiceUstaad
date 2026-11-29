@@ -2,10 +2,11 @@
  * Voice Ustaad service worker.
  *
  * Purpose: let the app open in a kitchen with no signal. It caches the app
- * shell after the first visit. Shop data never passes through here; it lives
- * in localStorage on the device.
+ * shell after the first visit. Shop data never passes through here: it lives
+ * on the device, and calls to the app's server (/api/...) always go to the network.
  */
-const CACHE = 'voice-ustaad-shell-v1';
+// v2: earlier copies could hold answers from the app's API; a new name drops them.
+const CACHE = 'voice-ustaad-shell-v2';
 const SHELL = ['./', './index.html', './config.js', './icon.svg', './manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -64,6 +65,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // The app's server API is never cached: shop data, stories and the rest must be live.
+  if (/\/api\//.test(url.pathname)) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request, './index.html'));

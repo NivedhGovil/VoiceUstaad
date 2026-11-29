@@ -21,7 +21,9 @@ import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { createPhotoCheck, MAX_PHOTO_BYTES, MAX_PHOTOS, PhotoError, validatePhotos } from './photos.mjs';
 import { createShopStore, MAX_SHOP_BYTES, ShopError, shopStorageSettings } from './shops.mjs';
+import { createStoryStore, StoryError, storySettings, validateStory } from './stories.mjs';
 import { createSender, messagingSettings, SendError, toSendError, validateSend } from './messaging.mjs';
 import { AssistError, assistSettings, createAssist, createLimiter, toAssistError, validateRequest } from './assist.mjs';
 import {
@@ -77,6 +79,9 @@ const config = readConfig();
 
 /* ---------- optional: internet answers (needs a key, see assist.mjs) ---------- */
 
+/** @type {((request: any) => Promise<any>) | null} */
+let runPhotos = null;
+
 const assist = assistSettings(process.env);
 /** @type {((request: any, signal?: AbortSignal) => Promise<any>) | null} */
 let runAssist = null;
@@ -88,6 +93,8 @@ if (assist.enabled) {
     // The key and the address are given outright, so nothing else in the environment decides them.
     const client = new Anthropic({ apiKey: String(process.env.INTERNET_ANSWERS_API_KEY).trim(), baseURL: assist.baseURL, maxRetries: 1 });
     runAssist = createAssist({ client, settings: assist, log: (line) => console.log(line) });
+    // The same key looks at photos when the Ustaad's answer did not fix the fault.
+    runPhotos = createPhotoCheck({ client, model: assist.model });
   } catch (error) {
     console.warn('INTERNET_ANSWERS_API_KEY is set, but the Anthropic SDK could not be loaded (run "npm install"). Internet answers are off.');
     console.warn(String(error?.message ?? error));
@@ -95,6 +102,8 @@ if (assist.enabled) {
 }
 // The page only needs to know whether the feature is on. The key itself is never sent.
 if (runAssist) config.assist = true;
+if (runPhotos) config.photos = true;
+const allowPhotos = createLimiter({ max: 30, windowMs: 10 * 60_000 });
 /** At most this many internet lookups per address in ten minutes. */
 const allowAssist = createLimiter({ max: 40, windowMs: 10 * 60_000 });
 /** And at most this many in a day from everyone together, so the bill has a ceiling. */
@@ -133,6 +142,15 @@ const shopStore = storage.enabled ? createShopStore({ dir: storage.dir }) : null
 // The page learns only that shops can be kept here.
 if (shopStore) config.storage = true;
 const allowShop = createLimiter({ max: 600, windowMs: 10 * 60_000 });
+
+/* ---------- "Share your experience" stories (see stories.mjs) ---------- */
+
+const stories = storySettings(process.env, shopStore ? storage.dir : null);
+const storyStore = stories.enabled ? createStoryStore({ dir: storage.dir, reviewKey: stories.key }) : null;
+if (storyStore) config.stories = true;
+/** A few stories an hour from one address is plenty. */
+const allowStory = createLimiter({ max: 5, windowMs: 60 * 60_000 });
+const allowReview = createLimiter({ max: 60, windowMs: 10 * 60_000 });
 
 // JSON is valid JavaScript; "<" is escaped so the value can never close a script tag.
 const CONFIG_JS = `window.__VU_CONFIG__ = ${JSON.stringify(config).replace(/</g, '\\u003c')};\n`;
@@ -394,7 +412,85 @@ async function handleShop(req, res) {
   }
 }
 
+/** Photos as JSON (data URLs), up to three of MAX_PHOTO_BYTES each. */
+function readPhotoBody(req) {
+  const limit = MAX_PHOTOS * MAX_PHOTO_BYTES * 1.4 + 16 * 1024;
+  return new Promise((resolveBody, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limit * 2) req.destroy();
+      else if (size <= limit) chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (size > limit) return reject(new PhotoError('too_large', 413));
+      try {
+        resolveBody(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(new PhotoError('bad_request', 400));
+      }
+    });
+    req.on('error', () => reject(new PhotoError('bad_request', 400)));
+  });
+}
+
+/** POST /api/photos: what the technician's photos show. Off without the internet-answers key. */
+async function handlePhotos(req, res) {
+  if (!runPhotos) return sendJson(res, 404, { status: 'error', reason: 'disabled' });
+  if (!fromThisPage(req) || !/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) {
+    return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
+  }
+  if (!allowPhotos(req.socket.remoteAddress ?? 'unknown')) return sendJson(res, 429, { status: 'error', reason: 'busy' });
+  try {
+    const request = validatePhotos(await readPhotoBody(req));
+    sendJson(res, 200, await runPhotos(request));
+  } catch (error) {
+    const reason = error instanceof PhotoError ? error.reason : 'unavailable';
+    // The photos and what was said are never logged.
+    console.warn(`Photo check failed: ${reason}`);
+    if (!res.headersSent && !res.destroyed) sendJson(res, error instanceof PhotoError ? error.status : 502, { status: 'error', reason });
+  }
+}
+
+/**
+ * GET  /api/stories          the approved stories, for the landing page
+ * POST /api/stories          a new story from the page, kept for review
+ * GET  /api/stories/review   the stories waiting (X-Review-Key)
+ * POST /api/stories/review   { id, decision: "approve" | "reject" } (X-Review-Key)
+ */
+async function handleStories(req, res, path) {
+  if (!storyStore) return sendJson(res, 404, { status: 'error', reason: 'disabled' });
+  try {
+    if (path === '/api/stories/review') {
+      if (!allowReview(req.socket.remoteAddress ?? 'unknown')) return sendJson(res, 429, { status: 'error', reason: 'busy' });
+      if (!storyStore.canReview(req.headers['x-review-key'])) return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
+      if (req.method === 'GET') return sendJson(res, 200, { status: 'ok', stories: storyStore.pending() });
+      const body = await readJson(req);
+      return sendJson(res, 200, { status: 'ok', ...storyStore.decide(body?.id, body?.decision) });
+    }
+    if (req.method === 'GET') return sendJson(res, 200, { status: 'ok', stories: storyStore.shown() });
+    if (!fromThisPage(req) || !/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) {
+      return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
+    }
+    if (!allowStory(req.socket.remoteAddress ?? 'unknown')) return sendJson(res, 429, { status: 'error', reason: 'busy' });
+    storyStore.add(validateStory(await readJson(req)));
+    // What was written is not logged.
+    console.log('A story was sent for review.');
+    return sendJson(res, 201, { status: 'ok' });
+  } catch (error) {
+    const failure = error instanceof StoryError || error instanceof AssistError ? error : new StoryError('unavailable', 500);
+    if (failure.status >= 500) console.warn(`Stories failed: ${error instanceof Error ? error.message : String(error)}`);
+    if (!res.headersSent && !res.destroyed) sendJson(res, failure.status, { status: 'error', reason: failure.reason });
+  }
+}
+
 const server = createServer((req, res) => {
+  const storyPath = (req.url ?? '').split('?')[0];
+  if ((req.method === 'GET' || req.method === 'POST') && (storyPath === '/api/stories' || storyPath === '/api/stories/review')) {
+    void handleStories(req, res, storyPath);
+    return;
+  }
   const head = req.method === 'HEAD';
   if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/assist') {
     void handleAssist(req, res);
@@ -402,6 +498,10 @@ const server = createServer((req, res) => {
   }
   if ((req.method === 'GET' || req.method === 'PUT') && (req.url ?? '').split('?')[0] === '/api/shop') {
     void handleShop(req, res);
+    return;
+  }
+  if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/photos') {
+    void handlePhotos(req, res);
     return;
   }
   if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/send') {
@@ -489,6 +589,11 @@ server.listen(PORT, HOST, () => {
     shopStore
       ? `Real shops are kept on this server in ${storage.dir} (SHOP_DATA_DIR), each reached only with its own shop key.`
       : `Real shops are kept only in each browser (${storage.why ?? 'server storage off'}).`,
+  );
+  console.log(
+    storyStore
+      ? 'Shared stories: ON. Stories sent from the landing page wait for review with STORIES_REVIEW_KEY; only approved ones are shown.'
+      : `Shared stories: off. ${shopStore ? 'Set STORIES_REVIEW_KEY (16+ characters)' : 'Needs server storage (SHOP_DATA_DIR) and STORIES_REVIEW_KEY'} to collect stories from the landing page.`,
   );
   console.log(
     runSend

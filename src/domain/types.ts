@@ -275,6 +275,10 @@ export interface Question {
   statement: string;
   /** What the internet suggested before the question was sent, so the Ustaad can see what was tried. */
   web?: { text: string };
+  /** Photos the technician took of the machine (JPEG data URLs, at most three). */
+  photos?: string[];
+  /** The Ustaad's answer did not fix it: the question came back, with what is known now. */
+  followUps?: Array<{ at: number; kind: 'not_fixed' | 'photo_check'; text: string; answer?: string }>;
   status: 'pending' | 'answered';
   answer?: {
     text: string;
@@ -446,6 +450,8 @@ export type Payload =
   | { kind: 'fix'; key: FixKey }
   | { kind: 'skip' }
   | { kind: 'next' }
+  /** Photos are on the question card: send it back to the Ustaad with them. */
+  | { kind: 'photos_added' }
   | { kind: 'cancel' }
   /** After an internet answer: it worked, it did not, or send it to the Ustaad now. */
   | { kind: 'web_worked' }
@@ -562,6 +568,10 @@ export type TechPending =
    * question (stage "probe"), then round 2. `shown` are the guide's causes already given.
    */
   | { kind: 'guide'; query: QuerySlots; statement: string; ruledOut: FixKey[]; round: 1 | 2; stage: 'result' | 'probe'; shown: number[] }
+  /** The Ustaad's answer has arrived: did it fix it? `needPhotos` once photos have been asked for. */
+  | { kind: 'after_answer'; questionId: string; needPhotos?: boolean }
+  /** The photos are being looked at (/api/photos). `id` ties the answer to this check. */
+  | { kind: 'photo_check'; id: string; questionId: string }
   /** "Send that record to the owner": which job is it? */
   | { kind: 'send_which_job'; send: SendDraft }
   /** The record to send, read back and waiting for "yes". */
@@ -660,6 +670,8 @@ export interface Turn {
   messaging?: boolean;
   /** Why the internet cannot be searched now, when it cannot. */
   webOff?: 'not_set_up' | 'offline';
+  /** The server can look at photos (it has the key for internet answers) and the device is online. */
+  photos?: boolean;
   /**
    * For a tap: the message whose button was pressed. A tap on a question that
    * is no longer the one in front of the person (a double tap, a stale tab)
@@ -668,3 +680,6 @@ export interface Turn {
   replyTo?: string;
   now: number;
 }
+
+/** What the server made of the photos (/api/photos). */
+export type PhotoResult = { status: 'ok'; text: string } | { status: 'error' };
