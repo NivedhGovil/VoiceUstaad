@@ -1,5 +1,7 @@
 import { askInternet, assistRequest, webAvailable, webOff } from '../assist/client';
 import { messagingAvailable, sendRecord } from '../assist/send';
+import { checkPhotos, photoRequest, photosAvailable } from '../assist/photos';
+import { technicianPhotoResult } from '../dialogue/photos';
 import { technicianSendResult } from '../dialogue/send';
 import { technicianEnter, technicianTurn, technicianWebResult, undoLastJob } from '../dialogue/technician';
 import { ustaadEnter, ustaadOpen, ustaadTurn } from '../dialogue/ustaad';
@@ -82,11 +84,57 @@ export function sendTurnAs(userId: string, text: string, source: InputSource, pa
   update((db) => {
     const user = db.users.find((u) => u.id === userId);
     if (!user) return db;
-    const turn = { userId: user.id, text, source, payload, replyTo, heard, web: webAvailable(), webOff: webOff(), messaging: messagingAvailable(), now: Date.now() };
+    const turn = { userId: user.id, text, source, payload, replyTo, heard, web: webAvailable(), webOff: webOff(), messaging: messagingAvailable(), photos: photosAvailable(), now: Date.now() };
     return user.role === 'ustaad' ? ustaadTurn(db, turn) : technicianTurn(db, turn);
   });
   runWebLookup(userId);
   runSend(userId);
+  runPhotoCheck(userId);
+}
+
+/** Photo checks on their way. */
+const photoChecksInFlight = new Set<string>();
+
+/** If this person's conversation is waiting for the photos to be looked at, send them. */
+export function runPhotoCheck(userId: string): void {
+  const db = getDB();
+  const user = db.users.find((u) => u.id === userId);
+  const pending = db.convos[userId]?.pending as TechPending | null | undefined;
+  if (!user || pending?.kind !== 'photo_check' || photoChecksInFlight.has(pending.id)) return;
+  const q = db.questions.find((item) => item.id === pending.questionId);
+  if (!q) return;
+  const id = pending.id;
+  photoChecksInFlight.add(id);
+  void checkPhotos(photoRequest(db, user, q))
+    .then((result) => update((current) => technicianPhotoResult(current, userId, id, result, Date.now())))
+    .finally(() => photoChecksInFlight.delete(id));
+}
+
+/** A photo for a question, already made small (assist/photos.ts). At most three are kept. */
+/** Questions that keep their photos on the device, newest first. */
+const KEEP_PHOTOS_ON = 6;
+
+export function addQuestionPhoto(questionId: string, dataUrl: string): void {
+  update((db) => {
+    const next = structuredClone(db);
+    const q = next.questions.find((item) => item.id === questionId);
+    if (!q || !/^data:image\/jpeg;base64,/.test(dataUrl)) return db;
+    q.photos = [...(q.photos ?? []), dataUrl].slice(-3);
+    // The browser keeps only a few megabytes: photos stay on the newest few questions only.
+    const withPhotos = next.questions.filter((item) => item.photos?.length);
+    for (const old of withPhotos.slice(0, Math.max(0, withPhotos.length - KEEP_PHOTOS_ON))) if (old.id !== q.id) delete old.photos;
+    return next;
+  });
+}
+
+export function removeQuestionPhoto(questionId: string, index: number): void {
+  update((db) => {
+    const next = structuredClone(db);
+    const q = next.questions.find((item) => item.id === questionId);
+    if (!q?.photos) return db;
+    q.photos = q.photos.filter((_, i) => i !== index);
+    return next;
+  });
 }
 
 /** Sends on their way, so one is never sent twice. */
@@ -177,6 +225,12 @@ export function enterScreen(): void {
   // A lookup that was open when the page was closed or refreshed is asked again,
   // and an answer that was held back is given now.
   if (screen === 'technician') runWebLookup(currentUser(getDB()).id);
+  // A photo check that was on its way when the page closed: the photos go to the Ustaad as they are.
+  const meNow = currentUser(getDB()).id;
+  const checking = getDB().convos[meNow]?.pending as TechPending | null | undefined;
+  if (checking?.kind === 'photo_check' && !photoChecksInFlight.has(checking.id)) {
+    update((db) => technicianPhotoResult(db, meNow, checking.id, { status: 'error' }, Date.now()));
+  }
   // A send that was on its way when the page closed is never sent again on its own:
   // nobody can tell from here whether WhatsApp got it, and the reply says so.
   const me = currentUser(getDB()).id;

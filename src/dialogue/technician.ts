@@ -19,6 +19,7 @@ import {
 } from './core';
 import { askDrumFault, askDrumPart, readDrum, readDrumVague } from './drum';
 import { GUESS, guessFault, guessMachine } from './guess';
+import { onAfterAnswer, PHOTO, workedChoices } from './photos';
 import { firstRound, GUIDE_MSG, guideFor, guideSteps, machineSafety, probeText, shopLeads } from './guide';
 import { detectSend, onConfirmSend, onSendWhichJob, sayStillSending, startSend } from './send';
 import { answerCommand, askToConfirm, commandCancelled, detectCommand, paymentSaved, refuseCommand } from './commands';
@@ -156,6 +157,12 @@ function route(ctx: Ctx, parsed: Parsed): void {
       return onConfirmGuess(ctx, pending, parsed);
     case 'guide':
       return onGuide(ctx, pending, parsed);
+    case 'after_answer':
+      if (onAfterAnswer(ctx, pending, parsed) === 'other') return fresh(ctx, parsed);
+      return;
+    case 'photo_check':
+      say(ctx, PHOTO.stillWaiting, { tone: 'info' });
+      return;
     case 'ask_machine':
       return onAskMachine(ctx, pending, parsed);
     case 'web_followup':
@@ -1538,12 +1545,15 @@ export function technicianEnter(source: DB, userId: string, now: number): DB {
     if (notice.kind === 'answer') {
       const q = db.questions.find((item) => item.id === notice.questionId);
       if (!q?.answer) continue;
+      // With nothing else open, the answer asks whether it fixed it: if not, photos and back to the Ustaad.
+      const askWorked = !ctx.convo.pending;
       reply(
         ctx,
         M.ustaadAnswer,
         { machine: q.machine, brand: q.brand, symptoms: q.symptoms, ustaad: nameOf(db, q.answer.by), answer: q.answer.text, prefix: true },
-        { tone: 'answer', card: { type: 'ustaad_answer', questionId: q.id } },
+        { tone: 'answer', card: { type: 'ustaad_answer', questionId: q.id }, choices: askWorked ? workedChoices(ctx) : undefined },
       );
+      if (askWorked) ctx.convo.pending = { kind: 'after_answer', questionId: q.id };
       continue;
     }
     const record = db.fixes.find((f) => f.id === notice.fixRecordId);

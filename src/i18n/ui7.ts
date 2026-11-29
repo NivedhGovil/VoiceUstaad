@@ -161,4 +161,10 @@ export const S7 = {
   'guide.src.history': ['Customer ki history', 'ग्राहक की हिस्ट्री', "Customer's history", 'ગ્રાહકની હિસ્ટરી', 'ग्राहकाचा इतिहास', 'ಗ್ರಾಹಕರ ಇತಿಹಾಸ'],
   'guide.src.guide': ['Aam wajah', 'आम वजह', 'Common cause', 'સામાન્ય કારણ', 'सामान्य कारण', 'ಸಾಮಾನ್ಯ ಕಾರಣ'],
   'guide.expert': ['High voltage / gas: Ustaad ke saath hi karo', 'हाई वोल्टेज / गैस: उस्ताद के साथ ही करो', 'High voltage / gas: only with the Ustaad', 'હાઇ વોલ્ટેજ / ગેસ: ઉસ્તાદ સાથે જ કરો', 'हाय व्होल्टेज / गॅस: उस्तादांसोबतच करा', 'ಹೈ ವೋಲ್ಟೇಜ್ / ಗ್ಯಾಸ್: ಉಸ್ತಾದ್ ಜೊತೆಗೇ ಮಾಡಿ'],
+  'photo.add': ['Photo jodo', 'फ़ोटो जोड़ो', 'Add photo', 'ફોટો ઉમેરો', 'फोटो जोडा', 'ಫೋಟೋ ಸೇರಿಸಿ'],
+  'photo.alt': ['Machine ki photo {n}', 'मशीन की फ़ोटो {n}', 'Photo {n} of the machine', 'મશીનનો ફોટો {n}', 'मशीनचा फोटो {n}', 'ಯಂತ್ರದ ಫೋಟೋ {n}'],
+  'photo.remove': ['Photo hatao', 'फ़ोटो हटाओ', 'Remove photo', 'ફોટો કાઢો', 'फोटो काढा', 'ಫೋಟೋ ತೆಗೆಯಿರಿ'],
+  'photo.bad': ['Ye photo khul nahi payi', 'यह फ़ोटो खुल नहीं पाई', 'That photo could not be opened', 'આ ફોટો ખૂલી શક્યો નહીં', 'हा फोटो उघडला नाही', 'ಈ ಫೋಟೋ ತೆರೆಯಲಾಗಲಿಲ್ಲ'],
+  'q.notFixed': ['Is jawab se kaam nahi bana', 'इस जवाब से काम नहीं बना', 'This answer did not fix it', 'આ જવાબથી કામ ન થયું', 'या उत्तराने काम झाले नाही', 'ಈ ಉತ್ತರದಿಂದ ಕೆಲಸ ಆಗಲಿಲ್ಲ'],
+  'q.photoCheck': ['Photo ki AI jaanch', 'फ़ोटो की AI जाँच', 'AI reading of the photos', 'ફોટાની AI તપાસ', 'फोटोची AI तपासणी', 'ಫೋಟೋಗಳ AI ಪರಿಶೀಲನೆ'],
 } as const satisfies Record<string, Six>;

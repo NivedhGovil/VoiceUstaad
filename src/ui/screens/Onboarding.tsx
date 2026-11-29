@@ -14,6 +14,7 @@ import { startStory } from '../../app/story';
 import { technicianTurn } from '../../dialogue/technician';
 import { createSeed, IDS } from '../../store/seed';
 import { Button, Field } from '../kit';
+import { DemoStories, LibrarySection, RealStories } from './LandingProof';
 
 /**
  * The first thing anyone sees on a device with no shop open: set up your own
@@ -256,6 +257,9 @@ export function Welcome() {
         </div>
       </section>
 
+      {/* 2b. What a new shop already has on day one. */}
+      <LibrarySection t={t} lang={lang} />
+
       {/* 3. How a shop starts. */}
       <section className="lp__section" data-testid="lp-steps">
         <h2>{t('lp.start.title')}</h2>
@@ -269,6 +273,10 @@ export function Welcome() {
           ))}
         </ol>
       </section>
+
+      {/* 3b. A day in the demo shop (fictional, and labelled so), then real shops' own words. */}
+      <DemoStories t={t} onDemo={() => enterDemo()} />
+      <RealStories t={t} lang={lang} />
 
       {/* 4. The price, plainly. */}
       <section className="lp__section" data-testid="lp-price">

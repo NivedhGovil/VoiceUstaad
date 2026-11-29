@@ -33,7 +33,7 @@ test('a real lookup: the page asks its own server, the server asks the API, and 
   await login(page, 'u_rohan');
   // The page was told the feature is on, and nothing more.
   const config = await (await page.request.get('./config.js')).text();
-  expect(config).toMatch(/^window\.__VU_CONFIG__ = \{"assist":true(,"storage":true)?\};\n$/);
+  expect(config).toMatch(/^window\.__VU_CONFIG__ = \{"assist":true,"photos":true(,"storage":true)?\};\n$/);
   await openMenu(page, 'voice');
   await expect(page.getByTestId('web-status')).toContainText('Chalu hai');
   await page.keyboard.press('Escape');

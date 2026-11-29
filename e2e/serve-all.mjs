@@ -7,12 +7,16 @@
  *   :4177  the same app with Sarvam speech to text switched on, pointed at
  *   :4176  a stand-in for Sarvam's API (fake-sarvam.mjs)
  *   :4179  the same app with WhatsApp sending switched on, pointed at
- *   :4178  a stand-in for the WhatsApp Cloud API (fake-whatsapp.mjs)
+ *   :4178  a stand-in for the WhatsApp Cloud API (fake-whatsapp.mjs);
+ *          it also collects "Share your experience" stories, in a fresh folder
  *
  * The app with no key starts last, because that is the address Playwright
  * waits for.
  */
 import { spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = (file) => fileURLToPath(new URL(file, import.meta.url));
@@ -62,6 +66,8 @@ start('../server/serve.mjs', {
   WHATSAPP_TOKEN: 'e2e-test-token-not-real',
   WHATSAPP_PHONE_NUMBER_ID: '1234567890',
   WHATSAPP_BASE_URL: 'http://127.0.0.1:4178',
+  SHOP_DATA_DIR: mkdtempSync(join(tmpdir(), 'vu-e2e-shops-')),
+  STORIES_REVIEW_KEY: 'e2e-review-key-not-real',
 });
 await ready('http://localhost:4179/healthz');
 start('../server/serve.mjs', { PORT: '4173' });
