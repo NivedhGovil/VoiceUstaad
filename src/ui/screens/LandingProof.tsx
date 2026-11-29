@@ -61,6 +61,18 @@ export function LibrarySection({ t, lang }: { t: T; lang: Lang }) {
 
 /* ---------- 2. A day in the demo shop ---------- */
 
+/**
+ * AI-generated portraits of the demo's fictional people, when they are in
+ * src/assets/personas (see the README there). Missing files are simply not
+ * found here, and the drawn avatar is used.
+ */
+const PORTRAITS: Record<string, string> = Object.fromEntries(
+  Object.entries(import.meta.glob('../../assets/personas/*.{webp,jpg,jpeg,png}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>).map(
+    ([path, url]) => [path.replace(/^.*\/|\.[a-z]+$/g, ''), url],
+  ),
+);
+export const portraitFor = (kind: string): string | undefined => PORTRAITS[kind];
+
 /** A friendly drawn face, plainly an illustration: never a photo of anyone. */
 function Avatar({ kind }: { kind: 'rohan' | 'ramesh' | 'hasmukh' }) {
   const look = {
@@ -116,12 +128,17 @@ export function DemoStories({ t, onDemo }: { t: T; onDemo(): void }) {
             </p>
             <blockquote>{t(p.quote)}</blockquote>
             <figcaption>
-              <Avatar kind={p.id} />
+              {portraitFor(p.id) ? (
+                <img className="lp__avatar lp__avatar--photo" src={portraitFor(p.id)} alt={t('lp.stories.aiAlt', { name: p.name })} width={56} height={56} loading="lazy" data-testid="lp-story-photo" />
+              ) : (
+                <Avatar kind={p.id} />
+              )}
               <span>
                 <strong>{p.name}</strong>
                 <small>
                   {t(p.role)} · {t('lp.city.vadodara')}
                 </small>
+                {portraitFor(p.id) && <small className="lp__ai" data-testid="lp-story-ai">{t('lp.stories.ai')}</small>}
               </span>
             </figcaption>
           </figure>

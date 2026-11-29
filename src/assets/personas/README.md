@@ -1,0 +1,9 @@
+# Persona portraits (demo shop)
+
+AI-generated portraits of the demo shop's fictional people, made with OpenArt
+(project "Voice Ustaad"). The landing page uses a file here when it exists and
+the drawn avatar otherwise. Every portrait is captioned as an AI-generated
+image of a fictional person.
+
+File names: `rohan.webp`, `ramesh.webp`, `hasmukh.webp` (`.jpg` or `.png` also work).
+Keep each small: a square of about 256 px is plenty for the 56 px avatar.

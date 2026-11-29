@@ -5062,10 +5062,7 @@ textarea[data-review='unsure'] {
   font-size: 32px;
   font-weight: 800;
   line-height: 1.1;
-  background: linear-gradient(135deg, var(--brand-2), var(--brand));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--ink);
 }
 .lp__libnums span {
   color: var(--muted);
@@ -5082,8 +5079,9 @@ textarea[data-review='unsure'] {
 .lp__chips li {
   padding: 6px 12px;
   border-radius: 999px;
-  background: var(--brand-soft);
-  color: var(--brand-ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--text);
   font-size: 15px;
   font-weight: 600;
 }
@@ -5094,19 +5092,24 @@ textarea[data-review='unsure'] {
 }
 .lp__libguide {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: flex-start;
   margin-top: 16px;
-  padding: 14px 16px;
-  border-radius: var(--radius-sm);
-  background: var(--ok-bg);
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
   color: var(--text);
   line-height: 1.5;
 }
 .lp__libguide svg {
   flex-shrink: 0;
-  margin-top: 3px;
-  color: var(--ok);
+  box-sizing: content-box;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--brand);
 }
 .lp__stories {
   display: grid;
@@ -5159,14 +5162,25 @@ textarea[data-review='unsure'] {
   align-self: flex-start;
   padding: 3px 10px;
   border-radius: 999px;
-  background: var(--info-bg);
-  color: var(--info);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--muted);
   font-size: 13px;
   font-weight: 700;
 }
 .lp__avatar {
   flex-shrink: 0;
   border-radius: 50%;
+}
+.lp__avatar--photo {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border: 2px solid var(--line);
+}
+.lp__story figcaption .lp__ai {
+  font-size: 12px;
+  font-style: italic;
 }
 .lp__initial {
   display: grid;
@@ -5175,8 +5189,8 @@ textarea[data-review='unsure'] {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: var(--brand-soft);
-  color: var(--brand-ink);
+  background: var(--ink);
+  color: var(--brand);
   font-size: 20px;
   font-weight: 800;
 }
