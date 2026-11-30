@@ -122,6 +122,9 @@ export const GUIDE: Record<string, GuideEntry> = {
   'geyser:trips_mcb': { causes: [c('heating_element', 'continuity', 'replace', true), c('wire', 'visual', 'repair'), c('earthing', 'supply', 'repair', true), c('thermostat', 'continuity', 'replace', true), c('mcb', 'continuity', 'replace', true)], probe: q('at_start', 0, 1) },
   'geyser:shock': { causes: [c('earthing', 'supply', 'repair', true), c('heating_element', 'continuity', 'replace', true), c('wire', 'visual', 'repair', true), c('thermostat', 'visual', 'replace', true)], probe: q('damage', 2, 0, 'wire') },
   'geyser:no_power': { causes: [c('wire', 'continuity', 'repair'), c('thermostat', 'continuity', 'replace'), c('switch', 'continuity', 'replace'), c('fuse', 'continuity', 'replace'), c('socket_part', 'visual', 'replace', true)], probe: q('power_ok', 1, 0) },
+  /* ---------- house wiring (electrical shops) ---------- */
+  'wiring:sparking': { causes: [c('wire', 'seated', 'reseat'), c('socket_part', 'visual', 'replace'), c('switch', 'visual', 'replace'), c('mcb', 'continuity', 'replace'), c('earthing', 'supply', 'repair')], probe: q('damage', 0, 1, 'wire') },
+  'wiring:overheating': { causes: [c('wire', 'visual', 'replace'), c('socket_part', 'visual', 'replace'), c('mcb', 'continuity', 'replace'), c('switch', 'continuity', 'replace'), c('earthing', 'supply', 'repair')], probe: q('damage', 0, 1, 'wire') },
   'geyser:noise': { causes: [c('heating_element', 'visual', 'clean'), c('safety_valve', 'visual', 'replace'), c('pipe_fitting', 'seated', 'tighten'), c('tank', 'blocked', 'clean')], probe: q('old', 0, 1, 'heating_element') },
 
   /* ---------- fan ---------- */

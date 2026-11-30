@@ -956,7 +956,7 @@ export function technicianWebResult(source: DB, userId: string, lookupId: string
     else say(ctx, M.webFailed, { tone: 'info' });
   } else say(ctx, result.status === 'ask_ustaad' ? M.webNeedsUstaad : M.webNothing, { tone: 'info' });
   // The first search gave nothing: the guide's checks are the backup, so he is never left with nothing.
-  if (!turns.length && result.status !== 'ask_ustaad' && startGuide(ctx, query, ruledOut, statement, false, true)) return ctx.db;
+  if (!turns.length && startGuide(ctx, query, ruledOut, statement, false, true)) return ctx.db;
   offerEscalation(ctx, query, ruledOut, statement, { text: lastWebAnswer(turns) });
   return ctx.db;
 }
