@@ -217,14 +217,53 @@ export const GUIDE_MSG = {
   } as Tpl<void>,
 };
 
+/** Words that sit next to "error" but are never a code. */
+const NOT_A_CODE = new Set([
+  'AC', 'TV', 'RO', 'LG', 'HP', 'IFB', 'MCB', 'PCB', 'LED', 'LCD', 'OK', 'NO', 'ON', 'OFF', 'IS', 'IT', 'MY', 'THE', 'AN', 'A', 'OF', 'IN',
+  'KA', 'KI', 'KE', 'AA', 'HAI', 'HO', 'DO', 'PAR', 'MEIN', 'YE', 'WO', 'JO',
+  'FAN', 'CAR', 'TAP', 'PC', 'CPU', 'UPS', 'MI', 'JBL', 'TCL', 'BPL',
+]);
+/** Everyday words that, typed in small letters next to "error", are words and not a code. */
+const SMALL_WORDS = new Set([
+  'de', 'do', 'aa', 'aya', 'hai', 'he', 'hi', 'ho', 'h', 'ka', 'ki', 'ke', 'me', 'pe', 'par', 'ye', 'wo', 'jo', 'to', 'toh', 'se', 'sa', 'ek',
+  'koi', 'kya', 'kar', 'kr', 'bhi', 'rha', 'rhe', 'rhi', 'nhi', 'mai', 'mera', 'the', 'an', 'a', 'is', 'it', 'my', 'on', 'in', 'of', 'no',
+  'not', 'ok', 'and', 'or', 'any', 'new', 'old', 'got', 'has', 'had', 'was', 'are', 'its', 'all', 'one', 'two', 'say', 'see', 'now', 'yes',
+]);
+const ERROR_WORD = /^(error|errors|eror|erorr|errer|code|codes|एरर|कोड|त्रुटि|એરર|કોડ|ಎರರ್|ಕೋಡ್)$/i;
+
 /**
- * The error code in what was said, when there is one: "U4", "E1", "F-07", "CH05".
- * One or two letters, then one to three digits. Letters alone ("dE") are not
- * taken, and model numbers (longer runs of digits) are not either.
+ * The error code in what was said, when there is one: "U4", "E1", "F-07",
+ * "CH05", "22E", "AF", "UE", "dE", a hex code such as 0x0007, or a plain
+ * number right after "code".
+ *
+ * A code with a digit is taken anywhere (one to three letters around one to
+ * three digits, so model numbers such as MS2049 are not). A code of letters
+ * only ("AF", "ACH") or digits only ("2") is taken only right next to "error"
+ * or "code"; in small letters only when it is not an everyday word, so
+ * "error de raha" stays words.
  */
 export function errorCodeIn(text: string): string | undefined {
-  const m = text.match(/(?:^|[^\p{L}\p{N}])([A-Za-z]{1,2}-?\d{1,3})(?![\p{L}\p{N}])/u);
-  return m ? m[1].toUpperCase() : undefined;
+  const tokens = text.split(/[\s,.;:!?()"'“”]+/u).filter(Boolean);
+  // A hex code, as computers show them: 0x0007.
+  const hex = tokens.find((tok) => /^0x[0-9a-f]{1,8}$/i.test(tok));
+  if (hex) return hex;
+  const mixed = tokens.find((tok) => /^[A-Za-z]{0,3}-?\d{1,3}-?[A-Za-z]{0,2}$/.test(tok) && /[A-Za-z]/.test(tok) && /\d/.test(tok));
+  if (mixed) return mixed.toUpperCase();
+  for (let i = 0; i < tokens.length; i++) {
+    if (!ERROR_WORD.test(tokens[i])) continue;
+    for (const j of [i - 1, i + 1, i + 2]) {
+      const tok = tokens[j];
+      if (!tok || ERROR_WORD.test(tok)) continue;
+      if (/^\d{1,3}$/.test(tok) && j > i) return tok;
+      // Letters only: as typed when it has a capital ("dE", "AF"); in small letters (as speech
+      // engines often write) when it is not an everyday word, and then in capitals ("ach" is ACH).
+      if (/^[A-Za-z]{1,3}$/.test(tok) && !NOT_A_CODE.has(tok.toUpperCase())) {
+        if (/[A-Z]/.test(tok)) return tok;
+        if (tok.length >= 2 && !SMALL_WORDS.has(tok)) return tok.toUpperCase();
+      }
+    }
+  }
+  return undefined;
 }
 
 export const machineSafety = (machine: MachineId, lang: Lang): string => {
