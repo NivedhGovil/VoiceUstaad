@@ -62,6 +62,9 @@ export const GUIDE: Record<string, GuideEntry> = {
   'ac:trips_mcb': { causes: [c('compressor', 'continuity', 'replace', true), c('wire', 'visual', 'repair'), c('capacitor', 'capacitance', 'replace'), c('mcb', 'continuity', 'replace', true), c('fan_motor', 'continuity', 'replace'), c('earthing', 'supply', 'repair', true)], probe: q('at_start', 0, 1) },
   'ac:burning_smell': { causes: [c('wire', 'visual', 'repair'), c('capacitor', 'visual', 'replace'), c('fan_motor', 'visual', 'replace'), c('contactor', 'visual', 'replace'), c('pcb', 'visual', 'repair')], probe: q('damage', 0, 2, 'wire') },
 
+  // An error code: what it means depends on the brand and model (the manual, the sticker inside, or the internet answer says), so the guide gives the general checks an error code leads to.
+  'ac:error_code': { causes: [c('stabilizer', 'supply', 'repair'), c('wire', 'seated', 'reseat'), c('sensor', 'continuity', 'replace'), c('fan_motor', 'free', 'replace'), c('pcb', 'supply', 'repair'), c('gas', 'pressure', 'regas', true)], probe: q('low_voltage', 0, 1) },
+
   /* ---------- fridge ---------- */
   'fridge:not_cooling': { causes: [c('relay', 'continuity', 'replace'), c('thermostat', 'continuity', 'replace'), c('gas', 'pressure', 'regas', true), c('condenser_coil', 'blocked', 'clean'), c('fan_motor', 'free', 'replace'), c('compressor', 'continuity', 'replace', true)], probe: q('hums', 2, 0, 'compressor') },
   'fridge:ice_forming': { causes: [c('defrost_heater', 'continuity', 'replace'), c('timer', 'continuity', 'replace'), c('gasket', 'visual', 'replace'), c('drain_pipe', 'blocked', 'clean'), c('thermostat', 'continuity', 'replace'), c('sensor', 'continuity', 'replace')], probe: q('seal_ok', 0, 2) },
@@ -71,6 +74,8 @@ export const GUIDE: Record<string, GuideEntry> = {
   'fridge:light_off': { causes: [c('bulb', 'continuity', 'replace'), c('door_switch', 'continuity', 'replace'), c('wire', 'seated', 'reseat'), c('pcb', 'supply', 'repair')], probe: q('others_work', 0, 2) },
   'fridge:auto_off': { causes: [c('stabilizer', 'supply', 'repair'), c('relay', 'continuity', 'replace'), c('thermostat', 'continuity', 'replace'), c('condenser_coil', 'blocked', 'clean'), c('capacitor', 'capacitance', 'replace'), c('compressor', 'continuity', 'replace', true)], probe: q('low_voltage', 0, 1) },
 
+  'fridge:error_code': { causes: [c('sensor', 'continuity', 'replace'), c('defrost_heater', 'continuity', 'replace'), c('fan_motor', 'free', 'replace'), c('wire', 'seated', 'reseat'), c('relay', 'continuity', 'replace'), c('pcb', 'supply', 'repair')], probe: q('ice', 1, 0) },
+
   /* ---------- washing machine ---------- */
   'washing_machine:not_draining': { causes: [c('filter', 'blocked', 'clean'), c('drain_pipe', 'blocked', 'clean'), c('drain_pump', 'continuity', 'replace'), c('valve', 'blocked', 'clean'), c('wire', 'seated', 'reseat'), c('pcb', 'supply', 'repair')], probe: q('hums', 0, 2, 'drain_pump') },
   'washing_machine:not_spinning': { causes: [c('belt', 'visual', 'replace'), c('capacitor', 'capacitance', 'replace'), c('door_switch', 'continuity', 'replace'), c('carbon_brush', 'visual', 'replace'), c('motor', 'continuity', 'replace'), c('pcb', 'supply', 'repair')], probe: q('moves', 0, 1, 'motor') },
@@ -79,6 +84,8 @@ export const GUIDE: Record<string, GuideEntry> = {
   'washing_machine:vibration': { causes: [c('stand', 'level', 'level'), c('shock_absorber', 'visual', 'replace'), c('bearing', 'free', 'replace'), c('mounting', 'seated', 'tighten')], probe: q('level_ok', 1, 0) },
   'washing_machine:no_power': { causes: [c('wire', 'continuity', 'repair'), c('fuse', 'continuity', 'replace'), c('door_switch', 'continuity', 'replace'), c('switch', 'continuity', 'replace'), c('timer', 'continuity', 'replace'), c('pcb', 'supply', 'repair')], probe: q('power_ok', 1, 0) },
   'washing_machine:no_water': { causes: [c('filter', 'blocked', 'clean'), c('inlet_valve', 'continuity', 'replace'), c('inlet_valve', 'supply', 'repair'), c('hose', 'blocked', 'clean'), c('door_switch', 'continuity', 'replace'), c('sensor', 'continuity', 'replace')], probe: q('tap_ok', 1, 0) },
+
+  'washing_machine:error_code': { causes: [c('door_switch', 'continuity', 'replace'), c('filter', 'blocked', 'clean'), c('inlet_valve', 'supply', 'repair'), c('drain_pipe', 'blocked', 'clean'), c('wire', 'seated', 'reseat'), c('pcb', 'supply', 'repair')], probe: q('tap_ok', 3, 2) },
 
   /* ---------- RO ---------- */
   'ro:low_flow': { causes: [c('filter', 'blocked', 'replace'), c('membrane', 'blocked', 'replace'), c('pump', 'supply', 'replace'), c('pipe_fitting', 'blocked', 'clean'), c('tank', 'pressure', 'repair'), c('adapter', 'supply', 'replace')], probe: q('hums', 1, 2, 'pump') },

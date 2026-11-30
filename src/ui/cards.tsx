@@ -678,6 +678,7 @@ function GuideCard({ card, noSafety }: { card: Extract<Card, { type: 'guide' }>;
         <span className="card__title">
           <MachineIcon id={card.machine} size={24} />
           {capitalize(f.machine(card.machine))} · {faultPhrase(f, card.symptoms)}
+          {card.code && <b className="card__code" data-testid="guide-code">{card.code}</b>}
         </span>
       </header>
       <p className="card__eyebrow">{t(card.round === 1 ? 'guide.round1' : card.round === 2 ? 'guide.round2' : 'guide.round3')}</p>

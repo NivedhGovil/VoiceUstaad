@@ -7013,3 +7013,24 @@ html[data-font='system'] {
     overflow-x: auto;
   }
 }
+/* An error code read back on the guide card: "U4". */
+.card__code {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--brand);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: var(--fs-sm);
+  letter-spacing: 0.04em;
+}
+.calls__all {
+  margin: 0;
+  justify-self: start;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}

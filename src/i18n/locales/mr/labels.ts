@@ -223,6 +223,8 @@ export const LABELS: LabelTable = {
   'Ice build-up': 'बर्फ जमतो',
   'vibrating': 'खूप हलत आहे',
   'Vibrating': 'खूप हलते',
+  'showing an error code': 'एरर कोड दाखवत आहे',
+  'Error code': 'एरर कोड',
   'trips the MCB': 'MCB ट्रिप होत आहे',
   'Trips MCB': 'MCB ट्रिप',
   'giving an electric shock': 'करंट लागत आहे',
