@@ -1,3 +1,4 @@
+import { brandName } from '../../i18n/brand';
 import { useEffect, useMemo, useState } from 'react';
 import { Carousel, PhotoCard } from '../Carousel';
 import { founderPhoto, personaPhoto } from '../faces';
@@ -11,12 +12,13 @@ import { setPrefs, usePrefs } from '../../store/prefs';
 import { openShopWithKey, storageOn } from '../../store/sync';
 import { useShops } from '../../store/db';
 import type { PersonDraft, ShopProfile } from '../../store/newShop';
-import { BookIcon, CheckIcon, ChevronRight, CrossIcon, GlobeIcon, LogoMark, MicIcon, PlayIcon, PlusIcon, ShieldIcon, StoreIcon, WrenchIcon } from '../icons';
+import { BookIcon, CheckIcon, ChevronRight, CrossIcon, GlobeIcon, LogoMark, MailIcon, MicIcon, PinIcon, PlayIcon, PlusIcon, ShieldIcon, StoreIcon, WrenchIcon } from '../icons';
 import { startStory } from '../../app/story';
 import { technicianTurn } from '../../dialogue/technician';
 import { createSeed, IDS } from '../../store/seed';
 import { Button, Field } from '../kit';
 import { CallsStory } from './CallsStory';
+import { InsideTheApp, RealReplies } from './LandingShowcase';
 import { DemoStories, LibrarySection, RealStories } from './LandingProof';
 import { HeroReel } from './HeroReel';
 
@@ -60,6 +62,12 @@ function LangPicker({ value, onChange, lang, testPrefix }: { value: Lang; onChan
     </div>
   );
 }
+
+/** How to reach the people behind Voice Ustaad, as they gave it. */
+const CONTACT = {
+  address: '202 Gods Gift, Alkapuri, Vadodara, Gujarat 390007, India',
+  email: 'nivedhgovil@gmail.com',
+};
 
 /** Open a real shop kept on the server, with the key from its Settings. */
 function OpenWithKey({ t }: { t: (key: UiKey) => string }) {
@@ -163,7 +171,7 @@ export function Welcome() {
       <header className="lp__bar">
         <div className="lp__brand">
           <LogoMark size={34} />
-          <strong>Voice Ustaad</strong>
+          <strong translate="no">{brandName(lang)}</strong>
         </div>
         <label className="lp__lang">
           <GlobeIcon size={16} />
@@ -262,9 +270,6 @@ export function Welcome() {
         </section>
       )}
 
-      {storageOn() && <OpenWithKey t={t} />}
-
-
       {/* 1b. Why: a phone call to the Ustaad helps one job, then the answer is lost. */}
       <CallsStory t={t} />
 
@@ -297,6 +302,10 @@ export function Welcome() {
           </figure>
         </div>
       </section>
+
+      {/* 2a. Seven machines, the app's real replies; then what it makes from a finished job. */}
+      <RealReplies t={t} lang={lang} />
+      <InsideTheApp t={t} lang={lang} />
 
       {/* 2b. What a new shop already has on day one. */}
       <LibrarySection t={t} lang={lang} />
@@ -414,6 +423,25 @@ export function Welcome() {
           </button>
         </div>
       </section>
+
+      {/* Bottom: a shop already kept on the server opens here with its key; then how to reach us. */}
+      {storageOn() && <OpenWithKey t={t} />}
+
+      <footer className="lp__section lp__contact" data-testid="lp-contact">
+        <h2>{t('lp.contact.title')}</h2>
+        <address className="lp__contactlist">
+          <p data-testid="lp-contact-address">
+            <PinIcon size={18} />
+            <span>{CONTACT.address}</span>
+          </p>
+          <p>
+            <MailIcon size={18} />
+            <a href={`mailto:${CONTACT.email}`} data-testid="lp-contact-email">
+              {CONTACT.email}
+            </a>
+          </p>
+        </address>
+      </footer>
     </main>
   );
 }
@@ -632,7 +660,7 @@ function Onboarding({ lang, setLang, onCancel }: { lang: Lang; setLang(lang: Lan
       <header className="onboard__head">
         <div className="login__brand">
           <LogoMark size={36} />
-          <strong>Voice Ustaad</strong>
+          <strong translate="no">{brandName(lang)}</strong>
         </div>
         <button type="button" className="why why--quiet" onClick={onCancel} data-testid="ob-cancel">
           {t('ob.saveExit')}

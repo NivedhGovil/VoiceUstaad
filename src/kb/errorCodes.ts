@@ -309,6 +309,15 @@ const norm = (code: string) => code.toUpperCase().replace(/[\s-]/g, '');
  * was said, or, with no brand, the one brand that uses that code on that
  * machine (it is then named in the reply).
  */
+/** How much the error-code chart holds, for the landing page: codes, the steps to check them, and brands. */
+export function codeCounts(): { codes: number; steps: number; brands: number } {
+  return {
+    codes: CODES.length,
+    steps: CODES.reduce((n, c) => n + c.steps.length, 0),
+    brands: new Set(CODES.flatMap((c) => c.brands).filter((b) => b !== '*')).size,
+  };
+}
+
 export function findCode(machine: MachineId, brand: string | undefined, code: string): CodeEntry | undefined {
   const want = norm(code);
   const matches = CODES.filter((e) => e.machine === machine && e.codes.some((c) => norm(c) === want));

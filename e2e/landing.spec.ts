@@ -47,7 +47,7 @@ test('a new shop does not start from zero: the built-in library, counted from th
   await page.goto('./');
   const lib = page.getByTestId('lp-library');
   await expect(lib.getByRole('heading', { level: 2 })).toHaveText('Aap zero se shuru nahi karte');
-  for (const id of ['machines', 'parts', 'brands', 'faults', 'steps']) {
+  for (const id of ['machines', 'parts', 'brands', 'faults', 'codes', 'steps']) {
     expect(Number(await lib.getByTestId(`lp-lib-${id}`).locator('strong').innerText())).toBeGreaterThan(9);
   }
   await expect(lib.getByTestId('lp-lib-langs').locator('strong')).toHaveText('6');
@@ -134,3 +134,46 @@ test('what the app does, how to start and who gains are swipe-through carousels 
   await page.getByTestId('lp-what-cards').locator('.carousel__arrow').last().click();
   await expect.poll(() => track.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
 });
+
+test('real replies for seven machines, and what the app makes from a finished job, worked out by the app itself', async ({ page }) => {
+  await page.goto('./');
+  const replies = page.getByTestId('lp-replies-cards');
+  await expect(replies.locator('.carousel__slide')).toHaveCount(7);
+  for (const machine of ['microwave', 'ac', 'fridge', 'washing_machine', 'ro', 'fan', 'tv']) {
+    await expect(page.getByTestId(`lp-reply-${machine}`).locator('.replycard__reply')).not.toBeEmpty();
+  }
+  const inside = page.getByTestId('lp-inside-cards');
+  await expect(inside.locator('.carousel__slide')).toHaveCount(3);
+  // The bill is ready to send; nothing claims it was sent.
+  await expect(page.getByTestId('lp-inside-bill')).toContainText('WhatsApp');
+  await expect(page.getByTestId('lp-inside-bill')).not.toContainText(/bhej diya|sent to/i);
+  await expect(page.getByTestId('lp-inside-map').locator('li')).not.toHaveCount(0);
+});
+
+test('the page ends with opening a shop by its key, then how to contact us', async ({ page }) => {
+  await page.goto('./');
+  const contact = page.getByTestId('lp-contact');
+  await expect(contact).toContainText('202 Gods Gift, Alkapuri, Vadodara, Gujarat 390007, India');
+  await expect(page.getByTestId('lp-contact-email')).toHaveAttribute('href', 'mailto:nivedhgovil@gmail.com');
+  // The key box (when server storage is on) comes after everything but the contact.
+  const order = await page.evaluate(() => {
+    const ids = [...document.querySelectorAll('[data-testid]')].map((e) => e.getAttribute('data-testid'));
+    return { key: ids.indexOf('lp-key'), founders: ids.indexOf('lp-founders'), contact: ids.indexOf('lp-contact') };
+  });
+  if (order.key >= 0) {
+    expect(order.key).toBeGreaterThan(order.founders);
+    expect(order.key).toBeLessThan(order.contact);
+  }
+});
+
+test('the name is Voice Ustaad in every language, written in that script, and never translated', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('html')).toHaveAttribute('translate', 'no');
+  const want = { hi: 'वॉइस उस्ताद', gu: 'વૉઇસ ઉસ્તાદ', mr: 'व्हॉइस उस्ताद', kn: 'ವಾಯ್ಸ್ ಉಸ್ತಾದ್', en: 'Voice Ustaad' } as const;
+  for (const [lang, name] of Object.entries(want)) {
+    await page.getByTestId('welcome-lang').selectOption(lang);
+    await expect(page.locator('.lp__brand strong')).toHaveText(name);
+    await expect(page.getByTestId('welcome')).not.toContainText(/master|मास्टर|માસ્ટર|ಮಾಸ್ಟರ್/i);
+  }
+});
+

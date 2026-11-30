@@ -234,6 +234,9 @@ const NOT_A_CODE = new Set([
   'FAN', 'CAR', 'TAP', 'PC', 'CPU', 'UPS', 'MI', 'JBL', 'TCL', 'BPL',
 ]);
 /** Everyday words that, typed in small letters next to "error", are words and not a code. */
+/** A number with a unit or an ordinal after it: a size, a rating or a count, never a code. */
+const UNIT = /^\d{1,4}(kg|kgs|v|kv|w|kw|l|ltr|lt|litre|liter|hp|ton|tons|tr|st|nd|rd|th|mm|cm|hz|mah|gb|tb|inch|ft|yr|yrs)$/i;
+
 const SMALL_WORDS = new Set([
   'de', 'do', 'aa', 'aya', 'hai', 'he', 'hi', 'ho', 'h', 'ka', 'ki', 'ke', 'me', 'pe', 'par', 'ye', 'wo', 'jo', 'to', 'toh', 'se', 'sa', 'ek',
   'koi', 'kya', 'kar', 'kr', 'bhi', 'rha', 'rhe', 'rhi', 'nhi', 'mai', 'mera', 'the', 'an', 'a', 'is', 'it', 'my', 'on', 'in', 'of', 'no',
@@ -257,8 +260,13 @@ export function errorCodeIn(text: string): string | undefined {
   // A hex code, as computers show them: 0x0007.
   const hex = tokens.find((tok) => /^0x[0-9a-f]{1,8}$/i.test(tok));
   if (hex) return hex;
-  const mixed = tokens.find((tok) => /^[A-Za-z]{0,3}-?\d{1,3}-?[A-Za-z]{0,2}$/.test(tok) && /[A-Za-z]/.test(tok) && /\d/.test(tok));
-  if (mixed) return mixed.toUpperCase();
+  // Letters and digits together (E21, U4, 4C, F-07), but not a size, a rating or a count
+  // ("7kg", "230v", "1.5ton", "2nd"). One next to "error"/"code" wins over one further away.
+  const isMixed = (tok: string) => /^[A-Za-z]{0,3}-?\d{1,3}-?[A-Za-z]{0,2}$/.test(tok) && /[A-Za-z]/.test(tok) && /\d/.test(tok) && !UNIT.test(tok);
+  const near = (j: number) => [j - 2, j - 1, j + 1, j + 2].some((k) => tokens[k] !== undefined && ERROR_WORD.test(tokens[k]));
+  const mixed = tokens.map((tok, j) => ({ tok, j })).filter(({ tok }) => isMixed(tok));
+  const best = mixed.find(({ j }) => near(j)) ?? mixed[0];
+  if (best) return best.tok.toUpperCase();
   for (let i = 0; i < tokens.length; i++) {
     if (!ERROR_WORD.test(tokens[i])) continue;
     for (const j of [i - 1, i + 1, i + 2]) {

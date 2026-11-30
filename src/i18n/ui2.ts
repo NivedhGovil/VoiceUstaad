@@ -5,7 +5,7 @@
  */
 export const S2 = {
   // --- welcome ---
-  'welcome.title': ['Voice Ustaad, aapki dukaan ke liye', 'Voice Ustaad, आपकी दुकान के लिए', 'Voice Ustaad for your repair shop'],
+  'welcome.title': ['Voice Ustaad, aapki dukaan ke liye', 'वॉइस उस्ताद, आपकी दुकान के लिए', 'Voice Ustaad for your repair shop'],
   'welcome.sub': [
     'Technician bolkar poochhte hain. Jawab aapki dukaan ke apne verified kaam se aata hai, aur naya fix aapke Ustaad pakka karte hain.',
     'टेक्नीशियन बोलकर पूछते हैं। जवाब आपकी दुकान के अपने वेरिफ़ाइड काम से आता है, और नया फ़िक्स आपके उस्ताद पक्का करते हैं।',

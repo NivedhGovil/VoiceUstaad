@@ -79,7 +79,7 @@ export const S5 = {
   ],
 
   // --- How it works ---
-  'how.title': ['Voice Ustaad kaise kaam karta hai', 'Voice Ustaad कैसे काम करता है', 'How Voice Ustaad works'],
+  'how.title': ['Voice Ustaad kaise kaam karta hai', 'वॉइस उस्ताद कैसे काम करता है', 'How Voice Ustaad works'],
   'how.short': ['Kaise kaam karta hai', 'कैसे काम करता है', 'How it works'],
   'how.problem': [
     'Dukaan ka asli gyaan senior mistri ke dimaag mein hota hai. Wo na ho toh junior andaaze se part badalta hai, aur galat part ka nuksaan dukaan uthati hai.',
@@ -95,7 +95,7 @@ export const S5 = {
   'how.4.title': ['Kaam bhi bolkar', 'काम भी बोलकर', 'Finish the work by voice'],
   'how.4.body': ['Ek line mein job, bill, hisaab aur warranty: "HV diode badla, 350 rupaye". Har badlav "yes" ke baad hi.', 'एक लाइन में जॉब, बिल, हिसाब और वारंटी: "HV diode बदला, 350 रुपये"। हर बदलाव "हाँ" के बाद ही।', 'One sentence logs the job, the bill, the account and the warranty: "HV diode badla, 350 rupaye". Every change only after "yes".'],
   'how.why.chat': ['Aam chatbot kyun nahi?', 'आम चैटबॉट क्यों नहीं?', 'Why not an ordinary chatbot?'],
-  'how.why.chat.body': ['Chatbot paanch sambhav kharabiyan bata deta hai. Voice Ustaad sirf wahi batata hai jo is dukaan mein baar-baar sahi nikla, aur saaf kehta hai jab record nahi hai.', 'चैटबॉट पाँच संभव ख़राबियाँ बता देता है। Voice Ustaad सिर्फ़ वही बताता है जो इस दुकान में बार-बार सही निकला, और साफ़ कहता है जब रिकॉर्ड नहीं है।', 'A chatbot lists five possible faults. Voice Ustaad says only what this shop has repeatedly found to be right, and says plainly when it has no record.'],
+  'how.why.chat.body': ['Chatbot paanch sambhav kharabiyan bata deta hai. Voice Ustaad sirf wahi batata hai jo is dukaan mein baar-baar sahi nikla, aur saaf kehta hai jab record nahi hai.', 'चैटबॉट पाँच संभव ख़राबियाँ बता देता है। वॉइस उस्ताद सिर्फ़ वही बताता है जो इस दुकान में बार-बार सही निकला, और साफ़ कहता है जब रिकॉर्ड नहीं है।', 'A chatbot lists five possible faults. Voice Ustaad says only what this shop has repeatedly found to be right, and says plainly when it has no record.'],
   'how.lifecycle': ['Ek technician ka anubhav, poori dukaan ka gyaan', 'एक टेक्नीशियन का अनुभव, पूरी दुकान का ज्ञान', "One technician's experience becomes knowledge the whole shop can use"],
   'how.small': ['Chhoti dukaan ke liye: koi server ya account nahi, data isi device par, bina API key ke chalta hai.', 'छोटी दुकान के लिए: कोई सर्वर या अकाउंट नहीं, डेटा इसी डिवाइस पर, बिना API key के चलता है।', 'Built for small shops: no account, data stays on the device, and it runs without any API key.'],
   'how.safety': ['Bijli ya high voltage ke kaam mein pehle suraksha line aati hai; shak ho toh Ustaad se poochho.', 'बिजली या हाई वोल्टेज के काम में पहले सुरक्षा लाइन आती है; शक हो तो उस्ताद से पूछें।', 'For electrical and high-voltage work the safety line always comes first; when in doubt, ask the Ustaad.'],

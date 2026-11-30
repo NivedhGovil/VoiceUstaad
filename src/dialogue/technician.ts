@@ -728,7 +728,7 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
   const entry = found?.entry;
   const ustaad = ustaadFor(ctx.db, ctx.user, machine);
   // What the guide suggested goes to the Ustaad as already checked.
-  const tried = unique([...pending.ruledOut, ...(entry ? pending.shown.map((i) => entry.causes[i].part).filter(Boolean).map((part) => `replace:${part}`) : [])]) as FixKey[];
+  const tried = unique([...pending.ruledOut, ...(entry ? pending.shown.map((i) => entry.causes[i]?.part).filter(Boolean).map((part) => `replace:${part}`) : [])]) as FixKey[];
   const toUstaad = () => offerEscalation(ctx, query, tried, statement, undefined, true);
 
   if (tapped === 'escalate' || parsed.toUstaad) {
@@ -746,7 +746,9 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
     // The answer points at one cause; it comes first, then any cause not yet shown.
     const checked = pending.ruledOut.map((key) => splitFix(key).part);
     const all = entry ? entry.causes.map((_, i) => i).filter((i) => !checked.includes(entry.causes[i].part ?? '')) : [];
-    const pick = entry?.probe && !skip ? (parsed.yes ? entry.probe.yes : entry.probe.no) : undefined;
+    const pointed = entry?.probe && !skip ? (parsed.yes ? entry.probe.yes : entry.probe.no) : undefined;
+    // A cause he already said was checked and fine is not suggested again, even if the answer points at it.
+    const pick = pointed !== undefined && all.includes(pointed) ? pointed : undefined;
     const order = unique([...(pick !== undefined ? [pick] : []), ...all.filter((i) => !pending.shown.includes(i))]).slice(0, 2);
     if (!order.length) {
       return toUstaad();

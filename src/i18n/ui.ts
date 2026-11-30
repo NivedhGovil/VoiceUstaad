@@ -506,13 +506,13 @@ const S1 = {
     'If the mic fails: type, dictate, or tap. After two unclear tries the buttons appear by themselves.',
   ],
   'voice.test': ['Awaaz test karo', 'आवाज़ टेस्ट करें', 'Test the voice'],
-  'voice.test.line': ['Voice Ustaad tayyar hai.', 'Voice Ustaad तैयार है।', 'Voice Ustaad is ready.'],
+  'voice.test.line': ['Voice Ustaad tayyar hai.', 'वॉइस उस्ताद तैयार है।', 'Voice Ustaad is ready.'],
 
   // --- demo guide ---
   'demo.title': ['Demo guide', 'डेमो गाइड', 'Demo guide'],
   'demo.about': [
     'Voice Ustaad: junior technician bolkar dikkat poochhta hai, apni hi shop ka pakka fix sunta hai, aur ek line mein job log karta hai. Jawab sirf Ustaad ke approved record se aata hai, kabhi andaze se nahi.',
-    'Voice Ustaad: जूनियर टेक्नीशियन बोलकर दिक्कत पूछता है, अपनी ही दुकान का पक्का फ़िक्स सुनता है, और एक लाइन में जॉब लॉग करता है। जवाब सिर्फ़ उस्ताद के अप्रूव्ड रिकॉर्ड से आता है, कभी अंदाज़े से नहीं।',
+    'वॉइस उस्ताद: जूनियर टेक्नीशियन बोलकर दिक्कत पूछता है, अपनी ही दुकान का पक्का फ़िक्स सुनता है, और एक लाइन में जॉब लॉग करता है। जवाब सिर्फ़ उस्ताद के अप्रूव्ड रिकॉर्ड से आता है, कभी अंदाज़े से नहीं।',
     'Voice Ustaad: a junior technician asks about a fault aloud, hears the fix his own shop has verified, and logs the job in one sentence. Answers come only from records the Ustaad approved, never from guesswork.',
   ],
   'demo.open': ['Pehli baar? Demo guide dekho', 'पहली बार? डेमो गाइड देखें', 'First time here? Open the demo guide'],

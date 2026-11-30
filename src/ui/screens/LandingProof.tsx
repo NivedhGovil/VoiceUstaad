@@ -3,6 +3,7 @@ import type { Lang } from '../../domain/types';
 import { capitalize, labelText } from '../../i18n/format';
 import type { UiKey } from '../../i18n/ui';
 import { guideCounts } from '../../kb/guide';
+import { codeCounts } from '../../kb/errorCodes';
 import { ALL_MACHINES, catalogCounts } from '../../lexicon';
 import { approvedStories, sendStory, storiesOn, type SendResult, type Story, type StoryRole } from '../../store/stories';
 import { Carousel } from '../Carousel';
@@ -26,13 +27,15 @@ const LANGS: Lang[] = ['hinglish', 'hi', 'en', 'gu', 'mr', 'kn'];
 export function LibrarySection({ t, lang }: { t: T; lang: Lang }) {
   const catalog = catalogCounts();
   const guide = guideCounts();
+  const codes = codeCounts();
   const machines = ALL_MACHINES();
   const numbers: Array<{ n: number; label: UiKey; id: string }> = [
     { n: catalog.machines, label: 'lp.lib.machines', id: 'machines' },
     { n: catalog.parts, label: 'lp.lib.parts', id: 'parts' },
     { n: catalog.brands, label: 'lp.lib.brands', id: 'brands' },
     { n: catalog.faults, label: 'lp.lib.faults', id: 'faults' },
-    { n: guide.steps, label: 'lp.lib.steps', id: 'steps' },
+    { n: codes.codes, label: 'lp.lib.codes', id: 'codes' },
+    { n: guide.steps + codes.steps, label: 'lp.lib.steps', id: 'steps' },
     { n: LANGS.length, label: 'lp.lib.langs', id: 'langs' },
   ];
   // Each count gets a machine drawn behind it and a colour, like a service app's banner.
@@ -41,6 +44,7 @@ export function LibrarySection({ t, lang }: { t: T; lang: Lang }) {
     parts: { scene: 'fridge', color: '#00897b' },
     brands: { scene: 'tv', color: '#6d4cc2' },
     faults: { scene: 'ac', color: '#1e7fd6' },
+    codes: { scene: 'ac', color: '#c62828' },
     steps: { scene: 'washer', color: '#3949ab' },
     langs: { scene: 'laptop', color: '#2f3a44' },
   };
@@ -84,7 +88,7 @@ export function LibrarySection({ t, lang }: { t: T; lang: Lang }) {
         {guidePhoto && <img src={guidePhoto} alt="" loading="lazy" decoding="async" />}
         <p>
           <WrenchIcon size={18} />
-          <span>{t('lp.lib.guide', { faults: guide.faults, machines: guide.machines })}</span>
+          <span>{t('lp.lib.guide', { faults: guide.faults, machines: guide.machines, codes: codes.codes, brands: codes.brands })}</span>
         </p>
       </div>
       <p className="lp__note">{t('lp.lib.note')}</p>
