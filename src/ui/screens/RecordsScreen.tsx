@@ -12,7 +12,7 @@ import { KnowledgeMap } from '../KnowledgeMap';
 import { getBrand, getMachine, getPart, getSymptom, tradeOf } from '../../lexicon';
 import { foldKey } from '../../nlu/normalize';
 import { SourceBadge } from '../Conversation';
-import { JobLine, Slots, VerifyChip } from '../cards';
+import { JobLine, Slots, SolvedChip, VerifyChip } from '../cards';
 import { useApp } from '../context';
 import { ChevronRight, PlusIcon, SearchIcon, TrashIcon } from '../icons';
 import { Button, Field, Row, StatusChip } from '../kit';
@@ -400,6 +400,7 @@ function Jobs({ query, filters, set, reset, open }: { query: string; filters: Fi
             <span className="chiprow">
               <SampleChip show={job.source === 'seed'} />
               <JobStatusChip status={jobStatus(db, job)} />
+        <SolvedChip job={job} />
             </span>
           </div>
         ))}

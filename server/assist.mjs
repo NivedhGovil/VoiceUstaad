@@ -24,6 +24,7 @@
  * @property {Lang} lang Language of the reply.
  * @property {string} machine English name of the machine, e.g. "microwave".
  * @property {string} [brand]
+ * @property {string} [model] A model code he said, e.g. "MS2049".
  * @property {string} fault English description of the symptoms, e.g. "sparking".
  * @property {string} [statement] The technician's own words.
  * @property {string[]} ruledOut Parts already checked and found fine.
@@ -140,6 +141,8 @@ export function validateRequest(body) {
     lang,
     machine,
     brand: text(input.brand, 40) || undefined,
+    // A model code only: letters, digits and dashes.
+    model: /^[A-Za-z0-9][A-Za-z0-9 -]{2,23}$/.test(text(input.model, 24)) ? text(input.model, 24) : undefined,
     fault,
     statement: text(input.statement, 400) || undefined,
     ruledOut,
@@ -175,10 +178,16 @@ export function systemPrompt(request) {
     '',
     "The shop's own records (its verified past jobs and its senior technician's answers) had nothing for this fault, which is why you are being asked. Search the web for what usually causes this fault on this machine and how a technician narrows it down. If you can open pages, open the one or two most relevant results and read them before answering, so the answer rests on what the pages actually say. Prefer manufacturer service information and established repair references over forum guesses, and say so when sources disagree.",
     '',
+    'How to search',
+    '- Search in English, whatever language he speaks: brand, model number if given, machine and fault (for example "LG MS2049 microwave turntable not rotating").',
+    '- If the first results are thin, search again adding "service manual" or "troubleshooting", or the part he suspects.',
+    "- Prefer, in this order: the brand's own support or service pages and service manuals; established appliance-repair references; then forums, which you treat as weaker evidence.",
+    '- Leave out anything he has already checked and found fine, and anything suggested earlier in this conversation that did not work.',
+    '',
     'How to reply',
     `- Reply in ${LANGUAGE[request.lang]}`,
-    '- It is spoken, so keep it short: two or three sentences, about 60 words at most. Plain sentences only: no lists, headings, links or markdown.',
-    '- Give the most likely cause or two and the first, cheapest thing to check, in the order a technician would check them.',
+    '- It is spoken, so keep it short: three or four sentences, about 80 words at most. Plain sentences only: no lists, headings, links or markdown.',
+    '- Give the first two checks in the order a technician would do them, cheapest and most likely first. For each, say what to look at or test and what finding would point to it being the cause.',
     '- Search the web before every reply, follow-ups included. You are not shown the pages from earlier turns, and the app discards any answer that does not come with pages found in the same turn.',
     '- Only say what the pages you found support. Give no price, part number or measurement unless a page you found gives it.',
     '- Numbers about how often something happens (percentages, success rates, failure or repair frequencies): give one only if a page you found publishes it from real data, and then say whose figure it is and how many cases it counts. Otherwise give no number and say "often" or "sometimes" only if a page says so. Never estimate one yourself.',
@@ -210,6 +219,7 @@ export function systemPrompt(request) {
 export function buildMessages(request) {
   const lines = [
     `Machine: ${[request.brand, request.machine].filter(Boolean).join(' ')}`,
+    request.model ? `Model: ${request.model}` : '',
     `Fault: ${request.fault}`,
     request.statement ? `In his words: "${request.statement}"` : '',
     request.ruledOut.length ? `Already checked and found fine: ${request.ruledOut.join(', ')}` : '',

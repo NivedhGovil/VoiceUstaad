@@ -26,13 +26,36 @@ describe('cavity light on, turntable not turning: troubleshooting before the Ust
     expect(db.questions).toHaveLength(0);
   });
 
-  it('worked: done, and the job is logged as usual', () => {
-    const db = tech(tech(createSeed(NOW), PLATE), 'Kaam ban gaya', { kind: 'web_worked' });
-    expect(said(db)).toBe('Badhiya! Ab job likhwao: kya badla aur kitna paisa.');
+  it('worked: it asks which of the two it was, saves the record at once, then asks the amount', () => {
+    let db = tech(tech(createSeed(NOW), PLATE), 'Kaam ban gaya', { kind: 'web_worked' });
+    expect(said(db)).toBe('Badhiya! Kis cheez se kaam bana? Record mein wahi likhunga.');
+    expect(pending(db)).toMatchObject({ kind: 'solved_which' });
+    const before = db.jobs.filter((j) => j.status === 'done').length;
+    db = tech(db, 'Coupler badla', { kind: 'fix', key: 'replace:coupler' });
+    expect(said(db)).toBe('Record mein daal diya (troubleshooting guide se). Kitna paisa liya? Baad mein bhi daal sakte ho.');
+    const job = db.jobs.find((j) => j.status === 'done' && j.fix === 'replace:coupler')!;
+    expect(db.jobs.filter((j) => j.status === 'done')).toHaveLength(before + 1);
+    // The machine, the fault and Shah ji's open job carry over; it is marked as solved with the guide.
+    expect(job).toMatchObject({ machine: 'microwave', brand: 'lg', symptoms: expect.arrayContaining(['plate_not_rotating']), solvedWith: 'guide', customer: { name: 'Shah' } });
+    expect(job.amount).toBeUndefined();
+    db = tech(db, '150');
+    expect(said(db)).toBe('₹150 record mein jod diya. Bill tayyar hai.');
+    expect(db.jobs.find((j) => j.id === job.id)?.amount).toBe(150);
+  });
+
+  it('worked: the amount can wait', () => {
+    let db = tech(tech(createSeed(NOW), PLATE), 'Kaam ban gaya', { kind: 'web_worked' });
+    db = tech(db, 'Coupler badla', { kind: 'fix', key: 'replace:coupler' });
+    db = tech(db, 'Baad mein', { kind: 'skip' });
+    expect(said(db)).toBe('Theek hai. Paisa baad mein Records mein daal sakte ho.');
     expect(pending(db)).toBeNull();
-    // The machine and fault carry over into the job.
-    const job = tech(db, 'coupler badla, 150 rupaye');
-    expect(said(job)).toMatch(/^Shah ji ka LG microwave, coupler badla, bill ₹150\. Yes ya no\?$/);
+  });
+
+  it('worked: the part and the amount said together are saved together', () => {
+    let db = tech(tech(createSeed(NOW), PLATE), 'Kaam ban gaya', { kind: 'web_worked' });
+    db = tech(db, 'coupler badla, 150 rupaye');
+    expect(said(db)).toBe('Record mein daal diya (troubleshooting guide se), ₹150 ke saath. Bill tayyar hai.');
+    expect(db.jobs.find((j) => j.fix === 'replace:coupler')).toMatchObject({ amount: 150, status: 'done' });
   });
 
   it('not fixed: one targeted question, then round 2 from the answer, then the Ustaad', () => {

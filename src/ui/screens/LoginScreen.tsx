@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { leaveShop, login } from '../../app/actions';
+import { addPerson, leaveShop, login } from '../../app/actions';
 import type { Role } from '../../domain/types';
 import { capitalize, makeFmt } from '../../i18n/format';
 import { ustaadIdFor } from '../../kb/kb';
 import { tradeOf } from '../../lexicon';
+import { activeEntry } from '../../store/db';
 import { useApp } from '../context';
-import { LogoMark } from '../icons';
+import { LogoMark, PlusIcon } from '../icons';
 import { Button, Field } from '../kit';
 import { UstaadPicker } from '../UstaadPicker';
 
@@ -19,8 +20,12 @@ const ROLES: Role[] = ['technician', 'ustaad', 'owner'];
 export function LoginScreen() {
   const { db, shop, lang, t } = useApp();
   const f = makeFmt(lang, 'show');
-  const [role, setRole] = useState<Role>('technician');
-  const [userId, setUserId] = useState('');
+  // Whoever was last in on this phone is chosen already.
+  const last = db.users.find((u) => u.id === activeEntry()?.lastUserId && u.active !== false);
+  const [role, setRole] = useState<Role>(last?.role ?? 'technician');
+  const [userId, setUserId] = useState(last?.id ?? '');
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState('');
   /** Only what the person changed by hand; everything else follows their saved choices and the shop's list. */
   const [changed, setChanged] = useState<Record<string, string>>({});
 
@@ -86,6 +91,40 @@ export function LoginScreen() {
           ))}
         </select>
       </Field>
+
+      {role !== 'owner' &&
+        (adding ? (
+          <form
+            className="login__add"
+            data-testid="login-add-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const id = addPerson(newName, role === 'ustaad' ? 'ustaad' : 'technician', lang);
+              if (id) {
+                setUserId(id);
+                setChanged({});
+                setNewName('');
+                setAdding(false);
+              }
+            }}
+          >
+            <Field label={t(role === 'ustaad' ? 'setup.addUstaad' : 'setup.addTechnician')}>
+              <input value={newName} onChange={(e) => setNewName(e.target.value)} autoComplete="name" autoFocus data-testid="login-add-name" />
+            </Field>
+            <div className="login__addrow">
+              <Button variant="dark" size="md" type="submit" disabled={!newName.trim()} data-testid="login-add-save">
+                {t('login.add.save')}
+              </Button>
+              <button type="button" className="why why--quiet" onClick={() => setAdding(false)}>
+                {t('cancel')}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <button type="button" className="login__addbtn" onClick={() => setAdding(true)} data-testid="login-add">
+            <PlusIcon size={16} /> {t(role === 'ustaad' ? 'setup.addUstaad' : 'setup.addTechnician')}
+          </button>
+        ))}
 
       {person && person.role !== 'ustaad' && (
         <section className="login__ustaads">

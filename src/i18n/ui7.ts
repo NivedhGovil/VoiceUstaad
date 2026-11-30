@@ -9,6 +9,11 @@ type Six = readonly [string, string, string, string, string, string];
 
 export const S7 = {
   ...LP,
+  'login.add.save': ['Jodo aur chuno', 'जोड़ें और चुनें', 'Add and choose', 'ઉમેરો અને પસંદ કરો', 'जोडा आणि निवडा', 'ಸೇರಿಸಿ ಮತ್ತು ಆಯ್ಕೆಮಾಡಿ'],
+  'solved.shop': ['Shop record se hal', 'दुकान के रिकॉर्ड से हल', "Solved from the shop's record", 'દુકાનના રેકોર્ડથી ઉકેલ', 'दुकानाच्या नोंदीतून सुटले', 'ಅಂಗಡಿ ದಾಖಲೆಯಿಂದ ಪರಿಹಾರ'],
+  'solved.guide': ['Guide se hal', 'गाइड से हल', 'Solved with the guide', 'ગાઇડથી ઉકેલ', 'गाइडने सुटले', 'ಮಾರ್ಗದರ್ಶಿಯಿಂದ ಪರಿಹಾರ'],
+  'solved.web': ['Internet ki salah se hal', 'इंटरनेट की सलाह से हल', 'Solved with the internet answer', 'ઇન્ટરનેટ સલાહથી ઉકેલ', 'इंटरनेट सल्ल्याने सुटले', 'ಇಂಟರ್ನೆಟ್ ಸಲಹೆಯಿಂದ ಪರಿಹಾರ'],
+  'solved.ustaad': ['Ustaad ke jawab se hal', 'उस्ताद के जवाब से हल', "Solved with the Ustaad's answer", 'ઉસ્તાદના જવાબથી ઉકેલ', 'उस्तादांच्या उत्तराने सुटले', 'ಉಸ್ತಾದ್ ಉತ್ತರದಿಂದ ಪರಿಹಾರ'],
   'demo.short': ['DEMO · sample data', 'डेमो · सैंपल डेटा', 'DEMO · sample data', 'ડેમો · સેમ્પલ ડેટા', 'डेमो · नमुना डेटा', 'ಡೆಮೊ · ಮಾದರಿ ಡೇಟಾ'],
   'lang.gu': ['ગુજરાતી', 'ગુજરાતી', 'ગુજરાતી', 'ગુજરાતી', 'ગુજરાતી', 'ગુજરાતી'],
   'lang.mr': ['मराठी', 'मराठी', 'मराठी', 'मराठी', 'मराठी', 'मराठी'],

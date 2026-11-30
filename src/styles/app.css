@@ -5404,3 +5404,84 @@ textarea[data-review='unsure'] {
 .dock--slim .composer__box {
   min-height: 48px;
 }
+
+/* ---------- Landing: shops this phone has opened ---------- */
+.lp__shoplist {
+  display: grid;
+  gap: 10px;
+}
+.lp__shop {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 12px;
+  align-items: center;
+  padding: 14px 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.lp__shopicon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--brand);
+}
+.lp__shopinfo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.lp__shopinfo strong {
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lp__shopinfo small {
+  color: var(--muted);
+}
+.lp__shopactions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.lp__shopactions .lp__btn {
+  flex: 1;
+  min-height: 48px;
+}
+.lp__shopother {
+  padding: 8px 10px;
+  color: var(--text);
+  font-weight: 650;
+  text-decoration: underline;
+}
+.login__addbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  margin: -4px 0 12px;
+  padding: 6px 2px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: underline;
+}
+.login__add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+}
+.login__addrow {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}

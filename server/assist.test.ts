@@ -112,10 +112,20 @@ describe('what Claude is asked', () => {
       { role: 'user', content: 'mica sheet theek hai' },
     ]);
   });
+  it('gets the model code when one was said, and only a code', () => {
+    expect(buildMessages(validateRequest({ ...REQUEST, model: 'MS2049' }))[0].content).toBe(
+      'Machine: IFB microwave\nModel: MS2049\nFault: sparking\nIn his words: "IFB microwave mein sparking"',
+    );
+    expect(validateRequest({ ...REQUEST, model: '<script>' }).model).toBeUndefined();
+  });
   it('is told the language, to be brief, to stay safe and when to hand over', () => {
     const prompt = systemPrompt(validateRequest({ ...REQUEST, safety: 'Plug nikaalo, capacitor discharge karo.' }));
     expect(prompt).toContain('Hinglish');
-    expect(prompt).toContain('about 60 words at most');
+    expect(prompt).toContain('about 80 words at most');
+    // Searched the way a technician would: in English, brand and model first, manufacturer pages preferred.
+    expect(prompt).toContain('Search in English, whatever language he speaks: brand, model number if given');
+    expect(prompt).toMatch(/brand's own support or service pages and service manuals; established appliance-repair references; then forums/);
+    expect(prompt).toContain('what finding would point to it being the cause');
     expect(prompt).toContain('"Plug nikaalo, capacitor discharge karo."');
     expect(prompt).toContain('Do not give step-by-step instructions for work on live mains');
     expect(prompt).toContain('STATUS: ASK_USTAAD');

@@ -14,6 +14,7 @@ export const WEAK_SUCTION: SymptomDef = {
   label: { hinglish: 'suction kam hai', hi: 'सक्शन कम है', en: 'weak suction' },
   short: { hinglish: 'Suction kam', hi: 'सक्शन कम', en: 'Weak suction' },
   rules: [{ all: ['SUCTION'], neg: true, none: ['WATER'] }, { all: ['SUCTION', 'LOW'] }, { all: ['SUCTION', 'PROBLEM'] }],
+  words: ['kachra nahi kheench', 'kachra nahi kheench raha', 'kachra nahi khinch raha', 'dhool nahi kheench raha', 'dhool nahi khinch raha'],
 };
 
 
