@@ -232,6 +232,53 @@ export const GUIDE_MSG = {
     mr: () => 'कारण अजून सापडले नाही. आता उस्तादांची मदत घेऊ.',
     kn: () => 'ಕಾರಣ ಇನ್ನೂ ಸಿಗಲಿಲ್ಲ. ಈಗ ಉಸ್ತಾದ್ ಸಹಾಯ ಪಡೆಯೋಣ.',
   } as Tpl<void>,
+  /** Said with the guide's first checks when the internet is being searched as well. */
+  researching: {
+    hinglish: () => 'Internet par bhi dhoondh raha hoon; jo milega, neeche source ke saath aayega.',
+    hi: () => 'इंटरनेट पर भी ढूँढ रहा हूँ; जो मिलेगा, नीचे स्रोत के साथ आएगा।',
+    en: () => 'Also searching the internet; what it finds comes below, with its sources.',
+    gu: () => 'ઇન્ટરનેટ પર પણ શોધું છું; જે મળશે તે નીચે સ્રોત સાથે આવશે.',
+    mr: () => 'इंटरनेटवरही शोधतो आहे; जे मिळेल ते खाली स्रोतासह येईल.',
+    kn: () => 'ಇಂಟರ್ನೆಟ್‌ನಲ್ಲೂ ಹುಡುಕುತ್ತಿದ್ದೇನೆ; ಸಿಕ್ಕಿದ್ದು ಕೆಳಗೆ ಮೂಲಗಳೊಂದಿಗೆ ಬರುತ್ತದೆ.',
+  } as Tpl<void>,
+  /** The internet's answer, beside the guide's checks. Only the answer is said; its card is tagged "from the internet, not shop-verified" and lists its sources. */
+  research: {
+    hinglish: (f, p) => f.free(p.text),
+    hi: (f, p) => f.free(p.text),
+    en: (f, p) => f.free(p.text),
+    gu: (f, p) => f.free(p.text),
+    mr: (f, p) => f.free(p.text),
+    kn: (f, p) => f.free(p.text),
+  } as Tpl<{ text: string }>,
+  /** The search did not work, with nothing else to go by: why, before the Ustaad is offered. */
+  searchFailed: {
+    hinglish: (_f, p) => `Internet search nahi ho paya: ${p.why}.`,
+    hi: (_f, p) => `इंटरनेट पर खोज नहीं हो पाई: ${p.why}।`,
+    en: (_f, p) => `The internet search did not work: ${p.why}.`,
+    gu: (_f, p) => `ઇન્ટરનેટ શોધ ન થઈ: ${p.why}.`,
+    mr: (_f, p) => `इंटरनेट शोध झाला नाही: ${p.why}.`,
+    kn: (_f, p) => `ಇಂಟರ್ನೆಟ್ ಹುಡುಕಾಟ ಆಗಲಿಲ್ಲ: ${p.why}.`,
+  } as Tpl<{ why: string }>,
+  /** The search did not work: why, and what to do instead. */
+  researchFailed: {
+    hinglish: (_f, p) => `Internet search nahi ho paya: ${p.why}. Upar wali jaanch karo; kaam na bane toh bolo, ${p.ustaad} ko bhej dunga.`,
+    hi: (_f, p) => `इंटरनेट पर खोज नहीं हो पाई: ${p.why}। ऊपर वाली जाँच करो; काम न बने तो बोलो, ${p.ustaad} को भेज दूँगा।`,
+    en: (_f, p) => `The internet search did not work: ${p.why}. Go by the checks above; if they do not fix it, say so and I will send it to ${p.ustaad}.`,
+    gu: (_f, p) => `ઇન્ટરનેટ શોધ ન થઈ: ${p.why}. ઉપરની તપાસ કરો; કામ ન થાય તો કહો, ${p.ustaad} ને મોકલી દઈશ.`,
+    mr: (_f, p) => `इंटरनेट शोध झाला नाही: ${p.why}. वरची तपासणी करा; काम न झाल्यास सांगा, ${p.ustaad} यांना पाठवतो.`,
+    kn: (_f, p) => `ಇಂಟರ್ನೆಟ್ ಹುಡುಕಾಟ ಆಗಲಿಲ್ಲ: ${p.why}. ಮೇಲಿನ ಪರಿಶೀಲನೆ ಮಾಡಿ; ಕೆಲಸ ಆಗದಿದ್ದರೆ ಹೇಳಿ, ${p.ustaad} ಅವರಿಗೆ ಕಳುಹಿಸುತ್ತೇನೆ.`,
+  } as Tpl<{ why: string; ustaad: string }>,
+};
+
+/** Why an internet search did not work, in plain words. */
+export const SEARCH_WHY: Record<string, Record<Lang, string>> = {
+  offline: { hinglish: 'phone offline hai', hi: 'फ़ोन ऑफ़लाइन है', en: 'this phone is offline', gu: 'ફોન ઑફલાઇન છે', mr: 'फोन ऑफलाइन आहे', kn: 'ಫೋನ್ ಆಫ್‌ಲೈನ್ ಇದೆ' },
+  timeout: { hinglish: 'search sites ne bahut der lagayi', hi: 'सर्च साइटों ने बहुत देर लगाई', en: 'the search sites took too long', gu: 'સર્ચ સાઇટોએ બહુ વાર લગાડી', mr: 'सर्च साइटनी खूप वेळ घेतला', kn: 'ಹುಡುಕಾಟ ಸೈಟ್‌ಗಳು ತುಂಬಾ ತಡ ಮಾಡಿದವು' },
+  unreachable: { hinglish: 'server se search sites tak pahunch nahi hui', hi: 'सर्वर से सर्च साइटों तक पहुँच नहीं हुई', en: 'the server could not reach the search sites', gu: 'સર્વરથી સર્ચ સાઇટ સુધી પહોંચાયું નહીં', mr: 'सर्व्हरवरून सर्च साइटपर्यंत पोहोचता आले नाही', kn: 'ಸರ್ವರ್‌ನಿಂದ ಹುಡುಕಾಟ ಸೈಟ್‌ಗಳನ್ನು ತಲುಪಲಾಗಲಿಲ್ಲ' },
+  busy: { hinglish: 'abhi bahut search ho chuke, thodi der baad', hi: 'अभी बहुत खोजें हो चुकीं, थोड़ी देर बाद', en: 'too many searches just now; try in a while', gu: 'હમણાં બહુ શોધ થઈ ગઈ, થોડી વાર પછી', mr: 'आत्ता खूप शोध झाले, थोड्या वेळाने', kn: 'ಈಗ ತುಂಬಾ ಹುಡುಕಾಟಗಳಾಗಿವೆ, ಸ್ವಲ್ಪ ಹೊತ್ತಿನ ನಂತರ' },
+  not_set_up: { hinglish: 'server par internet search band hai (WEB_SEARCH=off)', hi: 'सर्वर पर इंटरनेट खोज बंद है (WEB_SEARCH=off)', en: 'internet search is switched off on the server (WEB_SEARCH=off)', gu: 'સર્વર પર ઇન્ટરનેટ શોધ બંધ છે (WEB_SEARCH=off)', mr: 'सर्व्हरवर इंटरनेट शोध बंद आहे (WEB_SEARCH=off)', kn: 'ಸರ್ವರ್‌ನಲ್ಲಿ ಇಂಟರ್ನೆಟ್ ಹುಡುಕಾಟ ಆಫ್ ಆಗಿದೆ (WEB_SEARCH=off)' },
+  not_found: { hinglish: 'bharose layak kuch nahi mila', hi: 'भरोसे लायक़ कुछ नहीं मिला', en: 'nothing reliable was found', gu: 'ભરોસાપાત્ર કંઈ મળ્યું નહીં', mr: 'विश्वासार्ह काही सापडले नाही', kn: 'ನಂಬಲರ್ಹವಾದದ್ದು ಏನೂ ಸಿಗಲಿಲ್ಲ' },
+  error: { hinglish: 'search ka jawab nahi aaya', hi: 'खोज का जवाब नहीं आया', en: 'the search gave no answer', gu: 'શોધનો જવાબ ન આવ્યો', mr: 'शोधाचे उत्तर आले नाही', kn: 'ಹುಡುಕಾಟದ ಉತ್ತರ ಬರಲಿಲ್ಲ' },
 };
 
 /** Words that sit next to "error" but are never a code. */

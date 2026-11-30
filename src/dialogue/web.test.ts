@@ -23,7 +23,7 @@ const tick = () => (clock += 1000);
 /** A turn with internet answers switched on (the last argument turns them off). */
 // With the internet off, through the guided troubleshooting to the Ustaad offer (testkit.ts).
 const tech = (db: DB, text: string, userId: string = IDS.rohan, payload?: Payload, web = true): DB =>
-  pastGuide(technicianTurn(db, { userId, text, source: payload ? 'tap' : 'typed', payload, web, now: tick() }), userId, tick);
+  pastGuide(technicianTurn(db, { userId, text, source: payload ? 'tap' : 'typed', payload, web, now: tick() }), userId, tick, web);
 const lookup = (db: DB, userId: string = IDS.rohan) => db.convos[userId].pending as Extract<TechPending, { kind: 'web_lookup' }>;
 /** The internet comes back for whatever lookup is open. */
 const internet = (db: DB, result: Partial<WebResult>, userId: string = IDS.rohan): DB =>
@@ -47,8 +47,9 @@ const SOURCES = [
   { title: 'Why a microwave arcs', url: 'https://repair.example.org/microwave/arcing' },
   { title: 'IFB support', url: 'https://www.ifbappliances.com/support/sparking' },
 ];
+// The guide's checks came first and gave the safety warning; the internet's answer does not repeat it.
 const WEB_ANSWER =
-  `IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. ${MICA}. ` +
+  `IFB microwave, sparking. ${MICA}. ` +
   'Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.';
 
 const asked = () => tech(seed(), SPARK);
@@ -58,7 +59,9 @@ describe('no record in the shop: the internet is tried first', () => {
   it('says the shop has nothing and that it is searching', () => {
     const db = asked();
     expect(said(db)).toBe(SEARCHING);
-    expect(lookup(db)).toMatchObject({ kind: 'web_lookup', query: { machine: 'microwave', brand: 'ifb', symptoms: ['sparking'] }, turns: [], ruledOut: [] });
+    // Past the guide's checks: they go to the internet as already done.
+    expect(lookup(db)).toMatchObject({ kind: 'web_lookup', query: { machine: 'microwave', brand: 'ifb', symptoms: ['sparking'] }, turns: [] });
+    expect(lookup(db).ruledOut).toContain('replace:mica_sheet');
     expect(db.questions).toHaveLength(0);
   });
 
@@ -113,9 +116,10 @@ describe('no record in the shop: the internet is tried first', () => {
     db = tech(db, 'Diode theek hai.');
     db = tech(db, 'Magnetron bhi theek hai');
     expect(said(db)).toBe(SEARCHING);
-    expect(lookup(db).ruledOut).toEqual(['replace:hv_diode', 'replace:magnetron']);
+    expect(lookup(db).ruledOut).toEqual(expect.arrayContaining(['replace:hv_diode', 'replace:magnetron']));
     const request = assistRequest(db, db.users[0], lookup(db));
-    expect(request).toMatchObject({ machine: 'microwave', brand: 'LG', fault: 'not heating', ruledOut: ['HV diode', 'magnetron'], lang: 'hinglish' });
+    expect(request).toMatchObject({ machine: 'microwave', brand: 'LG', fault: 'not heating', lang: 'hinglish' });
+    expect(request.ruledOut).toEqual(expect.arrayContaining(['HV diode', 'magnetron']));
   });
 });
 
@@ -162,7 +166,7 @@ describe('talking it through', () => {
       { role: 'assistant', text: MICA },
       { role: 'technician', text: 'mica sheet theek hai, ab kya dekhun' },
     ]);
-    expect(lookup(db).ruledOut).toEqual(['replace:mica_sheet']);
+    expect(lookup(db).ruledOut).toEqual(expect.arrayContaining(['replace:mica_sheet']));
     db = internet(db, { text: 'Toh waveguide ke aas-paas jala hua paint dekho' });
     // A second answer is shorter: no need to repeat the machine and the warning.
     const second = last(db);
@@ -259,7 +263,8 @@ describe('when it does not help: the internet again, then the standard line and 
     expect(db.questions[0]).toMatchObject({ machine: 'microwave', brand: 'ifb', symptoms: ['sparking'], ustaadId: IDS.ramesh, web: { text: MICA } });
     // He still hears the brief's own line.
     const ustaad = ustaadTurn(ustaadEnter(db, IDS.ramesh, tick()), { userId: IDS.ramesh, text: 'no', source: 'typed', now: tick() });
-    expect(said(ustaad, IDS.ramesh)).toBe('Rohan ka sawaal: IFB microwave mein sparking.');
+    // The Ustaad also sees what the guide's checks already covered.
+    expect(said(ustaad, IDS.ramesh)).toMatch(/^Rohan ka sawaal: IFB microwave mein sparking\. .*mica sheet.* check ho chuka hai\.$/);
   });
 
   it.each([
@@ -283,7 +288,7 @@ describe('when it does not help: the internet again, then the standard line and 
     let db = tech(seed(), 'Samsung fridge se awaaz aa rahi hai');
     db = internet(db, { text: 'Condenser fan ki blade dekho', sources: SOURCES });
     expect(said(db)).toBe(
-      'Samsung fridge, awaaz aa rahi hai. Plug nikaalo. Condenser fan ki blade dekho. Kaam bane toh batao. Na bane toh bolo, Mukeshbhai ko bhej dunga.',
+      'Samsung fridge, awaaz aa rahi hai. Condenser fan ki blade dekho. Kaam bane toh batao. Na bane toh bolo, Mukeshbhai ko bhej dunga.',
     );
     expect(last(db).choices?.at(-1)?.label).toBe('Mukeshbhai ko bhejo');
     // "Nahi bana" gets the internet again; after the third answer, the fridge Ustaad.
@@ -446,7 +451,7 @@ describe('replies stay in the person’s language', () => {
     expect(said(db)).toBe('एक पल, देख रहा हूँ।');
     db = internet(db, { text: 'माइका शीट देखो', sources: SOURCES });
     expect(said(db)).toBe(
-      'IFB माइक्रोवेव, स्पार्किंग। प्लग निकालो, कैपेसिटर डिस्चार्ज करो। माइका शीट देखो। काम बने तो बताओ। न बने तो बोलो, Rameshbhai को भेज दूँगा।',
+      'IFB माइक्रोवेव, स्पार्किंग। माइका शीट देखो। काम बने तो बताओ। न बने तो बोलो, Rameshbhai को भेज दूँगा।',
     );
     expect(last(db).choices?.map((choice) => choice.label)).toEqual(['काम बन गया', 'नहीं बना', 'Rameshbhai को भेजो']);
     expect(lookup(tech(seed(), SPARK)).kind).toBe('web_lookup');
@@ -456,7 +461,7 @@ describe('replies stay in the person’s language', () => {
     expect(said(db)).toBe('One moment, looking it up.');
     db = internet(db, { text: 'Check the mica sheet for burn marks.', sources: SOURCES });
     expect(said(db)).toBe(
-      "IFB microwave, sparking. Unplug it and discharge the capacitor. Check the mica sheet for burn marks. Tell me if it works. If it does not, say so and I will send it to Rameshbhai.",
+      "IFB microwave, sparking. Check the mica sheet for burn marks. Tell me if it works. If it does not, say so and I will send it to Rameshbhai.",
     );
     // The first "it did not work" gets the internet once more; after the second answer, the Ustaad.
     expect(said(tech(db, 'it did not work'))).toBe('Looking a little further.');
@@ -471,10 +476,12 @@ describe('what leaves the device', () => {
     // Rohan has Mrs Shah's LG microwave open.
     const db = tech(seed(), 'LG microwave mein sparking');
     const request = assistRequest(db, db.users[0], lookup(db));
-    expect(request).toEqual({
-      lang: 'hinglish', machine: 'microwave', brand: 'LG', fault: 'sparking', statement: 'LG microwave mein sparking', ruledOut: [],
+    // Past the guide: what its checks covered goes as already checked (part names only).
+    expect(request).toMatchObject({
+      lang: 'hinglish', machine: 'microwave', brand: 'LG', fault: 'sparking', statement: 'LG microwave mein sparking',
       safety: 'Unplug it and discharge the capacitor.', turns: [],
     });
+    expect(Object.keys(request).sort()).toEqual(['brand', 'code', 'fault', 'lang', 'machine', 'model', 'ruledOut', 'safety', 'statement', 'turns']);
     expect(JSON.stringify(request)).not.toMatch(/Shah|Vasna|Rohan/);
   });
 
@@ -506,13 +513,13 @@ describe('what leaves the device', () => {
     expect(await askInternet(request, reply(200, { status: 'found', text: 'Dekho', sources: [...SOURCES, { title: 'bad', url: 'javascript:alert(1)' }, 'junk'] }))).toEqual({
       status: 'found', text: 'Dekho', sources: SOURCES,
     });
-    expect(await askInternet(request, reply(502, { status: 'error', reason: 'key_rejected' }))).toEqual({ status: 'error', text: '', sources: [] });
+    expect(await askInternet(request, reply(502, { status: 'error', reason: 'key_rejected' }))).toEqual({ status: 'error', text: '', sources: [], reason: 'unreachable' });
     expect(await askInternet(request, reply(200, { status: 'weird' }))).toEqual({ status: 'error', text: '', sources: [] });
     expect(await askInternet(request, reply(200, 'not an object'))).toEqual({ status: 'error', text: '', sources: [] });
     const offline = (async () => {
       throw new TypeError('Failed to fetch');
     }) as unknown as typeof fetch;
-    expect(await askInternet(request, offline)).toEqual({ status: 'error', text: '', sources: [] });
+    expect(await askInternet(request, offline)).toMatchObject({ status: 'error', text: '', sources: [] });
   });
 });
 
