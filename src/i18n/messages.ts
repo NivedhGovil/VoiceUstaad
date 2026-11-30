@@ -199,9 +199,9 @@ export const askSymptom: Tpl<{ machine: string }> = {
 };
 
 export const noRecord: Tpl<{ ustaad: string }> = {
-  hinglish: (_f, p) => `Iska pakka record nahi hai. ${p.ustaad} ko bhejoon?`,
-  hi: (f, p) => `इसका पक्का रिकॉर्ड नहीं है। ${f.name(p.ustaad)} को भेजूँ?`,
-  en: (_f, p) => `There is no confirmed record for this. Shall I send it to ${p.ustaad}?`,
+  hinglish: (_f, p) => `Jo tareeke the, sab dekh liye. Ab ${p.ustaad} ko bhej doon?`,
+  hi: (f, p) => `जो तरीक़े थे, सब देख लिए। अब ${f.name(p.ustaad)} को भेज दूँ?`,
+  en: (_f, p) => `We have tried what we could. Shall I send it to ${p.ustaad} now?`,
 };
 
 export const sent = fixed(
@@ -211,9 +211,9 @@ export const sent = fixed(
 );
 
 export const notSent = fixed(
-  'Theek hai, nahi bheja. Pakke record ke bina part mat badlo.',
-  'ठीक है, नहीं भेजा। पक्के रिकॉर्ड के बिना पार्ट मत बदलो।',
-  'Okay, not sent. Do not replace a part without a confirmed record.',
+  'Theek hai, nahi bheja. Bina pakka kiye part mat badlo.',
+  'ठीक है, नहीं भेजा। बिना पक्का किए पार्ट मत बदलो।',
+  'Okay, not sent. Do not replace a part until it is confirmed.',
 );
 
 export const alreadySent: Tpl<{ ustaad: string }> = {
@@ -576,9 +576,9 @@ export const queueEmpty = fixed(
 export const cancelled = fixed('Theek hai.', 'ठीक है।', 'Okay.');
 
 export const noRecordNoUstaad = fixed(
-  'Iska pakka record nahi hai. Pakke record ke bina part mat badlo.',
-  'इसका पक्का रिकॉर्ड नहीं है। पक्के रिकॉर्ड के बिना पार्ट मत बदलो।',
-  'There is no confirmed record for this. Do not replace a part without one.',
+  'Jo tareeke the, sab dekh liye. Bina pakka kiye part mat badlo.',
+  'जो तरीक़े थे, सब देख लिए। बिना पक्का किए पार्ट मत बदलो।',
+  'We have tried what we could. Do not replace a part until it is confirmed.',
 );
 
 export const amountInvalid = fixed(
@@ -625,9 +625,9 @@ export const recheckFix: Tpl<{ machine: string; brand?: string; symptoms: string
  * not the shop's confirmed record.
  */
 export const webSearching = fixed(
-  'Shop ke record mein iska pakka jawab nahi hai. Internet par dhoondh raha hoon.',
-  'दुकान के रिकॉर्ड में इसका पक्का जवाब नहीं है। इंटरनेट पर ढूँढ रहा हूँ।',
-  'The shop has no confirmed record for this. Searching the internet.',
+  'Internet par dhoondh raha hoon.',
+  'इंटरनेट पर ढूँढ रहा हूँ।',
+  'Searching the internet.',
 );
 
 /** Said when something is said while the search is still out: it has not been forgotten. */
@@ -645,21 +645,21 @@ export const webAnswer: Tpl<{ machine: string; brand?: string; symptoms: string[
     join(
       p.first && `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       p.first && safetyOf(f, p.machine),
-      `Internet se mila, shop ka pakka record nahi: ${sentence(f, f.free(p.text))}`,
+      `Internet se mila: ${sentence(f, f.free(p.text))}`,
       p.ustaad ? `Kaam bane toh batao. Na bane toh bolo, ${p.ustaad} ko bhej dunga.` : 'Kaam bane toh batao.',
     ),
   hi: (f, p) =>
     join(
       p.first && `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}।`,
       p.first && safetyOf(f, p.machine),
-      `इंटरनेट से मिला, दुकान का पक्का रिकॉर्ड नहीं: ${sentence(f, f.free(p.text))}`,
+      `इंटरनेट से मिला: ${sentence(f, f.free(p.text))}`,
       p.ustaad ? `काम बने तो बताओ। न बने तो बोलो, ${f.name(p.ustaad)} को भेज दूँगा।` : 'काम बने तो बताओ।',
     ),
   en: (f, p) =>
     join(
       p.first && `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       p.first && safetyOf(f, p.machine),
-      `From the internet, not the shop's confirmed record: ${sentence(f, f.free(p.text))}`,
+      `From the internet: ${sentence(f, f.free(p.text))}`,
       p.ustaad ? `Tell me if it works. If it does not, say so and I will send it to ${p.ustaad}.` : 'Tell me if it works.',
     ),
 };

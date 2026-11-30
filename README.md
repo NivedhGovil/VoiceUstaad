@@ -111,7 +111,7 @@ On the welcome page choose the language for the screens, then **Set up my shop**
 
 What you typed is kept while you fill it in, so a refresh mid-way does not lose it. Once the shop is saved, a refresh opens the shop, never onboarding again.
 
-From then on every name the app says or shows is your shop's: the dashboard greets the person using it, a question nobody has answered becomes `Iska pakka record nahi hai. Imranbhai ko bhejoon?` if your Ustaad is Imranbhai, and the bill carries your shop's name and city. The new shop has **no sample buttons, no seeded jobs and no fixes**: until your own Ustaad approves something, the honest answer to every question is that there is no record yet, and the question goes to them. The brief's evidence rule holds: a fix is offered as an answer once at least three verified jobs share the machine and the fault (an answer the Ustaad gave to a question is offered at once).
+From then on every name the app says or shows is your shop's: the dashboard greets the person using it, a question nobody has answered becomes `Jo tareeke the, sab dekh liye. Ab Imranbhai ko bhej doon?` if your Ustaad is Imranbhai, and the bill carries your shop's name and city. The new shop has **no sample buttons, no seeded jobs and no fixes**: until your own Ustaad approves something, the honest answer to every question is that there is no record yet, and the question goes to them. The brief's evidence rule holds: a fix is offered as an answer once at least three verified jobs share the machine and the fault (an answer the Ustaad gave to a question is offered at once).
 
 Several shops can live on one device, each in its own storage. **Menu → Switch or add a shop** returns to the welcome page; **Settings → Shops on this device** lists them.
 
@@ -126,7 +126,7 @@ You are now Rohan, on the Technician screen. Every scripted line has a **sample 
 | 1 | Rohan | `LG solo microwave mein light chalu hai, plate ghoom rahi hai, lekin garam nahi ho raha.` | `LG microwave, garam nahi ho raha. Plug nikaalo, capacitor discharge karo. LG ke aise 11 mein se 9 mein HV diode kharab nikla. Magnetron se pehle ₹40 ka diode check karo. Bill lagbhag ₹350.` |
 | 2 | Rohan | `Diode theek hai.` | `Toh magnetron check karo. 11 mein se 2 baar wahi nikla.` |
 | 3 | Rohan | `Microwave nahi chal raha` | `Display band hai, ya light chalu hai par garam nahi ho raha?` |
-| 4 | Rohan | `IFB microwave mein sparking` | `Iska pakka record nahi hai. Rameshbhai ko bhejoon?` |
+| 4 | Rohan | `IFB microwave mein sparking` | `Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?` |
 | 5 | Rohan | `Yes` | `Bhej diya. Jawab aane tak part mat badlo.` |
 | 6 | Rohan | `LG microwave, heating issue, HV diode badla, 350 rupaye.` | `Shah ji ka LG microwave, HV diode badla, bill ₹350. Yes ya no?` |
 | 7 | Rohan | `Yes.` | `Ho gaya. Bill tayyar hai.` and four tiles: WhatsApp bill, hisaab & warranty, skill log, diagnostic card |
@@ -151,11 +151,11 @@ More to try:
 
 **Counts are real.** After you save the job in step 7, step 1 honestly answers "12 mein se 10". **Menu → Demo data reset** (or **Settings → Reset the demo data**) restores the script and returns you to the login page. It replaces only the demo shop; a real shop on the same device is not touched.
 
-**The Ustaad varies by product.** Ask `Samsung fridge se awaaz aa rahi hai` and the line becomes `Iska pakka record nahi hai. Mukeshbhai ko bhejoon?`; the question lands in Mukeshbhai's queue, not Rameshbhai's.
+**The Ustaad varies by product.** Ask `Samsung fridge se awaaz aa rahi hai` and the line becomes `Jo tareeke the, sab dekh liye. Ab Mukeshbhai ko bhej doon?`; the question lands in Mukeshbhai's queue, not Rameshbhai's.
 
 **The owner's page.** Log out (tap the name at the top, then **Logout**), choose **Owner** and **Hasmukhbhai**. A fourth tab, **Settings**, lets him add a technician or an Ustaad and say which Ustaad covers which machine. The new name is on the login page at once.
 
-The table above is the app as it starts, with no key. With [internet answers](#internet-answers-optional) switched on, step 4 first says `Shop ke record mein iska pakka jawab nahi hai. Internet par dhoondh raha hoon.` and the line in step 4 follows only if the internet does not help.
+The table above is the app as it starts, with no key. With [internet answers](#internet-answers-optional) switched on, step 4 first says `Internet par dhoondh raha hoon.` and the line in step 4 follows only if the internet does not help.
 
 ## What it does
 
@@ -219,7 +219,7 @@ The pilot's own measures, recorded by the product, stay at the top of All jobs: 
 - One list says which Ustaad covers which machine. Questions and new fixes follow it; a technician can still choose differently for himself at login.
 - A person can be edited or removed. Someone removed is no longer offered at login; their past jobs and approvals stay, and the machines an Ustaad covered pass to another Ustaad, as does a machine unticked on his card. Waiting questions and waiting fixes move with the machine. The shop always keeps its owner, at least one Ustaad and at least one technician: the last of either cannot be removed or turned into the other.
 
-**Who a question goes to.** For a given machine: the technician's own choice at login, else the shop's list, else his general Ustaad, else any Ustaad. Every line that names an Ustaad uses that name: `Iska pakka record nahi hai. Mukeshbhai ko bhejoon?`
+**Who a question goes to.** For a given machine: the technician's own choice at login, else the shop's list, else his general Ustaad, else any Ustaad. Every line that names an Ustaad uses that name: `Jo tareeke the, sab dekh liye. Ab Mukeshbhai ko bhej doon?`
 
 **People and languages.** Each person has a name, a language and, for technicians, an Ustaad per machine; interface, replies, warnings, questions, bills and receipts follow that language. Six languages: **Hinglish, Hindi, English, Gujarati, Marathi and Kannada**, chosen at onboarding, in Settings for each person, and in each person's profile. See [Six languages](#six-languages).
 
@@ -346,7 +346,7 @@ The matching rule (`src/kb/kb.ts`), as specified:
 2. Use the **most specific group that has three**: the same brand, else the whole machine.
 3. **Group by fix, count, and name the group.** "LG ke aise 11 mein se 9 mein HV diode kharab nikla."
 
-If there is no group of three and no reply from the Ustaad, the app does **not** go straight to the Ustaad any more: it first walks the technician through [guided troubleshooting](#before-the-ustaad-guided-troubleshooting), and only when that is exhausted says `Iska pakka record nahi hai. Rameshbhai ko bhejoon?`, naming the Ustaad for that machine.
+If there is no group of three and no reply from the Ustaad, the app does **not** go straight to the Ustaad any more: it first walks the technician through [guided troubleshooting](#before-the-ustaad-guided-troubleshooting), and only when that is exhausted says `Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?`, naming the Ustaad for that machine.
 
 **One optional step can come before that line.** If the owner has switched on [internet answers](#internet-answers-optional), the app first looks on the web, says plainly that what it found is from the internet and not the shop's record, and falls back to the same line when that does not help. It is the only place a language model is used, it runs only when the shop has nothing, and nothing it says is ever counted as verified. With no key set, which is how the app starts, this step does not exist.
 
@@ -396,7 +396,7 @@ Off by default. The project owner asked for this after the first version: when t
 
 - **The key was the problem.** On the deployment where search "did not work at all", no `INTERNET_ANSWERS_API_KEY` was set, so search was off; the app now says so on the "no confirmed record" card in every language, and offers the Ustaad.
 - **Pages are read, not only listed.** The request now has two server tools: web search, then web fetch, which opens the one or two most useful results so the answer rests on what the pages say. Pages that were opened are listed as sources right after the cited ones; a page that could not be opened is not a source.
-- **Three answers, then the Ustaad, without counting out loud.** "Nahi bana" after an internet answer sends it back to the internet, saying the last suggestion did not fix it, up to three answers. After the third that does not work, the app simply offers the Ustaad for that machine (*Iska pakka record nahi hai. Rameshbhai ko bhejoon?*). It never tells the technician how many searches or checks it made; it keeps that count to itself. "Send it to Rameshbhai" works at any point.
+- **Three answers, then the Ustaad, without counting out loud.** "Nahi bana" after an internet answer sends it back to the internet, saying the last suggestion did not fix it, up to three answers. After the third that does not work, the app simply offers the Ustaad for that machine (*Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?*). It never tells the technician how many searches or checks it made; it keeps that count to itself. "Send it to Rameshbhai" works at any point.
 
 ### When the app is not sure: guess, ask, then search
 
@@ -424,11 +424,11 @@ A fault the shop knows never goes to the internet.
 
 | Step | Says or taps | The app replies |
 |------|--------------|-----------------|
-| 1 | `IFB microwave mein sparking` | `Shop ke record mein iska pakka jawab nahi hai. Internet par dhoondh raha hoon.` |
-| 2 | (the search returns) | `IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Internet se mila, shop ka pakka record nahi: …the answer… Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.` with three buttons: **Kaam ban gaya**, **Nahi bana**, **Rameshbhai ko bhejo** |
+| 1 | `IFB microwave mein sparking` | `Internet par dhoondh raha hoon.` |
+| 2 | (the search returns) | `IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Internet se mila: …the answer… Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.` with three buttons: **Kaam ban gaya**, **Nahi bana**, **Rameshbhai ko bhejo** |
 | 3 | `Mica sheet theek hai, ab kya dekhun?` | `Internet par aur dekh raha hoon.` then a second answer, marked the same way |
 | 4a | `Kaam ban gaya` | `Badhiya. Kaam poora ho jaaye toh ek line mein bolo: machine, kya badla, kitna paisa.` |
-| 4b | `Nahi bana`, `samajh nahi aaya` or `Rameshbhai ko bhejo` | `Iska pakka record nahi hai. Rameshbhai ko bhejoon?` |
+| 4b | `Nahi bana`, `samajh nahi aaya` or `Rameshbhai ko bhejo` | `Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?` |
 | 5 | `Yes` | `Bhej diya. Jawab aane tak part mat badlo.` |
 
 - The card under an internet answer looks different from a shop answer on purpose: a chip reading **Internet se · pakka record nahi**, the safety warning, up to three links to the pages the answer came from, no counts and no "verified".
@@ -514,6 +514,12 @@ Without `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` the app **sends nothing 
 **WhatsApp's 24-hour rule.** WhatsApp delivers free-form business messages only to someone who wrote to the shop's WhatsApp number in the last 24 hours; outside it, WhatsApp needs a pre-approved template, which this build does not use. The app reports that refusal in plain words: ask the owner to send the shop number a message, then say it again. "Accepted" means WhatsApp took the message; delivery and read receipts come by webhook, which this app does not receive, and the reply says so.
 
 **Tested how.** `server/messaging.test.ts` checks settings, number and content validation, the three calls and their order, the token header, and the error mapping; `src/dialogue/send.test.ts` the whole conversation in Hinglish and Marathi; `e2e/send.spec.ts` the real page and server against a WhatsApp stand-in (`e2e/fake-whatsapp.mjs`), including that nothing reaches WhatsApp before the "yes", a refusal, and the no-key path. **It has not met the real WhatsApp API**: no token was available while it was built.
+
+## Prompt 13: no "record nahi" lines; one question at the end
+
+- The technician is never told "iska pakka record nahi hai", "shop ka record nahi" or that the shop has no answer. The app simply gives its suggestions in order: the shop's records, then the two common causes, then (with the key) the internet, and only when those are used up asks **"Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?"** (in each of the six languages), still waiting for "yes" before anything is sent.
+- Lines changed in all six languages: the guide starts with "Pehle ye do cheezein dekho:", the search says "Internet par dhoondh raha hoon.", an internet answer starts "Internet se mila:", a photo reading says "(AI ki jaanch)", and "not sent" says "Bina pakka kiye part mat badlo". The separate "cause not found" line before the question is gone.
+- Where an answer came from is still shown, plainly and without the negative: small labels "Internet se" and "Aam jaankari" on the cards, and internet and guide answers are still never counted as the shop's verified knowledge.
 
 ## Prompt 12: app language and answer language; quicker speech
 
@@ -868,7 +874,7 @@ Added with the shop-configurable version, at the project owner's request (`e2e/s
 | | Scenario | What the test does |
 |---|----------|--------------------|
 | A | New shop | Onboards Shakti Electronics (owner Amit Patel, Electronics repair, Ustaad Imranbhai, technicians Nish and Arjun); checks the dashboard shows them, that no demo name, sample button or seeded record appears, that required fields are checked, and that a refresh opens the shop, not onboarding |
-| B | Dynamic escalation | Nish asks about a Samsung TV: `Iska pakka record nahi hai. Imranbhai ko bhejoon?`; Imranbhai sees `Nish ka sawaal: …`, answers, and Nish hears `… Imranbhai ka jawab: …`; Arjun asking next hears it too. A new fix from Nish waits for Imranbhai (Nish cannot approve it), is approved from the Records Portal, and becomes an answer once three verified jobs share it |
+| B | Dynamic escalation | Nish asks about a Samsung TV: `Jo tareeke the, sab dekh liye. Ab Imranbhai ko bhej doon?`; Imranbhai sees `Nish ka sawaal: …`, answers, and Nish hears `… Imranbhai ka jawab: …`; Arjun asking next hears it too. A new fix from Nish waits for Imranbhai (Nish cannot approve it), is approved from the Records Portal, and becomes an answer once three verified jobs share it |
 | C | Records Portal | Two jobs by two technicians; search, open a job (technician, amount), the technician's profile, pending approvals, Nish's own record (equipment, activity, nothing of Arjun's), finance totals |
 | D | Shop separation | A second shop (Kaveri Auto Works, Automobile, Ustaad Gowda sir): none of the first shop's names, vehicle words understood, its own Ustaad in the escalation line, no jobs; back in the first shop its job is there and nothing of the second |
 | E | Persistence and rename | Adds a technician in Settings, logs a job, reloads, renames the Ustaad: the new name is on the dashboard, in pending approvals and in the escalation line, and the old one is gone |

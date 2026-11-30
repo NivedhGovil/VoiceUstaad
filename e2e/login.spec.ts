@@ -39,10 +39,10 @@ test('in the demo shop, the login portal: name from a list, no password', async 
 test('a fridge question goes to the fridge Ustaad, a microwave question to the microwave Ustaad', async ({ page }) => {
   await open(page);
   await say(page, 'IFB microwave mein sparking');
-  await expectReply(page, 'Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+  await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
   await answer(page, 'No');
   await say(page, FRIDGE_Q);
-  await expectReply(page, 'Iska pakka record nahi hai. Mukeshbhai ko bhejoon?');
+  await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Mukeshbhai ko bhej doon?');
   await answer(page, 'Yes');
   await expectReply(page, 'Bhej diya. Jawab aane tak part mat badlo.');
 
@@ -63,7 +63,7 @@ test('a technician can choose a different Ustaad for a machine at login', async 
   await page.getByTestId('login-ustaad-fridge').selectOption('u_ramesh');
   await page.getByTestId('login-start').click();
   await say(page, FRIDGE_Q);
-  await expectReply(page, 'Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+  await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
 
   // The choice is his alone, and it is remembered the next time he logs in.
   await page.getByTestId('user-chip').click();
@@ -134,7 +134,7 @@ test('Hasmukhbhai adds a new technician and a new Ustaad on the Setup page', asy
   await page.getByTestId('login-start').click();
   await expect(page.getByTestId('bolo')).toContainText('Speak');
   await say(page, 'Voltas AC is making noise');
-  await expectReply(page, 'There is no confirmed record for this. Shall I send it to Sureshbhai?');
+  await expectReply(page, 'We have tried what we could. Shall I send it to Sureshbhai now?');
 });
 
 test('someone who leaves is no longer offered at login, and the shop always keeps an Ustaad', async ({ page }) => {

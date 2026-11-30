@@ -126,11 +126,11 @@ export const MESSAGES: MessageTable = {
 
   askSymptom: (f, p) => askSymptom(f, p),
 
-  noRecord: (f, p) => `ಇದಕ್ಕೆ ಖಚಿತ ರೆಕಾರ್ಡ್ ಇಲ್ಲ. ${f.name(p.ustaad)} ಅವರಿಗೆ ಕಳಿಸಲೇ?`,
+  noRecord: (f, p) => `ಇದ್ದ ದಾರಿಗಳನ್ನೆಲ್ಲ ನೋಡಿದೆವು. ಈಗ ${f.name(p.ustaad)} ಅವರಿಗೆ ಕಳಿಸಲೇ?`,
 
   sent: () => 'ಕಳಿಸಿದೆ. ಉತ್ತರ ಬರುವವರೆಗೆ ಯಾವುದೇ ಪಾರ್ಟ್ ಬದಲಾಯಿಸಬೇಡಿ.',
 
-  notSent: () => 'ಸರಿ, ಕಳಿಸಿಲ್ಲ. ಖಚಿತ ರೆಕಾರ್ಡ್ ಇಲ್ಲದೆ ಪಾರ್ಟ್ ಬದಲಾಯಿಸಬೇಡಿ.',
+  notSent: () => 'ಸರಿ, ಕಳಿಸಿಲ್ಲ. ಖಚಿತಪಡಿಸದೆ ಪಾರ್ಟ್ ಬದಲಾಯಿಸಬೇಡಿ.',
 
   alreadySent: (f, p) => `ಈ ಪ್ರಶ್ನೆ ಈಗಾಗಲೇ ${f.name(p.ustaad)} ಅವರ ಬಳಿ ಇದೆ. ಉತ್ತರ ಬರುವವರೆಗೆ ಯಾವುದೇ ಪಾರ್ಟ್ ಬದಲಾಯಿಸಬೇಡಿ.`,
 
@@ -265,7 +265,7 @@ export const MESSAGES: MessageTable = {
 
   cancelled: () => 'ಸರಿ.',
 
-  noRecordNoUstaad: () => 'ಇದಕ್ಕೆ ಖಚಿತ ರೆಕಾರ್ಡ್ ಇಲ್ಲ. ಖಚಿತ ರೆಕಾರ್ಡ್ ಇಲ್ಲದೆ ಪಾರ್ಟ್ ಬದಲಾಯಿಸಬೇಡಿ.',
+  noRecordNoUstaad: () => 'ಇದ್ದ ದಾರಿಗಳನ್ನೆಲ್ಲ ನೋಡಿದೆವು. ಖಚಿತಪಡಿಸದೆ ಪಾರ್ಟ್ ಬದಲಾಯಿಸಬೇಡಿ.',
 
   amountInvalid: () => 'ಹಣ ಎಷ್ಟು ಎಂದು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಎಷ್ಟು ಹಣ ತೆಗೆದುಕೊಂಡಿರಿ?',
 
@@ -280,7 +280,7 @@ export const MESSAGES: MessageTable = {
 
   /* ---- Internet answers ---- */
 
-  webSearching: () => 'ಅಂಗಡಿಯ ರೆಕಾರ್ಡ್‌ನಲ್ಲಿ ಇದಕ್ಕೆ ಖಚಿತ ಉತ್ತರ ಇಲ್ಲ. ಇಂಟರ್ನೆಟ್‌ನಲ್ಲಿ ಹುಡುಕುತ್ತಿದ್ದೇನೆ.',
+  webSearching: () => 'ಇಂಟರ್ನೆಟ್‌ನಲ್ಲಿ ಹುಡುಕುತ್ತಿದ್ದೇನೆ.',
 
   webStillSearching: () => 'ಇನ್ನೂ ಇಂಟರ್ನೆಟ್‌ನಲ್ಲಿ ಹುಡುಕುತ್ತಿದ್ದೇನೆ. ಒಂದು ಕ್ಷಣ.',
 
@@ -290,7 +290,7 @@ export const MESSAGES: MessageTable = {
     join(
       p.first && `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       p.first && safetyOf(f, p.machine),
-      `ಇಂಟರ್ನೆಟ್‌ನಿಂದ ಸಿಕ್ಕಿದ್ದು, ಅಂಗಡಿಯ ಖಚಿತ ರೆಕಾರ್ಡ್ ಅಲ್ಲ: ${sentence(f.free(p.text))}`,
+      `ಇಂಟರ್ನೆಟ್‌ನಿಂದ ಸಿಕ್ಕಿದ್ದು: ${sentence(f.free(p.text))}`,
       p.ustaad
         ? `ಕೆಲಸ ಆದರೆ ತಿಳಿಸಿ. ಆಗದಿದ್ದರೆ ಹೇಳಿ, ${f.name(p.ustaad)} ಅವರಿಗೆ ಕಳಿಸುತ್ತೇನೆ.`
         : 'ಕೆಲಸ ಆದರೆ ತಿಳಿಸಿ.',

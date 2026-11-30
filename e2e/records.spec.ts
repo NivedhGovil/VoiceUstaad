@@ -193,7 +193,7 @@ test('people: switch without a password; a profile is set once', async ({ page }
   await expect(page.getByTestId('user-chip')).toContainText('Imran Sheikh');
   await expect(page.getByTestId('bolo')).toContainText('Speak');
   await say(page, 'IFB microwave is sparking');
-  await expectReply(page, 'There is no confirmed record for this. Shall I send it to Rameshbhai?');
+  await expectReply(page, 'We have tried what we could. Shall I send it to Rameshbhai now?');
 });
 
 test('two tabs stay in step: an approval in one shows up in the other', async ({ context }) => {
@@ -280,7 +280,7 @@ test('a double tap on a button answers one question, not the next one too', asyn
 test('an answer belongs to whoever gave it, even if the screen changes at once', async ({ page }) => {
   await open(page);
   await say(page, 'IFB microwave mein sparking');
-  await expectReply(page, 'Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+  await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
   // Tap "No" and switch to the Ustaad in the same breath.
   await answer(page, 'No');
   await page.getByTestId('nav-ustaad').click();
@@ -289,5 +289,5 @@ test('an answer belongs to whoever gave it, even if the screen changes at once',
   await expect(page.getByTestId('fix-card').last()).toContainText('Approval baaki');
   // ...it answered Rohan's own question.
   await page.getByTestId('nav-technician').click();
-  await expectReply(page, 'Theek hai, nahi bheja. Pakke record ke bina part mat badlo.');
+  await expectReply(page, 'Theek hai, nahi bheja. Bina pakka kiye part mat badlo.');
 });

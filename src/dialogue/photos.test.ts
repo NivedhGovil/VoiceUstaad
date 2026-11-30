@@ -65,7 +65,7 @@ describe('after the Ustaad answers', () => {
     const check = pending(db);
     if (check?.kind !== 'photo_check') throw new Error('no check');
     db = technicianPhotoResult(db, IDS.rohan, check.id, { status: 'ok', text: 'Waveguide cover par jalne ka kaala nishaan dikh raha hai.' }, tick());
-    expect(msgs(db).at(-2)?.text).toBe('Photo dekh kar (AI ki jaanch, shop ka record nahi): Waveguide cover par jalne ka kaala nishaan dikh raha hai.');
+    expect(msgs(db).at(-2)?.text).toBe('Photo dekh kar (AI ki jaanch): Waveguide cover par jalne ka kaala nishaan dikh raha hai.');
     expect(db.questions[0].followUps?.[0]).toMatchObject({ kind: 'photo_check', text: 'Waveguide cover par jalne ka kaala nishaan dikh raha hai.' });
     expect(db.questions[0].status).toBe('pending');
   });
