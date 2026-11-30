@@ -106,17 +106,27 @@ describe('an error code on the display', () => {
 
   it('a code not in the chart says so plainly, points to the manual, and gives the usual checks', () => {
     setDeviceLang('en');
-    const m = last(tech(createSeed(NOW), 'Daikin AC AF error code'));
-    expect(m.text).toMatch(/^Daikin AC, showing an error code \(AF\)\./);
-    expect(m.text).toContain("This code is not in the app's chart yet: check the model's manual or the sticker on the machine for its meaning.");
-    expect(m.card).toMatchObject({ type: 'guide', code: 'AF' });
+    const m = last(tech(createSeed(NOW), 'LG AC ZZ9 error code'));
+    expect(m.text).toMatch(/^LG AC, showing an error code \(ZZ9\)\./);
+    expect(m.text).toContain("This code is not in the app's chart yet: check the model's manual or the sticker on the machine for its meaning (with internet answers switched on, the app looks it up by itself).");
+    expect(m.card).toMatchObject({ type: 'guide', code: 'ZZ9' });
+  });
+
+  it('Daikin AF and a washing machine dE: the meaning first, as the brand documents it', () => {
+    setDeviceLang('en');
+    const af = last(tech(createSeed(NOW), 'Daikin AC AF error code'));
+    expect(af.text).toMatch(/^Daikin AC, error code AF means usually an indoor blower\/fan motor or airflow fault on ductable units/);
+    const de = last(tech(createSeed(NOW), 'IFB washing machine dE error'));
+    expect(de.text).toMatch(/^IFB washing machine, error code dE means a door error: the door is not properly closed or locked/);
+    const anyBrand = last(tech(createSeed(NOW), 'washing machine dE error aa raha'));
+    expect(anyBrand.text).toMatch(/door error/);
   });
 
   it('with the internet on: a code in the chart is answered from it; any other code is searched', () => {
     setDeviceLang('en');
     const known = technicianTurn(createSeed(NOW), { userId: IDS.rohan, text: 'Daikin AC U4 error', source: 'typed', now: NOW + 1000, web: true });
     expect(last(known).card).toMatchObject({ type: 'guide', code: 'U4' });
-    const unknown = technicianTurn(createSeed(NOW), { userId: IDS.rohan, text: 'Daikin AC AF error', source: 'typed', now: NOW + 1000, web: true });
+    const unknown = technicianTurn(createSeed(NOW), { userId: IDS.rohan, text: 'Daikin AC ZZ9 error', source: 'typed', now: NOW + 1000, web: true });
     expect(unknown.convos[IDS.rohan].pending).toMatchObject({ kind: 'web_lookup' });
   });
 
