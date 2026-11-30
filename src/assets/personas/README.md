@@ -7,3 +7,5 @@ image of a fictional person.
 
 File names: `rohan.webp`, `imran.webp`, `jignesh.webp`, `sunil.webp`, `ramesh.webp`, `mukesh.webp`, `hasmukh.webp` (face crops for avatars) and `*-scene.webp` (the full picture, for the banner on Home). `.jpg` or `.png` also work.
 Keep each small: a square of about 256 px is plenty for the 56 px avatar.
+
+`customer.webp`: a fictional homemaker customer, for the landing page's "Who gains what" card (the drawn microwave is shown when it is missing).
