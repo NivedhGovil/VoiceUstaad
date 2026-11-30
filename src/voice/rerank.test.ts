@@ -13,7 +13,9 @@ describe("choosing among the recogniser's guesses", () => {
   it('keeps the guess that says the same thing in words the shop knows', () => {
     expect(pick(['magnet run theek hai', 'magnetron theek hai'])).toBe('magnetron theek hai');
     expect(pick(['algae microwave garam nahin ho raha', 'LG microwave garam nahi ho raha'])).toBe('LG microwave garam nahi ho raha');
-    expect(pick(['HP died badla 350 rupaye', 'HV diode badla 350 rupaye'])).toBe('HV diode badla 350 rupaye');
+    // "HP died" is itself read as the HV diode now (speech often hears HV as HP), so either guess says the same.
+    expect(p(pick(['HP died badla 350 rupaye', 'HV diode badla 350 rupaye'])).parts).toEqual(p('HV diode badla 350 rupaye').parts);
+    expect(pick(['XY died badla 350 rupaye', 'HV diode badla 350 rupaye'])).toBe('HV diode badla 350 rupaye');
     expect(pick(['आई एफ बी माइक्रोवेव में पार्किंग', 'आई एफ बी माइक्रोवेव में स्पार्किंग'])).toBe('आई एफ बी माइक्रोवेव में स्पार्किंग');
     // At "Kitna paisa liya?": the part of the amount that was heard is kept, and the rest filled in.
     expect(pick(['dinner so pachas', 'teen sau pachaas'], 'amount')).toBe('teen sau pachaas');
