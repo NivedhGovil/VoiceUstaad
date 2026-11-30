@@ -58,4 +58,22 @@ describe('a machine or part from outside the shop type', () => {
       expect(last(db, tech).text, answer).not.toMatch(/What did you replace or repair\?/);
     }
   });
+  it('"microwave by replacing the HP diode, create a bill and send it to the owner. 350 inr": the job is understood, then sent', () => {
+    setDeviceLang('en');
+    const { db: start, tech } = shop();
+    const db = turn(start, tech, 'microwave by replacing the HP diode create a bill and send it to the owner. 350 inr');
+    expect(last(db, tech).text).not.toMatch(/Which machine was it\?|What did you replace/);
+    const pending = db.convos[tech].pending as { draft?: { machine?: string; fix?: string; amount?: number }; send?: unknown } | null;
+    expect(pending?.draft).toMatchObject({ machine: 'microwave', fix: 'replace:hv_diode', amount: 350 });
+  });
+
+  it('"Which machine was it?" while sending a record, answered "microwave", is taken, not asked again', () => {
+    setDeviceLang('en');
+    const { db: start, tech } = shop();
+    let db = turn(start, tech, 'send the 350 rupees bill to the owner');
+    expect(last(db, tech).text).toMatch(/Which machine was it\?/);
+    db = turn(db, tech, 'microwave');
+    expect(last(db, tech).text).not.toMatch(/Which machine was it\?/);
+    expect(db.convos[tech].pending?.kind).not.toBe('send_which_job');
+  });
 });
