@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { PhotoReel } from '../PhotoReel';
 import { addPerson, leaveShop, login } from '../../app/actions';
 import type { Role } from '../../domain/types';
 import { capitalize, makeFmt } from '../../i18n/format';
@@ -62,6 +63,15 @@ export function LoginScreen() {
           </span>
         </div>
       </div>
+
+      {/* The demo shop's people, drifting past: a picture of who signs in here. */}
+      {db.shop.demo && (
+        <div className="login__reel" data-testid="login-reel">
+          <PhotoReel ids={['rohan-scene', 'ramesh-scene', 'imran-scene', 'hasmukh-scene', 'jignesh-scene', 'mukesh-scene', 'sunil-scene']} />
+          <span className="login__reelShade" aria-hidden="true" />
+          <small>{t('home.ai')}</small>
+        </div>
+      )}
 
       <h1>{t('login.title')}</h1>
       <p className="login__sub">{t('login.sub')}</p>

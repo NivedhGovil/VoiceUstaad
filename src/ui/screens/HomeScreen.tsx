@@ -9,6 +9,7 @@ import { useApp } from '../context';
 import { Face, personaPhoto } from '../faces';
 import { CheckIcon, ChevronRight, ClipboardIcon, HardHatIcon, MicIcon, StampIcon, UsersIcon } from '../icons';
 import { MachineIcon } from '../machineIcons';
+import { Carousel } from '../Carousel';
 import { MachineScene, SCENE_IDS } from './HeroReel';
 
 /**
@@ -230,18 +231,39 @@ function Clips({ ids, onPick }: { ids: string[]; onPick(id: string): void }) {
   );
 }
 
-/** The banner at the foot of Home: the demo's people, or the machines for a real shop. */
+/** The demo shop's people, for the carousel on Home: the team, then four customers. */
+const PEOPLE: Array<{ photo: string; name: string; role: 'technician' | 'ustaad' | 'owner' | 'customer' }> = [
+  { photo: 'rohan-scene', name: 'Rohan', role: 'technician' },
+  { photo: 'ramesh-scene', name: 'Rameshbhai', role: 'ustaad' },
+  { photo: 'imran-scene', name: 'Imran', role: 'technician' },
+  { photo: 'mukesh-scene', name: 'Mukeshbhai', role: 'ustaad' },
+  { photo: 'jignesh-scene', name: 'Jignesh', role: 'technician' },
+  { photo: 'sunil-scene', name: 'Sunil', role: 'technician' },
+  { photo: 'hasmukh-scene', name: 'Hasmukhbhai', role: 'owner' },
+  { photo: 'shah-scene', name: 'Hema Shah', role: 'customer' },
+  { photo: 'makwana-scene', name: 'Harish Makwana', role: 'customer' },
+  { photo: 'barot-scene', name: 'Meena Barot', role: 'customer' },
+  { photo: 'vaghela-scene', name: 'Sunita Vaghela', role: 'customer' },
+];
+
+/** The banner at the foot of Home: the demo's people in a carousel, or the machines for a real shop. */
 function Banner({ demo }: { demo: boolean }) {
   const { t } = useApp();
-  const photos = demo ? (['rohan', 'ramesh', 'hasmukh'] as const).map((k) => personaPhoto(`${k}-scene`)).filter(Boolean) as string[] : [];
+  const people = demo ? PEOPLE.filter((p) => personaPhoto(p.photo)) : [];
   return (
     <section className="home__banner" data-testid="home-banner">
-      {photos.length ? (
-        <div className="home__bannerPics">
-          {photos.map((src) => (
-            <img key={src} src={src} alt="" loading="lazy" decoding="async" />
+      {people.length ? (
+        <Carousel label={t('home.banner.t')} testId="home-people" className="carousel--people" auto={3500}>
+          {people.map((p) => (
+            <figure key={p.photo} className="homeperson">
+              <img src={personaPhoto(p.photo)} alt="" loading="lazy" decoding="async" />
+              <figcaption>
+                <strong>{p.name}</strong>
+                <span>{t(p.role === 'customer' ? 'lp.role.customer' : `role.${p.role}`)}</span>
+              </figcaption>
+            </figure>
           ))}
-        </div>
+        </Carousel>
       ) : (
         <div className="home__bannerArt" aria-hidden="true">
           {['ac', 'fridge', 'microwave', 'washer'].map((id) => (
@@ -253,7 +275,7 @@ function Banner({ demo }: { demo: boolean }) {
         <StampIcon size={18} />
         <strong>{t('home.banner.t')}</strong>
         <p>{t('home.banner.b')}</p>
-        {photos.length > 0 && <small>{t('home.ai')}</small>}
+        {people.length > 0 && <small>{t('home.ai')}</small>}
       </div>
     </section>
   );
