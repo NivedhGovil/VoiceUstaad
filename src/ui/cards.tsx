@@ -692,7 +692,6 @@ function GuideCard({ card, noSafety }: { card: Extract<Card, { type: 'guide' }>;
           <li key={i} data-testid="guide-step" data-source={step.source}>
             <span className={`chip chip--${step.source === 'guide' ? 'info' : step.source === 'code' ? 'ok' : 'warn'}`}>{t(`guide.src.${step.source}`)}</span>
             <span>{step.text}</span>
-            {step.expert && <small className="guide__expert">{t('guide.expert')}</small>}
           </li>
         ))}
       </ol>
