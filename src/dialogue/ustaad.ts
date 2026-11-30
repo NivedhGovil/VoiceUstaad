@@ -2,7 +2,7 @@ import type { Choice, DB, FixRecord, Question, TechPending, Turn, UstaadPending 
 import { findFixRecord, jobsOfFix, repeatVisitsOfFix, ustaadQueue, type QueueItem } from '../kb/kb';
 import { parse, type Parsed } from '../nlu/parse';
 import {
-  isStaleTap, learnWord, M, nameOf, newId, openCtx, parsedFromPayload, pushUser, reply, say, sayUnclear, word, yesNoChoices,
+  isStaleTap, learnWord, M, nameOf, newId, openCtx, parsedFromPayload, per, pushUser, reply, say, sayUnclear, word, yesNoChoices,
   type Ctx,
 } from './core';
 import { answerCommand, detectCommand } from './commands';
@@ -18,7 +18,7 @@ import { answerCommand, detectCommand } from './commands';
 
 type AnyPending = UstaadPending | Extract<TechPending, { kind: 'confirm_word' }> | null;
 
-const nextChoice = (ctx: Ctx): Choice[] => [{ label: word('next', ctx.lang), payload: { kind: 'next' }, tone: 'plain' }];
+const nextChoice = (_ctx: Ctx): Choice[] => [{ label: per((lang) => word('next', lang)), payload: { kind: 'next' }, tone: 'plain' }];
 
 /** Keep what was said, minus trailing punctuation, so it reads well inside "Tip: …". */
 const tidy = (text: string): string => text.trim().replace(/[\s.,;:!?।]+$/u, '');
@@ -119,7 +119,7 @@ const idOf = (item: QueueItem): string => (item.kind === 'fix' ? item.record.id 
 function reviewChoices(ctx: Ctx, record: FixRecord): Choice[] {
   const choices = yesNoChoices();
   if (record.submittedBy && record.submittedBy !== ctx.user.id && !record.infoRequest?.reply) {
-    choices.push({ label: word('askInfo', ctx.lang), payload: { kind: 'ask_info' }, tone: 'plain' });
+    choices.push({ label: per((lang) => word('askInfo', lang)), payload: { kind: 'ask_info' }, tone: 'plain' });
   }
   return choices;
 }
@@ -174,7 +174,7 @@ function onReviewFix(ctx: Ctx, pending: Extract<UstaadPending, { kind: 'review_f
   const record = ctx.db.fixes.find((f) => f.id === pending.fixRecordId) as FixRecord;
   if (record.submittedBy && record.submittedBy !== ctx.user.id && !record.recheck && wantsInfo(ctx, parsed)) {
     ctx.convo.pending = { kind: 'ask_info', fixRecordId: record.id };
-    reply(ctx, M.askInfoWhat, { tech: nameOf(ctx.db, record.submittedBy) }, { tone: 'question', choices: [{ label: word('next', ctx.lang), payload: { kind: 'next' }, tone: 'plain' }] });
+    reply(ctx, M.askInfoWhat, { tech: nameOf(ctx.db, record.submittedBy) }, { tone: 'question', choices: [{ label: per((lang) => word('next', lang)), payload: { kind: 'next' }, tone: 'plain' }] });
     return;
   }
   // Only the word decides. "Yes, HV fuse bhi check karna" is a yes with a tip

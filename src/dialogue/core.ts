@@ -13,6 +13,91 @@ import { foldKey } from '../nlu/normalize';
 import type { Parsed } from '../nlu/parse';
 import { emptyConversation } from '../store/seed';
 
+/* ------------------------------------------------------------------ */
+/* Every reply in every language                                       */
+/* ------------------------------------------------------------------ */
+
+/** The six languages a reply is kept in, so a language change shows at once. */
+export const ALL_LANGS: readonly Lang[] = ['hinglish', 'hi', 'en', 'gu', 'mr', 'kn'];
+
+const PER = '__perLang';
+type PerLang = { [PER]: (lang: Lang) => string };
+const isPer = (v: unknown): v is PerLang => !!v && typeof v === 'object' && PER in (v as object);
+
+/**
+ * A word or line that differs by language, put into a reply's parameters,
+ * buttons or card: the reply is kept in all six languages, so it is worked
+ * out for each. Only for values handed straight to `reply` (never joined
+ * into another string first).
+ */
+export const per = (fn: (lang: Lang) => string): string => ({ [PER]: fn }) as unknown as string;
+
+const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
+
+/** `value` with every `per(...)` inside it worked out for `lang`. */
+export function inLang<T>(value: T, lang: Lang): T {
+  if (isPer(value)) return value[PER](lang) as T;
+  if (Array.isArray(value)) return value.map((v) => inLang(v, lang)) as T;
+  if (plain(value)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) out[k] = inLang(v, lang);
+    return out as T;
+  }
+  return value;
+}
+
+/** Whether anything inside `value` differs by language. */
+function hasPer(value: unknown): boolean {
+  if (isPer(value)) return true;
+  if (Array.isArray(value)) return value.some(hasPer);
+  return plain(value) && Object.values(value).some(hasPer);
+}
+
+/** While a turn is replayed in another language: that language, and no alt-building inside it. */
+let replayLang: Lang | undefined;
+
+/**
+ * Runs a dialogue step, then runs it again on the same data in each other
+ * language and keeps the new replies it produced, so every reply (its text,
+ * spoken form, card and buttons) is stored in all six. The steps are pure
+ * functions of the data and the turn, so the replays line up message for
+ * message; a conversation whose replay does not line up keeps what it has.
+ */
+export function allLangs<A extends unknown[]>(step: (db: DB, ...args: A) => DB): (db: DB, ...args: A) => DB {
+  return (source: DB, ...args: A): DB => {
+    if (replayLang) return step(source, ...args);
+    const out = step(source, ...args);
+    if (out === source) return out;
+    const before = new Map(Object.entries(source.convos).map(([id, c]) => [id, new Set(c.messages.map((m) => m.id))]));
+    const freshIn = (db: DB) =>
+      Object.fromEntries(
+        Object.entries(db.convos).map(([id, c]) => [id, c.messages.filter((m) => m.from === 'app' && !before.get(id)?.has(m.id))]),
+      ) as Record<string, Message[]>;
+    const fresh = freshIn(out);
+    if (!Object.values(fresh).some((list) => list.length)) return out;
+    for (const lang of ALL_LANGS) {
+      let again: Record<string, Message[]>;
+      replayLang = lang;
+      try {
+        again = freshIn(step(source, ...args));
+      } catch {
+        continue;
+      } finally {
+        replayLang = undefined;
+      }
+      for (const [id, list] of Object.entries(fresh)) {
+        const other = again[id] ?? [];
+        if (other.length !== list.length || other.some((m, i) => m.id !== list[i].id)) continue;
+        list.forEach((m, i) => {
+          const o = other[i];
+          m.alt = { ...m.alt, [lang]: { text: o.text, say: o.say, ...(o.card ? { card: o.card } : {}), ...(o.choices ? { labels: o.choices.map((c) => c.label) } : {}) } };
+        });
+      }
+    }
+    return out;
+  };
+}
+
 /** Longest history kept per person. */
 const MAX_MESSAGES = 150;
 
@@ -49,7 +134,7 @@ export function openCtx(source: DB, turn: Turn): Ctx | null {
     user,
     convo: db.convos[user.id],
     // Replies come in the person's answer language, if they chose one; otherwise the app's.
-    lang: user.answerLang ?? deviceLang ?? user.lang,
+    lang: replayLang ?? user.answerLang ?? deviceLang ?? user.lang,
     lex: buildLexicon(tradeOf(db.shop).id, db.words),
     turn,
     now: turn.now,
@@ -111,7 +196,7 @@ export function isStaleTap(convo: Conversation, turn: Turn): boolean {
 
 /** Say an earlier line again, with its buttons, so an open question is back in front of the person. */
 export function repeat(ctx: Ctx, message: Message): Message {
-  return push(ctx, { from: 'app', text: message.text, say: message.say, tone: message.tone, card: message.card, choices: message.choices });
+  return push(ctx, { from: 'app', text: message.text, say: message.say, tone: message.tone, card: message.card, choices: message.choices, alt: message.alt });
 }
 
 export interface ReplyExtra {
@@ -121,7 +206,9 @@ export interface ReplyExtra {
 }
 
 export function reply<P>(ctx: Ctx, tpl: Tpl<P>, params: P, extra: ReplyExtra = {}): Message {
-  let rendered: Rendered = render(tpl, ctx.lang, params);
+  const own = ctx.lang;
+  const renderIn = (lang: Lang): Rendered => render(tpl, lang, inLang(params, lang));
+  let rendered: Rendered = renderIn(own);
   // The machine's safety warning is given the first time, in the reply or on its card; later replies
   // on the same machine leave it out of both.
   const fromParams = params && typeof params === 'object' ? (params as { machine?: unknown }).machine : undefined;
@@ -132,19 +219,96 @@ export function reply<P>(ctx: Ctx, tpl: Tpl<P>, params: P, extra: ReplyExtra = {
     : undefined;
   const machine = typeof fromParams === 'string' ? fromParams : cardMachine;
   let noSafety = false;
+  let strip = false;
   if (machine && getMachine(machine)) {
-    const forms = safetyForms(machine, ctx.lang);
+    const forms = safetyForms(machine, own);
     const inText = forms.some((form) => rendered.text.includes(form));
     const said = (ctx.convo.safetySaid ??= {});
     const last = said[machine];
     if (last !== undefined && ctx.now - last < SAFETY_WINDOW_MS) {
+      strip = inText;
       if (inText) rendered = withoutSafety(rendered, forms);
       noSafety = inText || !!cardMachine;
     } else if (inText || cardMachine) {
       said[machine] = ctx.now;
     }
   }
-  return push(ctx, { from: 'app', text: rendered.text, say: rendered.say, ...(noSafety ? { noSafety } : {}), ...extra });
+  // The same reply in every language, so changing the language changes it on screen at once.
+  // (A replay in another language only needs its own.)
+  if (replayLang) return push(ctx, { from: 'app', text: rendered.text, say: rendered.say, ...(noSafety ? { noSafety } : {}), ...extra, card: inLang(card, own), choices: inLang(extra.choices, own) });
+  const cardPer = hasPer(card);
+  const labelsPer = hasPer(extra.choices?.map((c) => c.label));
+  const alt: NonNullable<Message['alt']> = {};
+  for (const lang of ALL_LANGS) {
+    let r = lang === own ? rendered : renderIn(lang);
+    if (strip && lang !== own && machine) r = withoutSafety(r, safetyForms(machine, lang));
+    alt[lang] = {
+      text: r.text,
+      say: r.say,
+      ...(cardPer ? { card: inLang(card, lang) } : {}),
+      ...(labelsPer ? { labels: (extra.choices ?? []).map((c) => inLang(c.label, lang)) } : {}),
+    };
+  }
+  return push(ctx, {
+    from: 'app',
+    text: rendered.text,
+    say: rendered.say,
+    ...(noSafety ? { noSafety } : {}),
+    ...extra,
+    card: inLang(card, own),
+    choices: inLang(extra.choices, own),
+    alt,
+  });
+}
+
+/** A message as it reads in `lang`: the same object when nothing differs. */
+const viewCache = new WeakMap<Message, Partial<Record<Lang, Message>>>();
+export function messageIn(message: Message, lang: Lang): Message {
+  const a = message.alt?.[lang];
+  if (!a) return message;
+  const views = viewCache.get(message) ?? {};
+  const hit = views[lang];
+  if (hit) return hit;
+  const view: Message = {
+    ...message,
+    text: a.text,
+    say: a.say ?? message.say,
+    card: a.card ?? message.card,
+    choices: message.choices?.map((c, i) => (a.labels?.[i] !== undefined ? { ...c, label: a.labels[i] } : c)),
+  };
+  views[lang] = view;
+  viewCache.set(message, views);
+  return view;
+}
+
+const dbCache = new WeakMap<DB, Map<string, DB>>();
+/** The data as it reads on screen: each person's conversation in the language their replies are in now. */
+export function dbIn(db: DB, device: Lang | undefined): DB {
+  const key = device ?? '-';
+  const byLang = dbCache.get(db) ?? new Map<string, DB>();
+  const hit = byLang.get(key);
+  if (hit) return hit;
+  const convos: DB['convos'] = {};
+  for (const [id, convo] of Object.entries(db.convos)) {
+    const owner = db.users.find((u) => u.id === id);
+    convos[id] = owner ? conversationIn(convo, owner.answerLang ?? device ?? owner.lang) : convo;
+  }
+  const view = { ...db, convos };
+  byLang.set(key, view);
+  dbCache.set(db, byLang);
+  return view;
+}
+
+const convoCache = new WeakMap<Conversation, Partial<Record<Lang, Conversation>>>();
+/** A conversation as it reads in `lang`. */
+export function conversationIn(convo: Conversation, lang: Lang): Conversation {
+  const views = convoCache.get(convo) ?? {};
+  const hit = views[lang];
+  if (hit) return hit;
+  const view = { ...convo, messages: convo.messages.map((m) => messageIn(m, lang)) };
+  views[lang] = view;
+  convoCache.set(convo, views);
+  return view;
 }
 
 /** A safety warning given in a conversation covers that machine for this long. */
@@ -231,13 +395,12 @@ const T = {
 export const word = (key: keyof typeof T, lang: Lang): string => T[key][lang];
 
 export function machineChoices(ctx: Ctx, first?: string): Choice[] {
-  const f = makeFmt(ctx.lang, 'show');
   const trade = ctx.lex.tradeId;
   const ids = (getMachine(first) ? [first as string] : []).concat(
     // order of the trade list, skipping the one already shown first
     Array.from(new Set(listMachines(trade))).filter((id) => id !== first),
   );
-  return ids.map((id) => ({ label: cap(f.machine(id)), payload: { kind: 'machine', id } as Payload, tone: 'plain' }));
+  return ids.map((id) => ({ label: per((lang) => cap(makeFmt(lang, 'show').machine(id))), payload: { kind: 'machine', id } as Payload, tone: 'plain' }));
 }
 
 const listMachines = (tradeId: string): string[] => getTrade(tradeId).machines.map((m) => m.id);
@@ -250,24 +413,24 @@ export function clarifyChoices(ctx: Ctx, machine: string): Choice[] {
   // Equipment with no either-or question shows its faults as buttons instead.
   if (!def.clarify) return symptomChoices(ctx, machine);
   const choices: Choice[] = def.clarify.options.map((option) => ({
-    label: labelText(option.label, ctx.lang),
+    label: per((lang) => labelText(option.label, lang)),
     payload: { kind: 'symptoms', ids: option.symptoms },
     tone: 'plain',
   }));
-  choices.push({ label: word('more', ctx.lang), payload: { kind: 'more_symptoms' }, tone: 'plain' });
+  choices.push({ label: per((lang) => word('more', lang)), payload: { kind: 'more_symptoms' }, tone: 'plain' });
   return choices;
 }
 
 /** Every symptom the trade lists for this machine, as buttons. */
-export function symptomChoices(ctx: Ctx, machine: string, withSkip = false): Choice[] {
+export function symptomChoices(_ctx: Ctx, machine: string, withSkip = false): Choice[] {
   const def = getMachine(machine);
   if (!def) return [];
   const choices: Choice[] = def.symptoms.map((id) => ({
-    label: (() => { const s = getSymptom(id); return s ? labelText(s.short, ctx.lang) : id; })(),
+    label: per((lang) => { const s = getSymptom(id); return s ? labelText(s.short, lang) : id; }),
     payload: { kind: 'symptoms', ids: [id] } as Payload,
     tone: 'plain',
   }));
-  if (withSkip) choices.push({ label: word('skip', ctx.lang), payload: { kind: 'skip' }, tone: 'plain' });
+  if (withSkip) choices.push({ label: per((lang) => word('skip', lang)), payload: { kind: 'skip' }, tone: 'plain' });
   return choices;
 }
 

@@ -19,8 +19,8 @@ import { getMachine, getPart, getSymptom } from '../lexicon';
  *     shop's record.
  *  3. Not fixed: one targeted question, and from the answer the likelier cause
  *     and the one not yet tried.
- *  4. Still not fixed after these two rounds: the Ustaad (or the internet first,
- *     where it is switched on and has not been tried).
+ *  4. Still not fixed: a third round, the next two causes.
+ *  5. Still not fixed after these three rounds (six fixes at most): the Ustaad.
  */
 
 export type Step = { source: 'shop' | 'history' | 'guide'; text: string; expert?: boolean; part?: string; fix?: FixKey };
@@ -190,6 +190,14 @@ export const GUIDE_MSG = {
     gu: (_f, p) => join('તમારા જવાબ પરથી હવે આ જુઓ:', list(p.steps), p.expert && 'હાઇ વોલ્ટેજ કે ગેસનું કામ ઉસ્તાદ સાથે જ કરો.', 'કામ થાય તો કહો; ન થાય તો બોલો.'),
     mr: (_f, p) => join('तुमच्या उत्तरावरून आता हे पाहा:', list(p.steps), p.expert && 'हाय व्होल्टेज किंवा गॅसचे काम उस्तादांसोबतच करा.', 'काम झाले तर सांगा; नाही झाले तर बोला.'),
     kn: (_f, p) => join('ನಿಮ್ಮ ಉತ್ತರದಿಂದ ಈಗ ಇವುಗಳನ್ನು ನೋಡಿ:', list(p.steps), p.expert && 'ಹೈ ವೋಲ್ಟೇಜ್ ಅಥವಾ ಗ್ಯಾಸ್ ಕೆಲಸವನ್ನು ಉಸ್ತಾದ್ ಜೊತೆಗೇ ಮಾಡಿ.', 'ಕೆಲಸ ಆದರೆ ಹೇಳಿ; ಆಗದಿದ್ದರೆ ತಿಳಿಸಿ.'),
+  } as Tpl<{ steps: Step[]; expert: boolean }>,
+  third: {
+    hinglish: (_f, p) => join('Do aur cheezein dekho:', list(p.steps), p.expert && 'High voltage ya gas wala kaam Ustaad ke saath hi karo.', 'Kaam bane toh batao; na bane toh bolo.'),
+    hi: (_f, p) => join('दो और चीज़ें देखो:', list(p.steps), p.expert && 'हाई वोल्टेज या गैस वाला काम उस्ताद के साथ ही करो।', 'काम बने तो बताओ; न बने तो बोलो।'),
+    en: (_f, p) => join('Two more to check:', list(p.steps), p.expert && 'Do any high-voltage or gas work only with the Ustaad.', 'Tell me if it works; if it does not, say so.'),
+    gu: (_f, p) => join('બે વધુ વસ્તુ જુઓ:', list(p.steps), p.expert && 'હાઇ વોલ્ટેજ કે ગેસનું કામ ઉસ્તાદ સાથે જ કરો.', 'કામ થાય તો કહો; ન થાય તો બોલો.'),
+    mr: (_f, p) => join('आणखी दोन गोष्टी पाहा:', list(p.steps), p.expert && 'हाय व्होल्टेज किंवा गॅसचे काम उस्तादांसोबतच करा.', 'काम झाले तर सांगा; नाही झाले तर बोला.'),
+    kn: (_f, p) => join('ಇನ್ನೂ ಎರಡನ್ನು ನೋಡಿ:', list(p.steps), p.expert && 'ಹೈ ವೋಲ್ಟೇಜ್ ಅಥವಾ ಗ್ಯಾಸ್ ಕೆಲಸವನ್ನು ಉಸ್ತಾದ್ ಜೊತೆಗೇ ಮಾಡಿ.', 'ಕೆಲಸ ಆದರೆ ಹೇಳಿ; ಆಗದಿದ್ದರೆ ತಿಳಿಸಿ.'),
   } as Tpl<{ steps: Step[]; expert: boolean }>,
   worked: {
     hinglish: () => 'Badhiya! Ab job likhwao: kya badla aur kitna paisa.',

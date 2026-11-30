@@ -80,7 +80,7 @@ const USTAAD_OFFER = /(ko bhej doon\?|को भेज दूँ\?|Shall I send 
 export async function throughGuide(page: Page): Promise<void> {
   // The reply to the line just sent may still be on its way: wait briefly for a guide round.
   await expect(replies(page).last()).toHaveText(new RegExp(`${GUIDE_ROUND.source}|${GUIDE_PROBE.source}`), { timeout: 3000 }).catch(() => undefined);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     const last = replies(page).last();
     if (!(await last.count())) return;
     const text = (await last.innerText()).trim();
@@ -92,7 +92,7 @@ export async function throughGuide(page: Page): Promise<void> {
 }
 
 export async function expectReply(page: Page, text: string | RegExp): Promise<void> {
-  // Before the offer to ask the Ustaad come two rounds of guided troubleshooting: tests
+  // Before the offer to ask the Ustaad come up to three rounds of guided troubleshooting: tests
   // written for the offer walk through them first (the guide has its own tests).
   if (typeof text === 'string' ? USTAAD_OFFER.test(text) : USTAAD_OFFER.test(text.source.replace(/\\/g, ''))) {
     const already = typeof text === 'string' && (await replies(page).last().innerText().catch(() => '')).trim() === text;

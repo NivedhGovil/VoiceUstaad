@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { sendTurnAs } from '../../app/actions';
 import { openSheet, requestSample } from '../../app/uiState';
-import { machineChoices, openCtx } from '../../dialogue/core';
+import { inLang, machineChoices, openCtx } from '../../dialogue/core';
 import { samplesFor } from '../../dialogue/samples';
 import type { Choice } from '../../domain/types';
 import { capitalize, customerName, machinePhrase, makeFmt } from '../../i18n/format';
@@ -53,7 +53,7 @@ export function TechnicianScreen({ speaker }: { speaker: Speaker }) {
   // Offline, or after two unclear tries: tap buttons instead of speech.
   const tapMachines = !convo.pending && (!online || convo.tapMode);
   const ctx = tapMachines ? openCtx(db, { userId: user.id, text: '', source: 'tap', now: 0 }) : null;
-  const machines = ctx ? machineChoices(ctx, openJob?.machine) : [];
+  const machines = ctx ? inLang(machineChoices(ctx, openJob?.machine), ctx.lang) : [];
 
   const jobStrip = openJob && (
     <div className="openjob" data-testid="open-job">

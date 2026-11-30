@@ -132,7 +132,7 @@ test('steps 8–9: Rameshbhai approves, tips and answers; Rohan and the next ask
   await expectReply(page, 'Tip: HV fuse bhi check karna. Yes ya no?');
   await answer(page, 'Yes');
   await expect(replies(page).nth(-2)).toHaveText('Pakka ho gaya.');
-  await expectReply(page, 'Rohan ka sawaal: IFB microwave mein sparking. mica sheet, andar ki body (cavity) check ho chuka hai.');
+  await expectReply(page, 'Rohan ka sawaal: IFB microwave mein sparking. mica sheet, andar ki body (cavity), magnetron check ho chuka hai.');
 
   await say(page, 'Mica sheet jal gayi hogi, badal do');
   await expectReply(page, 'Jawab: Mica sheet jal gayi hogi, badal do. Yes ya no?');
