@@ -357,3 +357,14 @@ describe('"sound but no picture" is not a noise fault', () => {
     expect(query?.symptoms).toEqual(expect.arrayContaining(['noise']));
   });
 });
+
+describe('a done line after an internet answer', () => {
+  it('"I fixed the door handle" saves the job; "What did you replace?" is never asked', () => {
+    let db = turn(shop(), 'washing machine door not closing', undefined, true);
+    const lookup = pending(db) as Extract<TechPending, { kind: 'web_lookup' }>;
+    db = technicianWebResult(db, IDS.rohan, lookup.id, { status: 'found', text: '• Check the door latch\n• Test the door lock switch', sources: [{ title: 'x', url: 'https://example.org/x' }] }, tick());
+    db = turn(db, 'I fixed the door handle', undefined, true);
+    expect(said(db)).not.toMatch(/What did you replace/);
+    expect(lastJob(db)).toMatchObject({ machine: 'washing_machine', solvedWith: 'web', review: { words: 'door handle' } });
+  });
+});

@@ -1220,7 +1220,7 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
   }
   // "I fixed the door handle": a part the guide does not list, said as done. The job is saved for
   // this machine; it is not taken as one more check.
-  if (!tapped && !parsed.worked && !parsed.fix && !parsed.parts.length && DONE_VERB.test(ctx.turn.text) && doneWhileAsking(ctx, query, statement, parsed)) return;
+  if (!tapped && !parsed.worked && !parsed.fix && !parsed.parts.length && DONE_VERB.test(ctx.turn.text) && doneWhileAsking(ctx, query, statement, parsed, 'guide')) return;
   if (pending.stage === 'probe') {
     // "Pata nahi", tapped or said: no answer to go on.
     // "Abhi bhi kaam nahi kar raha, solution kya hai?" answers nothing either: move on to the next causes.
@@ -1361,6 +1361,8 @@ function onWebFollowup(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_foll
 
   if (parsed.empty) return again();
   if (parsed.newWord) return startNewWord(ctx, parsed.newWord);
+  // "I fixed the door handle" after an internet answer: done, and saved; never "what did you replace?".
+  if (!tapped && !parsed.worked && !parsed.fix && !parsed.parts.length && DONE_VERB.test(ctx.turn.text) && doneWhileAsking(ctx, query, statement, parsed, 'web')) return;
   if (isJobLine(parsed)) return startJob(ctx, parsed);
   // A different machine or a different fault is a new question. A line of small
   // words ("chalu nahi hua", "theek ho gaya") is about what was just tried.
@@ -2387,11 +2389,11 @@ const DONE_VERB = /\b(fixed|repaired|replaced|changed|swapped|tightened|adjusted
  * the job is done. It is saved for this machine (then the amount is asked), never taken as a
  * fault to guess at, and the same question is not asked again.
  */
-function doneWhileAsking(ctx: Ctx, query: QuerySlots, statement: string, parsed: Parsed): boolean {
+function doneWhileAsking(ctx: Ctx, query: QuerySlots, statement: string, parsed: Parsed, withWho: SolvedInfo['with'] = 'self'): boolean {
   const machine = query.machine;
   if (ctx.turn.payload || !machine || (parsed.machine && parsed.machine !== machine) || parsed.symptoms.some(isFault)) return false;
   if (parsed.negated || parsed.still || parsed.toUstaad || parsed.yes || parsed.no) return false;
-  const info: SolvedInfo = { machine, brand: parsed.brand ?? query.brand, symptoms: [...query.symptoms], fixes: [], with: 'self', statement: statement || ctx.turn.text.trim() };
+  const info: SolvedInfo = { machine, brand: parsed.brand ?? query.brand, symptoms: [...query.symptoms], fixes: [], with: withWho, statement: statement || ctx.turn.text.trim() };
   if (parsed.worked && !parsed.fix && !parsed.parts.length) {
     heard(ctx);
     solved(ctx, info);
