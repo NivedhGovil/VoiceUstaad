@@ -831,7 +831,7 @@ No other network calls are made. There is no analytics and no font CDN, and the 
 npm test
 ```
 
-1,084 unit and acceptance tests (Vitest), in 50 files. They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
+1,210 unit and acceptance tests (Vitest). They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
 
 Two independent reviews shaped them. The first, of the conversation logic, found twenty ways the app could save, approve or say something nobody meant; each is fixed and has its test in `src/dialogue/hardening.test.ts` (107 tests). The second, of the login page, Ustaads by product, the speech changes and internet answers, found a dozen more, among them a speech guess that could become "yes" and a demo step that could speak as the wrong person; those fixes are tested in `src/voice/rerank.test.ts`, `src/app/people.test.ts`, `src/dialogue/web.test.ts` and `server/assist.test.ts`.
 
@@ -847,7 +847,7 @@ The rest cover who a question goes to (`routing.test.ts`), the owner's changes a
 npm run e2e
 ```
 
-193 browser tests (Playwright), including the owner's portal (`e2e/owner.spec.ts`), internet answers with no API key against a stand-in search site (`e2e/web-keyless.spec.ts`), the landing page and founders (`e2e/landing.spec.ts`, `e2e/later.spec.ts`), language chosen once and kept everywhere (`e2e/languages.spec.ts`), starting a shop now and finishing later, restoring it with its key, Home from every section (`e2e/later.spec.ts`), sending by itself after 3 s of quiet (`e2e/speech.spec.ts`), including the 13 for the Sarvam recording path (`e2e/speech.spec.ts`), 12 for the six languages (`e2e/languages.spec.ts`) and 4 for sending by WhatsApp (`e2e/send.spec.ts`): builds the app, serves it, and drives it in Chromium. Three of them (`e2e/web-chain.spec.ts`) run internet answers as a whole chain: the real page, the app's real server and the official SDK, with only the Anthropic API itself replaced by a stand-in (`e2e/fake-anthropic.mjs`). They also read what went over the wire and check that no customer name, amount, person or key is in it.
+207 browser tests (Playwright), including the repair workflow (`e2e/repair-workflow.spec.ts`), the owner's portal (`e2e/owner.spec.ts`), internet answers with no API key against a stand-in search site (`e2e/web-keyless.spec.ts`), the landing page and founders (`e2e/landing.spec.ts`, `e2e/later.spec.ts`), language chosen once and kept everywhere (`e2e/languages.spec.ts`), starting a shop now and finishing later, restoring it with its key, Home from every section (`e2e/later.spec.ts`), sending by itself after 3 s of quiet (`e2e/speech.spec.ts`), including the 13 for the Sarvam recording path (`e2e/speech.spec.ts`), 12 for the six languages (`e2e/languages.spec.ts`) and 4 for sending by WhatsApp (`e2e/send.spec.ts`): builds the app, serves it, and drives it in Chromium. Three of them (`e2e/web-chain.spec.ts`) run internet answers as a whole chain: the real page, the app's real server and the official SDK, with only the Anthropic API itself replaced by a stand-in (`e2e/fake-anthropic.mjs`). They also read what went over the wire and check that no customer name, amount, person or key is in it.
 
 To test a running copy instead, for example the Docker container:
 
@@ -1072,7 +1072,13 @@ These use stand-ins for the web and for WhatsApp. **No real WhatsApp message and
 
 **Landing page.** *Your shops on this phone* now sits right under *Explore the demo shop yourself*.
 
-**Checks for this round (30 Nov):** type check clean and all 1,210 unit tests pass. In the browser, the 13 repair-workflow scenarios and the WhatsApp, internet and photo specs pass. This version went to main at the owner's request while the full check round (browser, load, six-language sweep, fresh clone, Docker) was still running.
+**Checks for this round (30 Nov, full round):**
+- Type check clean.
+- All 1,210 unit tests and all 207 browser tests pass.
+- Load test: 61,984 requests, 0 failed.
+- Six-language sweep: no issues.
+- A fresh clone builds and starts with no `.env`.
+- The Docker image's files start the server.
 
 **Fewer warnings, bigger text.**
 - The safety warning is given once per conversation, never again for any machine.
@@ -1281,7 +1287,7 @@ Every request of the working day was listed from the conversation and checked. `
 npx playwright test e2e/requirements.spec.ts --trace off
 ```
 
-Last full run (30 Nov, after keyless internet search, the 3-second dictation wait and the job-list and "what can you do" replies): type check clean; **1,084 unit tests and 193 browser tests (26 of them the request checks, including a Kannada speaker answered in Kannada by microphone) all pass**; `npm run loadtest` (50 people at once for 60 s) made 64,216 requests with **0 failed**, the server stayed up (60 MB before, 124 MB at peak) and every saved shop was whole; the six-language quality sweep found no issues; a fresh clone builds and starts with no `.env` and no keys (`/healthz` 200); the Docker image's files start the server (`/healthz` 200).
+Last full run (30 Nov, after the repair workflow, WhatsApp status, the understanding evaluation, one safety warning and 10% bigger text): type check clean; **1,210 unit tests and 207 browser tests (26 of them the request checks, 13 the repair-workflow scenarios) all pass**; `npm run loadtest` (50 people at once for 60 s) made 61,984 requests with **0 failed**, the server stayed up (60 MB before, 121 MB at peak) and every saved shop was whole; the six-language quality sweep found no issues; a fresh clone builds and starts with no `.env` and no keys (`/healthz` 200); the Docker image's files start the server (`/healthz` 200).
 
 **Quality sweep** (a phone-sized browser, all six languages, the landing page and every app screen and menu sheet): no untranslated text or raw text keys, no sideways scrolling, no broken images, no console errors, and no serious or critical accessibility problems by the axe WCAG 2 A/AA rules (the answer "Yes" button and one small label were darkened for contrast, and every swipe row can now be reached with the keyboard). **First load**, with a phone-speed processor: about 1.5 s on fast 4G and 3.7 s on slow 4G; the app's script is about 490 KB compressed, sent gzipped and cached for a year (the page itself is always checked, so a new version shows on the next load).
 
