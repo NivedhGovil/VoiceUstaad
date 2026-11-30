@@ -47,6 +47,7 @@ const done = (f: Fmt, key: FixKey): string => {
   if (action === 'clean') return `${p} ಕ್ಲೀನ್ ಮಾಡಿದೆ`;
   if (action === 'repair') return `${p} ರಿಪೇರಿ ಮಾಡಿದೆ`;
   if (action === 'refill') return `${p} ತುಂಬಿಸಿದೆ`;
+  if (action === 'sell') return `${p} ಮಾರಿದೆ`;
   return `${p} ಬದಲಾಯಿಸಿದೆ`;
 };
 

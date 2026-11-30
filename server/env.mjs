@@ -8,7 +8,7 @@
  */
 
 /** The secrets the app can use. Each switches one optional feature on. */
-export const SECRET_NAMES = ['INTERNET_ANSWERS_API_KEY', 'SARVAM_API_KEY', 'WHATSAPP_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'STORIES_REVIEW_KEY'];
+export const SECRET_NAMES = ['INTERNET_ANSWERS_API_KEY', 'SARVAM_API_KEY', 'WHATSAPP_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'STORIES_REVIEW_KEY', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN'];
 
 /** Placeholder text, not a value: "your-…", "…-here", "<…>", "changeme", "xxxx". */
 export function isPlaceholder(value) {

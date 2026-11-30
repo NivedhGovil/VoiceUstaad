@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { currentUser, enterScreen, leaveShop, screenShown } from './app/actions';
+import { currentUser, enterScreen, leaveShop, refreshDeliveries, screenShown } from './app/actions';
+import { runtimeConfig } from './store/config';
 import { useUi } from './app/uiState';
 import { dbIn, setDeviceLang, ustaadFor } from './dialogue/core';
 import { tr, type UiKey } from './i18n/ui';
@@ -145,6 +146,18 @@ function ShopApp({ db: stored }: { db: DB }) {
     if (!loggedIn) return;
     if ((screen === 'technician' && (undelivered > 0 || lookupOpen)) || (screen === 'ustaad' && queueWaiting > 0)) enterScreen();
   }, [loggedIn, screen, user.id, undelivered, queueWaiting, lookupOpen]);
+
+  // WhatsApp's reports (sent, delivered, read, failed) for recent bills, while the app is open.
+  // Only when the server has the webhook; otherwise "accepted by WhatsApp" is all that is known.
+  const delivery = runtimeConfig().delivery === true;
+  useEffect(() => {
+    if (!loggedIn || !delivery) return;
+    void refreshDeliveries();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refreshDeliveries();
+    }, 20_000);
+    return () => window.clearInterval(timer);
+  }, [loggedIn, delivery, db.shop.id]);
 
   const sheet = ui.sheet;
   // The login portal comes first: nobody is anybody until they have said who they are.

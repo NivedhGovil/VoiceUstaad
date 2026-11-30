@@ -13,17 +13,18 @@ export function messagingAvailable(): boolean {
 }
 
 const CLIENT_TIMEOUT_MS = 70_000;
-const REASONS = new Set(['not_set_up', 'key_rejected', 'window_closed', 'bad_recipient', 'busy', 'unreachable', 'error']);
+const REASONS = new Set(['not_set_up', 'key_rejected', 'window_closed', 'template_rejected', 'bad_recipient', 'busy', 'unreachable', 'error']);
 
 /** POST /api/send. Only a reply that WhatsApp accepted the messages counts as sent. */
-export async function sendRecord(request: SendRequest, fetcher: typeof fetch = fetch): Promise<SendResult> {
+export async function sendRecord(request: SendRequest, fetcher: typeof fetch = fetch, key?: string): Promise<SendResult> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), CLIENT_TIMEOUT_MS);
   try {
     const response = await fetcher('./api/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
+      // The key makes a retry of the same send (a double tap, a reload) send nothing twice.
+      body: JSON.stringify(key ? { ...request, key } : request),
       signal: abort.signal,
     });
     let body: { status?: string; reason?: string; messageIds?: unknown; sent?: unknown } = {};
@@ -41,5 +42,24 @@ export async function sendRecord(request: SendRequest, fetcher: typeof fetch = f
     return { status: 'error', reason: 'unreachable', sent: 0 };
   } finally {
     clearTimeout(timer);
+  }
+}
+
+export interface ReportedStatus {
+  status: 'sent' | 'delivered' | 'read' | 'failed';
+  at: number;
+  error?: { code: number; title: string };
+}
+
+/** GET /api/send/status: what WhatsApp reported for these message ids (needs the webhook). */
+export async function deliveryStatuses(ids: string[], fetcher: typeof fetch = fetch): Promise<Record<string, ReportedStatus>> {
+  if (!ids.length) return {};
+  try {
+    const response = await fetcher(`./api/send/status?ids=${ids.map(encodeURIComponent).join(',')}`, { headers: { Accept: 'application/json' } });
+    if (!response.ok) return {};
+    const body = (await response.json()) as { statuses?: Record<string, ReportedStatus> };
+    return body.statuses && typeof body.statuses === 'object' ? body.statuses : {};
+  } catch {
+    return {};
   }
 }

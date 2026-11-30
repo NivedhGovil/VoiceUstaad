@@ -66,7 +66,8 @@ export type BrandId = string;
 export type PartId = string;
 export type SymptomId = string;
 
-export type FixAction = 'replace' | 'repair' | 'clean' | 'refill';
+/** `sell`: a part sold over the counter. A sale is a transaction, never a repair or shop knowledge. */
+export type FixAction = 'replace' | 'repair' | 'clean' | 'refill' | 'sell';
 
 /** A fix is "what was done to which part", stored as `${action}:${part}`. */
 export type FixKey = string;
@@ -211,7 +212,27 @@ export interface Job {
   status: 'open' | 'done';
   technicianId: string;
   /** Each time the record was sent, and WhatsApp accepted it. */
-  sent?: Array<{ to: string; by: string; at: number; channel: 'whatsapp'; messages: number }>;
+  sent?: Array<{
+    to: string;
+    by: string;
+    at: number;
+    channel: 'whatsapp';
+    messages: number;
+    /** WhatsApp's message ids, to follow what happened to them. */
+    ids?: string[];
+    /**
+     * Where the message is, as WhatsApp reported it: accepted (taken for delivery), sent (left
+     * WhatsApp's servers), delivered (on the phone), read, or failed. Only a webhook can report
+     * the last four; without one the send stays "accepted".
+     */
+    status?: DeliveryStatus;
+    /** When WhatsApp last reported. */
+    statusAt?: number;
+    /** WhatsApp's reason, when it failed after accepting. */
+    error?: string;
+  }>;
+  /** A send WhatsApp refused, kept on the job so its records show the failure. */
+  sendFailed?: { to: string; at: number; reason: string };
   customer?: Customer;
   machine?: MachineId;
   brand?: BrandId;
@@ -237,6 +258,8 @@ export interface Job {
   /** The question to the Ustaad whose answer solved it, for the time from asking to done. */
   questionId?: string;
 }
+
+export type DeliveryStatus = 'accepted' | 'sent' | 'delivered' | 'read' | 'failed';
 
 export type FixStatus = 'approved' | 'pending' | 'rejected';
 
@@ -468,11 +491,13 @@ export interface SendRequest {
   to: string;
   text: string;
   receipt: { filename: string; body: string; caption: string };
+  /** The bill's parts, for an approved WhatsApp template ({{1}} the job, {{2}} the amount, {{3}} the bill number). */
+  fields?: { summary: string; amount: string; billNo: string };
 }
 
 export type SendResult =
   | { status: 'ok'; messageIds: string[] }
-  | { status: 'error'; reason: 'interrupted' | 'not_set_up' | 'key_rejected' | 'window_closed' | 'bad_recipient' | 'busy' | 'unreachable' | 'error'; sent: number };
+  | { status: 'error'; reason: 'interrupted' | 'not_set_up' | 'key_rejected' | 'window_closed' | 'template_rejected' | 'bad_recipient' | 'busy' | 'unreachable' | 'error'; sent: number };
 
 /** A tap button. The payload is handled exactly like the matching spoken answer. */
 export type Payload =

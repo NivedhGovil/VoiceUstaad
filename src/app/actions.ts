@@ -1,5 +1,5 @@
 import { askInternet, assistRequest, webAvailable, webOff } from '../assist/client';
-import { messagingAvailable, sendRecord } from '../assist/send';
+import { deliveryStatuses, messagingAvailable, sendRecord } from '../assist/send';
 import { checkPhotos, photoRequest, photosAvailable } from '../assist/photos';
 import * as photos from '../dialogue/photos';
 import * as send from '../dialogue/send';
@@ -185,10 +185,45 @@ export function runSend(userId: string): void {
   const id = pending.id;
   const shopId = db.shop.id;
   sendsInFlight.add(id);
-  void sendRecord(pending.request)
+  // The send's own id as its key: a retry of this same send never sends twice.
+  void sendRecord(pending.request, fetch, `${shopId ?? 'shop'}-${id}`.replace(/[^A-Za-z0-9_-]/g, '_'))
     .then((result) => updateIfOpen(shopId, (current) => technicianSendResult(current, userId, id, result, Date.now())))
     .catch(() => undefined)
     .finally(() => sendsInFlight.delete(id));
+}
+
+const RANK = { accepted: 0, sent: 1, delivered: 2, read: 3, failed: 4 } as const;
+const FOLLOW_MS = 3 * 24 * 60 * 60_000;
+
+/**
+ * What WhatsApp has reported since (sent, delivered, read, failed), put on each job's sends.
+ * Only for sends of the last 3 days that have not reached "read" or "failed".
+ */
+export async function refreshDeliveries(fetcher: typeof fetch = fetch): Promise<void> {
+  const db = getDB();
+  const shopId = db.shop.id;
+  const now = Date.now();
+  const ids = db.jobs.flatMap((j) => (j.sent ?? []).filter((s) => s.ids?.length && now - s.at < FOLLOW_MS && s.status !== 'read' && s.status !== 'failed').flatMap((s) => s.ids ?? []));
+  if (!ids.length) return;
+  const reported = await deliveryStatuses([...new Set(ids)].slice(0, 50), fetcher);
+  if (!Object.keys(reported).length) return;
+  updateIfOpen(shopId, (current) => {
+    for (const job of current.jobs) {
+      for (const s of job.sent ?? []) {
+        // A send is as far as its least advanced message (the record and the receipt), or failed if either failed.
+        const states = (s.ids ?? []).map((id) => reported[id]).filter(Boolean);
+        if (!states.length) continue;
+        const failed = states.find((r) => r.status === 'failed');
+        const least = failed ?? states.reduce((a, b) => (RANK[a.status] <= RANK[b.status] ? a : b));
+        if (states.length < (s.ids ?? []).length && !failed) continue;
+        if (RANK[least.status] <= RANK[s.status ?? 'accepted']) continue;
+        s.status = least.status;
+        s.statusAt = least.at;
+        if (failed?.error) s.error = `${failed.error.code}${failed.error.title ? `: ${failed.error.title}` : ''}`;
+      }
+    }
+    return current;
+  });
 }
 
 /**

@@ -25,6 +25,7 @@ import { createPhotoCheck, MAX_PHOTO_BYTES, MAX_PHOTOS, PhotoError, validatePhot
 import { createShopStore, MAX_SHOP_BYTES, ShopError, shopStorageSettings } from './shops.mjs';
 import { createStoryStore, StoryError, storySettings, validateStory } from './stories.mjs';
 import { createSender, messagingSettings, SendError, toSendError, validateSend } from './messaging.mjs';
+import { createStatusStore, MESSAGE_ID, signatureValid, statusesIn, verifySubscription, webhookSettings } from './whatsappStatus.mjs';
 import { AssistError, assistSettings, createAssist, createLimiter, toAssistError, validateRequest } from './assist.mjs';
 import {
   createTranscriber, MAX_AUDIO_BYTES, toTranscribeError, TranscribeError, transcribeSettings, validateRequest as validateSpeech,
@@ -169,6 +170,8 @@ const runSend = messaging.enabled
   : null;
 // The page learns that sending is possible, never the token or the number id.
 if (runSend) config.messaging = 'whatsapp';
+// Meta reports delivered / read / failed to the webhook; only this yes/no reaches the page.
+if (runSend && webhookSettings(process.env).enabled) config.delivery = true;
 const allowSend = createLimiter({ max: 30, windowMs: 10 * 60_000 });
 const allowSendToday = createLimiter({ max: 500, windowMs: 24 * 60 * 60_000 });
 if (process.env.WHATSAPP_TOKEN?.trim() && !messaging.enabled) {
@@ -179,6 +182,14 @@ if (process.env.WHATSAPP_TOKEN?.trim() && !messaging.enabled) {
 
 const storage = shopStorageSettings(process.env);
 const shopStore = storage.enabled ? createShopStore({ dir: storage.dir }) : null;
+
+/* ---------- WhatsApp message statuses (delivered, read, failed), by Meta's webhook ---------- */
+const webhook = webhookSettings(process.env);
+// Kept beside the shops (a name no shop id can have), so a restart keeps them.
+const messageStatuses = createStatusStore({ file: storage.enabled ? join(storage.dir, 'whatsapp.statuses.json') : undefined });
+/** A send repeated with the same key (a retry, a double tap) gets the first answer and sends nothing again. */
+const sendsByKey = new Map();
+const SEND_KEY = /^[A-Za-z0-9_-]{4,80}$/;
 // The page learns only that shops can be kept here.
 if (shopStore) config.storage = true;
 const allowShop = createLimiter({ max: 600, windowMs: 10 * 60_000 });
@@ -430,19 +441,87 @@ async function handleSend(req, res) {
     } catch {
       throw new SendError('error', 400, 'The request is not valid JSON or is too large.');
     }
-    const result = await runSend(validateSend(body));
-    sendJson(res, 200, result);
+    const key = typeof body?.key === 'string' && SEND_KEY.test(body.key) ? body.key : '';
+    const before = key ? sendsByKey.get(key) : undefined;
+    if (before) {
+      const result = await before.promise;
+      return sendJson(res, 200, { ...result, repeated: true });
+    }
+    const promise = runSend(validateSend(body));
+    if (key) {
+      sendsByKey.set(key, { at: Date.now(), promise });
+      // A failed send may be tried again with the same key.
+      promise.catch(() => sendsByKey.delete(key));
+      for (const [k, v] of sendsByKey) if (Date.now() - v.at > 24 * 60 * 60_000 || sendsByKey.size > 5000) sendsByKey.delete(k);
+    }
+    const result = await promise;
+    sendJson(res, 200, { ...result, webhook: webhook.enabled });
   } catch (error) {
     const failure = toSendError(error);
     // Who it was for and what it said are not logged; only why it failed.
     console.warn(`WhatsApp send failed: ${failure.reason} (${failure.message})`);
-    const reason = ['key_rejected', 'window_closed', 'bad_recipient', 'busy', 'unreachable'].includes(failure.reason)
+    const reason = ['key_rejected', 'window_closed', 'template_rejected', 'bad_recipient', 'busy', 'unreachable'].includes(failure.reason)
       ? failure.reason
       : failure.reason === 'timeout'
         ? 'unreachable'
         : 'error';
     if (!res.headersSent && !res.destroyed) sendJson(res, failure.status, { status: 'error', reason, sent: failure.sent.length });
   }
+}
+
+/**
+ * GET /api/send/status?ids=a,b: what WhatsApp reported for these messages (sent, delivered,
+ * read, failed). Only ids, statuses and times; never a number or a text.
+ */
+function handleSendStatus(req, res) {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  const ids = (url.searchParams.get('ids') ?? '').split(',').filter((id) => MESSAGE_ID.test(id)).slice(0, 50);
+  sendJson(res, 200, { status: 'ok', webhook: webhook.enabled, statuses: messageStatuses.get(ids) });
+}
+
+/** The raw body of Meta's webhook call (the signature is over these exact bytes). */
+function readRaw(req, limit) {
+  return new Promise((resolveBody, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limit) req.destroy();
+      else chunks.push(chunk);
+    });
+    req.on('end', () => (size > limit ? reject(new Error('too_large')) : resolveBody(Buffer.concat(chunks))));
+    req.on('error', reject);
+  });
+}
+
+/** GET (Meta's subscription check) and POST (statuses) /api/whatsapp/webhook. */
+async function handleWebhook(req, res) {
+  if (!webhook.enabled) return sendJson(res, 404, keyNotSet('WHATSAPP_APP_SECRET'));
+  if (req.method === 'GET') {
+    const challenge = verifySubscription(new URL(req.url ?? '/', 'http://localhost').searchParams, webhook.verifyToken);
+    if (challenge === null) return send(res, 403, { 'Content-Type': 'text/plain; charset=utf-8' }, 'Forbidden\n', false);
+    return send(res, 200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }, challenge, false);
+  }
+  let raw;
+  try {
+    raw = await readRaw(req, 512 * 1024);
+  } catch {
+    return sendJson(res, 413, { status: 'error', reason: 'too_large' });
+  }
+  if (!signatureValid(raw, String(req.headers['x-hub-signature-256'] ?? ''), webhook.appSecret)) {
+    console.warn('WhatsApp webhook: signature did not match WHATSAPP_APP_SECRET; ignored.');
+    return sendJson(res, 401, { status: 'error', reason: 'bad_signature' });
+  }
+  let body;
+  try {
+    body = JSON.parse(raw.toString('utf8'));
+  } catch {
+    return sendJson(res, 400, { status: 'error', reason: 'bad_request' });
+  }
+  const statuses = statusesIn(body);
+  for (const s of statuses) messageStatuses.record(s);
+  if (statuses.length) console.log(`WhatsApp webhook: ${statuses.length} status update(s) (${[...new Set(statuses.map((s) => s.status))].join(', ')}).`);
+  sendJson(res, 200, { status: 'ok' });
 }
 
 /** A shop's records, up to MAX_SHOP_BYTES. */
@@ -580,6 +659,14 @@ const server = createServer((req, res) => {
     void handlePhotos(req, res);
     return;
   }
+  if (req.method === 'GET' && (req.url ?? '').split('?')[0] === '/api/send/status') {
+    handleSendStatus(req, res);
+    return;
+  }
+  if ((req.method === 'GET' || req.method === 'POST') && (req.url ?? '').split('?')[0] === '/api/whatsapp/webhook') {
+    void handleWebhook(req, res);
+    return;
+  }
   if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/send') {
     void handleSend(req, res);
     return;
@@ -686,6 +773,16 @@ server.listen(PORT, HOST, () => {
     runSend
       ? `Sending records: WhatsApp Cloud API, phone number id ${messaging.phoneNumberId}. Messages are sent only after a "yes".`
       : 'Sending records: Key not set (WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID), so this is off. Set WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID to send job records and receipts by WhatsApp.',
+  );
+  console.log(
+    webhook.enabled
+      ? 'WhatsApp delivery status: on (webhook at /api/whatsapp/webhook; delivered, read and failed are shown on each job).'
+      : 'WhatsApp delivery status: Key not set (WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET), so only "accepted by WhatsApp" is shown, never "delivered".',
+  );
+  if (messaging.enabled) console.log(
+    messaging.template
+      ? `WhatsApp receipts to customers: template "${messaging.template}" (${messaging.templateLang}), so customers who never wrote to the shop's number are reached.`
+      : 'WhatsApp receipts to customers: no template (WHATSAPP_RECEIPT_TEMPLATE), so only customers who wrote to the shop\'s number in the last 24 hours can be reached.',
   );
   console.log(
     config.upiId

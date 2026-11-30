@@ -121,4 +121,17 @@ export const actions: ActionDef[] = [
       'चेक करा', 'चेक करून बघा', 'तपासा', 'बघा', 'ಚೆಕ್ ಮಾಡಿ', 'ಚೆಕ್ ಮಾಡು', 'ನೋಡಿ', 'ಪರೀಕ್ಷಿಸಿ', 'check maadi',
     ],
   },
+  {
+    // A part sold over the counter: a transaction, not a repair.
+    action: 'sell',
+    done: true,
+    words: [
+      'sold', 'have sold', 'sold a', 'sold the', 'sold one', 'counter sale', 'over the counter',
+      'becha', 'bechi', 'beche', 'bech diya', 'bech di', 'bech diye', 'bechaa', 'sale kiya', 'sale kar diya', 'sell kiya', 'sell kar diya',
+      'बेचा', 'बेची', 'बेचे', 'बेच दिया', 'बेच दी', 'सेल किया',
+      'વેચ્યો', 'વેચી', 'વેચ્યું', 'વેચી દીધો', 'વેચી દીધું', 'vechyo', 'vechi', 'vechyu',
+      'विकला', 'विकली', 'विकले', 'विकलं', 'विकून टाकला', 'vikla', 'vikli',
+      'ಮಾರಿದೆ', 'ಮಾರಿದ್ದೇನೆ', 'ಮಾರಾಟ ಮಾಡಿದೆ', 'maaride', 'maaraata maadide',
+    ],
+  },
 ];

@@ -23,7 +23,7 @@ export const extraParts: PartDef[] = [
   p('hose', L('hose pipe', 'होज़ पाइप', 'hose'), 'm', []),
   p('dust_bag', L('dust bag', 'डस्ट बैग', 'dust bag'), 'm', []),
   /* electronics, mobile, computer */
-  p('display_panel', L('display', 'डिस्प्ले', 'display panel'), 'm', ['display panel', 'lcd', 'led panel', 'panel', 'combo', 'folder', 'display badla', 'एलसीडी', 'पैनल', 'કોમ્બો']),
+  p('display_panel', L('display', 'डिस्प्ले', 'display panel'), 'm', ['display panel', 'lcd', 'lcd display', 'lcd panel', 'led display', 'led panel', 'oled panel', 'panel', 'display', 'screen panel', 'combo', 'folder', 'display badla', 'एलसीडी', 'डिस्प्ले', 'पैनल', 'ડિસ્પ્લે', 'કોમ્બો', 'डिस्प्ले पॅनल', 'ಡಿಸ್ಪ್ಲೇ', 'ಎಲ್‌ಸಿಡಿ']),
   p('battery', L('battery', 'बैटरी', 'battery'), 'f', ['battery', 'betri', 'battri', 'batri', 'cell', 'बैटरी', 'बेटरी', 'બેટરી']),
   p('charging_port', L('charging port', 'चार्जिंग पोर्ट', 'charging port'), 'm', ['charging port', 'charging jack', 'charging pin', 'type c port', 'usb port', 'चार्जिंग पोर्ट', 'चार्जिंग जैक']),
   p('motherboard', L('motherboard', 'मदरबोर्ड', 'motherboard'), 'm', ['motherboard', 'mother board', 'mainboard', 'logic board', 'मदरबोर्ड', 'મધરબોર્ડ']),

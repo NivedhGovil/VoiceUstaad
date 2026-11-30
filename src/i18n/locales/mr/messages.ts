@@ -38,6 +38,7 @@ const done = (f: Fmt, key: FixKey): string => {
   if (action === 'clean') return `${p} साफ ${fem ? 'केली' : 'केला'}`;
   if (action === 'repair') return `${p} दुरुस्त ${fem ? 'केली' : 'केला'}`;
   if (action === 'refill') return `${p} ${fem ? 'भरली' : 'भरला'}`;
+  if (action === 'sell') return `${p} ${fem ? 'विकली' : 'विकला'}`;
   return `${p} ${fem ? 'बदलली' : 'बदलला'}`;
 };
 

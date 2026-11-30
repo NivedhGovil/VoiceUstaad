@@ -56,6 +56,7 @@ const fixDone = (f: Fmt, key: FixKey): string => {
   if (action === 'clean') return `${p} સાફ ${by(g, 'કર્યો', 'કરી', 'કર્યું')}`;
   if (action === 'repair') return `${p} રિપેર ${by(g, 'કર્યો', 'કરી', 'કર્યું')}`;
   if (action === 'refill') return `${p} ${by(g, 'ભર્યો', 'ભરી', 'ભર્યું')}`;
+  if (action === 'sell') return `${p} ${by(g, 'વેચ્યો', 'વેચી', 'વેચ્યું')}`;
   return `${p} ${by(g, 'બદલ્યો', 'બદલી', 'બદલ્યું')}`;
 };
 
