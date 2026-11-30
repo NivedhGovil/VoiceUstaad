@@ -1,3 +1,4 @@
+import { brandName } from '../../i18n/brand';
 import { useMemo, useState } from 'react';
 import { PhotoReel } from '../PhotoReel';
 import { addPerson, leaveShop, login } from '../../app/actions';
@@ -56,7 +57,7 @@ export function LoginScreen() {
       <div className="login__brand">
         <LogoMark size={44} />
         <div>
-          <strong>Voice Ustaad</strong>
+          <strong translate="no">{brandName(lang)}</strong>
           <span>
             {shop.name}
             {shop.city ? ` · ${shop.city}` : ''}

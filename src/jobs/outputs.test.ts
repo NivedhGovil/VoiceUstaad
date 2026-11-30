@@ -26,6 +26,10 @@ describe('one job record, four outputs', () => {
     expect(bill.upi).toBeUndefined();
     expect(bill.text).not.toContain('upi://');
     expect(bill.whatsappUrl.startsWith('https://wa.me/?text=')).toBe(true);
+    // The same bill as an email: the mail app opens it, without WhatsApp's *bold* marks.
+    expect(bill.emailUrl.startsWith('mailto:?subject=')).toBe(true);
+    const body = decodeURIComponent(bill.emailUrl.split('&body=')[1]);
+    expect(body).toBe(bill.text.replace(/\*/g, ''));
   });
 
   it('builds a upi://pay link only from a UPI ID someone set', () => {

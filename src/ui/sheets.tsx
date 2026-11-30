@@ -9,7 +9,7 @@ import { verificationOf } from '../kb/kb';
 import { JobLine, SafetyBox, Slots, VerifyChip } from './cards';
 import { SourceBadge } from './Conversation';
 import { useApp } from './context';
-import { AlertIcon, BadgeIcon, CardIcon, ChatIcon, CopyIcon, RupeeIcon, ShareIcon } from './icons';
+import { AlertIcon, BadgeIcon, CardIcon, ChatIcon, CopyIcon, MailIcon, RupeeIcon, ShareIcon } from './icons';
 import { Button, Field, Row, Sheet, StatusChip } from './kit';
 
 async function copyText(text: string): Promise<boolean> {
@@ -65,6 +65,10 @@ export function BillSheet({ jobId }: { jobId: string }) {
           <a className="btn btn--yes btn--lg btn--block" href={bill.whatsappUrl} target="_blank" rel="noopener noreferrer" data-testid="whatsapp-link">
             <ChatIcon size={20} />
             <span className="btn__label">{t('bill.send')}</span>
+          </a>
+          <a className="btn btn--plain btn--lg" href={bill.emailUrl} data-testid="email-link">
+            <MailIcon size={18} />
+            <span className="btn__label">{t('bill.email')}</span>
           </a>
           <Button
             variant="plain"
