@@ -42,6 +42,22 @@ export function StatusChip({ tone = 'muted', icon, children, title }: { tone?: T
   );
 }
 
+/**
+ * Where an answer came from, as a small silent tag: an icon only. The words are
+ * there for a screen reader and on a long press or hover, never written out in
+ * the reply or spoken; the technician hears and reads only the solution.
+ */
+export function SourceTag({ tone = 'muted', icon, label }: { tone?: Tone; icon: ReactNode; label: string }) {
+  return (
+    <span className={`srctag srctag--${tone}`} title={label} role="img" aria-label={label}>
+      {icon}
+      <span className="sr-only" data-testid="provenance">
+        {label}
+      </span>
+    </span>
+  );
+}
+
 export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
   return (
     <label className="field">

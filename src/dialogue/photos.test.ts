@@ -38,7 +38,7 @@ describe('after the Ustaad answers', () => {
   it('it worked: the solved job goes into the records by itself', () => {
     const db = tech(answered(), 'Kaam ban gaya', { kind: 'web_worked' });
     // His answer named the part (mica sheet), so nothing needs asking: it is saved at once.
-    expect(said(db)).toBe('Record mein daal diya (Ustaad ke jawab se). Kitna paisa liya? Baad mein bhi daal sakte ho.');
+    expect(said(db)).toBe('Record mein daal diya. Kitna paisa liya? Baad mein bhi daal sakte ho.');
     expect(db.jobs.find((j) => j.solvedWith === 'ustaad')).toMatchObject({ status: 'done', machine: 'microwave', symptoms: ['sparking'], fix: 'replace:mica_sheet' });
   });
 

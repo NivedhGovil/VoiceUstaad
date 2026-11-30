@@ -27,7 +27,7 @@ describe('after a shop answer', () => {
     const seed = createSeed(NOW);
     const before = seed.jobs.filter((j) => j.status === 'done').length;
     let db = tech(tech(seed, HEATING), 'Kaam ban gaya', WORKED);
-    expect(last(db).text).toBe("Record mein daal diya (shop ke record se). Kitna paisa liya? Baad mein bhi daal sakte ho.");
+    expect(last(db).text).toBe("Record mein daal diya. Kitna paisa liya? Baad mein bhi daal sakte ho.");
     expect(db.jobs.filter((j) => j.status === 'done')).toHaveLength(before + 1);
     const job = db.jobs.find((j) => j.solvedWith === 'shop')!;
     expect(job).toMatchObject({ machine: 'microwave', brand: 'lg', fix: 'replace:hv_diode', technicianId: IDS.rohan, customer: { name: 'Shah' } });

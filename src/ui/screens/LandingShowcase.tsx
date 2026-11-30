@@ -11,6 +11,7 @@ import { createSeed, IDS } from '../../store/seed';
 import { Carousel } from '../Carousel';
 import { MapIcon, MicIcon, RupeeIcon, ShareIcon, ShieldIcon } from '../icons';
 import { MachineIcon } from '../machineIcons';
+import { SourceTag } from '../kit';
 
 type T = (key: UiKey, vars?: Record<string, string | number>) => string;
 
@@ -58,8 +59,8 @@ export function RealReplies({ t, lang }: { t: T; lang: Lang }) {
             <header>
               <MachineIcon id={machine} size={34} />
               <strong>{capitalize(f.machine(machine))}</strong>
-              <span className={`replycard__prov${reply?.card?.type === 'diagnosis' ? ' replycard__prov--shop' : ''}`}>
-                <ShieldIcon size={12} /> {t(reply?.card?.type === 'diagnosis' ? 'prov.shop' : 'guide.prov')}
+              <span className="replycard__prov">
+                <SourceTag tone={reply?.card?.type === 'diagnosis' ? 'ok' : 'info'} icon={<ShieldIcon size={12} />} label={t(reply?.card?.type === 'diagnosis' ? 'prov.shop' : 'guide.prov')} />
               </span>
             </header>
             <p className="replycard__said">

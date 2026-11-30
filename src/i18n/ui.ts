@@ -353,12 +353,8 @@ const S1 = {
   // --- internet answers ---
   'web.chip': ['Internet se', 'इंटरनेट से', 'From the internet'],
   'web.sources': ['Kahan se mila', 'कहाँ से मिला', 'Where this comes from'],
-  'web.note': [
-    'Ye internet se mila hai. Shak ho toh {name} se poochho.',
-    'यह इंटरनेट से मिला है। शक हो तो {name} से पूछें।',
-    'This comes from the internet. If in doubt, ask {name}.',
-  ],
-  'web.searching': ['Internet par dhoondh raha hoon…', 'इंटरनेट पर ढूँढ रहा हूँ…', 'Searching the internet…'],
+  'web.note': ['Shak ho toh {name} se poochho.', 'शक हो तो {name} से पूछें।', 'If in doubt, ask {name}.'],
+  'web.searching': ['Dekh raha hoon…', 'देख रहा हूँ…', 'Looking it up…'],
   'voice.web': ['Internet se jawab', 'इंटरनेट से जवाब', 'Internet answers'],
   'voice.web.body': [
     'Jab shop ke record mein jawab nahi hota, tab app internet par dhoondhta hai, aur saaf batata hai ki jawab internet se hai.',

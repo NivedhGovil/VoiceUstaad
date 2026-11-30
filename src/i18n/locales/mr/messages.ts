@@ -279,27 +279,27 @@ export const MESSAGES: MessageTable = {
 
   /* ---- Internet answers ---- */
 
-  webSearching: () => 'इंटरनेटवर शोधतोय.',
+  webSearching: () => 'एक क्षण, बघतो.',
 
-  webStillSearching: () => 'अजून इंटरनेटवर शोधतोय. एक क्षण थांबा.',
+  webStillSearching: () => 'अजून बघतो आहे. एक क्षण थांबा.',
 
-  webSearchingMore: () => 'इंटरनेटवर अजून पाहतोय.',
+  webSearchingMore: () => 'अजून पुढे बघतो.',
 
   webAnswer: (f, p) =>
     join(
       p.first && `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       p.first && safetyOf(f, p.machine),
-      `इंटरनेटवरून मिळाले: ${sentence(f.free(p.text))}`,
+      sentence(f.free(p.text)),
       p.ustaad
         ? `काम झाले तर सांगा. नाही झाले तर तसे सांगा, मी ${f.name(p.ustaad)} यांच्याकडे पाठवतो.`
         : 'काम झाले तर सांगा.',
     ),
 
-  webNothing: () => 'इंटरनेटवरही पक्के उत्तर मिळाले नाही.',
+  webNothing: () => 'याचे पक्के उत्तर मिळाले नाही.',
 
-  webFailed: () => 'इंटरनेटवरून उत्तर येऊ शकले नाही.',
+  webFailed: () => 'आत्ता उत्तर येऊ शकले नाही.',
 
-  webNeedsUstaad: () => 'इंटरनेटनुसार हे काम उस्तादांसोबतच करायचे आहे.',
+  webNeedsUstaad: () => 'हे काम उस्तादांसोबत करायचे आहे.',
 
   webWorked: () => 'छान. काम पूर्ण झाले की एका ओळीत सांगा: मशीन, काय बदलले, आणि किती पैसे.',
 

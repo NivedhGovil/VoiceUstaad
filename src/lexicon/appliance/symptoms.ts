@@ -19,7 +19,12 @@ export const symptoms: SymptomDef[] = [
       // On a machine whose job is to heat, "khana thanda hi rehta hai" is the same complaint.
       { all: ['COOL'], none: ['HEAT'], machines: ['microwave', 'geyser'] },
     ],
-    words: ['no heating', 'no heat', 'garam pani nahi', 'garam paani nahi', 'garam pani nahi de raha', 'garam paani nahi aa raha'],
+    words: [
+      'no heating', 'no heat', 'garam pani nahi', 'garam paani nahi', 'garam pani nahi de raha', 'garam paani nahi aa raha',
+      // Hot water not coming, as said in Bengaluru, in Kannada and in South Indian English.
+      'bisi neeru barta illa', 'bisi neeru bartilla', 'bisi neeru baruttilla', 'bisi niru bartilla', 'ಬಿಸಿ ನೀರು ಬರುತ್ತಿಲ್ಲ', 'ಬಿಸಿ ನೀರು ಬರ್ತಿಲ್ಲ',
+      'ಬಿಸಿ ನೀರು ಬರಾಕತ್ತಿಲ್ಲ', 'no hot water', 'hot water not coming', 'hot water is not coming', 'hot water nahi aa raha',
+    ],
   },
   {
     id: 'light_on',

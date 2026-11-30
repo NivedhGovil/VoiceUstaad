@@ -102,11 +102,11 @@ export const GUESS = {
   } as Tpl<void>,
   /** Twice not understood: search with what was said. */
   searching: {
-    hinglish: () => 'Pakka nahi samjha, isliye jo bola usse internet par dhoondh raha hoon.',
-    hi: () => 'पक्का नहीं समझा, इसलिए जो बोला उससे इंटरनेट पर ढूँढ रहा हूँ।',
-    en: () => 'I could not be sure, so I am searching the internet with what you said.',
-    gu: () => 'પાકું સમજાયું નહીં, એટલે જે કહ્યું તેનાથી ઇન્ટરનેટ પર શોધું છું.',
-    mr: () => 'नीट समजले नाही, म्हणून तुम्ही जे सांगितले त्यावरून इंटरनेटवर शोधत आहे.',
-    kn: () => 'ಸರಿಯಾಗಿ ಅರ್ಥವಾಗಲಿಲ್ಲ, ಆದ್ದರಿಂದ ನೀವು ಹೇಳಿದ್ದರಿಂದ ಇಂಟರ್ನೆಟ್‌ನಲ್ಲಿ ಹುಡುಕುತ್ತಿದ್ದೇನೆ.',
+    hinglish: () => 'Pakka nahi samjha, isliye jo bola usi se dhoondh raha hoon.',
+    hi: () => 'पक्का नहीं समझा, इसलिए जो बोला उसी से ढूँढ रहा हूँ।',
+    en: () => 'I could not be sure, so I am looking it up with what you said.',
+    gu: () => 'પાકું સમજાયું નહીં, એટલે જે કહ્યું તેનાથી જ શોધું છું.',
+    mr: () => 'नीट समजले नाही, म्हणून तुम्ही जे सांगितले त्यावरूनच शोधत आहे.',
+    kn: () => 'ಸರಿಯಾಗಿ ಅರ್ಥವಾಗಲಿಲ್ಲ, ಆದ್ದರಿಂದ ನೀವು ಹೇಳಿದ್ದರಿಂದಲೇ ಹುಡುಕುತ್ತಿದ್ದೇನೆ.',
   } as Tpl<void>,
 };

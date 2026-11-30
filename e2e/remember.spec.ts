@@ -59,7 +59,7 @@ test('"Kaam ban gaya" after a shop answer saves the job by itself, then the amou
   await expect(replies(page).last()).toContainText('HV diode kharab nikla');
   await expect(page.getByTestId('answers').getByRole('button')).toHaveText(['Kaam ban gaya', 'Nahi bana', 'Rehne do']);
   await answer(page, 'Kaam ban gaya');
-  await expectReply(page, 'Record mein daal diya (shop ke record se). Kitna paisa liya? Baad mein bhi daal sakte ho.');
+  await expectReply(page, 'Record mein daal diya. Kitna paisa liya? Baad mein bhi daal sakte ho.');
   await expect(page.getByTestId('job-done-card').last().getByTestId('solved-with')).toHaveText(/Shop record se hal/);
   await say(page, '350');
   await expectReply(page, '₹350 record mein jod diya. Bill tayyar hai.');
