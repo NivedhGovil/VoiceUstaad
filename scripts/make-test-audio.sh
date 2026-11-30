@@ -22,16 +22,20 @@ say hi "एलजी माइक्रोवेव चालू होता �
 say gu "આ મશીન ચાલુ થાય છે પણ ગરમ થતું નથી" gujarati-normal.wav
 say en "Check the capacitor, but first verify the power supply." english-normal.wav
 
-# Natural pauses: two sentences with 1.5 s of silence between them.
+# Two sentences with 1.5 s of silence between them: past the 1 s, so the first is sent on its own.
 say hi "मोटर स्टार्ट हो रहा है" "$tmp/a.wav"
 say en "but rotation is not happening" "$tmp/b.wav"
 ffmpeg -loglevel error -y -i "$tmp/a.wav" -f lavfi -t 1.5 -i "anullsrc=r=16000:cl=mono" -i "$tmp/b.wav" \
   -filter_complex "[0][1][2]concat=n=3:v=0:a=1" -ac 1 -ar 16000 -c:a pcm_s16le pauses.wav
 
-# A longer pause (2.5 s), still shorter than the 3 s that ends a recording: the countdown
-# shows during it and starts again when the second sentence begins.
+# A longer pause (2.5 s), well past the 1 s of quiet that ends a recording.
 ffmpeg -loglevel error -y -i "$tmp/a.wav" -f lavfi -t 2.5 -i "anullsrc=r=16000:cl=mono" -i "$tmp/b.wav" \
   -filter_complex "[0][1][2]concat=n=3:v=0:a=1" -ac 1 -ar 16000 -c:a pcm_s16le pause-2500.wav
+
+# A short breath (0.6 s), under the 1 s that ends a recording: the countdown shows
+# during it and starts again when the second sentence begins.
+ffmpeg -loglevel error -y -i "$tmp/a.wav" -f lavfi -t 0.6 -i "anullsrc=r=16000:cl=mono" -i "$tmp/b.wav" \
+  -filter_complex "[0][1][2]concat=n=3:v=0:a=1" -ac 1 -ar 16000 -c:a pcm_s16le pause-600.wav
 
 # A little quieter, as from a phone on the bench (-14 dB): must still count as fine.
 ffmpeg -loglevel error -y -i hindi-normal.wav -af "volume=-14dB" -c:a pcm_s16le hindi-bench.wav

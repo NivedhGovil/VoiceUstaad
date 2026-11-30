@@ -218,54 +218,79 @@ test.describe('normal speech', () => {
 
 test.describe('natural pauses', () => {
 
-  test('a 1.5 s pause between two sentences does not end the recording', withMic('pauses.wav', async (page) => {
+  test('a short breath (0.6 s) between two sentences does not end the recording', withMic('pause-600.wav', async (page) => {
     await openAsRohan(page);
     await willAnswer(transcript('Motor start ho raha hai, but rotation nahi ho raha.'));
     await page.getByTestId('bolo').click();
     await expect(page.getByTestId('composer-input')).toHaveValue(/rotation/, { timeout: 20000 });
-    // The clip is 5.7 s with the pause in the middle: all of it was recorded.
+    expect(await seen()).toHaveLength(1);
+    // The clip is 4.8 s with the breath in the middle: all of it was recorded.
     const seconds = await lastRecordingSeconds();
-    if (seconds !== null) expect(seconds).toBeGreaterThan(5.5);
+    if (seconds !== null) expect(seconds).toBeGreaterThan(4.6);
+  }));
+
+  test('a 1.5 s pause is past the 1 s: what was said before it is sent on its own', withMic('pauses.wav', async (page) => {
+    await openAsRohan(page);
+    await willAnswer(transcript('Motor start ho raha hai.'));
+    await page.getByTestId('bolo').click();
+    await expect(page.getByTestId('recording')).toHaveCount(0, { timeout: 15000 });
+    await expect(page.getByTestId('composer-input')).toHaveValue(/Motor start/, { timeout: 10000 });
+    expect(await seen()).toHaveLength(1);
+    // The first sentence is 2 s, then 1 s of quiet ends it: well before the clip's 5.7 s.
+    const seconds = await lastRecordingSeconds();
+    if (seconds !== null) {
+      expect(seconds).toBeGreaterThan(2.4);
+      expect(seconds).toBeLessThan(4.6);
+    }
   }));
 });
 
-test.describe('sending by itself after 3 seconds of quiet', () => {
+test.describe('sending by itself after 1 second of quiet', () => {
 
   test('after speech, a countdown shows and the recording goes on its own, without tapping Stop', withMic('hindi-normal.wav', async (page) => {
     await openAsRohan(page);
     await willAnswer(transcript(Q1));
+    await watchSendIn(page);
     await page.getByTestId('bolo').click();
-    // While speaking: "listening", no countdown.
+    // While speaking: "listening".
     await expect(page.getByTestId('listening-hint')).toBeVisible({ timeout: 4000 });
-    // The clip ends: the countdown starts, and the recording ends by itself.
-    await expect(page.getByTestId('send-in')).toBeVisible({ timeout: 12000 });
+    // The clip ends: the countdown runs, and the recording ends by itself.
     await expect(page.getByTestId('recording')).toHaveCount(0, { timeout: 15000 });
     await expect(page.getByTestId('composer-input')).toHaveValue(Q1, { timeout: 10000 });
+    expect(await page.evaluate(() => (window as unknown as { __sawSendIn?: boolean }).__sawSendIn)).toBe(true);
     expect(await seen()).toHaveLength(1);
-    // 6.3 s of clip, then about 3 s of quiet: not cut early, not held long.
+    // 6.3 s of clip, then about 1 s of quiet: not cut early, not held long.
     const seconds = await lastRecordingSeconds();
     if (seconds !== null) {
-      expect(seconds).toBeGreaterThan(8.5);
-      expect(seconds).toBeLessThan(11.5);
+      expect(seconds).toBeGreaterThan(6.6);
+      expect(seconds).toBeLessThan(9);
     }
   }));
 
-  test('a 2.5 s pause counts down, then speaking again cancels it; the whole of it is sent once', withMic('pause-2500.wav', async (page) => {
+  test('a 0.6 s breath starts the countdown, then speaking again cancels it; the whole of it is sent once', withMic('pause-600.wav', async (page) => {
     await openAsRohan(page);
     await willAnswer(transcript('Motor start ho raha hai, but rotation nahi ho raha.'));
+    await watchSendIn(page);
     await page.getByTestId('bolo').click();
-    // The pause: the countdown appears…
-    await expect(page.getByTestId('send-in')).toBeVisible({ timeout: 8000 });
-    // …and the second sentence starts it again: back to listening, still recording.
-    await expect(page.getByTestId('listening-hint')).toBeVisible({ timeout: 4000 });
-    await expect(page.getByTestId('recording')).toBeVisible();
     await expect(page.getByTestId('composer-input')).toHaveValue(/rotation/, { timeout: 20000 });
+    // The countdown showed during the breath, yet the recording went on.
+    expect(await page.evaluate(() => (window as unknown as { __sawSendIn?: boolean }).__sawSendIn)).toBe(true);
     expect(await seen()).toHaveLength(1);
-    // 6.7 s with the 2.5 s pause inside: all of it recorded.
     const seconds = await lastRecordingSeconds();
-    if (seconds !== null) expect(seconds).toBeGreaterThan(6.6);
+    if (seconds !== null) expect(seconds).toBeGreaterThan(4.6);
   }));
 });
+
+/** Notes whether the "Sending in…" countdown ever appeared: it can be on screen for well under a second. */
+async function watchSendIn(page: import('@playwright/test').Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __sawSendIn?: boolean };
+    w.__sawSendIn = false;
+    new MutationObserver(() => {
+      if (document.querySelector('[data-testid="send-in"]')) w.__sawSendIn = true;
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+}
 
 test.describe('going to the main page while recording', () => {
 
