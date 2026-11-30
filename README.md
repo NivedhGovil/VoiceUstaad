@@ -1072,6 +1072,8 @@ These use stand-ins for the web and for WhatsApp. **No real WhatsApp message and
 
 **Landing page.** *Your shops on this phone* now sits right under *Explore the demo shop yourself*.
 
+**Checks for this round (30 Nov):** type check clean and all 1,210 unit tests pass. In the browser, the 13 repair-workflow scenarios and the WhatsApp, internet and photo specs pass. This version went to main at the owner's request while the full check round (browser, load, six-language sweep, fresh clone, Docker) was still running.
+
 **Fewer warnings, bigger text.**
 - The safety warning is given once per conversation, never again for any machine.
 - The guide no longer adds "high voltage or gas: only with the Ustaad".
