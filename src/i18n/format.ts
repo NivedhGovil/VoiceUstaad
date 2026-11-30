@@ -331,3 +331,36 @@ export function evidenceLine(lang: Lang, count: number, total: number, group: { 
   if (lang === 'hi') return `${total} में से ${count} ${name} जॉब`;
   return `${count} of ${total} ${name} jobs`;
 }
+
+/*
+ * Shown, not said. Some words are for the screen only: the machine and fault the
+ * technician just said ("LG microwave, completely dead."), lead-ins such as "Check
+ * these two first:", a step's label ("Inlet valve: …") and the likely bill. They
+ * stay on the screen and are left out when the reply is spoken, so the voice gets
+ * straight to the point and no amount is said in front of the customer before the
+ * job is done.
+ */
+const SHOWN_START = '\uE000';
+const SHOWN_END = '\uE001';
+/** Marks words to be shown but not spoken. */
+export function screenOnly<T extends string | false | undefined | null>(text: T): T {
+  return (text ? `${SHOWN_START}${text}${SHOWN_END}` : text) as T;
+}
+/** The text as shown: the marks removed, the words kept. */
+export const asShown = (text: string): string => text.replace(/[\uE000\uE001]/g, '');
+/** The text as said: the marked words left out. */
+export const asSaid = (text: string): string =>
+  text
+    .replace(/\uE000[^\uE001]*\uE001/g, ' ')
+    .replace(/[\uE000\uE001]/g, '')
+    .replace(/\s+([,.।:;])/gu, '$1')
+    .replace(/^[\s,.।:;]+/u, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+/** Prices inside a tip ("₹40 ka diode") are shown, not said: no amount is spoken before the job is done. */
+export const quietPrices = (text: string): string =>
+  text.replace(/(?:the\s+)?₹\s?[\d,]+(?:\s*(?:ka|ki|ke|wala|wali|wale|का|की|के|वाला|वाली|નો|ની|નું|વાળો|चा|ची|चे|ರ)(?=\s))?\s*/gu, (m) => screenOnly(m));
+/** The same, for a tip kept in several languages, before it is shown or said. */
+export const quietTip = (tip: LocalText): LocalText =>
+  typeof tip === 'string' ? quietPrices(tip) : (Object.fromEntries(Object.entries(tip).map(([lang, text]) => [lang, typeof text === 'string' ? quietPrices(text) : text])) as LocalText);

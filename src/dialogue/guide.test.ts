@@ -70,7 +70,7 @@ describe('cavity light on, turntable not turning: troubleshooting before the Ust
     expect(pending(db)).toMatchObject({ kind: 'guide', round: 2 });
     db = tech(db, 'Nahi bana', FAILED);
     // Round three: the next two causes. Two at a time, six at most.
-    expect(said(db)).toMatch(/^Do aur cheezein dekho: 1\) Andar ki body \(cavity\).*2\) Wire/);
+    expect(said(db)).toMatch(/^Do aur cheezein dekho: 1\) Andar ki body \(cavity\).*2\) Plate motor ki wire/);
     expect(last(db).card).toMatchObject({ type: 'guide', round: 3 });
     expect(pending(db)).toMatchObject({ kind: 'guide', round: 3 });
     db = tech(db, 'Nahi bana', FAILED);

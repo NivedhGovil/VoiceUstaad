@@ -1,6 +1,6 @@
 import type { Lang, MachineId, PartId, SymptomId } from '../domain/types';
 import { codeGuide } from './errorCodes';
-import type { CheckKind, FixKind, ProbeKind } from './guideText';
+import type { CheckKind, FixKind, NameKey, ProbeKind } from './guideText';
 
 /**
  * The built-in troubleshooting guide: for a machine and a fault, the usual
@@ -22,6 +22,10 @@ export interface Cause {
   fix?: FixKind;
   /** High voltage, gas or mains: not for a junior on his own. */
   expert?: boolean;
+  /** For a wire: the part it goes to ("wire to the plate motor"). */
+  of?: PartId;
+  /** A plainer name than the part's own ("power cord and plug" for a wire, "thermal cut-out" for a microwave's thermostat). */
+  name?: NameKey;
   /** The step in its own words, in each language (an error-code chart's step); otherwise built from part, check and fix. */
   text?: Partial<Record<Lang, string>> & { en: string };
 }
@@ -168,6 +172,59 @@ export const GUIDE: Record<string, GuideEntry> = {
   'mobile:camera_problem': { causes: [c('camera_module', 'seated', 'reseat'), c('flex_cable', 'seated', 'reseat'), c('camera_module', 'visual', 'replace'), c('motherboard', 'supply', 'repair')], probe: q('damage', 0, 1, 'camera_module') },
   'mobile:mic_problem': { causes: [c('microphone', 'blocked', 'clean'), c('charging_port', 'visual', 'repair'), c('flex_cable', 'seated', 'reseat'), c('microphone', 'known_good', 'replace')], probe: q('damage', 1, 0, 'charging_port') },
 };
+
+/*
+ * Never just "wire": each wire step says which wire. Faults where nothing comes on
+ * point at the power cord and plug; error codes at the PCB's connectors; tripping
+ * and shocks at the supply wiring; a burning smell at the wiring inside; the rest
+ * at the wire to the part concerned.
+ */
+const WIRES: Record<string, { of?: PartId; name?: NameKey }> = {
+  'microwave:plate_not_rotating': { of: 'turntable_motor' },
+  'microwave:display_off': { name: 'power_cord' },
+  'microwave:no_power': { name: 'power_cord' },
+  'microwave:light_off': { of: 'bulb' },
+  'microwave:buttons_not_working': { name: 'keypad_ribbon' },
+  'microwave:burning_smell': { name: 'inside_wiring' },
+  'ac:no_power': { name: 'power_cord' },
+  'ac:remote_not_working': { of: 'sensor' },
+  'ac:trips_mcb': { name: 'supply_wiring' },
+  'ac:burning_smell': { name: 'inside_wiring' },
+  'ac:error_code': { name: 'connectors' },
+  'fridge:no_power': { name: 'power_cord' },
+  'fridge:light_off': { of: 'bulb' },
+  'fridge:error_code': { name: 'connectors' },
+  'washing_machine:not_draining': { of: 'drain_pump' },
+  'washing_machine:no_power': { name: 'power_cord' },
+  'washing_machine:error_code': { name: 'connectors' },
+  'ro:no_power': { name: 'power_cord' },
+  'tv:no_sound': { of: 'speaker' },
+  'tv:no_power': { name: 'power_cord' },
+  'tv:remote_not_working': { of: 'sensor' },
+  'geyser:not_heating': { of: 'heating_element' },
+  'geyser:trips_mcb': { name: 'supply_wiring' },
+  'geyser:shock': { name: 'supply_wiring' },
+  'geyser:no_power': { name: 'power_cord' },
+  'fan:slow_speed': { of: 'capacitor' },
+  'fan:not_rotating': { of: 'capacitor' },
+  'fan:no_power': { name: 'supply_wiring' },
+  'fan:burning_smell': { name: 'inside_wiring' },
+  'mixer:no_power': { name: 'power_cord' },
+  'mixer:auto_off': { of: 'motor' },
+  'cooler:no_water': { of: 'pump' },
+  'cooler:no_power': { name: 'power_cord' },
+  'cooler:slow_speed': { of: 'motor' },
+  'vacuum_cleaner:no_power': { name: 'power_cord' },
+  'vacuum_cleaner:auto_off': { name: 'power_cord' },
+};
+for (const [key, entry] of Object.entries(GUIDE)) {
+  const how = WIRES[key] ?? { name: 'connectors' as const };
+  for (const cause of entry.causes) {
+    if (cause.part === 'wire' && !cause.text && !cause.of && !cause.name) Object.assign(cause, how);
+    // A microwave's "thermostat" is its thermal cut-out.
+    if (cause.part === 'thermostat' && key.startsWith('microwave:')) cause.name = 'mw_cutout';
+  }
+}
 
 /** The guide's entry for this machine and these faults, if it has one. */
 /**

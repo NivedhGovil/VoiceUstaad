@@ -1,6 +1,6 @@
 import type { Customer, FixKey } from '../../../domain/types';
 import { getMachine, getPart } from '../../../lexicon';
-import { capitalize, faultPhrase, machinePhrase, splitFix, type Fmt } from '../../format';
+import { capitalize, faultPhrase, machinePhrase, quietTip, screenOnly, splitFix, type Fmt } from '../../format';
 import type { RecheckNote, WordParams } from '../../messages';
 import type { MessageTable } from '../types';
 
@@ -96,14 +96,14 @@ export const MESSAGES: MessageTable = {
 
   diagnosis: (f, p) =>
     join(
-      `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
+      screenOnly(`${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`),
       safetyOf(f, p.machine),
       `अशा ${f.n(p.total)} ${
         p.group.kind === 'brand' ? f.brand(p.group.id) : f.machine(p.group.id)
       } जॉबपैकी ${f.n(p.count)} मध्ये ${finding(f, p.fix)}.`,
       recheckLine(f, p.recheck),
-      p.tip && sentence(f.local(p.tip)),
-      p.bill !== undefined && `बिल साधारण ${f.rs(p.bill)}.`,
+      p.tip && sentence(f.local(quietTip(p.tip))),
+      p.bill !== undefined && screenOnly(`बिल साधारण ${f.rs(p.bill)}.`),
     ),
 
   nextFix: (f, p) => join(`मग ${check(f, p.fix)}. ${tally(f, p.fix, p.count, p.total)}`, recheckLine(f, p.recheck)),
