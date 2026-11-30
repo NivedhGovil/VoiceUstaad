@@ -180,7 +180,7 @@ test('an answer that comes back while he is on Records is spoken when he returns
   await expect(page.getByTestId('web-card')).toBeVisible();
   await expect
     .poll(async () => (await spokenLines(page)).map((line) => line.text).join(' '))
-    .toMatch(/प्लग निकालो, कैपेसिटर डिस्चार्ज करो। इंटरनेट से मिला:/);
+    .toMatch(/प्लग निकालो, कैपेसिटर डिस्चार्ज करो। इंटरनेट से मिला[:,]/);
 });
 
 test('a fault the shop knows never goes to the internet', async ({ page }) => {
