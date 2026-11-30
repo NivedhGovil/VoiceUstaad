@@ -158,4 +158,12 @@ export const HOME = {
     'ಹಿಂಗ್ಲಿಷ್, ಹಿಂದಿ, ಇಂಗ್ಲಿಷ್, ಗುಜರಾತಿ, ಮರಾಠಿ ಮತ್ತು ಕನ್ನಡ: ಮಾತಾಡಿ, ಕೇಳಿ, ಭಾಷೆ ಬದಲಿಸಿದರೆ ಇಡೀ ಆ್ಯಪ್ ತಕ್ಷಣ ಬದಲಾಗುತ್ತದೆ.',
   ],
   'lp.what.sub': ['Chhe kaam, ek app. Swipe karke dekhiye.', 'छह काम, एक ऐप। स्वाइप करके देखिए।', 'Six jobs, one app. Swipe through.', 'છ કામ, એક એપ. સ્વાઇપ કરીને જુઓ.', 'सहा कामे, एक अ‍ॅप. स्वाइप करून पाहा.', 'ಆರು ಕೆಲಸಗಳು, ಒಂದು ಆ್ಯಪ್. ಸ್ವೈಪ್ ಮಾಡಿ ನೋಡಿ.'],
+  'lp.lib.guide': [
+    '{machines} machines ki {faults} aam kharabiyon ke liye: chhe tak wajah, do-do karke, kaise check karein aur kya badlein, beech mein ek sawaal jo wajah pakdta hai. Ustaad tak tabhi jaata hai jab ye kaam na aayein.',
+    '{machines} मशीनों की {faults} आम ख़राबियों के लिए: छह तक वजहें, दो-दो करके, कैसे जाँचें और क्या बदलें, बीच में एक सवाल जो वजह पकड़ता है। उस्ताद तक तभी जाता है जब ये काम न आएँ।',
+    'For {faults} common faults across {machines} machines: up to six causes, two at a time, how to check each and what to replace, with one question along the way that narrows it down. It goes to the Ustaad only when these do not help.',
+    '{machines} મશીનોની {faults} સામાન્ય ખામીઓ માટે: છ સુધી કારણ, બે-બે કરીને, કેવી રીતે તપાસવું અને શું બદલવું, વચ્ચે એક સવાલ જે કારણ પકડે છે. ઉસ્તાદ સુધી ત્યારે જ જાય છે જ્યારે આ કામ ન આવે.',
+    '{machines} मशीनच्या {faults} सामान्य बिघाडांसाठी: सहा पर्यंत कारणे, दोन-दोन करून, कशी तपासायची आणि काय बदलायचे, मध्ये एक प्रश्न जो कारण शोधतो. हे उपयोगी न पडल्यासच उस्तादांकडे जाते.',
+    '{machines} ಯಂತ್ರಗಳ {faults} ಸಾಮಾನ್ಯ ದೋಷಗಳಿಗೆ: ಆರು ವರೆಗೆ ಕಾರಣಗಳು, ಎರಡೆರಡಾಗಿ, ಹೇಗೆ ಪರೀಕ್ಷಿಸಬೇಕು ಮತ್ತು ಏನು ಬದಲಿಸಬೇಕು, ನಡುವೆ ಕಾರಣ ಹಿಡಿಯುವ ಒಂದು ಪ್ರಶ್ನೆ. ಇವು ಸಹಾಯವಾಗದಿದ್ದಾಗ ಮಾತ್ರ ಉಸ್ತಾದ್‌ಗೆ ಹೋಗುತ್ತದೆ.',
+  ],
 } as const satisfies Record<string, Six>;

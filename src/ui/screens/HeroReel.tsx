@@ -137,11 +137,11 @@ export const REEL_COUNT = SCENES.length;
 export const SCENE_IDS = SCENES.map((s) => s.id);
 
 /** One machine's scene on its own, for the moving clips on Home. */
-export function MachineScene({ id, className }: { id: string; className?: string }) {
+export function MachineScene({ id, className, style }: { id: string; className?: string; style?: React.CSSProperties }) {
   const scene = SCENES.find((s) => s.id === id);
   if (!scene) return null;
   return (
-    <svg className={className} viewBox="0 0 200 200" aria-hidden="true" data-machine={id}>
+    <svg className={className} style={style} viewBox="0 0 200 200" aria-hidden="true" data-machine={id}>
       <g {...S}>{scene.art}</g>
     </svg>
   );

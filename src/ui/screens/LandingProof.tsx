@@ -6,6 +6,8 @@ import { guideCounts } from '../../kb/guide';
 import { ALL_MACHINES, catalogCounts } from '../../lexicon';
 import { approvedStories, sendStory, storiesOn, type SendResult, type Story, type StoryRole } from '../../store/stories';
 import { Carousel } from '../Carousel';
+import { MachineIcon } from '../machineIcons';
+import { MachineScene } from './HeroReel';
 import { BookIcon, CheckIcon, PlayIcon, WrenchIcon } from '../icons';
 
 /**
@@ -24,7 +26,6 @@ export function LibrarySection({ t, lang }: { t: T; lang: Lang }) {
   const catalog = catalogCounts();
   const guide = guideCounts();
   const machines = ALL_MACHINES();
-  const shown = machines.slice(0, 10);
   const numbers: Array<{ n: number; label: UiKey; id: string }> = [
     { n: catalog.machines, label: 'lp.lib.machines', id: 'machines' },
     { n: catalog.parts, label: 'lp.lib.parts', id: 'parts' },
@@ -33,28 +34,58 @@ export function LibrarySection({ t, lang }: { t: T; lang: Lang }) {
     { n: guide.steps, label: 'lp.lib.steps', id: 'steps' },
     { n: LANGS.length, label: 'lp.lib.langs', id: 'langs' },
   ];
+  // Each count gets a machine drawn behind it and a colour, like a service app's banner.
+  const LOOK: Record<string, { scene: string; color: string }> = {
+    machines: { scene: 'microwave', color: '#ef6c00' },
+    parts: { scene: 'fridge', color: '#00897b' },
+    brands: { scene: 'tv', color: '#6d4cc2' },
+    faults: { scene: 'ac', color: '#1e7fd6' },
+    steps: { scene: 'washer', color: '#3949ab' },
+    langs: { scene: 'laptop', color: '#2f3a44' },
+  };
+  const guidePhoto = portraitFor('jignesh-scene');
   return (
-    <section className="lp__section lp__lib" data-testid="lp-library">
-      <h2>{t('lp.lib.title')}</h2>
-      <p className="lp__lead">{t('lp.lib.sub')}</p>
-      <ul className="lp__libnums">
-        {numbers.map((item) => (
-          <li key={item.id} data-testid={`lp-lib-${item.id}`}>
-            <strong>{item.n}</strong>
-            <span>{t(item.label)}</span>
-          </li>
+    <section className="lp__section lp__lib lib" data-testid="lp-library">
+      <div className="lib__band">
+        <div className="lib__bg" aria-hidden="true">
+          {['microwave', 'ac', 'fridge', 'washer', 'tv', 'ro'].map((id, i) => (
+            <MachineScene key={id} id={id} className="lib__bgScene" style={{ ['--i' as string]: String(i) }} />
+          ))}
+        </div>
+        <div className="lib__words">
+          <h2>{t('lp.lib.title')}</h2>
+          <p className="lp__lead">{t('lp.lib.sub')}</p>
+        </div>
+        <Carousel label={t('lp.lib.title')} testId="lp-lib-cards" className="carousel--lib" auto={4500}>
+          {numbers.map((item) => (
+            <div key={item.id} className="libcard" style={{ ['--c' as string]: LOOK[item.id].color }} data-testid={`lp-lib-${item.id}`}>
+              <MachineScene id={LOOK[item.id].scene} className="libcard__scene" />
+              <strong>{item.n}</strong>
+              <span>{t(item.label)}</span>
+            </div>
+          ))}
+        </Carousel>
+      </div>
+      {/* Every machine the app knows, sliding past. */}
+      <div className="lib__marquee" aria-label={t('lp.lib.machines')} data-testid="lp-lib-chips">
+        {[0, 1].map((copy) => (
+          <ul key={copy} className="lib__row" aria-hidden={copy === 1 ? 'true' : undefined}>
+            {machines.map((m) => (
+              <li key={m.id}>
+                <MachineIcon id={m.id} size={26} />
+                {capitalize(labelText(m.label, lang))}
+              </li>
+            ))}
+          </ul>
         ))}
-      </ul>
-      <ul className="lp__chips" aria-label={t('lp.lib.machines')} data-testid="lp-lib-chips">
-        {shown.map((m) => (
-          <li key={m.id}>{capitalize(labelText(m.label, lang))}</li>
-        ))}
-        {machines.length > shown.length && <li className="lp__chips-more">{t('lp.lib.more', { n: machines.length - shown.length })}</li>}
-      </ul>
-      <p className="lp__libguide" data-testid="lp-lib-guide">
-        <WrenchIcon size={18} />
-        <span>{t('lp.lib.guide', { faults: guide.faults, machines: guide.machines })}</span>
-      </p>
+      </div>
+      <div className="lib__guide" data-testid="lp-lib-guide">
+        {guidePhoto && <img src={guidePhoto} alt="" loading="lazy" decoding="async" />}
+        <p>
+          <WrenchIcon size={18} />
+          <span>{t('lp.lib.guide', { faults: guide.faults, machines: guide.machines })}</span>
+        </p>
+      </div>
       <p className="lp__note">{t('lp.lib.note')}</p>
     </section>
   );
