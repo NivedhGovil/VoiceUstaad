@@ -5643,3 +5643,153 @@ html[data-font='system'] {
   flex: 1 1 auto;
   min-width: 64px;
 }
+
+/* ---------- Landing hero: a cinematic reel of machines ---------- */
+.lp__hero {
+  overflow: hidden;
+  isolation: isolate;
+}
+.lp__hero > :not(.reel) {
+  position: relative;
+  z-index: 1;
+}
+.reel {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  color: #ffc23d;
+}
+/* A faint drafting grid, like a service manual's page. */
+.reel__grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 194, 61, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 194, 61, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(80% 70% at 75% 40%, #000 30%, transparent 80%);
+  -webkit-mask-image: radial-gradient(80% 70% at 75% 40%, #000 30%, transparent 80%);
+}
+.reel__slide {
+  position: absolute;
+  right: -6%;
+  top: 6%;
+  width: min(92vw, 560px);
+  height: auto;
+  opacity: 0;
+  filter: drop-shadow(0 0 6px rgba(255, 183, 3, 0.55)) drop-shadow(0 0 22px rgba(251, 133, 0, 0.35));
+  animation: reel 40s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 5s);
+  will-change: opacity, transform;
+}
+/* Each machine fades in, drifts and slowly pushes in, then gives way to the next: 8 machines, 5 s each. */
+@keyframes reel {
+  0% {
+    opacity: 0;
+    transform: translate3d(6%, 2%, 0) scale(0.96) rotate(-1.5deg);
+  }
+  3% {
+    opacity: var(--reel-peak, 0.34);
+  }
+  12.5% {
+    opacity: var(--reel-peak, 0.34);
+  }
+  16% {
+    opacity: 0;
+    transform: translate3d(-6%, -2%, 0) scale(1.1) rotate(1deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-6%, -2%, 0) scale(1.1) rotate(1deg);
+  }
+}
+/* A dark wash on the side the words sit, and a vignette, so the text always reads. */
+.reel__wash {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(21, 23, 28, 0.88) 0%, rgba(21, 23, 28, 0.55) 45%, rgba(21, 23, 28, 0.1) 100%),
+    radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.45) 100%);
+}
+@media (max-width: 700px) {
+  .reel {
+    --reel-peak: 0.6;
+  }
+  .reel__slide {
+    right: -34%;
+    top: 2%;
+    width: 100vw;
+  }
+  .reel__wash {
+    background:
+      linear-gradient(90deg, rgba(21, 23, 28, 0.78) 0%, rgba(21, 23, 28, 0.45) 60%, rgba(21, 23, 28, 0.2) 100%),
+      linear-gradient(180deg, transparent 40%, rgba(21, 23, 28, 0.7) 100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reel__slide {
+    animation: none;
+  }
+  .reel__slide:first-of-type {
+    opacity: 0.3;
+  }
+}
+
+/* ---------- Icons that make each choice readable at a glance ---------- */
+.portal__nav button {
+  justify-content: flex-start;
+}
+.portal__nav button .segtabs__n {
+  margin-left: auto;
+}
+.portal__tabicon {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  flex: none;
+}
+.portal__nav button.on .portal__tabicon {
+  background: var(--brand);
+  color: var(--brand-ink);
+}
+.segmented .role__icon {
+  display: inline-flex;
+  margin-right: 6px;
+  vertical-align: -3px;
+}
+.setup__section h2 .h2icon,
+.portal__head .h2icon {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-right: 8px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--brand);
+  vertical-align: middle;
+}
+.lp__btn--main .lp__btnicon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+/* The login button keeps a normal height in the column. */
+.login > .btn {
+  flex: 0 0 auto;
+}
+/* On a phone the person button is just the initial, so "Voice Ustaad" always shows in full. */
+@media (max-width: 430px) {
+  .topbar .userchip__text {
+    display: none;
+  }
+  .topbar .userchip {
+    padding-right: 4px;
+  }
+}
