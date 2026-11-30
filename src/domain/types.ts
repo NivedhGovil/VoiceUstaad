@@ -256,6 +256,12 @@ export interface Job {
   repeatVisits?: number;
   /** Saved by itself when the technician said it worked: where the answer that fixed it came from. */
   solvedWith?: 'shop' | 'guide' | 'web' | 'ustaad' | 'self';
+  /**
+   * Words in the job the app did not know ("door handle", or a line it could not follow), kept as
+   * said. The job is saved and closed; the words wait for the Ustaad to add to the shop's words.
+   * The technician is not asked again.
+   */
+  review?: { words: string; status: 'open' | 'done' };
   /** The question to the Ustaad whose answer solved it, for the time from asking to done. */
   questionId?: string;
 }
@@ -502,6 +508,10 @@ export interface JobDraft {
   symptomAsked?: boolean;
   /** "...aur receipt malik ko bhejo": once saved, offer to send it. */
   sendAfter?: SendDraft;
+  /** Words the app did not know, kept for the Ustaad to add (Job.review). */
+  reviewWords?: string;
+  /** How many times "what did you replace?" was asked: after two, his words are kept as they are. */
+  fixTries?: number;
 }
 
 /** "Send that record to the owner with the receipt", as far as it is known. */
@@ -576,7 +586,7 @@ export type Card =
   | { type: 'review_fix'; fixRecordId: string }
   | { type: 'review_question'; questionId: string }
   | { type: 'fix_decided'; fixRecordId: string }
-  | { type: 'web_answer'; machine: MachineId; brand?: BrandId; symptoms: SymptomId[]; sources: WebSource[] }
+  | { type: 'web_answer'; machine: MachineId; brand?: BrandId; symptoms: SymptomId[]; sources: WebSource[]; /** The answer's checks, one per tile, in order. */ checks?: string[] }
   /** The shop has no verified answer for this fault. */
   | { type: 'no_record'; machine: MachineId; symptoms: SymptomId[]; webOff?: 'not_set_up' | 'offline' }
   /** Guided troubleshooting: the shop's unconfirmed records and the guide's common causes, never shown as the shop's record. */

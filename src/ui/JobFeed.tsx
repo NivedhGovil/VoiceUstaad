@@ -1,4 +1,4 @@
-import { markJobsSeen } from '../app/actions';
+import { markJobsSeen, markWordsReviewed } from '../app/actions';
 import { noticesFor } from '../dialogue/jobFeed';
 import { capitalize, fixDone, machinePhrase, makeFmt, rupees } from '../i18n/format';
 import type { UiKey } from '../i18n/ui';
@@ -47,6 +47,14 @@ export function JobFeed({ max = 8 }: { max?: number }) {
                 </span>
                 {wa && <small data-testid="job-feed-wa" data-status={sent?.status}>{wa}</small>}
               </button>
+              {job.review?.status === 'open' && user.role !== 'technician' && (
+                <div className="jobfeed__review" data-testid="job-feed-review">
+                  <span>{t('feed.review', { words: job.review.words })}</span>
+                  <Button variant="plain" size="sm" onClick={() => markWordsReviewed(job.id)} data-testid="job-feed-reviewed">
+                    {t('feed.reviewed')}
+                  </Button>
+                </div>
+              )}
             </li>
           );
         })}

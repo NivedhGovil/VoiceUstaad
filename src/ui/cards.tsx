@@ -627,7 +627,7 @@ export function WordCard({ wordId }: { wordId: string }) {
  * shop's record. The pages it came from are kept with the case, not shown:
  * the technician gets only what to do (the owner's instruction).
  */
-export function WebAnswerCard({ machine, brand, symptoms, noSafety }: { machine: string; brand?: string; symptoms: string[]; noSafety?: boolean }) {
+export function WebAnswerCard({ machine, brand, symptoms, checks = [], noSafety }: { machine: string; brand?: string; symptoms: string[]; checks?: string[]; noSafety?: boolean }) {
   const { lang, t, ustaadNameFor } = useApp();
   const f = makeFmt(lang, 'show');
   return (
@@ -640,6 +640,24 @@ export function WebAnswerCard({ machine, brand, symptoms, noSafety }: { machine:
         </span>
       </header>
       {!noSafety && <SafetyBox machine={machine} />}
+      {/* Laid out like the shop's answer: the checks as tiles, the first one marked. */}
+      {checks.length > 0 && (
+        <>
+          <div className="provline provline--web" data-testid="web-prov">
+            <p>{t('web.prov')}</p>
+          </div>
+          <ol className="fixlist" data-testid="web-checks">
+            {checks.map((check, i) => (
+              <li key={check} className={`fix${i === 0 ? ' fix--top' : ''}`} data-testid="web-check">
+                <div className="fix__row">
+                  <span className="fix__name fix__name--step">{check}</span>
+                  {i === 0 && <span className="fix__flag">{t('diag.checkFirst')}</span>}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
       <p className="card__note card__note--warn">{t('web.note', { name: ustaadNameFor(machine) })}</p>
     </section>
   );
@@ -714,7 +732,7 @@ function SendCard({ card }: { card: Extract<Card, { type: 'send' }> }) {
 export function MessageCard({ card, message, forUstaad }: { card: Card; message: Message; forUstaad?: boolean }) {
   switch (card.type) {
     case 'web_answer':
-      return <WebAnswerCard machine={card.machine} brand={card.brand} symptoms={card.symptoms} noSafety={message.noSafety} />;
+      return <WebAnswerCard machine={card.machine} brand={card.brand} symptoms={card.symptoms} checks={card.checks} noSafety={message.noSafety} />;
     case 'diagnosis':
       return <DiagnosisCard d={card.diagnosis} noSafety={message.noSafety} />;
     case 'job_draft':

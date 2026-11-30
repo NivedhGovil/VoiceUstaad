@@ -247,6 +247,18 @@ export function markJobsSeen(userId: string): void {
   });
 }
 
+/** The Ustaad has looked at a job's new words (added them in Settings, or left them as they are). */
+export function markWordsReviewed(jobId: string): void {
+  update((db) => {
+    const job = db.jobs.find((j) => j.id === jobId);
+    if (!job?.review || job.review.status === 'done') return db;
+    const next = structuredClone(db);
+    const target = next.jobs.find((j) => j.id === jobId);
+    if (target?.review) target.review.status = 'done';
+    return next;
+  });
+}
+
 const RANK = { accepted: 0, sent: 1, delivered: 2, read: 3, failed: 4 } as const;
 const FOLLOW_MS = 3 * 24 * 60 * 60_000;
 

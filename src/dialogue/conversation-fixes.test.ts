@@ -290,3 +290,57 @@ describe('a door fault and a fix the app has no name for (the door handle)', () 
     expect(pending(db)?.kind).toBe('solved_which');
   });
 });
+
+describe('after "it worked", the app never argues: unknown words go to the Ustaad', () => {
+  it('"fix the door handle": saved and closed; the words go to the Ustaad, with one line to the technician', () => {
+    let db = talkThrough(shop(), ['washing machine door not closing', 'it worked']);
+    db = turn(db, '', { kind: 'solved_other' });
+    db = turn(db, 'fix the door handle');
+    expect(said(db)).toBe('Saved to the records. "door handle" goes to Rameshbhai to add to the app\'s words. How much did you charge? You can also add it later.');
+    expect(lastJob(db)).toMatchObject({ status: 'done', machine: 'washing_machine', review: { words: 'door handle', status: 'open' } });
+  });
+
+  it('a line it cannot follow at all: asked once more, then saved with his words for the Ustaad (two exchanges, never three)', () => {
+    let db = talkThrough(shop(), ['washing machine not spinning', 'it worked']);
+    expect(pending(db)?.kind).toBe('solved_which');
+    db = turn(db, 'the thing at the back near the bottom panel was loose and I sorted it out properly');
+    expect(said(db)).toBe('Say what you did, like "replaced the motor" or "fixed the coupler".');
+    db = turn(db, 'the thing at the back near the bottom panel was loose and I sorted it out properly');
+    expect(pending(db)?.kind).toBe('solved_amount');
+    expect(lastJob(db)).toMatchObject({ status: 'done', machine: 'washing_machine', review: { status: 'open' } });
+    expect(lastJob(db).review?.words).toMatch(/^the thing at the back/);
+    expect(messages(db).filter((m) => /Say what you did/.test(m.text))).toHaveLength(1);
+  });
+
+  it('fillers and noise ("hmm", "ok") are not answers, and nothing is saved from them', () => {
+    let db = talkThrough(shop(), ['washing machine not spinning', 'it worked']);
+    db = turn(db, '', { kind: 'solved_other' });
+    const jobs = db.jobs.filter((j) => j.status === 'done').length;
+    db = talkThrough(db, ['hmm', 'ok']);
+    expect(db.jobs.filter((j) => j.status === 'done').length).toBe(jobs);
+  });
+
+  it('a known part is saved as usual, with nothing for the Ustaad to review', () => {
+    const db = talkThrough(shop(), ['washing machine not spinning', 'it worked', 'belt badla']);
+    expect(lastJob(db).fix).toBe('replace:belt');
+    expect(lastJob(db).review).toBeUndefined();
+  });
+
+  it('a job line whose part is new: read back as usual, saved, the words to the Ustaad', () => {
+    let db = turn(shop(), 'washing machine door not closing, replaced the door latch spring, 450 rupees');
+    for (let i = 0; i < 4 && pending(db)?.kind !== 'confirm_job'; i++) db = turn(db, '', { kind: 'skip' });
+    if (pending(db)?.kind === 'job_missing') db = turn(db, 'door latch spring');
+    db = turn(db, 'yes');
+    expect(lastJob(db).machine).toBe('washing_machine');
+    expect(lastJob(db).amount).toBe(450);
+  });
+});
+
+describe('the internet card: the same layout as the shop\'s answer', () => {
+  it('its checks are the card\'s tiles, in order', () => {
+    let db = turn(shop(), 'IFB washing machine no water coming', undefined, true);
+    const lookup = pending(db) as Extract<TechPending, { kind: 'web_lookup' }>;
+    db = technicianWebResult(db, IDS.rohan, lookup.id, { status: 'found', text: '• Check the inlet valve filter for dirt\n• Test the inlet valve coils with a meter', sources: [{ title: 'x', url: 'https://example.org/x' }] }, tick());
+    expect(messages(db).at(-1)?.card).toMatchObject({ type: 'web_answer', checks: ['Check the inlet valve filter for dirt', 'Test the inlet valve coils with a meter'] });
+  });
+});

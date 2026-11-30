@@ -9,7 +9,8 @@ import type { Ctx } from './core';
  * The answer to "What did you replace or repair?" is taken as it is meant, whatever the part.
  * First it is read against every part the app knows (any trade: "IGBT", "inductor coil", "reset").
  * If the part is still unknown, the technician's own words for it are kept as a new part in the
- * shop's list (Settings → the shop's own words can rename or remove it). Asking the same question
+ * shop's list, and the job goes to the Ustaad to check them (Settings → the shop's own words can
+ * remove them). The technician is never asked to teach the app a word. Asking the same question
  * again, when he has plainly answered it, is never the answer.
  */
 
@@ -29,11 +30,22 @@ const NOT_PART = new Set(
   ).split(' '),
 );
 
+/** Whether a line says anything beyond yes, no, fillers and noise ("hmm", "ok", "ँ ्"). */
+export function hasContent(text: string): boolean {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+    .split(/\s+/)
+    .some((w) => /\p{L}{2,}|\p{N}/u.test(w) && !NOT_PART.has(w));
+}
+
 export interface LearnedPart {
   part: PartId;
   action: FixAction;
   /** True when a new part was added to the shop's list from his words. */
   added: boolean;
+  /** His words for a new part: they go to the Ustaad to check and keep in the shop's words. */
+  words?: string;
 }
 
 const MONEY = /\b(rupaye|rupaya|rupees|rupee|rs|bill|paisa|paise|amount|charge|charged)\b|₹|रुपय|रुपए|રૂપિયા|रुपये|ರೂಪಾಯಿ/i;
@@ -41,7 +53,7 @@ const SENDING = /\b(send|bhejo|bhej|forward|whatsapp|ask|poochh?o|ustaad|ustad)\
 const REPAIRED = /\b(fix|fixed|fixing|repair|repaired|tightened|adjusted|realigned|repair kiya|theek kiya|theek kar diya|sahi kiya|solder|resolder|joda)\b/i;
 
 /** The part (and what was done) in an answer to "what did you replace?", known or learned. */
-export function partFromAnswer(ctx: Ctx, text: string, parsed: Parsed): LearnedPart | undefined {
+export function partFromAnswer(ctx: Ctx, text: string, parsed: Parsed, maxWords = 4): LearnedPart | undefined {
   // Not an answer about a part: yes/no, a refusal, a request to send or to the Ustaad, a cancel.
   if (parsed.yes || parsed.no || parsed.soft || parsed.leading || parsed.cancel || parsed.toUstaad || parsed.negWord || parsed.empty) return undefined;
   const action: FixAction = parsed.doneAction ?? (REPAIRED.test(text) ? 'repair' : 'replace');
@@ -59,7 +71,7 @@ export function partFromAnswer(ctx: Ctx, text: string, parsed: Parsed): LearnedP
     .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
     .split(/\s+/)
     .filter((w) => w && !NOT_PART.has(w) && !/^\d+$/.test(w));
-  if (!words.length || words.length > 4 || words.some((w) => people.has(w)) || !words.some((w) => w.length >= 2)) return undefined;
+  if (!words.length || words.length > maxWords || words.some((w) => people.has(w)) || !words.some((w) => w.length >= 2)) return undefined;
   const name = words.join(' ');
   const shop = ctx.db.shop;
   const existing = (shop.catalog?.parts ?? []).find((p) => p.name.toLowerCase() === name || p.words.some((w) => w.toLowerCase() === name));
@@ -67,5 +79,5 @@ export function partFromAnswer(ctx: Ctx, text: string, parsed: Parsed): LearnedP
   const item = newCatalogItem('p', name, [name], ctx.user.id, ctx.now);
   shop.catalog = { ...shop.catalog, parts: [...(shop.catalog?.parts ?? []), item] };
   ctx.lex = buildLexicon(tradeOf(shop).id, ctx.db.words);
-  return { part: item.id, action, added: true };
+  return { part: item.id, action, added: true, words: name };
 }

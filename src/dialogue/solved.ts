@@ -63,6 +63,15 @@ export const SOLVED = {
     mr: (_f, p) => `नोंदीत टाकले, ${p.amount} सह. बिल तयार आहे.`,
     kn: (_f, p) => `ದಾಖಲೆಗೆ ಸೇರಿಸಿದೆ, ${p.amount} ಜೊತೆಗೆ. ಬಿಲ್ ಸಿದ್ಧವಾಗಿದೆ.`,
   }),
+  /** Saved with words the app did not know: they go to the Ustaad; nothing is asked about them. */
+  savedReview: L<{ words: string; ustaad: string; amount?: string }>({
+    hinglish: (_f, p) => `Record mein daal diya${p.amount ? `, ${p.amount} ke saath` : ''}. "${p.words}" ${p.ustaad} ko bhej diya, wo app ke shabdon mein jod denge.${p.amount ? ' Bill tayyar hai.' : ' Kitna paisa liya? Baad mein bhi daal sakte ho.'}`,
+    hi: (_f, p) => `रिकॉर्ड में डाल दिया${p.amount ? `, ${p.amount} के साथ` : ''}। "${p.words}" ${p.ustaad} को भेज दिया, वो ऐप के शब्दों में जोड़ देंगे।${p.amount ? ' बिल तैयार है।' : ' कितना पैसा लिया? बाद में भी डाल सकते हो।'}`,
+    en: (_f, p) => `Saved to the records${p.amount ? `, with ${p.amount}` : ''}. "${p.words}" goes to ${p.ustaad} to add to the app's words.${p.amount ? ' The bill is ready.' : ' How much did you charge? You can also add it later.'}`,
+    gu: (_f, p) => `રેકોર્ડમાં નાખી દીધું${p.amount ? `, ${p.amount} સાથે` : ''}. "${p.words}" ${p.ustaad} ને મોકલ્યું, તેઓ એપના શબ્દોમાં ઉમેરશે.${p.amount ? ' બિલ તૈયાર છે.' : ' કેટલા પૈસા લીધા? પછી પણ નાખી શકો છો.'}`,
+    mr: (_f, p) => `नोंदीत टाकले${p.amount ? `, ${p.amount} सह` : ''}. "${p.words}" ${p.ustaad} यांना पाठवले, ते अ‍ॅपच्या शब्दांत जोडतील.${p.amount ? ' बिल तयार आहे.' : ' किती पैसे घेतले? नंतरही टाकू शकता.'}`,
+    kn: (_f, p) => `ದಾಖಲೆಗೆ ಸೇರಿಸಿದೆ${p.amount ? `, ${p.amount} ಜೊತೆಗೆ` : ''}. "${p.words}" ಅನ್ನು ${p.ustaad} ಅವರಿಗೆ ಕಳುಹಿಸಿದೆ, ಅವರು ಆ್ಯಪ್ ಪದಗಳಿಗೆ ಸೇರಿಸುತ್ತಾರೆ.${p.amount ? ' ಬಿಲ್ ಸಿದ್ಧವಾಗಿದೆ.' : ' ಎಷ್ಟು ಹಣ ತೆಗೆದುಕೊಂಡಿರಿ? ನಂತರವೂ ಸೇರಿಸಬಹುದು.'}`,
+  }),
   amountSaved: L<{ amount: string }>({
     hinglish: (_f, p) => `${p.amount} record mein jod diya. Bill tayyar hai.`,
     hi: (_f, p) => `${p.amount} रिकॉर्ड में जोड़ दिया। बिल तैयार है।`,
