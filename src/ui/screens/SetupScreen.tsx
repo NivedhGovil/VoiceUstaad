@@ -12,7 +12,7 @@ import { ALL_MACHINES, packOf, SHOP_TYPES, tradeOf } from '../../lexicon';
 import { isValidUpiId } from '../../store/config';
 import { activeShopId, useShops } from '../../store/db';
 import { useApp } from '../context';
-import { CrossIcon, PlusIcon } from '../icons';
+import { BookIcon, CheckIcon, CrossIcon, HardHatIcon, KeyIcon, PlusIcon, StoreIcon, ToolboxIcon, UserIcon, UsersIcon, WrenchIcon } from '../icons';
 import { missingSetup, type SetupGap } from '../../store/newShop';
 import { shopKeyOf, storageOn, useSyncState } from '../../store/sync';
 import { Button, Field } from '../kit';
@@ -44,7 +44,12 @@ export function SetupScreen() {
       <ShopDetails key={`${db.shop.id}-${db.shop.trade}`} />
       <Team />
       <section className="setup__section">
-        <h2>{t('setup.byMachine')}</h2>
+        <h2>
+          <span className="h2icon" aria-hidden="true">
+            <WrenchIcon size={18} />
+          </span>
+          {t('setup.byMachine')}
+        </h2>
         <p className="setup__hint">{t('setup.byMachine.hint')}</p>
         <UstaadPicker
           db={db}
@@ -55,7 +60,12 @@ export function SetupScreen() {
       </section>
       <Equipment />
       <section className="setup__section" data-testid="setup-dictionary">
-        <h2>{t('set.dictionary')}</h2>
+        <h2>
+          <span className="h2icon" aria-hidden="true">
+            <BookIcon size={18} />
+          </span>
+          {t('set.dictionary')}
+        </h2>
         <p className="setup__hint">{t('rec.shopWords')} · {db.words.length}</p>
         <Button variant="plain" size="md" onClick={() => {
             requestRecords('dictionary');
@@ -79,7 +89,12 @@ function ShopKey() {
   if (!storageOn()) {
     return (
       <section className="setup__section" data-testid="setup-key">
-        <h2>{t('key.title')}</h2>
+        <h2>
+          <span className="h2icon" aria-hidden="true">
+            <KeyIcon size={18} />
+          </span>
+          {t('key.title')}
+        </h2>
         <p className="setup__hint" data-testid="setup-key-off">{t('key.off')}</p>
       </section>
     );
@@ -88,7 +103,12 @@ function ShopKey() {
   const status = sync.state === 'off' ? 'saving' : sync.state;
   return (
     <section className="setup__section" data-testid="setup-key">
-      <h2>{t('key.title')}</h2>
+      <h2>
+          <span className="h2icon" aria-hidden="true">
+            <KeyIcon size={18} />
+          </span>
+          {t('key.title')}
+        </h2>
       <p className="setup__hint">{t('key.body')}</p>
       <code className="shopkey" data-testid="setup-key-value">{key}</code>
       <div className="shopkey__row">
@@ -125,7 +145,12 @@ function SetupTodo() {
   };
   return (
     <section className="setup__section setup__todo" data-testid="setup-todo">
-      <h2>{t('setup.todo.title')}</h2>
+      <h2>
+          <span className="h2icon" aria-hidden="true">
+            <CheckIcon size={18} />
+          </span>
+          {t('setup.todo.title')}
+        </h2>
       <p className="setup__hint">{t('setup.todo.body')}</p>
       <ul className="list">
         {gaps.map((gap) => (
@@ -174,7 +199,12 @@ function ShopDetails() {
 
   return (
     <section className="setup__section" data-testid="setup-shop">
-      <h2>{t('set.shop')}</h2>
+      <h2>
+          <span className="h2icon" aria-hidden="true">
+            <StoreIcon size={18} />
+          </span>
+          {t('set.shop')}
+        </h2>
       <Field label={t('ob.shopName')} error={error.name}>
         <input value={form.name} onChange={(e) => set({ name: e.target.value })} data-testid="set-shop-name" />
       </Field>
@@ -293,12 +323,20 @@ function Team() {
     <>
       {owner && (
         <section className="setup__section">
-          <h2>{t('role.owner')}</h2>
+          <h2>
+          <span className="h2icon" aria-hidden="true">
+            <UserIcon size={18} />
+          </span>
+          {t('role.owner')}
+        </h2>
           <div className="list">{row(owner, about(owner, owner.phone), false)}</div>
         </section>
       )}
       <section className="setup__section">
         <h2>
+          <span className="h2icon" aria-hidden="true">
+            <HardHatIcon size={18} />
+          </span>
           {t('setup.ustaads')} <span className="count">{ustaads.length}</span>
         </h2>
         <div className="list" data-testid="setup-ustaads">
@@ -310,6 +348,9 @@ function Team() {
       </section>
       <section className="setup__section">
         <h2>
+          <span className="h2icon" aria-hidden="true">
+            <UsersIcon size={18} />
+          </span>
           {t('setup.technicians')} <span className="count">{technicians.length}</span>
         </h2>
         <div className="list" data-testid="setup-technicians">
@@ -350,7 +391,12 @@ function Equipment() {
 
   return (
     <section className="setup__section" data-testid="setup-equipment">
-      <h2>{t('set.equipment')}</h2>
+      <h2>
+          <span className="h2icon" aria-hidden="true">
+            <ToolboxIcon size={18} />
+          </span>
+          {t('set.equipment')}
+        </h2>
       <p className="setup__hint">{t('set.equipment.hint')}</p>
       <p className="sheet__label">{t('set.builtin')}</p>
       <div className="chipgrid">

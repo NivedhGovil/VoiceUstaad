@@ -15,6 +15,7 @@ import { technicianTurn } from '../../dialogue/technician';
 import { createSeed, IDS } from '../../store/seed';
 import { Button, Field } from '../kit';
 import { DemoStories, LibrarySection, RealStories } from './LandingProof';
+import { HeroReel } from './HeroReel';
 
 /**
  * The first thing anyone sees on a device with no shop open: set up your own
@@ -173,6 +174,8 @@ export function Welcome() {
 
       {/* 1. What it is, and the two ways in. */}
       <section className="lp__hero">
+        {/* Behind the words: the machines a shop sees every day, in a slow reel. */}
+        <HeroReel />
         <p className="lp__badge" data-testid="lp-free">
           <span aria-hidden="true">₹0</span> {t('lp.free.badge')}
         </p>
@@ -180,6 +183,7 @@ export function Welcome() {
         <p className="lp__sub">{t('lp.sub')}</p>
         <div className="lp__ctas">
           <button type="button" className="lp__btn lp__btn--main" onClick={start} data-testid="welcome-setup">
+            <StoreIcon size={22} />
             <span>{startLabel}</span>
             <ChevronRight size={22} />
           </button>

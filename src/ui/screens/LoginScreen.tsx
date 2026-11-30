@@ -6,7 +6,7 @@ import { ustaadIdFor } from '../../kb/kb';
 import { tradeOf } from '../../lexicon';
 import { activeEntry } from '../../store/db';
 import { useApp } from '../context';
-import { LogoMark, PlusIcon } from '../icons';
+import { HardHatIcon, LogoMark, PlusIcon, StoreIcon, WrenchIcon } from '../icons';
 import { Button, Field } from '../kit';
 import { UstaadPicker } from '../UstaadPicker';
 
@@ -69,6 +69,9 @@ export function LoginScreen() {
       <div className="segmented" role="group" aria-label={t('login.role')}>
         {ROLES.map((r) => (
           <button key={r} type="button" className={role === r ? 'on' : ''} aria-pressed={role === r} onClick={() => pickRole(r)} data-testid={`login-role-${r}`}>
+            <span className="role__icon" aria-hidden="true">
+              {r === 'technician' ? <WrenchIcon size={16} /> : r === 'ustaad' ? <HardHatIcon size={16} /> : <StoreIcon size={16} />}
+            </span>
             {t(`role.${r}`)}
           </button>
         ))}

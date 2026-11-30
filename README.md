@@ -515,6 +515,12 @@ Without `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` the app **sends nothing 
 
 **Tested how.** `server/messaging.test.ts` checks settings, number and content validation, the three calls and their order, the token header, and the error mapping; `src/dialogue/send.test.ts` the whole conversation in Hinglish and Marathi; `e2e/send.spec.ts` the real page and server against a WhatsApp stand-in (`e2e/fake-whatsapp.mjs`), including that nothing reaches WhatsApp before the "yes", a refusal, and the no-key path. **It has not met the real WhatsApp API**: no token was available while it was built.
 
+## Prompt 14: a cinematic landing page, and icons for every choice
+
+- **A reel of machines behind the landing hero.** AC, fridge, microwave, washing machine, TV, RO, geyser, laptop and phone, drawn as glowing amber line art on a faint drafting grid, each fading in, drifting and slowly pushing in for five seconds before the next (`src/ui/screens/HeroReel.tsx`). A dark wash on the text side keeps the words readable; on phones the reel sits to the right, a little brighter. It is all SVG and CSS (no image files, nothing fetched), hidden from screen readers, and still for anyone who asks their phone for less motion.
+- **Icons on every choice**, so the app reads at a glance like a business tool: each Records tab (jobs, verified knowledge, knowledge map, approvals, technicians, accounts, customers, dictionary) has its own icon and count, with the open tab highlighted; the login roles show a wrench (technician), a hard hat (Ustaad) and a shop (owner); every Settings section has an icon in its title; the main landing button has the shop icon; the bottom bar already uses toolbox, hard hat and clipboard.
+- **Fixes found in the review:** the login button no longer stretches into a large block while no name is chosen; on phones the person button shows only the initial, so "Voice Ustaad" is never cut off, whoever is logged in.
+
 ## Prompt 13: no "record nahi" lines; one question at the end
 
 - The technician is never told "iska pakka record nahi hai", "shop ka record nahi" or that the shop has no answer. The app simply gives its suggestions in order: the shop's records, then the two common causes, then (with the key) the internet, and only when those are used up asks **"Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?"** (in each of the six languages), still waiting for "yes" before anything is sent.

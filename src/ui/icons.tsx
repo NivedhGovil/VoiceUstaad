@@ -279,6 +279,29 @@ export const TextIcon = (p: IconProps) => (
   </Svg>
 );
 
+export const MapIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20" />
+  </Svg>
+);
+export const UsersIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8" />
+  </Svg>
+);
+export const KeyIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="7.5" cy="15.5" r="4" />
+    <path d="m10.5 12.5 9-9M16 7l2.5 2.5M18.5 4.5 21 7" />
+  </Svg>
+);
+export const StampIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M9 3h6v5.5c0 1.5 1 2.5 2.5 3H19a1 1 0 0 1 1 1V15H4v-2.5a1 1 0 0 1 1-1h1.5C8 11 9 10 9 8.5zM5 19h14" />
+  </Svg>
+);
+
 export function LogoMark({ size = 36 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
