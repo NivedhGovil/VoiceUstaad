@@ -83,4 +83,31 @@ export const HOME = {
   'lp.calls.cust.b': ['Ghar ki machine jaldi chalu: technician ko baar-baar bulana nahi padta, aur paisa bhi bachta hai.', 'घर की मशीन जल्दी चालू: टेक्नीशियन को बार-बार बुलाना नहीं पड़ता, और पैसा भी बचता है।', 'The home is up and running sooner: no repeat visits from the technician, and money saved.', 'ઘરનું મશીન જલદી ચાલુ: ટેક્નિશિયનને વારંવાર બોલાવવો પડતો નથી, અને પૈસા પણ બચે છે.', 'घरातील मशीन लवकर सुरू: टेक्निशियनला वारंवार बोलवावे लागत नाही, आणि पैसेही वाचतात.', 'ಮನೆಯ ಯಂತ್ರ ಬೇಗ ಕೆಲಸ ಮಾಡುತ್ತದೆ: ತಂತ್ರಜ್ಞನನ್ನು ಮತ್ತೆ ಮತ್ತೆ ಕರೆಯಬೇಕಿಲ್ಲ, ಹಣವೂ ಉಳಿಯುತ್ತದೆ.'],
   'lp.calls.shop.t': ['Dukaan', 'दुकान', 'The shop', 'દુકાન', 'दुकान', 'ಅಂಗಡಿ'],
   'lp.calls.shop.b': ['Ustaad ka samay mushkil kaam par, aur dukaan zyada customer le sakti hai.', 'उस्ताद का समय मुश्किल काम पर, और दुकान ज़्यादा ग्राहक ले सकती है।', "The Ustaad's time goes to the hard jobs, so the shop can take more customers.", 'ઉસ્તાદનો સમય અઘરા કામ પર, અને દુકાન વધુ ગ્રાહક લઈ શકે છે.', 'उस्तादांचा वेळ कठीण कामांवर, आणि दुकान जास्त ग्राहक घेऊ शकते.', 'ಉಸ್ತಾದ್ ಸಮಯ ಕಷ್ಟದ ಕೆಲಸಗಳಿಗೆ, ಅಂಗಡಿ ಹೆಚ್ಚು ಗ್ರಾಹಕರನ್ನು ತೆಗೆದುಕೊಳ್ಳಬಹುದು.'],
+
+  /* Two customers of the demo shop (fictional, like everyone in it), in the demo stories. */
+  'lp.role.customer': ['Customer', 'ग्राहक', 'Customer', 'ગ્રાહક', 'ग्राहक', 'ಗ್ರಾಹಕ'],
+  'lp.story.shah': [
+    'Microwave garam nahi ho raha tha. Rohan ne usi din HV diode badal diya, dobara bulana nahi pada, aur bill bhi saaf-saaf mila.',
+    'माइक्रोवेव गरम नहीं हो रहा था। रोहन ने उसी दिन HV डायोड बदल दिया, दोबारा बुलाना नहीं पड़ा, और बिल भी साफ़-साफ़ मिला।',
+    'The microwave would not heat. Rohan replaced the HV diode the same day, there was no second visit, and the bill was clear.',
+    'માઇક્રોવેવ ગરમ થતું નહોતું. રોહને એ જ દિવસે HV ડાયોડ બદલી દીધો, ફરી બોલાવવો ન પડ્યો, અને બિલ પણ ચોખ્ખું મળ્યું.',
+    'मायक्रोवेव्ह गरम होत नव्हता. रोहनने त्याच दिवशी HV डायोड बदलला, पुन्हा बोलवावे लागले नाही, आणि बिलही स्पष्ट मिळाले.',
+    'ಮೈಕ್ರೋವೇವ್ ಬಿಸಿಯಾಗುತ್ತಿರಲಿಲ್ಲ. ರೋಹನ್ ಅದೇ ದಿನ HV ಡಯೋಡ್ ಬದಲಿಸಿದ, ಮತ್ತೆ ಕರೆಯಬೇಕಾಗಲಿಲ್ಲ, ಬಿಲ್ ಕೂಡ ಸ್ಪಷ್ಟವಾಗಿತ್ತು.',
+  ],
+  'lp.story.barot': [
+    'Fridge thanda nahi kar raha tha. Mukeshbhai ki salah se pehli hi visit mein relay badal gaya, aur ghar ka doodh-sabzi kharab hone se bach gaya.',
+    'फ्रिज ठंडा नहीं कर रहा था। मुकेशभाई की सलाह से पहली ही विज़िट में रिले बदल गया, और घर का दूध-सब्ज़ी ख़राब होने से बच गया।',
+    "The fridge stopped cooling. With Mukeshbhai's advice the relay was replaced on the very first visit, and the milk and vegetables at home were saved.",
+    'ફ્રિજ ઠંડું કરતું નહોતું. મુકેશભાઈની સલાહથી પહેલી જ મુલાકાતમાં રિલે બદલાઈ ગયું, અને ઘરનું દૂધ-શાક બગડતાં બચી ગયું.',
+    'फ्रीज थंड करत नव्हता. मुकेशभाईंच्या सल्ल्याने पहिल्याच भेटीत रिले बदलला, आणि घरचे दूध-भाज्या खराब होण्यापासून वाचल्या.',
+    'ಫ್ರಿಜ್ ತಣ್ಣಗಾಗುತ್ತಿರಲಿಲ್ಲ. ಮುಕೇಶ್‌ಭಾಯ್ ಸಲಹೆಯಿಂದ ಮೊದಲ ಭೇಟಿಯಲ್ಲೇ ರಿಲೇ ಬದಲಾಯಿತು, ಮನೆಯ ಹಾಲು-ತರಕಾರಿ ಹಾಳಾಗದೆ ಉಳಿಯಿತು.',
+  ],
+  'lp.stories.note': [
+    'Is hisse ke sab log (technician, Ustaad, maalik aur do customer) demo shop ke kaalpanik log hain, asli log nahi. Unki baatein wahi dikhati hain jo app sach mein karta hai. Demo kholkar khud dekhiye.',
+    'इस हिस्से के सभी लोग (टेक्नीशियन, उस्ताद, मालिक और दो ग्राहक) डेमो दुकान के काल्पनिक लोग हैं, असली लोग नहीं। उनकी बातें वही दिखाती हैं जो ऐप सच में करता है। डेमो खोलकर ख़ुद देखिए।',
+    'Everyone here (the technician, the Ustaad, the owner and two customers) is a fictional person from the demo shop, not a real one. What they say shows what the app really does. Open the demo and see for yourself.',
+    'આ ભાગના બધા લોકો (ટેક્નિશિયન, ઉસ્તાદ, માલિક અને બે ગ્રાહક) ડેમો દુકાનના કાલ્પનિક લોકો છે, સાચા લોકો નહીં. તેમની વાતો એ જ બતાવે છે જે એપ ખરેખર કરે છે. ડેમો ખોલીને જાતે જુઓ.',
+    'या भागातील सर्व लोक (टेक्निशियन, उस्ताद, मालक आणि दोन ग्राहक) डेमो दुकानातील काल्पनिक लोक आहेत, खरे लोक नाहीत. त्यांचे बोलणे तेच दाखवते जे अ‍ॅप खरोखर करते. डेमो उघडून स्वतः पाहा.',
+    'ಇಲ್ಲಿರುವ ಎಲ್ಲರೂ (ತಂತ್ರಜ್ಞ, ಉಸ್ತಾದ್, ಮಾಲೀಕ ಮತ್ತು ಇಬ್ಬರು ಗ್ರಾಹಕರು) ಡೆಮೊ ಅಂಗಡಿಯ ಕಾಲ್ಪನಿಕ ವ್ಯಕ್ತಿಗಳು, ನಿಜವಾದವರಲ್ಲ. ಅವರ ಮಾತುಗಳು ಆ್ಯಪ್ ನಿಜವಾಗಿ ಮಾಡುವುದನ್ನೇ ತೋರಿಸುತ್ತವೆ. ಡೆಮೊ ತೆರೆದು ನೀವೇ ನೋಡಿ.',
+  ],
 } as const satisfies Record<string, Six>;

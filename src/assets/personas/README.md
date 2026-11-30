@@ -9,3 +9,4 @@ File names: `rohan.webp`, `imran.webp`, `jignesh.webp`, `sunil.webp`, `ramesh.we
 Keep each small: a square of about 256 px is plenty for the 56 px avatar.
 
 `customer.webp`: a fictional homemaker customer, for the landing page's "Who gains what" card (the drawn microwave is shown when it is missing).
+`shah.webp` and `barot.webp`: Hema Shah and Meena Barot, two fictional customers of the demo shop, in the landing page's demo stories.
