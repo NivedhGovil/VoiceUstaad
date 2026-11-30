@@ -591,7 +591,7 @@ function FixRow({ record, open }: { record: FixRecord; open: Open }) {
         </span>
         <span className="list__meta">
           {[
-            record.decidedBy ? t(record.status === 'rejected' ? 'kb.rejectedBy' : 'kb.approvedBy', { name: nameOf(record.decidedBy) }) : '',
+            record.decidedBy ? t(record.status === 'rejected' ? 'kb.rejectedBy' : 'kb.approvedBy', { name: nameOf(record.decidedBy) }) : record.trusted === 'worked' ? t('kb.worked') : '',
             formatDate(record.decidedAt ?? record.submittedAt, lang),
           ]
             .filter(Boolean)
@@ -644,9 +644,11 @@ function FixDetail({ fixId, open }: { fixId: string; open: Open }) {
   const missing = t('portal.missing');
   const decided = record.decidedBy
     ? `${t(record.status === 'rejected' ? 'kb.rejectedBy' : 'kb.approvedBy', { name: nameOf(record.decidedBy) })} · ${formatDate(record.decidedAt, lang)}`
-    : record.origin === 'seed'
-      ? t('kb.seedApproved')
-      : '';
+    : record.trusted === 'worked'
+      ? `${t('kb.worked')} · ${formatDate(record.decidedAt, lang)}`
+      : record.origin === 'seed'
+        ? t('kb.seedApproved')
+        : '';
   return (
     <article className="portal__record" data-testid="fix-detail">
       <h2>{capitalize(fixDone(f, record.fix))}</h2>

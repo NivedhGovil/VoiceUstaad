@@ -24,7 +24,7 @@ export const S6 = {
   'map.notYet': ['abhi nahi', 'अभी नहीं', 'not yet'],
   'map.verifiedTitle': ['Verified job', 'वेरिफ़ाइड जॉब', 'Verified jobs'],
   'map.pendingTitle': ['Manzoori baaki', 'मंज़ूरी बाक़ी', 'Awaiting approval'],
-  'map.empty': ['Abhi naksha khaali hai. Pehle job poore hon aur Ustaad unhe pakka karein.', 'अभी नक्शा ख़ाली है। पहले जॉब पूरे हों और उस्ताद उन्हें पक्का करें।', 'The map is empty for now. It fills as jobs are completed and the Ustaad approves them.'],
+  'map.empty': ['Abhi naksha khaali hai. Job poore hote hi bharta jayega.', 'अभी नक्शा ख़ाली है। जॉब पूरे होते ही भरता जाएगा।', 'The map is empty for now. It fills as jobs are completed.'],
 
   // --- impact, for the owner ---
   'imp.title': ['Dukaan ka hisaab-kitaab', 'दुकान का लेखा-जोखा', 'What the shop got done'],

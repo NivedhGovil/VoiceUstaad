@@ -346,13 +346,23 @@ const SHOWN_END = '\uE001';
 export function screenOnly<T extends string | false | undefined | null>(text: T): T {
   return (text ? `${SHOWN_START}${text}${SHOWN_END}` : text) as T;
 }
-/** The text as shown: the marks removed, the words kept. */
-export const asShown = (text: string): string => text.replace(/[\uE000\uE001]/g, '');
+/** Marks words to be said but not shown: the spoken form of something the screen puts another way. */
+export function sayOnly<T extends string | false | undefined | null>(text: T): T {
+  return (text ? `\uE002${text}\uE003` : text) as T;
+}
+/** The text as shown: the said-only words removed, the other marks removed, the words kept. */
+export const asShown = (text: string): string =>
+  text
+    .replace(/\uE002[^\uE003]*\uE003/g, ' ')
+    .replace(/[\uE000-\uE003]/g, '')
+    .replace(/\s+([,.।:;])/gu, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 /** The text as said: the marked words left out. */
 export const asSaid = (text: string): string =>
   text
     .replace(/\uE000[^\uE001]*\uE001/g, ' ')
-    .replace(/[\uE000\uE001]/g, '')
+    .replace(/[\uE000-\uE003]/g, '')
     .replace(/\s+([,.।:;])/gu, '$1')
     .replace(/^[\s,.।:;]+/u, '')
     .replace(/\s{2,}/g, ' ')

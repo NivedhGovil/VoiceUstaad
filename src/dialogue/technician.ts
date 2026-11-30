@@ -1670,22 +1670,33 @@ function saveJob(ctx: Ctx, draft: JobDraft, quiet = false): Job {
   if (!record) {
     // An Ustaad's own work on a machine he covers needs nobody else's yes.
     const byUstaad = user.role === 'ustaad' && ustaadIdFor(db, user.id, machine) === user.id;
+    // A fix that worked on the job is trusted at once: it does not wait in the Ustaad's queue.
+    // His time is for what was not solved. He can still reject it or send it back from Records.
+    // Without a fault it vouches for nothing yet: the Ustaad says what it fixed.
+    const trust = byUstaad || draft.symptoms.some(isFault);
     const created: FixRecord = {
       id: newId(db, 'fix', 'F', 3),
       machine,
       brand: draft.brand,
       symptoms: [...draft.symptoms],
       fix,
-      status: byUstaad ? 'approved' : 'pending',
+      status: trust ? 'approved' : 'pending',
       origin: 'job',
       submittedBy: user.id,
       submittedAt: now,
       statement: draft.statement,
-      ...(byUstaad ? { decidedBy: user.id, decidedAt: now } : {}),
+      ...(byUstaad ? { decidedBy: user.id, decidedAt: now } : trust ? { trusted: 'worked' as const, decidedAt: now } : {}),
     };
     db.fixes.push(created);
     record = created;
     createdFixRecordId = created.id;
+  }
+  // A fix still waiting for the Ustaad that has now worked on a job is trusted too, unless it
+  // was sent back (customers came back) or he asked for more detail: those stay with him.
+  let fixBefore: FixRecord | undefined;
+  if (record.status === 'pending' && !record.recheck && !record.infoRequest && draft.symptoms.some(isFault)) {
+    fixBefore = structuredClone(record);
+    Object.assign(record, { status: 'approved', trusted: 'worked', decidedAt: now });
   }
 
   const open = draft.openJobId ? db.jobs.find((j) => j.id === draft.openJobId && j.status === 'open') : undefined;
@@ -1716,7 +1727,7 @@ function saveJob(ctx: Ctx, draft: JobDraft, quiet = false): Job {
 
   convo.pending = null;
   convo.lastDiagnosis = null;
-  convo.lastSave = { jobId: job.id, previous, createdFixRecordId, at: now };
+  convo.lastSave = { jobId: job.id, previous, createdFixRecordId, ...(fixBefore ? { fixBefore } : {}), at: now };
   if (!quiet) say(ctx, M.jobDone, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
   if (draft.sendAfter) startSend(ctx, { ...draft.sendAfter, jobId: job.id });
   return job;
@@ -1892,7 +1903,12 @@ export function undoLastJob(source: DB, userId: string, now: number): DB {
   if (save.createdFixRecordId) {
     const stillUsed = db.jobs.some((j) => j.fixRecordId === save.createdFixRecordId);
     const at = db.fixes.findIndex((f) => f.id === save.createdFixRecordId);
-    if (!stillUsed && at >= 0 && db.fixes[at].status === 'pending') db.fixes.splice(at, 1);
+    if (!stillUsed && at >= 0 && (db.fixes[at].status === 'pending' || db.fixes[at].trusted === 'worked')) db.fixes.splice(at, 1);
+  }
+  // A waiting fix this save trusted goes back to waiting.
+  if (save.fixBefore) {
+    const at = db.fixes.findIndex((f) => f.id === save.fixBefore?.id);
+    if (at >= 0 && db.fixes[at].trusted === 'worked') db.fixes[at] = save.fixBefore;
   }
   convo.lastSave = null;
   convo.pending = null;
