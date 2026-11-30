@@ -827,7 +827,7 @@ No other network calls are made. There is no analytics and no font CDN, and the 
 npm test
 ```
 
-1,039 unit and acceptance tests (Vitest), in 44 files. They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
+1,055 unit and acceptance tests (Vitest), in 46 files. They include every quoted line in the brief, asserted word for word against the seeded shop, in Hinglish, Hindi and English.
 
 Two independent reviews shaped them. The first, of the conversation logic, found twenty ways the app could save, approve or say something nobody meant; each is fixed and has its test in `src/dialogue/hardening.test.ts` (107 tests). The second, of the login page, Ustaads by product, the speech changes and internet answers, found a dozen more, among them a speech guess that could become "yes" and a demo step that could speak as the wrong person; those fixes are tested in `src/voice/rerank.test.ts`, `src/app/people.test.ts`, `src/dialogue/web.test.ts` and `server/assist.test.ts`.
 
@@ -1124,7 +1124,7 @@ Every request of the working day was listed from the conversation and checked. `
 npx playwright test e2e/requirements.spec.ts --trace off
 ```
 
-Last full run (30 Nov, after the owner's portal and the corrections work): type check clean; **1,039 unit tests and 192 browser tests (26 of them the request checks, including a Kannada speaker answered in Kannada by microphone) all pass**; `npm run loadtest` (50 people at once for 60 s) made 64,000 requests with **0 failed**, the server stayed up (60 MB before, 123 MB at peak) and every saved shop was whole; the six-language quality sweep found no issues; a fresh clone builds and starts with no `.env` and no keys (`/healthz` 200); the Docker image's files start the server (`/healthz` 200).
+Last full run (30 Nov, after the owner reports and the two-job rule): type check clean; **1,055 unit tests and 192 browser tests (26 of them the request checks, including a Kannada speaker answered in Kannada by microphone) all pass**; `npm run loadtest` (50 people at once for 60 s) made 64,720 requests with **0 failed**, the server stayed up (59 MB before, 122 MB at peak) and every saved shop was whole; the six-language quality sweep found no issues; a fresh clone builds and starts with no `.env` and no keys (`/healthz` 200); the Docker image's files start the server (`/healthz` 200).
 
 **Quality sweep** (a phone-sized browser, all six languages, the landing page and every app screen and menu sheet): no untranslated text or raw text keys, no sideways scrolling, no broken images, no console errors, and no serious or critical accessibility problems by the axe WCAG 2 A/AA rules (the answer "Yes" button and one small label were darkened for contrast, and every swipe row can now be reached with the keyboard). **First load**, with a phone-speed processor: about 1.5 s on fast 4G and 3.7 s on slow 4G; the app's script is about 490 KB compressed, sent gzipped and cached for a year (the page itself is always checked, so a new version shows on the next load).
 
