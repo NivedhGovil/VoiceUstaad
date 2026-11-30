@@ -445,6 +445,9 @@ export function Welcome() {
             </a>
           </p>
         </address>
+        <p className="lp__version" data-testid="lp-version">
+          {t('lp.version')} {typeof __APP_BUILD__ === 'string' ? __APP_BUILD__ : ''}
+        </p>
       </footer>
     </main>
   );

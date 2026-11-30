@@ -1249,8 +1249,9 @@ button:disabled {
   filter: brightness(1.12);
 }
 .answer--yes {
-  background: #1f9d5b;
-  border-color: #1f9d5b;
+  /* Dark enough for white text to read clearly (WCAG AA). */
+  background: #177a4b;
+  border-color: #177a4b;
   font-size: var(--fs-xl);
 }
 .answer--no {
@@ -7634,7 +7635,7 @@ details.websources summary::-webkit-details-marker {
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--brand-2);
+  color: #9a4700;
 }
 .how30 h2 {
   margin: 0 0 14px;
@@ -7779,4 +7780,20 @@ details.websources summary::-webkit-details-marker {
   font-weight: 900;
   font-size: var(--fs-md);
   color: var(--brand-2);
+}
+
+/* A swipe row reached with the keyboard shows where the focus is. */
+.carousel__track:focus-visible,
+.calls__frames:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 3px;
+}
+
+/* Which build this is, small, for anyone checking the page is up to date. */
+.lp__version,
+.menu__version {
+  margin: 10px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  text-align: center;
 }
