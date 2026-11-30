@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { UiKey } from '../../i18n/ui';
 import { Carousel, PhotoCard } from '../Carousel';
 import { personaPhoto } from '../faces';
+import { TechFeedback } from './TechFeedback';
 import { BookIcon, CheckIcon, CrossIcon, MicIcon, ShieldIcon, StoreIcon, ToolboxIcon, UserIcon } from '../icons';
 
 type T = (key: UiKey, vars?: Record<string, string | number>) => string;
@@ -110,6 +111,9 @@ export function CallsStory({ t }: { t: T }) {
         <PhotoCard n={2} photo={personaPhoto('rohan-scene')} icon={<MicIcon size={18} />} title={t('lp.vs.2.t')} body={t('lp.vs.2.b')} />
         <PhotoCard n={3} photo={personaPhoto('jignesh-scene')} icon={<BookIcon size={18} />} title={t('lp.vs.3.t')} body={t('lp.vs.3.b')} />
       </Carousel>
+
+      {/* Real feedback from working technicians (also in the stories section). */}
+      <TechFeedback t={t} testId="lp-feedback" />
 
       <h3 className="calls__gainsT">{t('lp.calls.gains')}</h3>
       <Carousel label={t('lp.calls.gains')} testId="calls-gains" className="carousel--gains" auto={6000}>

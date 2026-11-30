@@ -6,6 +6,7 @@ import { guideCounts } from '../../kb/guide';
 import { ALL_MACHINES, catalogCounts } from '../../lexicon';
 import { approvedStories, sendStory, storiesOn, type SendResult, type Story, type StoryRole } from '../../store/stories';
 import { Carousel } from '../Carousel';
+import { TechFeedback } from './TechFeedback';
 import { MachineIcon } from '../machineIcons';
 import { MachineScene } from './HeroReel';
 import { BookIcon, CheckIcon, PlayIcon, WrenchIcon } from '../icons';
@@ -203,6 +204,8 @@ export function DemoStories({ t, onDemo }: { t: T; onDemo(): void }) {
   return (
     <section className="lp__section" data-testid="lp-stories">
       <h2>{t('lp.stories.title')}</h2>
+      {/* Real feedback first, then the demo shop's fictional people (labelled). */}
+      <TechFeedback t={t} testId="lp-stories-feedback" />
       <p className="lp__lead">{t('lp.stories.note')}</p>
       <h3 className="lp__subhead">{t('lp.stories.customers')}</h3>
       <Carousel label={t('lp.stories.customers')} testId="lp-customers" className="carousel--stories" auto={5500}>
