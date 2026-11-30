@@ -537,6 +537,8 @@ export interface Message {
   id: string;
   at: number;
   from: 'user' | 'app';
+  /** The safety warning was already given for this machine, so this reply and its card leave it out. */
+  noSafety?: boolean;
   /** What is shown. */
   text: string;
   /**
@@ -633,6 +635,8 @@ export interface Conversation {
   tapMode: boolean;
   /** What the last "yes" saved, so it can be undone in one step. */
   lastSave?: LastSave | null;
+  /** When each machine's safety warning was last given in this conversation: it is said once, not every reply. */
+  safetySaid?: Record<string, number>;
 }
 
 export interface LastSave {

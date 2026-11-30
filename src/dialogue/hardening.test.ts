@@ -246,7 +246,8 @@ describe('ruling a part out', () => {
     db = tech(db, 'Diode theek hai.', IDS.imran);
     db = tech(db, 'Magnetron bhi theek hai', IDS.imran);
     expect(said(db, IDS.imran)).toBe(
-      'LG microwave, garam nahi ho raha. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: HV capacitor check karo, short hoga toh badal do.',
+      // He was warned on his first answer about this machine; it is not repeated.
+      'LG microwave, garam nahi ho raha. Rameshbhai ka jawab: HV capacitor check karo, short hoga toh badal do.',
     );
     expect(db.questions.filter((q) => q.status === 'pending')).toHaveLength(0);
     // If that part is fine too, the question goes back to him rather than round in a circle.

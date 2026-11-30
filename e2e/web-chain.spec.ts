@@ -66,11 +66,10 @@ test('a real lookup: the page asks its own server, the server asks the API, and 
 
   // A back-and-forth: what he found goes back with the conversation so far.
   await say(page, 'mica sheet theek hai, ab kya dekhun');
-  await expect(replies(page).nth(-2)).toHaveText(
+  await expectReply(
+    page,
     'Internet se mila, shop ka pakka record nahi: Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
   );
-  // That is the second internet answer: the Ustaad is offered next, in so many words.
-  await expectReply(page, /^Internet par do baar dekh liya\./);
   // The second answer comes with the page it was found on in that turn.
   await expect(page.getByTestId('web-card').last().getByTestId('web-source')).toHaveText([/Waveguide damage in a microwave oven/]);
   const second = (await seen())[1];
@@ -78,12 +77,14 @@ test('a real lookup: the page asks its own server, the server asks the API, and 
   expect(second.body.messages[0].content).toContain('Already checked and found fine: mica sheet');
   expect(second.body.messages[2].content).toBe('mica sheet theek hai, ab kya dekhun');
 
-  // It still does not work: the brief's own line, and nothing is sent until "yes".
+  // It still does not work: a third search, then the brief's own line; nothing is sent until "yes".
+  await answer(page, 'Nahi bana');
+  await expect(page.getByTestId('web-card')).toHaveCount(3);
   await answer(page, 'Nahi bana');
   await expectReply(page, 'Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
   await answer(page, 'Yes');
   await expectReply(page, 'Bhej diya. Jawab aane tak part mat badlo.');
-  expect(await seen()).toHaveLength(2);
+  expect(await seen()).toHaveLength(3);
 });
 
 test('nothing about the customer or the shop goes with a lookup', async ({ page }) => {

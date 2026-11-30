@@ -53,7 +53,7 @@ test('a fridge question goes to the fridge Ustaad, a microwave question to the m
   await say(page, 'Condenser fan check karo');
   await answer(page, 'Yes');
   await page.getByTestId('nav-technician').click();
-  await expectReply(page, 'Jawab aa gaya. Samsung fridge, awaaz aa rahi hai. Plug nikaalo. Mukeshbhai ka jawab: Condenser fan check karo.');
+  await expectReply(page, 'Jawab aa gaya. Samsung fridge, awaaz aa rahi hai. Mukeshbhai ka jawab: Condenser fan check karo.');
 });
 
 test('a technician can choose a different Ustaad for a machine at login', async ({ page }) => {

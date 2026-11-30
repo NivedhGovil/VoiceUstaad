@@ -235,7 +235,7 @@ test('two repeat visits send a fix back to Rameshbhai; until he decides, every a
   await say(page, 'fan dheere chal raha hai');
   await expectReply(
     page,
-    'Fan, dheere chal raha hai. Main switch band karo. Fan ke aise 3 mein se 3 mein capacitor kharab nikla. Is fix ke baad 2 baar customer wapas aaya, Rameshbhai dobara check kar rahe hain. Bill lagbhag ₹180.',
+    'Fan, dheere chal raha hai. Fan ke aise 3 mein se 3 mein capacitor kharab nikla. Is fix ke baad 2 baar customer wapas aaya, Rameshbhai dobara check kar rahe hain. Bill lagbhag ₹180.',
   );
   await expect(page.getByTestId('fix-recheck').last()).toHaveText('2 baar customer wapas aaya · Rameshbhai dobara check kar rahe hain');
 
@@ -247,7 +247,7 @@ test('two repeat visits send a fix back to Rameshbhai; until he decides, every a
   await expectReply(page, 'Pakka ho gaya.');
   await page.getByTestId('nav-technician').click();
   await say(page, 'fan dheere chal raha hai');
-  await expectReply(page, 'Fan, dheere chal raha hai. Main switch band karo. Fan ke aise 3 mein se 3 mein capacitor kharab nikla. Bill lagbhag ₹180.');
+  await expectReply(page, 'Fan, dheere chal raha hai. Fan ke aise 3 mein se 3 mein capacitor kharab nikla. Bill lagbhag ₹180.');
   await expect(page.getByTestId('fix-recheck')).toHaveCount(0);
 });
 

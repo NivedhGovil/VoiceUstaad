@@ -145,7 +145,7 @@ test('steps 8–9: Rameshbhai approves, tips and answers; Rohan and the next ask
   await page.getByTestId('nav-technician').click();
   await expect(page.getByTestId('user-chip')).toContainText('Rohan');
   await expect(replies(page).nth(-2)).toHaveText('Rameshbhai ne aapka fix pakka kar diya: Samsung microwave, HV capacitor badla. Tip: HV fuse bhi check karna.');
-  await expectReply(page, 'Jawab aa gaya. IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do.');
+  await expectReply(page, 'Jawab aa gaya. IFB microwave, sparking. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do.');
 
   // Whoever asks next hears it too.
   await switchTo(page, 'u_imran');
@@ -255,7 +255,8 @@ test('reply language follows the person: Hindi and English', async ({ page }) =>
   await page.getByTestId('profile-save').click();
   await expect(page.getByTestId('bolo')).toContainText('Speak');
   await say(page, 'LG microwave is not heating');
-  await expectReply(page, 'LG microwave, not heating. Unplug it and discharge the capacitor. In 9 of 11 LG jobs like this, the HV diode was faulty. Check the ₹40 HV diode before replacing the magnetron. Bill is about ₹350.');
+  // The warning was given with the Hindi answer a moment ago; it is not repeated in English.
+  await expectReply(page, 'LG microwave, not heating. In 9 of 11 LG jobs like this, the HV diode was faulty. Check the ₹40 HV diode before replacing the magnetron. Bill is about ₹350.');
 });
 
 test('the demo guide runs scripted steps in one tap each', async ({ page }) => {
