@@ -8,6 +8,9 @@ import { ChevronRight } from './icons';
  * people who ask for less motion. Every card is real content in the page,
  * so screen readers and search read them all.
  */
+/** The slowest a carousel moves on by itself, so every card can be read. */
+const MIN_AUTO_MS = 7000;
+
 export function Carousel({
   children,
   label,
@@ -53,13 +56,15 @@ export function Carousel({
     if (still || !auto || slides.length < 2) return;
     const timer = window.setInterval(() => {
       const el = track.current;
-      if (!el || hovering.current || Date.now() - touched.current < 8000) return;
+      // After a touch, a tap or an arrow, it waits a good while before moving on by itself.
+      if (!el || hovering.current || Date.now() - touched.current < 20000) return;
       // Only move while it is on screen.
       const box = el.getBoundingClientRect();
       if (box.bottom < 0 || box.top > window.innerHeight) return;
       const now = Math.round(el.scrollLeft / step());
       go(now >= last() ? 0 : now + 1);
-    }, auto);
+      // Never faster than one card in seven seconds: time to read it, at any age.
+    }, Math.max(auto, MIN_AUTO_MS));
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auto, slides.length, go]);

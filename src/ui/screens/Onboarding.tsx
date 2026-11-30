@@ -20,6 +20,7 @@ import { createSeed, IDS } from '../../store/seed';
 import { Button, Field, SourceTag } from '../kit';
 import { CallsStory } from './CallsStory';
 import { InsideTheApp, RealReplies } from './LandingShowcase';
+import { HowInThirty, JumpNav } from './LandingHow';
 import { DemoStories, LibrarySection, RealStories } from './LandingProof';
 import { HeroReel } from './HeroReel';
 
@@ -216,7 +217,11 @@ export function Welcome() {
         <p className="lp__trust">
           <CheckIcon size={16} /> {t('lp.trust')}
         </p>
+        <JumpNav t={t} />
       </section>
+
+      {/* 1a. The whole idea in thirty seconds: three steps, each with a face. */}
+      <HowInThirty t={t} />
 
       {/* Shops this phone has opened, newest first, with who was last in: one tap carries on. */}
       {own.length > 0 && (
