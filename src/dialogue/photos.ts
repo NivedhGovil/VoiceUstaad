@@ -1,7 +1,7 @@
 import type { Choice, DB, PhotoResult, Question, TechPending } from '../domain/types';
 import type { Tpl } from '../i18n/messages';
 import type { Parsed } from '../nlu/parse';
-import { nameOf, newId, openCtx, reply, type Ctx } from './core';
+import { nameOf, newId, openCtx, per, reply, type Ctx } from './core';
 
 /**
  * After the Ustaad has answered and his answer did not fix it.
@@ -100,13 +100,13 @@ const LABEL = {
   without: { hinglish: 'Bina photo ke bhejo', hi: 'बिना फ़ोटो के भेजो', en: 'Send without photos', gu: 'ફોટા વગર મોકલો', mr: 'फोटोशिवाय पाठवा', kn: 'ಫೋಟೋ ಇಲ್ಲದೆ ಕಳುಹಿಸಿ' },
 } as const;
 
-export const workedChoices = (ctx: Ctx): Choice[] => [
-  { label: LABEL.worked[ctx.lang], payload: { kind: 'web_worked' }, tone: 'yes' },
-  { label: LABEL.failed[ctx.lang], payload: { kind: 'web_failed' }, tone: 'no' },
+export const workedChoices = (_ctx?: Ctx): Choice[] => [
+  { label: per((lang) => LABEL.worked[lang]), payload: { kind: 'web_worked' }, tone: 'yes' },
+  { label: per((lang) => LABEL.failed[lang]), payload: { kind: 'web_failed' }, tone: 'no' },
 ];
-const photoChoices = (ctx: Ctx): Choice[] => [
-  { label: LABEL.added[ctx.lang], payload: { kind: 'photos_added' }, tone: 'yes' },
-  { label: LABEL.without[ctx.lang], payload: { kind: 'escalate' }, tone: 'plain' },
+const photoChoices = (_ctx?: Ctx): Choice[] => [
+  { label: per((lang) => LABEL.added[lang]), payload: { kind: 'photos_added' }, tone: 'yes' },
+  { label: per((lang) => LABEL.without[lang]), payload: { kind: 'escalate' }, tone: 'plain' },
 ];
 
 /** The question goes back to its Ustaad, with what is known now. */

@@ -105,7 +105,7 @@ describe("Rameshbhai's words are read back before they are kept", () => {
     db = tech(db, 'yes');
     db = enter(db);
     db = ust(db, 'Yes, next');
-    expect(replies(db, IDS.ramesh)).toEqual(['Pakka ho gaya.', 'Rohan ka sawaal: IFB microwave mein sparking. mica sheet, andar ki body (cavity) check ho chuka hai.']);
+    expect(replies(db, IDS.ramesh)).toEqual(['Pakka ho gaya.', 'Rohan ka sawaal: IFB microwave mein sparking. mica sheet, andar ki body (cavity), magnetron check ho chuka hai.']);
     expect(samsungFix(db)).toMatchObject({ status: 'approved' });
     expect(samsungFix(db).tip).toBeUndefined();
   });
@@ -238,7 +238,7 @@ describe('ruling a part out', () => {
     db = tech(db, 'yes');
     db = enter(db);
     db = ust(db, 'no');
-    expect(said(db, IDS.ramesh)).toBe('Rohan ka sawaal: LG microwave mein garam nahi ho raha. HV diode, magnetron, HV fuse check ho chuka hai.');
+    expect(said(db, IDS.ramesh)).toBe('Rohan ka sawaal: LG microwave mein garam nahi ho raha. HV diode, magnetron, HV fuse, door switch, HV capacitor, HV transformer check ho chuka hai.');
     db = ust(db, 'HV capacitor check karo, short hoga toh badal do');
     db = ust(db, 'yes');
 

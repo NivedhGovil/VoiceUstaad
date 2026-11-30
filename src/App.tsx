@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { currentUser, enterScreen, leaveShop, screenShown } from './app/actions';
 import { useUi } from './app/uiState';
-import { setDeviceLang, ustaadFor } from './dialogue/core';
+import { dbIn, setDeviceLang, ustaadFor } from './dialogue/core';
 import { tr, type UiKey } from './i18n/ui';
 import { ustaadIdFor, ustaadQueue } from './kb/kb';
 import { shopOf } from './store/config';
@@ -91,10 +91,12 @@ function DemoBar() {
   );
 }
 
-function ShopApp({ db }: { db: DB }) {
+function ShopApp({ db: stored }: { db: DB }) {
   // Amounts are shown in this shop's currency.
-  setCurrency(db.shop.currency);
+  setCurrency(stored.shop.currency);
   const prefs = usePrefs();
+  // Every reply is kept in all six languages: the conversations show in today's choice at once.
+  const db = useMemo(() => dbIn(stored, prefs.lang), [stored, prefs.lang]);
   const ui = useUi();
   const online = useOnline();
   const wide = useWide();

@@ -8,7 +8,7 @@ import {
 } from '../kb/stats';
 import { fold, tokenize, words } from '../nlu/normalize';
 import type { Parsed } from '../nlu/parse';
-import { nameOf, reply, yesNoChoices, type Ctx } from './core';
+import { nameOf, per, reply, yesNoChoices, type Ctx } from './core';
 
 /**
  * Spoken commands: show, count and change the shop's records by voice.
@@ -470,7 +470,7 @@ export function askToConfirm(ctx: Ctx, command: Extract<Command, { kind: 'comple
     reply(ctx, M.confirmComplete, { what: jobLabel(ctx, f, job) }, { tone: 'question', choices: yesNoChoices(), card: { type: 'results', rows: [{ kind: 'job', jobId: job.id }] } });
     return;
   }
-  const modeLabel = command.mode === 'upi' ? 'UPI' : W.cash[ctx.lang];
+  const modeLabel = command.mode === 'upi' ? 'UPI' : per((lang) => W.cash[lang]);
   reply(ctx, M.confirmPayment, { what: jobLabel(ctx, f, job), amount: job.amount ?? 0, mode: command.mode, modeLabel }, {
     tone: 'question',
     choices: yesNoChoices(),
@@ -502,7 +502,7 @@ export function commandCancelled(ctx: Ctx): void {
 }
 
 export function paymentSaved(ctx: Ctx, job: Job): void {
-  const mode = job.payment === 'upi' ? 'UPI' : job.payment === 'cash' ? W.cash[ctx.lang] : W.due[ctx.lang];
+  const mode = job.payment === 'upi' ? 'UPI' : job.payment === 'cash' ? per((lang) => W.cash[lang]) : per((lang) => W.due[lang]);
   reply(ctx, DONE.paid, { what: jobLabel(ctx, fmtOf(ctx), job), amount: job.amount ?? 0, mode }, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
 }
 

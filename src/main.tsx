@@ -19,7 +19,7 @@ import { getPrefs, subscribePrefs, TEXT_SCALE } from './store/prefs';
 function applyLook(): void {
   const prefs = getPrefs();
   const root = document.documentElement;
-  root.style.setProperty('--ui-zoom', String(TEXT_SCALE[prefs.textSize ?? 'normal']));
+  root.style.setProperty('--ui-zoom', String(TEXT_SCALE[prefs.textSize ?? 'small']));
   root.dataset.font = prefs.font ?? 'anek';
 }
 applyLook();

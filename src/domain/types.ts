@@ -505,7 +505,7 @@ export type Card =
   /** The shop has no verified answer for this fault. */
   | { type: 'no_record'; machine: MachineId; symptoms: SymptomId[]; webOff?: 'not_set_up' | 'offline' }
   /** Guided troubleshooting: the shop's unconfirmed records and the guide's common causes, never shown as the shop's record. */
-  | { type: 'guide'; machine: MachineId; symptoms: SymptomId[]; round: 1 | 2; steps: Array<{ source: 'shop' | 'history' | 'guide'; text: string; expert?: boolean }> }
+  | { type: 'guide'; machine: MachineId; symptoms: SymptomId[]; round: 1 | 2 | 3; steps: Array<{ source: 'shop' | 'history' | 'guide'; text: string; expert?: boolean }> }
   /** What a spoken command found, taken from the records when it was asked. */
   /** A record sent, or about to be sent, to someone in the shop. `share` is a wa.me link for sending it by hand. */
   | { type: 'send'; jobId: string; to: string; status: 'confirm' | 'sending' | 'sent' | 'failed' | 'not_set_up' | 'no_phone'; text: string; share?: string }
@@ -562,6 +562,11 @@ export interface Message {
   card?: Card;
   /** Tap buttons for the valid answers. Only live on the newest message. */
   choices?: Choice[];
+  /**
+   * An app reply in each of the six languages (shown and spoken, its card and
+   * button labels where they differ), so a language change shows at once.
+   */
+  alt?: Partial<Record<Lang, { text: string; say?: { hi: string; en: string }; card?: Card; labels?: string[] }>>;
 }
 
 export type TechPending =
@@ -592,9 +597,10 @@ export type TechPending =
   | { kind: 'info_reply_confirm'; fixRecordId: string; text: string }
   /**
    * Guided troubleshooting before the Ustaad: round 1 shows the commonest causes, then one
-   * question (stage "probe"), then round 2. `shown` are the guide's causes already given.
+   * question (stage "probe"), then round 2, then round 3: two fixes at a time, six at most.
+   * `shown` are the guide's causes already given.
    */
-  | { kind: 'guide'; query: QuerySlots; statement: string; ruledOut: FixKey[]; round: 1 | 2; stage: 'result' | 'probe'; shown: number[]; current?: FixKey[] }
+  | { kind: 'guide'; query: QuerySlots; statement: string; ruledOut: FixKey[]; round: 1 | 2 | 3; stage: 'result' | 'probe'; shown: number[]; current?: FixKey[] }
   /** The Ustaad's answer has arrived: did it fix it? `needPhotos` once photos have been asked for. */
   | { kind: 'after_answer'; questionId: string; needPhotos?: boolean }
   /** A shop answer was given: did it fix it? `fix` is the fix it named. */

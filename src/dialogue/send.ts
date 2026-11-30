@@ -7,7 +7,7 @@ import { isDone, jobTime } from '../kb/stats';
 import { fold, words } from '../nlu/normalize';
 import type { Parsed } from '../nlu/parse';
 import { shopOf } from '../store/config';
-import { machineChoices, newId, openCtx, reply, yesNoChoices, type Ctx } from './core';
+import { machineChoices, newId, openCtx, per, reply, yesNoChoices, type Ctx } from './core';
 
 /**
  * "Send that record to the owner with the receipt": find the job, read it
@@ -424,7 +424,7 @@ export function technicianSendResult(source: DB, userId: string, sendId: string,
   const reason = result.status === 'error' ? result.reason : 'error';
   const partial = result.status === 'error' && result.sent > 0;
   const tpl = reason === 'interrupted' ? S.unknown : S.failed;
-  reply(ctx, tpl, { why: WHY[reason][ctx.lang](who), partial }, {
+  reply(ctx, tpl, { why: per((lang) => WHY[reason][lang](who)), partial }, {
     tone: 'warning',
     card: job ? { type: 'send', jobId: job.id, to: pending.send.to as string, status: 'failed', text: pending.request.text } : undefined,
   });

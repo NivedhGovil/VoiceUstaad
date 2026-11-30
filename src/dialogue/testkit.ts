@@ -9,7 +9,7 @@ import { technicianTurn } from './technician';
  */
 export function pastGuide(db: DB, userId: string, now: () => number): DB {
   let current = db;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     const pending = current.convos[userId]?.pending as TechPending | null | undefined;
     if (pending?.kind !== 'guide') break;
     current =
