@@ -1006,7 +1006,7 @@ Last full run: type check clean; **1,016 unit tests and 186 browser tests (23 of
 
 **Quality sweep** (a phone-sized browser, all six languages, the landing page and every app screen and menu sheet): no untranslated text or raw text keys, no sideways scrolling, no broken images, no console errors, and no serious or critical accessibility problems by the axe WCAG 2 A/AA rules (the answer "Yes" button and one small label were darkened for contrast, and every swipe row can now be reached with the keyboard). **First load**, with a phone-speed processor: about 1.5 s on fast 4G and 3.7 s on slow 4G; the app's script is about 490 KB compressed, sent gzipped and cached for a year (the page itself is always checked, so a new version shows on the next load).
 
-**Which version is this?** The foot of the landing page and the bottom of the ⋯ menu show the build: its commit and when it was built (UTC). Set `BUILD_COMMIT` when building without git (as in Docker) to show the commit there too.
+**Which version is this?** The foot of the landing page and the bottom of the ⋯ menu show the build: its commit and when it was built, in IST (India Standard Time). Set `BUILD_COMMIT` when building without git (as in Docker) to show the commit there too.
 
 **Fixed in this check:** the Docker image copied the server's modules by name and missed `server/speak.mjs` (the spoken-replies module), so a fresh `docker compose up` would have stopped at start. The image now copies every server module, a unit test (`server/dockerfile.test.ts`) fails if any imported module would be missing, and the server was started from exactly the files the image holds.
 
