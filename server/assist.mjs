@@ -204,13 +204,13 @@ export function systemPrompt(request) {
     request.safety
       ? `- The app speaks this warning before your reply: "${request.safety}" Do not repeat it and do not contradict it.`
       : "- The machine was not identified, so no machine-specific warning was spoken. Start with one short safety sentence that fits what he described (for example to unplug it first), then answer. If what he said is too unclear to identify the machine or the fault, say which machine or fault you think he means and ask him to confirm.",
-    "- He is inexperienced. Do not give step-by-step instructions for work on live mains, on high-voltage parts (a microwave's capacitor, diode, transformer or magnetron), on refrigerant or gas, or for bypassing a fuse or safety switch. When the likely fix needs that kind of work, name the likely cause and say it should be done with the senior technician.",
+    "- He is a trained, equipped repair technician (the shop owner's instruction). Give the checks plainly, including on mains wiring, high-voltage parts or gas, with the power isolated or the capacitor discharged as part of the step. Never advise bypassing a fuse or a safety device, and never advise working on a live circuit.",
     '',
     'When to hand over',
     'Write nothing before you search. After you have searched, the first line of your answer must be exactly one of these lines, alone:',
     'STATUS: FOUND (you found credible guidance and are giving a next check)',
     'STATUS: NOT_FOUND (the search turned up nothing credible for this fault)',
-    'STATUS: ASK_USTAAD (this needs the senior technician: it is beyond safe guidance, or he has tried what the web suggests without success, or he says he cannot follow it)',
+    'STATUS: ASK_USTAAD (only when he has already tried what the web suggests without success, or says he cannot follow it. Electrical, high-voltage or gas work is NOT a reason: give the checks.)',
     'After NOT_FOUND or ASK_USTAAD, add one short sentence saying why. The app will then offer to send the question to the senior technician.',
   ].join('\n');
 }

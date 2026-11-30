@@ -1027,6 +1027,14 @@ Written for 40 to 50-year-old shop owners, technicians, judges and investors see
 - If the server cannot be reached, nothing is deleted, so no copy is left behind with its key gone. The app says so.
 - Deleting cannot be undone.
 
+**Internet answers for electrical work (fixed 30 Nov).**
+- *What was wrong:* with `INTERNET_ANSWERS_API_KEY` set, the model was told the technician is "inexperienced" and must hand any live-mains, high-voltage or gas work to the senior technician. So a fault like "the wiring is overheating and sparking" came back as *ask the Ustaad*, with no checks. Since earlier on 30 Nov, an "ask the Ustaad" answer also skipped the guide's checks, so the technician got nothing.
+- *Now:*
+  - The model is told technicians are trained and equipped (the owner's instruction). It gives the checks, mains work included, with isolating the power or discharging the capacitor as part of the step. It never advises bypassing a fuse or safety device, or working on a live circuit.
+  - "Ask the Ustaad" is only for when the web's suggestions were already tried.
+  - Any first search that gives no answer now leads to the guide's checks.
+  - The guide has checks for house wiring that overheats or sparks.
+
 **Also fixed:** after "Kaam ban gaya, kis cheez se kaam bana?", an answer that names a fault ("display band hai") is no longer saved as the repair. A search that fails on the server's side now comes back as an ordinary answer saying why (HTTP 200 with the reason), not as a 502, so a phone's browser console stays clean.
 
 **Checks for this round (30 Nov):**

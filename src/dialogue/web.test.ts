@@ -278,13 +278,9 @@ describe('when it does not help: the internet again, then the standard line and 
     const found = internet(asked(), { status, text: 'ignored' });
     const said3 = replies(found);
     expect(said3.slice(0, 2)).toEqual([SEARCHING, line]);
-    if (status === 'ask_ustaad') {
-      expect(said3[2]).toBe(NO_RECORD);
-    } else {
-      // Never left with nothing: the guide's checks, and past them no second search.
-      expect(said3[2]).toMatch(/Pehle ye do cheezein dekho/);
-      expect(found.convos[IDS.rohan].pending).toMatchObject({ kind: 'guide', research: { state: 'failed' } });
-    }
+    // Never left with nothing: the guide's checks, and past them no second search.
+    expect(said3[2]).toMatch(/Pehle ye do cheezein dekho/);
+    expect(found.convos[IDS.rohan].pending).toMatchObject({ kind: 'guide', research: { state: 'failed' } });
     const db = pastGuide(found, IDS.rohan, tick);
     expect(said(db)).toBe(NO_RECORD);
     expect(db.convos[IDS.rohan].pending).toMatchObject({ kind: 'confirm_escalate' });
