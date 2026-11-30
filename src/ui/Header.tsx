@@ -1,3 +1,4 @@
+import { brandName } from '../i18n/brand';
 import { isVoiceBusy, openSheet } from '../app/uiState';
 import { Face } from './faces';
 import { leaveShop } from '../app/actions';
@@ -48,7 +49,7 @@ export function LangSelect({ testId = 'lang-select' }: { testId?: string }) {
 }
 
 export function Header() {
-  const { user, shop, online, t } = useApp();
+  const { user, shop, online, t, lang } = useApp();
   const prefs = usePrefs();
   return (
     <header className="topbar">
@@ -58,7 +59,9 @@ export function Header() {
       <div className="brand">
         <LogoMark size={34} />
         <div className="brand__text">
-          <span className="brand__name">Voice Ustaad</span>
+          <span className="brand__name" translate="no">
+            {brandName(lang)}
+          </span>
           <span className="brand__shop">
             {shop.name || t('shop.unnamed')}
             {shop.city ? ` · ${shop.city}` : ''}

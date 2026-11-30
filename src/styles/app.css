@@ -1,4 +1,5 @@
 :root {
+  color-scheme: only light;
   /* One type scale for the whole app: every size is one of these seven. */
   --fs-xs: 11px;
   --fs-sm: 12.5px;
@@ -7232,4 +7233,190 @@ html[data-font='system'] {
   .homeperson img {
     animation: none;
   }
+}
+
+/* Landing: real replies, one card per machine. */
+.replycard {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 10px;
+  margin: 0;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.replycard header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.replycard header strong {
+  font-size: var(--fs-md);
+}
+.replycard__prov {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  background: var(--info-bg);
+  color: var(--info);
+}
+.replycard__prov--shop {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.replycard__said {
+  margin: 0;
+  justify-self: end;
+  max-width: 92%;
+  padding: 8px 12px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--ink);
+  color: #fff;
+  font-size: var(--fs-sm);
+}
+.replycard__said small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--brand);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.replycard__reply {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+/* Landing: what the app makes from a finished job. */
+.insidecard {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 10px;
+  margin: 0;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.insidecard header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.insidecard header strong {
+  font-size: var(--fs-md);
+}
+.insidecard__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: #fff;
+}
+.insidecard__icon--wa { background: #25d366; }
+.insidecard__icon--rupee { background: var(--ok); }
+.insidecard__icon--map { background: var(--info); }
+.insidecard__wa {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px 12px 12px 4px;
+  background: #dcf8c6;
+  color: #1b1e25;
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  white-space: pre-wrap;
+  line-height: 1.45;
+  max-height: 260px;
+  overflow: auto;
+}
+.insidecard small {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.insidecard__rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.insidecard__rows dt {
+  color: var(--muted);
+}
+.insidecard__rows dd {
+  margin: 0;
+  font-weight: 650;
+}
+.insidecard__map {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.insidecard__map li {
+  display: grid;
+  grid-template-columns: auto 90px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+}
+.insidecard__bar {
+  display: flex;
+  height: 10px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: #eee7da;
+}
+.insidecard__bar i { background: var(--ok); }
+.insidecard__bar b { background: var(--brand); }
+.insidecard__num {
+  font-weight: 700;
+}
+
+/* Landing: contact, at the very bottom. */
+.lp__contact h2 {
+  margin-bottom: 10px;
+}
+.lp__contactlist {
+  display: grid;
+  gap: 10px;
+  font-style: normal;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.lp__contactlist p {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.lp__contactlist svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--brand);
+}
+.lp__contactlist a {
+  color: inherit;
+  font-weight: 650;
+  word-break: break-all;
 }

@@ -123,6 +123,8 @@ export interface BillView {
   text: string;
   /** wa.me link with the message filled in. */
   whatsappUrl: string;
+  /** mailto link with the same bill as an email: the mail app opens it, and the customer's address goes in there. */
+  emailUrl: string;
 }
 
 export function buildBill(db: DB, job: Job, lang: Lang, shop: EffectiveShop): BillView {
@@ -161,7 +163,11 @@ export function buildBill(db: DB, job: Job, lang: Lang, shop: EffectiveShop): Bi
   const phone = job.customer?.phone?.replace(/\D/g, '');
   const whatsappUrl = `https://wa.me/${phone ?? ''}?text=${encodeURIComponent(text)}`;
 
-  return { billNo, date, shopName: shop.name, customer, machine, fault, work, part, amount: job.amount, warranty, technician, upi, text, whatsappUrl };
+  // The same bill as an email, without WhatsApp's *bold* marks.
+  const subject = [shop.name, `${t('bill', lang)} ${billNo}`].filter(Boolean).join(' · ');
+  const emailUrl = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text.replace(/\*/g, ''))}`;
+
+  return { billNo, date, shopName: shop.name, customer, machine, fault, work, part, amount: job.amount, warranty, technician, upi, text, whatsappUrl, emailUrl };
 }
 
 /* ------------------------------------------------------------------ */

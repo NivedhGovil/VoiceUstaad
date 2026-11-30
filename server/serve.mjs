@@ -100,6 +100,22 @@ if (assist.enabled) {
     console.warn(String(error?.message ?? error));
   }
 }
+/**
+ * Who a request is from, for the per-person limits. Behind an HTTPS tunnel or
+ * a reverse proxy every request comes from the proxy's address, so everyone
+ * would share one limit; with TRUST_PROXY=1 the address the proxy adds last to
+ * X-Forwarded-For is used instead. Off by default, because without a proxy in
+ * front anyone could write that header.
+ */
+const trustProxy = /^(1|true|yes)$/i.test(String(process.env.TRUST_PROXY ?? '').trim());
+/** @param {import('node:http').IncomingMessage} req */
+function clientOf(req) {
+  if (trustProxy) {
+    const forwarded = String(req.headers['x-forwarded-for'] ?? '').split(',').map((part) => part.trim()).filter(Boolean).at(-1);
+    if (forwarded) return forwarded.slice(0, 64);
+  }
+  return req.socket.remoteAddress ?? 'unknown';
+}
 // The page only needs to know whether the feature is on. The key itself is never sent.
 if (runAssist) config.assist = true;
 if (runPhotos) config.photos = true;
@@ -269,7 +285,7 @@ async function handleAssist(req, res) {
   if (!fromThisPage(req) || !/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) {
     return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
   }
-  if (!allowAssist(req.socket.remoteAddress ?? 'unknown')) return sendJson(res, 429, { status: 'error', reason: 'busy' });
+  if (!allowAssist(clientOf(req))) return sendJson(res, 429, { status: 'error', reason: 'busy' });
 
   const abort = new AbortController();
   res.on('close', () => {
@@ -314,7 +330,7 @@ async function handleTranscribe(req, res) {
   if (!fromThisPage(req) || !/^audio\//i.test(String(req.headers['content-type'] ?? ''))) {
     return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
   }
-  if (!allowSpeech(req.socket.remoteAddress ?? 'unknown')) return sendJson(res, 429, { status: 'error', reason: 'busy' });
+  if (!allowSpeech(clientOf(req))) return sendJson(res, 429, { status: 'error', reason: 'busy' });
   const abort = new AbortController();
   res.on('close', () => {
     if (!res.writableEnded) abort.abort();
@@ -346,7 +362,7 @@ async function handleSend(req, res) {
   if (!fromThisPage(req) || !/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) {
     return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
   }
-  if (!allowSend(req.socket.remoteAddress ?? 'unknown') || !allowSendToday('all')) return sendJson(res, 429, { status: 'error', reason: 'busy', sent: 0 });
+  if (!allowSend(clientOf(req)) || !allowSendToday('all')) return sendJson(res, 429, { status: 'error', reason: 'busy', sent: 0 });
   try {
     let body;
     try {
@@ -398,7 +414,7 @@ function readShopBody(req) {
 async function handleShop(req, res) {
   if (!shopStore) return sendJson(res, 404, { status: 'error', reason: 'disabled' });
   if (!fromThisPage(req)) return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
-  if (!allowShop(req.socket.remoteAddress ?? 'unknown')) return sendJson(res, 429, { status: 'error', reason: 'busy' });
+  if (!allowShop(clientOf(req))) return sendJson(res, 429, { status: 'error', reason: 'busy' });
   const key = String(req.headers['x-shop-key'] ?? '');
   try {
     if (req.method === 'GET') return sendJson(res, 200, { status: 'ok', ...shopStore.load(key) });
@@ -441,7 +457,7 @@ async function handlePhotos(req, res) {
   if (!fromThisPage(req) || !/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) {
     return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
   }
-  if (!allowPhotos(req.socket.remoteAddress ?? 'unknown')) return sendJson(res, 429, { status: 'error', reason: 'busy' });
+  if (!allowPhotos(clientOf(req))) return sendJson(res, 429, { status: 'error', reason: 'busy' });
   try {
     const request = validatePhotos(await readPhotoBody(req));
     sendJson(res, 200, await runPhotos(request));
@@ -463,7 +479,7 @@ async function handleStories(req, res, path) {
   if (!storyStore) return sendJson(res, 404, { status: 'error', reason: 'disabled' });
   try {
     if (path === '/api/stories/review') {
-      if (!allowReview(req.socket.remoteAddress ?? 'unknown')) return sendJson(res, 429, { status: 'error', reason: 'busy' });
+      if (!allowReview(clientOf(req))) return sendJson(res, 429, { status: 'error', reason: 'busy' });
       if (!storyStore.canReview(req.headers['x-review-key'])) return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
       if (req.method === 'GET') return sendJson(res, 200, { status: 'ok', stories: storyStore.pending() });
       const body = await readJson(req);
@@ -473,7 +489,7 @@ async function handleStories(req, res, path) {
     if (!fromThisPage(req) || !/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) {
       return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
     }
-    if (!allowStory(req.socket.remoteAddress ?? 'unknown')) return sendJson(res, 429, { status: 'error', reason: 'busy' });
+    if (!allowStory(clientOf(req))) return sendJson(res, 429, { status: 'error', reason: 'busy' });
     storyStore.add(validateStory(await readJson(req)));
     // What was written is not logged.
     console.log('A story was sent for review.');

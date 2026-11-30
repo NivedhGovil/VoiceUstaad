@@ -47,22 +47,36 @@ function writeKeys(keys: Record<string, string>): void {
 
 export const storageOn = (): boolean => runtimeConfig().storage === true;
 
+/**
+ * Keys also held in memory: if the phone cannot store them (storage full, or
+ * the stored list is unreadable), the shop keeps one key for this visit
+ * instead of a new one on every save, which the server would refuse.
+ */
+const memoryKeys: Record<string, string> = {};
+
 /** This shop's key on this device, made the first time it is asked for. */
 export function shopKeyOf(shopId: string): string {
-  const keys = readKeys();
-  if (keys[shopId]) return keys[shopId];
+  const keys = { ...memoryKeys, ...readKeys() };
+  if (keys[shopId]) return (memoryKeys[shopId] = keys[shopId]);
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
   const secret = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   keys[shopId] = `${shopId}.${secret}`;
+  memoryKeys[shopId] = keys[shopId];
   writeKeys(keys);
   return keys[shopId];
 }
 
 let timer: number | null = null;
 let lastSent = '';
+/** One save at a time: a newer change waits for the save in flight, so an older copy never lands last. */
+let inFlight: Promise<void> | null = null;
+let again = false;
+/** After a failed save, try again a little later, not only on the next change. */
+let retry: number | null = null;
+const RETRY_MS = 15_000;
 
-async function push(db: DB): Promise<void> {
+async function pushOnce(db: DB): Promise<void> {
   if (!db.shop.id || db.shop.demo) return;
   const body = JSON.stringify({ db });
   if (body === lastSent) return;
@@ -75,12 +89,39 @@ async function push(db: DB): Promise<void> {
       body,
     });
     const reply = (await response.json().catch(() => ({}))) as { status?: string; savedAt?: number };
-    if (!response.ok || reply.status !== 'ok') return setState('error');
+    if (!response.ok || reply.status !== 'ok') return failed('error');
     lastSent = body;
     setState('saved', reply.savedAt ?? Date.now());
   } catch {
-    setState('offline');
+    failed('offline');
   }
+}
+
+function failed(state: SyncState): void {
+  setState(state);
+  if (retry !== null || typeof window === 'undefined') return;
+  retry = window.setTimeout(() => {
+    retry = null;
+    const current = getActive();
+    if (current && !current.shop.demo) void push(current);
+  }, RETRY_MS);
+}
+
+function push(db: DB): Promise<void> {
+  if (inFlight) {
+    // Saved again once the current save is done, with whatever is newest then.
+    again = true;
+    return inFlight;
+  }
+  inFlight = pushOnce(db).finally(() => {
+    inFlight = null;
+    if (again) {
+      again = false;
+      const current = getActive();
+      if (current && !current.shop.demo) void push(current);
+    }
+  });
+  return inFlight;
 }
 
 /** Save the open shop to the server a moment after it changes. */
@@ -126,6 +167,7 @@ export async function openShopWithKey(key: string): Promise<OpenResult> {
     }
     const keys = readKeys();
     keys[text.slice(0, dot)] = text;
+    memoryKeys[text.slice(0, dot)] = text;
     writeKeys(keys);
     lastSent = JSON.stringify({ db: reply.db });
     addShop(upgrade(reply.db));

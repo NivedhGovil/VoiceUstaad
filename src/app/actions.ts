@@ -125,9 +125,22 @@ export function runPhotoCheck(userId: string): void {
   if (!q) return;
   const id = pending.id;
   photoChecksInFlight.add(id);
+  const shopId = db.shop.id;
   void checkPhotos(photoRequest(db, user, q))
-    .then((result) => update((current) => technicianPhotoResult(current, userId, id, result, Date.now())))
+    .then((result) => updateIfOpen(shopId, (current) => technicianPhotoResult(current, userId, id, result, Date.now())))
+    .catch(() => undefined)
     .finally(() => photoChecksInFlight.delete(id));
+}
+
+/**
+ * Apply a late result (photo check, send, internet answer) to the shop it was
+ * asked from, only while that shop is still open: if it was closed or another
+ * shop opened meanwhile, the result is dropped quietly instead of throwing.
+ */
+function updateIfOpen(shopId: string | undefined, change: (db: DB) => DB): void {
+  const open = getActive();
+  if (!open || open.shop.id !== shopId) return;
+  update(change);
 }
 
 /** A photo for a question, already made small (assist/photos.ts). At most three are kept. */
@@ -165,12 +178,15 @@ const sendsInFlight = new Set<string>();
  * given in their conversation, whatever screen they are on.
  */
 export function runSend(userId: string): void {
-  const pending = getDB().convos[userId]?.pending as TechPending | null | undefined;
+  const db = getDB();
+  const pending = db.convos[userId]?.pending as TechPending | null | undefined;
   if (pending?.kind !== 'sending' || sendsInFlight.has(pending.id)) return;
   const id = pending.id;
+  const shopId = db.shop.id;
   sendsInFlight.add(id);
   void sendRecord(pending.request)
-    .then((result) => update((current) => technicianSendResult(current, userId, id, result, Date.now())))
+    .then((result) => updateIfOpen(shopId, (current) => technicianSendResult(current, userId, id, result, Date.now())))
+    .catch(() => undefined)
     .finally(() => sendsInFlight.delete(id));
 }
 
@@ -224,11 +240,14 @@ export function runWebLookup(userId: string): void {
   }
   if (lookupsInFlight.has(id)) return;
   lookupsInFlight.add(id);
+  const shopId = db.shop.id;
   void askInternet(assistRequest(db, user, pending))
     .then((result) => {
+      if (getActive()?.shop.id !== shopId) return;
       if (onTechnicianScreen(userId)) give(result);
       else answersHeld.set(id, result);
     })
+    .catch(() => undefined)
     .finally(() => lookupsInFlight.delete(id));
 }
 

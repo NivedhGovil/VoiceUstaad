@@ -12,7 +12,7 @@
  * Storage is one JSON file per shop in SHOP_DATA_DIR (in Docker, a volume),
  * written to a temporary file and renamed, so a crash never leaves half a file.
  */
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync, accessSync, constants } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -64,13 +64,44 @@ const same = (/** @type {string} */ a, /** @type {string} */ b) => a.length === 
 export function createShopStore({ dir, now = () => Date.now() }) {
   const fileOf = (/** @type {string} */ id) => join(dir, `${id}.json`);
 
-  /** @param {string} id */
+  /**
+   * A shop's file, or null when there is none. Any other trouble (no
+   * permission, too many open files, a half-read file) is an error, never
+   * "no shop": otherwise the next save would claim the shop with a new key.
+   * @param {string} id
+   */
   function readFile(id) {
+    let text;
     try {
-      return JSON.parse(readFileSync(fileOf(id), 'utf8'));
-    } catch {
-      return null;
+      text = readFileSync(fileOf(id), 'utf8');
+    } catch (error) {
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return null;
+      throw new ShopError('unavailable', 503);
     }
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new ShopError('unavailable', 503);
+    }
+  }
+
+  /**
+   * Each shop's key hash and first-save time, kept after the first read, so a
+   * save does not read and parse the whole stored file only to check the key.
+   * Both never change once a shop exists.
+   * @type {Map<string, { keyHash: string, createdAt: number }>}
+   */
+  const heads = new Map();
+  /** @param {string} id */
+  function headOf(id) {
+    const known = heads.get(id);
+    if (known) return known;
+    const stored = readFile(id);
+    if (!stored) return null;
+    const head = { keyHash: stored.keyHash, createdAt: stored.createdAt };
+    if (heads.size > 5000) heads.clear();
+    heads.set(id, head);
+    return head;
   }
 
   /** @param {string} key */
@@ -92,15 +123,17 @@ export function createShopStore({ dir, now = () => Date.now() }) {
     // Sample data is never kept as anyone's shop.
     if (db.shop.demo) throw new ShopError('demo', 400);
     if (db.shop.id !== id) throw new ShopError('bad_request', 400);
-    const stored = readFile(id);
+    const stored = headOf(id);
     const keyHash = hashOf(secret);
     if (stored && !same(stored.keyHash, keyHash)) throw new ShopError('wrong_key', 403);
     const savedAt = now();
     const body = JSON.stringify({ keyHash, createdAt: stored?.createdAt ?? savedAt, savedAt, db });
     if (Buffer.byteLength(body) > MAX_SHOP_BYTES + 4096) throw new ShopError('too_large', 413);
-    const tmp = `${fileOf(id)}.${process.pid}.tmp`;
+    // A temp name no other save can share, even from another container on the same folder.
+    const tmp = `${fileOf(id)}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
     writeFileSync(tmp, body, { mode: 0o600 });
     renameSync(tmp, fileOf(id));
+    if (!stored) heads.set(id, { keyHash, createdAt: savedAt });
     return { savedAt };
   }
 

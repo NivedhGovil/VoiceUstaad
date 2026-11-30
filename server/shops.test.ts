@@ -44,4 +44,16 @@ describe('real shops kept on the server', () => {
     expect(() => store.save(`s_demo01.${SECRET}`, shop('s_demo01', { demo: true }))).toThrow(expect.objectContaining({ reason: 'demo' }));
     expect(() => store.save(KEY, shop('s_someone'))).toThrow(expect.objectContaining({ reason: 'bad_request' }));
   });
+
+  it('a shop file it cannot read is an error, never "no shop" (so no one can claim it with a new key)', () => {
+    const own = mkdtempSync(join(tmpdir(), 'vu-shops-bad-'));
+    const st = createShopStore({ dir: own, now: () => 5 });
+    writeFileSync(join(own, 's_bad001.json'), '{"keyHash": "half-writ');
+    const key = `s_bad001.${'b'.repeat(43)}`;
+    expect(() => st.load(key)).toThrow(expect.objectContaining({ reason: 'unavailable' }));
+    expect(() => st.save(key, shop('s_bad001'))).toThrow(expect.objectContaining({ reason: 'unavailable' }));
+    // Its temp files are never left behind, and each save writes under its own name.
+    st.save(`s_new001.${'c'.repeat(43)}`, shop('s_new001'));
+    expect(readdirSync(own).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+  });
 });
