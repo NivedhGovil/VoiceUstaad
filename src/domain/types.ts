@@ -605,6 +605,8 @@ export interface Message {
   understood?: Understood;
   tone?: Tone;
   card?: Card;
+  /** What kind of answer this is, where the words alone do not show it: the shop's past cases. */
+  about?: 'past_cases';
   /** Tap buttons for the valid answers. Only live on the newest message. */
   choices?: Choice[];
   /**

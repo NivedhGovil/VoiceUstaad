@@ -4,7 +4,7 @@ import type { Tpl } from '../i18n/messages';
 import { buildBill } from '../jobs/outputs';
 import { canSetUp } from '../kb/kb';
 import { isDone, jobTime } from '../kb/stats';
-import { fold, words } from '../nlu/normalize';
+import { fold, tokenize, words } from '../nlu/normalize';
 import type { Parsed } from '../nlu/parse';
 import { shopOf } from '../store/config';
 import { machineChoices, newId, openCtx, per, reply, yesNoChoices, type Ctx } from './core';
@@ -17,7 +17,8 @@ import { machineChoices, newId, openCtx, per, reply, yesNoChoices, type Ctx } fr
  * person gets a WhatsApp link to send it from their own phone.
  */
 
-const set = (...list: string[]) => new Set(list.map((w) => fold(w)));
+// Folded exactly as a line's words are, so "મોકલો" and "ಕಳುಹಿಸಿ" match what is said in any script.
+const set = (...list: string[]) => new Set(list.flatMap((w) => [fold(w), ...words(tokenize(w)).map((t) => t.fold)]));
 const has = (folds: Set<string>, list: Set<string>): boolean => [...folds].some((w) => list.has(w));
 
 const SEND = set(
@@ -419,6 +420,9 @@ export function startSend(ctx: Ctx, send: SendDraft): void {
 /* ------------------------------------------------------------------ */
 
 /** A mobile number in the line: "9902359757", "+91 99023 59757", "099023-59757". Ten digits, starting 6 to 9. */
+/** The line with its phone number taken out, so "bill 98765 43210" is never read as ₹98,765. */
+export const withoutPhone = (text: string): string => text.replace(/(?:\+?91[\s-]?|\b0)?\b[6-9](?:[\s-]?\d){9}\b/g, ' ');
+
 export function phoneIn(text: string): string | undefined {
   const m = text.replace(/[\s().-]/g, '').match(/(?:\+?91|0)?([6-9]\d{9})(?!\d)/);
   return m ? m[1] : undefined;
