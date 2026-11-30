@@ -162,13 +162,16 @@ describe('a fix is approved for a fault, not for a machine', () => {
 
     // The fix approved with no fault vouches for nothing else: sparking still has no record.
     expect(said(tech(db, 'IFB microwave mein sparking', IDS.sunil), IDS.sunil)).toBe(NO_RECORD);
-    // The same part logged for sparking, once it worked on the job, is trusted for sparking only.
+    // The same part logged for sparking is a trial on the first job, and trusted for sparking
+    // (only) once it has worked on a second.
+    const states: string[] = [];
     for (const [who, brand] of [[IDS.imran, 'IFB'], [IDS.jignesh, 'Samsung'], [IDS.sunil, 'Whirlpool']] as const) {
       db = tech(db, `${brand} microwave, sparking, capacitor badla, 500 rupaye`, who);
       db = tech(db, 'yes', who);
       expect(said(db, who)).toBe('Ho gaya. Bill tayyar hai.');
-      expect(verificationOf(db, db.jobs.at(-1)!)).toBe('verified');
+      states.push(verificationOf(db, db.jobs.at(-1)!));
     }
+    expect(states).toEqual(['pending', 'verified', 'verified']);
     // Nothing that worked waits in his queue.
     expect(ustaadQueue(db, IDS.ramesh)).toHaveLength(0);
   });

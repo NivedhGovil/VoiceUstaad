@@ -6,7 +6,7 @@ import type { Card, Diagnosis, FixKey, Job, JobDraft, Lang, Message, ResultRow, 
 import {
   capitalize, customerName, evidenceLine, faultPhrase, fixDone, machinePhrase, makeFmt, pickLocal, rupees, splitFix, labelText } from '../i18n/format';
 import { formatDate, warrantyText } from '../jobs/outputs';
-import { jobsOfFix, nextFix, recheckOfJobs, reviewerOfFix, verificationOf, type Verification } from '../kb/kb';
+import { isTrial, jobsOfFix, nextFix, recheckOfJobs, reviewerOfFix, verificationOf, type Verification } from '../kb/kb';
 import { getMachine, getSymptom } from '../lexicon';
 import { useApp, useText } from './context';
 import {
@@ -34,12 +34,12 @@ export function SolvedChip({ job }: { job: Job }) {
   );
 }
 
-export function VerifyChip({ status }: { status: Verification }) {
+export function VerifyChip({ status, trial }: { status: Verification; trial?: boolean }) {
   const { t } = useApp();
   const icon = status === 'verified' ? <CheckIcon size={14} /> : status === 'pending' ? <ClockIcon size={14} /> : status === 'rejected' ? <CrossIcon size={14} /> : undefined;
   return (
     <StatusChip tone={VERIFY_TONE[status]} icon={icon}>
-      {t(`status.${status}`)}
+      {status === 'pending' && trial ? t('kb.trial') : t(`status.${status}`)}
     </StatusChip>
   );
 }
@@ -363,6 +363,8 @@ export function JobDoneCard({ jobId }: { jobId: string }) {
   const ustaadName = ustaadNameFor(job.machine);
   const f = makeFmt(lang, 'show');
   const status = verificationOf(db, job);
+  const record = job.fixRecordId ? db.fixes.find((r) => r.id === job.fixRecordId) : undefined;
+  const trial = !!record && isTrial(record);
   const canUndo = db.convos[user.id]?.lastSave?.jobId === job.id;
   const tiles = [
     { type: 'bill', icon: <ChatIcon size={22} />, title: t('tile.bill'), sub: shop.upiId ? t('tile.bill.upi') : t('tile.bill.noUpi') },
@@ -371,7 +373,7 @@ export function JobDoneCard({ jobId }: { jobId: string }) {
       sub: job.warrantyMonths === undefined ? t('tile.hisaab.none') : (warrantyText(job.warrantyMonths, lang) as string),
     },
     { type: 'skill', icon: <BadgeIcon size={22} />, title: t('tile.skill'), sub: db.users.find((u) => u.id === job.technicianId)?.name ?? '' },
-    { type: 'diagnostic', icon: <CardIcon size={22} />, title: t('tile.card'), sub: t(`status.${status}`) },
+    { type: 'diagnostic', icon: <CardIcon size={22} />, title: t('tile.card'), sub: status === 'pending' && trial ? t('kb.trial') : t(`status.${status}`) },
   ] as const;
 
   return (
@@ -380,7 +382,7 @@ export function JobDoneCard({ jobId }: { jobId: string }) {
         <StatusChip tone="ok" icon={<CheckIcon size={14} />}>
           {t('job.saved')}
         </StatusChip>
-        <VerifyChip status={status} />
+        <VerifyChip status={status} trial={trial} />
         <SolvedChip job={job} />
       </header>
       <p className="card__summary">
@@ -389,7 +391,8 @@ export function JobDoneCard({ jobId }: { jobId: string }) {
           {job.fix ? capitalize(fixDone(f, job.fix)) : ''} · {job.amount !== undefined ? rupees(job.amount) : ''} · {job.billNo}
         </span>
       </p>
-      {status === 'pending' && <p className="card__note card__note--warn">{t('job.newFix', { name: ustaadName })}</p>}
+      {status === 'pending' && trial && <p className="card__note">{t('job.trial')}</p>}
+      {status === 'pending' && !trial && <p className="card__note card__note--warn">{t('job.newFix', { name: ustaadName })}</p>}
       {status === 'rejected' && <p className="card__note card__note--bad">{t('job.rejectedFix', { name: ustaadName })}</p>}
       <p className="card__eyebrow">{t('job.outputs')}</p>
       <div className="tiles">
@@ -549,7 +552,7 @@ export function FixRecordCard({ fixRecordId, forUstaad }: { fixRecordId: string;
     <section className={`card card--fix card--${record.status}`} data-testid="fix-card">
       <header className="card__head">
         <StatusChip tone={tone} icon={icon}>
-          {t(`status.${record.status}`)}
+          {isTrial(record) ? t('kb.trial') : t(`status.${record.status}`)}
         </StatusChip>
         <span className="card__eyebrow">
           {record.recheck ? t('ustaad.recheck') : `${t('ustaad.newFix')} · ${nameOf(record.submittedBy)}`}

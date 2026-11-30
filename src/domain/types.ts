@@ -234,6 +234,8 @@ export interface Job {
   repeatVisits?: number;
   /** Saved by itself when the technician said it worked: where the answer that fixed it came from. */
   solvedWith?: 'shop' | 'guide' | 'web' | 'ustaad';
+  /** The question to the Ustaad whose answer solved it, for the time from asking to done. */
+  questionId?: string;
 }
 
 export type FixStatus = 'approved' | 'pending' | 'rejected';
@@ -278,11 +280,17 @@ export interface FixRecord {
    */
   infoRequest?: { text: string; by: string; at: number; reply?: { text: string; at: number } };
   /**
-   * Trusted because it worked on the job: a fix that cured the fault is shop
-   * knowledge at once, without waiting in the Ustaad's queue. He can still
-   * reject it or send it back from Records; customers coming back sends it back too.
+   * Trusted because it worked on the jobs (two, for the same fault): shop knowledge
+   * without waiting in the Ustaad's queue. He can still reject it or send it back
+   * from Records; customers coming back sends it back too.
    */
   trusted?: 'worked';
+  /**
+   * Worked on one job, with its fault named: suggested, but not yet the shop's
+   * trusted knowledge, and not in the Ustaad's queue. When the same fix works on
+   * a second job for the same fault it is trusted (status approved, trusted: 'worked').
+   */
+  trial?: true;
   /** Repeat visits the Ustaad's last decision already took into account. */
   reviewedRepeatVisits?: number;
 }

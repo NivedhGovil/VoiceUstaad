@@ -43,7 +43,7 @@ Three optional features are off until you switch them on, each with your own key
 17. [Wispr Flow](#wispr-flow)
 18. [Known limitations](#known-limitations)
 19. [Future improvements](#future-improvements)
-20. Latest changes, newest first: [The Ustaad's time is for what is not solved](#latest-the-ustaads-time-is-for-what-is-not-solved-the-voice-says-what-to-do-first) · [The voice gets to the point; every step says exactly what to check](#latest-the-voice-gets-to-the-point-every-step-says-exactly-what-to-check) · [Corrections and new details change the advice](#latest-corrections-and-new-details-change-the-advice) · [The owner's portal, "not fixed yet", +91 only, bigger text](#latest-the-owners-portal-not-fixed-yet-understood-91-only-bigger-text) · [A machine or part from outside the shop's trade](#latest-a-machine-or-part-from-outside-the-shops-trade-is-understood) · [3 seconds to pause, Bolo inside the box](#latest-3-seconds-to-pause-bolo-inside-the-box) · [English first, no AI captions](#latest-english-first-no-ai-captions) · [Full check against the day's requests](#full-check-against-the-days-requests). The *Prompt N* sections further down are the build's log, oldest first; where a later change replaced an earlier one, the later section says so and wins.
+20. Latest changes, newest first: [Owner reports; trusted after two jobs](#latest-owner-reports-a-fix-is-trusted-after-it-works-on-two-jobs-the-voice-says-what-to-do-first) · [The voice gets to the point; every step says exactly what to check](#latest-the-voice-gets-to-the-point-every-step-says-exactly-what-to-check) · [Corrections and new details change the advice](#latest-corrections-and-new-details-change-the-advice) · [The owner's portal, "not fixed yet", +91 only, bigger text](#latest-the-owners-portal-not-fixed-yet-understood-91-only-bigger-text) · [A machine or part from outside the shop's trade](#latest-a-machine-or-part-from-outside-the-shops-trade-is-understood) · [3 seconds to pause, Bolo inside the box](#latest-3-seconds-to-pause-bolo-inside-the-box) · [English first, no AI captions](#latest-english-first-no-ai-captions) · [Full check against the day's requests](#full-check-against-the-days-requests). The *Prompt N* sections further down are the build's log, oldest first; where a later change replaced an earlier one, the later section says so and wins.
 
 ---
 
@@ -199,7 +199,7 @@ Six sections, one search box that works across them (spelling and script do not 
 
 - **All jobs.** Job ID, bill number, machine, brand (the model is shown as not recorded, because the app does not ask for it), the reported problem in the technician's own words, the diagnosis (and the verified fix it matched, if any), the repair, parts with their list price, technician, date and time, status, amount, payment and knowledge status. From a job: its bill, hisaab entry, diagnostic card, the technician's profile, and the knowledge record it belongs to.
 - **Verified knowledge.** Approved fixes by default; rejected ones on request. Each shows the machine, fault, fix, brands, the number of completed jobs with it, who first reported it, who approved it and when, the tip, and the supporting jobs. The Ustaad's answers to questions are listed here too.
-- **Pending approvals.** Open questions, fixes sent back (customers came back, or by hand) and fixes logged with no fault named (a fix that worked on a job with a known fault is trusted at once and never waits here), each with the technician's original words, what the app understood, the job, and whose decision it is. Only the responsible Ustaad gets **Approve** / **Reject** (or **Answer**); this uses the same path as their spoken "yes" or "no". Everyone else sees whose decision it is.
+- **Pending approvals.** Open questions, fixes sent back (customers came back, or by hand) and fixes logged with no fault named (a fix that worked on a job with a known fault never waits here: it is a trial, trusted after a second job), each with the technician's original words, what the app understood, the job, and whose decision it is. Only the responsible Ustaad gets **Approve** / **Reject** (or **Answer**); this uses the same path as their spoken "yes" or "no". Everyone else sees whose decision it is.
 - **Technician records.** Per person, all computed from their records and nothing else: jobs completed, verified and awaiting approval, questions asked, the equipment they have worked on, the repairs they have done, verified skills, month by month activity, and recent jobs and questions.
 - **Financial records.** Each bill with its amount, payment mode and warranty, filterable by payment (including "not recorded"); totals billed and still due; part cost only where the shop's price list has one. Nothing is filled in that nobody recorded.
 - **Shop dictionary.** Every word the shop taught: the word, its meaning, the script it was said in, the other ways it is said, when and by whom it was added. The owner or an Ustaad can change the meaning or remove it; anyone can add one.
@@ -448,7 +448,7 @@ A fault the shop knows never goes to the internet.
 
 ### What it never does
 
-- **It is never shop knowledge.** An internet answer is not stored as a fix, is not counted in any "11 mein se 9", and is never shown as verified. If it works and the technician logs the job, that fix is trusted because it worked on the job (see the latest section; it used to wait for the Ustaad's approval).
+- **It is never shop knowledge.** An internet answer is not stored as a fix, is not counted in any "11 mein se 9", and is never shown as verified. If it works and the technician logs the job, that fix is a trial, and is trusted once it works on a second job (see the latest section; it used to wait for the Ustaad's approval).
 - **It never answers from memory.** Every answer, follow-ups included, must come with a page from a search made in that same turn; one without is dropped and treated as "nothing found". Only pages the search actually returned can be shown as sources.
 - **It does not replace the warning.** The machine's safety warning is spoken first, as always. The model is told the technician is inexperienced, told not to give step-by-step instructions for live mains, high-voltage parts, refrigerant or bypassing a safety device, and told to hand such work to the Ustaad.
 - **It can still be wrong.** These are web pages, read by a language model. That is why its card carries a silent source tag and the pages it used, its source is kept in the records, and the Ustaad stays one sentence away.
@@ -995,15 +995,34 @@ Written for 40 to 50-year-old shop owners, technicians, judges and investors see
 - **Customers from across Gujarat.** The four customer stories are now from Ahmedabad (Hema Shah), Rajkot (Harish Makwana), Vadodara (Meena Barot) and Surat (Sunita Vaghela), still marked as fictional examples with AI-generated portraits.
 - **In the app: how to use it, once.** The first time a technician opens Home, a card shows three steps with big icons: press the yellow Bolo button and say the machine and the problem; listen to and read the answer; when it is done, say one line ("diode badla, 350 rupaye") and the app does the rest. Closed once, it stays closed.
 
-## Latest: the Ustaad's time is for what is not solved; the voice says what to do first
+## Latest: owner reports; a fix is trusted after it works on two jobs; the voice says what to do first
 
-**A fix that worked is trusted at once.** When a job is done (a fix from the shop's records, the guide, the internet or the technician's own), its fix becomes shop knowledge straight away. It is marked **"Worked on the job"** and does not wait in the Ustaad's queue. Rameshbhai's queue now holds only:
-- questions that were not solved;
-- fixes sent back because customers came back (repeat visits) or by hand;
+**Reports for the owner** (in the owner's portal, for today, this week, this month or all time). Every figure is counted from the shop's records in `src/kb/stats.ts`, the same place as every other number, so Records and the portal always agree.
+- **Team report, one block per person:**
+  - jobs done and the amount billed;
+  - how many problems they sent to the Ustaad, and what share of their problems that was (questions ÷ jobs done plus questions still waiting);
+  - jobs solved with the Ustaad's answer, and jobs solved without him (shop records, guide, internet);
+  - the middle (median) time from asking to his answer, and from asking to the job being done;
+  - the average rounds of back and forth per question (the question, plus each time it came back because the answer did not fix it or photos were needed).
+- **The Ustaad's help, per Ustaad:** questions answered, the middle and the slowest time to answer, how many are waiting now, and how long the oldest has waited.
+- **Help needed, week by week:** the last 8 weeks as bars ("asked / all problems"), with a plain verdict: going down (technicians solving more on their own), going up, about the same, or "not enough work yet". There is no verdict until each half of the period has at least five problems, so a handful of jobs never reads as a trend.
+
+To measure the time from asking to fixed, a job solved with the Ustaad's answer now records which question it came from. The demo shop's sample history has no questions to the Ustaad, so its help figures start at zero and fill in as the demo is used; no sample numbers were made up for them.
+
+**A fix is trusted after it works on two jobs** (the owner's choice). A fix that worked on one job, with its fault named, is a **trial**:
+- it is saved and suggested, but not yet the shop's trusted knowledge;
+- it is never in the Ustaad's queue;
+- screens say "Worked on 1 job; trusted after 1 more".
+
+When the same fix works on a second job for the same fault, it is trusted ("Worked on 2 jobs") with no approval needed.
+
+Rameshbhai's queue holds only:
+- unsolved questions;
+- fixes sent back (customers came back, or by hand);
 - fixes he asked more detail about;
-- a job logged with no fault named. That fix cannot vouch for any fault until he says what it fixed.
+- a fix logged with no fault named.
 
-He can still reject or send back any fix from Records, and his decision replaces the "worked" mark. A fix he already rejected stays rejected. "Undo" after a save also undoes the trust. "Mera fix approve hua?" now names the Ustaad who covers that machine, not just the first one. The owner chose this (trusted at once) over "kept but never verified" and "trusted after two jobs". The landing page, welcome line, setup summary and Knowledge Map texts were changed to match, in all six languages.
+He can still reject or send back any fix from Records. "Undo" after a save also undoes the step it caused. The landing page, welcome line, setup summary and Knowledge Map texts say this, in all six languages.
 
 **The voice says what to do first.** The first answer from the records used to say "LG ke aise 11 mein se 9 mein HV diode kharab nikla". It now says **"HV diode check karo. 11 mein se 9 baar wahi nikla."**: the action first, then how often it was the cause. The screen keeps the full finding. This uses a "said, not shown" mark (`sayOnly`), the counterpart of `screenOnly`. The friendly opener and closing line stay, as the owner chose.
 

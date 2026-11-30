@@ -237,11 +237,16 @@ export function reviewerOfFix(db: DB, record: FixRecord): string | undefined {
 /** The Ustaad asked the technician about this fix and no reply has come yet. */
 export const awaitingInfo = (record: FixRecord): boolean => record.status === 'pending' && !!record.infoRequest && !record.infoRequest.reply;
 
+/** Worked on one job so far: suggested, waiting for a second job, not for the Ustaad. */
+export const isTrial = (record: FixRecord): boolean => !!record.trial && record.status === 'pending' && !record.recheck;
+/** A fix whose decision is the Ustaad's: new without a fault, sent back, or one he is reviewing. */
+export const awaitsUstaad = (record: FixRecord): boolean => (record.status === 'pending' || !!record.recheck) && !isTrial(record);
+
 export function ustaadQueue(db: DB, ustaadId: string): QueueItem[] {
   const items: QueueItem[] = [];
   for (const record of db.fixes) {
     // New fixes, and decided ones that were sent back for another look.
-    if (record.status !== 'pending' && !record.recheck) continue;
+    if (!awaitsUstaad(record)) continue;
     if (reviewerOfFix(db, record) !== ustaadId) continue;
     // Waiting for the technician's reply to the Ustaad's question: not the Ustaad's turn yet.
     if (awaitingInfo(record)) continue;

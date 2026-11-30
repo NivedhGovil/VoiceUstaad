@@ -18,6 +18,14 @@ test('the owner lands on their portal: money, work, what needs them, the team an
   await page.getByTestId('owner-period-all').click();
   await expect(page.getByTestId('owner-period-all')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('owner-team-row').first()).toBeVisible();
+  // The team report: each person's jobs, billing and the help they needed, from the records.
+  const first = page.getByTestId('owner-team-row').first();
+  for (const id of ['rep-done', 'rep-billed', 'rep-asked', 'rep-share', 'rep-by-ustaad', 'rep-self', 'rep-wait', 'rep-resolve', 'rep-rounds']) await expect(first.getByTestId(id)).toBeVisible();
+  await expect(first.getByTestId('rep-billed')).toContainText('₹');
+  // The Ustaad's help and the weekly trend (8 weeks), with an honest verdict.
+  await expect(page.getByTestId('owner-ustaad-row').first()).toBeVisible();
+  await expect(page.getByTestId('trend-week')).toHaveCount(8);
+  await expect(page.getByTestId('trend-direction')).not.toBeEmpty();
   await expect(page.getByTestId('owner-job').first()).toBeVisible();
 
   // The billed total is the same number Records' accounts show for all time.
