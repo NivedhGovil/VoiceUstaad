@@ -17,9 +17,9 @@ test.use({ baseURL: `${KEYED}/` });
 // The stand-in keeps one list of what it was sent, so these tests take turns.
 test.describe.configure({ mode: 'serial' });
 
-const SEARCHING = 'Shop ke record mein iska pakka jawab nahi hai. Internet par dhoondh raha hoon.';
+const SEARCHING = 'Internet par dhoondh raha hoon.';
 const FIRST =
-  'IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Internet se mila, shop ka pakka record nahi: Sparking aksar jali hui mica sheet se hoti hai. Pehle andar jama khana saaf karo, phir mica sheet par jalne ka nishaan dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.';
+  'IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Internet se mila: Sparking aksar jali hui mica sheet se hoti hai. Pehle andar jama khana saaf karo, phir mica sheet par jalne ka nishaan dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.';
 
 type Sent = { hasKey: boolean; beta: string; body: { model: string; system: string; messages: Array<{ role: string; content: unknown }>; tools: Array<Record<string, unknown>>; fallbacks?: string } };
 const seen = async (): Promise<Sent[]> => (await (await fetch(`${API}/__seen`)).json()) as Sent[];
@@ -42,7 +42,7 @@ test('a real lookup: the page asks its own server, the server asks the API, and 
   await expect(replies(page).filter({ hasText: SEARCHING })).toHaveCount(1);
   await expectReply(page, FIRST);
   const card = page.getByTestId('web-card').last();
-  await expect(card).toContainText('Internet se · pakka record nahi');
+  await expect(card).toContainText('Internet se');
   // The cited page first, then the other page the search returned.
   await expect(card.getByTestId('web-source')).toHaveText([/Why a microwave arcs/, /IFB support: sparking inside the oven/]);
   await expect(card.getByTestId('web-source').first()).toHaveAttribute('href', 'https://repair.example.org/microwave/arcing');
@@ -68,7 +68,7 @@ test('a real lookup: the page asks its own server, the server asks the API, and 
   await say(page, 'mica sheet theek hai, ab kya dekhun');
   await expectReply(
     page,
-    'Internet se mila, shop ka pakka record nahi: Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
+    'Internet se mila: Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
   );
   // The second answer comes with the page it was found on in that turn.
   await expect(page.getByTestId('web-card').last().getByTestId('web-source')).toHaveText([/Waveguide damage in a microwave oven/]);
@@ -81,7 +81,7 @@ test('a real lookup: the page asks its own server, the server asks the API, and 
   await answer(page, 'Nahi bana');
   await expect(page.getByTestId('web-card')).toHaveCount(3);
   await answer(page, 'Nahi bana');
-  await expectReply(page, 'Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+  await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
   await answer(page, 'Yes');
   await expectReply(page, 'Bhej diya. Jawab aane tak part mat badlo.');
   expect(await seen()).toHaveLength(3);
@@ -99,7 +99,7 @@ test('nothing about the customer or the shop goes with a lookup', async ({ page 
   await say(page, 'Whirlpool fridge se smell aa rahi hai');
   // The stand-in finds nothing for this one, so the standard line follows, naming the fridge Ustaad.
   await expect(replies(page).filter({ hasText: 'Internet par bhi pakka jawab nahi mila.' })).toHaveCount(1);
-  await expectReply(page, 'Iska pakka record nahi hai. Mukeshbhai ko bhejoon?');
+  await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Mukeshbhai ko bhej doon?');
 
   const sent = JSON.stringify((await seen()).map((request) => request.body));
   expect(sent).toContain('Machine: Whirlpool fridge');

@@ -40,7 +40,7 @@ async function askAndAnswer(page: Page, web: boolean): Promise<void> {
     await answer(page, 'Nahi bana');
     await expect(page.getByTestId('web-card')).toHaveCount(2);
     await answer(page, 'Rameshbhai ko bhejo');
-    await expectReply(page, 'Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+    await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
   } else {
     await throughGuide(page);
   }
@@ -97,7 +97,7 @@ test.describe('with the key', () => {
   test('the photos are looked at first, and what they show is said and sent on', async ({ page }) => {
     await askAndAnswer(page, true);
     await addPhoto(page);
-    await expect(replies(page).filter({ hasText: 'Photo dekh kar (AI ki jaanch, shop ka record nahi): Waveguide cover par jalne ka kaala nishaan dikh raha hai. Cover badal kar dekho.' })).toHaveCount(1);
+    await expect(replies(page).filter({ hasText: 'Photo dekh kar (AI ki jaanch): Waveguide cover par jalne ka kaala nishaan dikh raha hai. Cover badal kar dekho.' })).toHaveCount(1);
     await expectReply(page, 'Rameshbhai ko dobara bhej diya, 1 photo ke saath, aur ye bhi ki unki baat se kaam nahi bana. Jawab aane tak part mat badlo.');
     await page.getByTestId('nav-ustaad').click();
     await expect(page.getByTestId('question-card').last().getByTestId('question-followups')).toContainText('Waveguide cover par jalne ka kaala nishaan');

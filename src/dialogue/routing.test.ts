@@ -30,8 +30,8 @@ const FRIDGE_Q = 'Samsung fridge se awaaz aa rahi hai';
 
 describe('the Ustaad varies by product', () => {
   it('a microwave question is offered to Rameshbhai, a fridge question to Mukeshbhai', () => {
-    expect(said(tech(seed(), 'IFB microwave mein sparking'))).toBe('Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
-    expect(said(tech(seed(), FRIDGE_Q))).toBe('Iska pakka record nahi hai. Mukeshbhai ko bhejoon?');
+    expect(said(tech(seed(), 'IFB microwave mein sparking'))).toBe('Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
+    expect(said(tech(seed(), FRIDGE_Q))).toBe('Jo tareeke the, sab dekh liye. Ab Mukeshbhai ko bhej doon?');
   });
 
   it('on "yes" the fridge question reaches Mukeshbhai only, and his answer comes back', () => {
@@ -75,23 +75,23 @@ describe('the Ustaad varies by product', () => {
   it("a technician's own choice at login wins over the shop's list", () => {
     const db = seed();
     db.users.find((u) => u.id === IDS.rohan)!.ustaadByMachine = { fridge: IDS.ramesh };
-    expect(said(tech(db, FRIDGE_Q))).toBe('Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+    expect(said(tech(db, FRIDGE_Q))).toBe('Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
     // Everyone else still follows the shop's list.
-    expect(said(tech(db, FRIDGE_Q, IDS.imran), IDS.imran)).toBe('Iska pakka record nahi hai. Mukeshbhai ko bhejoon?');
+    expect(said(tech(db, FRIDGE_Q, IDS.imran), IDS.imran)).toBe('Jo tareeke the, sab dekh liye. Ab Mukeshbhai ko bhej doon?');
   });
 
   it("the owner's change to the shop's list applies to everyone who has not chosen otherwise", () => {
     const db = seed();
     db.shop.ustaadByMachine = { ...db.shop.ustaadByMachine, ac: IDS.mukesh };
-    expect(said(tech(db, 'Voltas AC se awaaz aa rahi hai'))).toBe('Iska pakka record nahi hai. Mukeshbhai ko bhejoon?');
-    expect(said(tech(db, 'IFB microwave mein sparking'))).toBe('Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+    expect(said(tech(db, 'Voltas AC se awaaz aa rahi hai'))).toBe('Jo tareeke the, sab dekh liye. Ab Mukeshbhai ko bhej doon?');
+    expect(said(tech(db, 'IFB microwave mein sparking'))).toBe('Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
   });
 
   it('someone who has left the shop is never the one a question goes to', () => {
     const db = seed();
     db.users.find((u) => u.id === IDS.mukesh)!.active = false;
     expect(ustaadIdFor(db, IDS.rohan, 'fridge')).toBe(IDS.ramesh);
-    expect(said(tech(db, FRIDGE_Q))).toBe('Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+    expect(said(tech(db, FRIDGE_Q))).toBe('Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
   });
 
   it('a fridge fix sent back for re-check goes to Mukeshbhai, and the answer names him', () => {

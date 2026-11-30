@@ -78,12 +78,12 @@ test('an answer says where it came from; a fault with no record says so, with wh
 
   await say(page, 'IFB microwave mein sparking');
   // No shop record: general guidance first, marked as such, never as the shop's knowledge.
-  await expect(page.getByTestId('guide-card').last().getByTestId('provenance')).toHaveText('Aam jaankari, shop ka pakka record nahi');
+  await expect(page.getByTestId('guide-card').last().getByTestId('provenance')).toHaveText('Aam jaankari');
   await expect(page.getByTestId('guide-card').last().getByTestId('guide-step')).toHaveCount(2);
   // Two rounds that do not fix it, then the offer to ask the Ustaad.
   await throughGuide(page);
   const none = page.getByTestId('no-record-card').last();
-  await expect(none.getByTestId('provenance')).toHaveText('Shop mein pakka record nahi');
+  await expect(none.getByTestId('provenance')).toHaveText('Ustaad se poochhna hai');
   await expect(none.getByTestId('lifecycle')).toHaveAttribute('data-at', 'escalate');
   await expect(page.getByTestId('diagnosis-card')).toHaveCount(1);
 });

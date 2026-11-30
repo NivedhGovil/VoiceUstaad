@@ -48,7 +48,7 @@ const Q1 = 'LG solo microwave mein light chalu hai, plate ghoom rahi hai, lekin 
 const A1 =
   'LG microwave, garam nahi ho raha. Plug nikaalo, capacitor discharge karo. LG ke aise 11 mein se 9 mein HV diode kharab nikla. Magnetron se pehle ₹40 ka diode check karo. Bill lagbhag ₹350.';
 const NEXT_FIX = 'Toh magnetron check karo. 11 mein se 2 baar wahi nikla.';
-const NO_RECORD = 'Iska pakka record nahi hai. Rameshbhai ko bhejoon?';
+const NO_RECORD = 'Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?';
 const JOB = 'LG microwave, heating issue, HV diode badla, 350 rupaye.';
 const JOB_CONFIRM = 'Shah ji ka LG microwave, HV diode badla, bill ₹350. Yes ya no?';
 const YES_OR_NO = 'Yes ya no boliye.';

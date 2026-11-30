@@ -125,11 +125,11 @@ export const MESSAGES: MessageTable = {
 
   askSymptom,
 
-  noRecord: (f, p) => `याचा पक्का रेकॉर्ड नाही. ${f.name(p.ustaad)} यांच्याकडे पाठवू का?`,
+  noRecord: (f, p) => `जे उपाय होते, ते सगळे पाहिले. आता ${f.name(p.ustaad)} यांच्याकडे पाठवू का?`,
 
   sent: () => 'पाठवले. उत्तर येईपर्यंत कोणताही पार्ट बदलू नका.',
 
-  notSent: () => 'ठीक आहे, पाठवले नाही. पक्क्या रेकॉर्डशिवाय पार्ट बदलू नका.',
+  notSent: () => 'ठीक आहे, पाठवले नाही. पक्के केल्याशिवाय पार्ट बदलू नका.',
 
   alreadySent: (f, p) => `हा प्रश्न आधीच ${f.name(p.ustaad)} यांच्याकडे आहे. उत्तर येईपर्यंत कोणताही पार्ट बदलू नका.`,
 
@@ -264,7 +264,7 @@ export const MESSAGES: MessageTable = {
 
   cancelled: () => 'ठीक आहे.',
 
-  noRecordNoUstaad: () => 'याचा पक्का रेकॉर्ड नाही. पक्क्या रेकॉर्डशिवाय पार्ट बदलू नका.',
+  noRecordNoUstaad: () => 'जे उपाय होते, ते सगळे पाहिले. पक्के केल्याशिवाय पार्ट बदलू नका.',
 
   amountInvalid: () => 'पैसे समजले नाहीत. किती पैसे घेतले?',
 
@@ -279,7 +279,7 @@ export const MESSAGES: MessageTable = {
 
   /* ---- Internet answers ---- */
 
-  webSearching: () => 'दुकानाच्या रेकॉर्डमध्ये याचे पक्के उत्तर नाही. इंटरनेटवर शोधतोय.',
+  webSearching: () => 'इंटरनेटवर शोधतोय.',
 
   webStillSearching: () => 'अजून इंटरनेटवर शोधतोय. एक क्षण थांबा.',
 
@@ -289,7 +289,7 @@ export const MESSAGES: MessageTable = {
     join(
       p.first && `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       p.first && safetyOf(f, p.machine),
-      `इंटरनेटवरून मिळाले, दुकानाचा पक्का रेकॉर्ड नाही: ${sentence(f.free(p.text))}`,
+      `इंटरनेटवरून मिळाले: ${sentence(f.free(p.text))}`,
       p.ustaad
         ? `काम झाले तर सांगा. नाही झाले तर तसे सांगा, मी ${f.name(p.ustaad)} यांच्याकडे पाठवतो.`
         : 'काम झाले तर सांगा.',

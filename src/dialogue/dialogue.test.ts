@@ -123,7 +123,7 @@ describe('when Rohan is stuck', () => {
     let db = tech(seed(), Q1);
     db = tech(db, 'Diode theek hai.');
     db = tech(db, 'Magnetron bhi theek hai');
-    expect(said(db)).toBe('Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+    expect(said(db)).toBe('Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
   });
 
   it('step 4: with no symptom it asks the either-or question first', () => {
@@ -158,7 +158,7 @@ describe('when Rohan is stuck', () => {
 
   it('never makes up a fix: no record means it only offers to ask Rameshbhai', () => {
     let db = tech(seed(), 'IFB microwave mein sparking');
-    expect(said(db)).toBe('Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+    expect(said(db)).toBe('Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
     // No fix is offered: only a card saying the shop has no verified record.
     expect(last(db).card).toMatchObject({ type: 'no_record' });
     db = tech(db, 'yes');
@@ -504,7 +504,7 @@ describe('the main risk: a fix that was followed but did not work', () => {
     u = ust(u, 'no');
     expect(u.fixes.find((f) => f.id === recordId)?.status).toBe('rejected');
     expect(u.jobs.filter((j) => j.machine === 'fan').every((j) => verificationOf(u, j) === 'rejected')).toBe(true);
-    expect(said(tech(u, 'fan dheere chal raha hai'))).toBe('Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+    expect(said(tech(u, 'fan dheere chal raha hai'))).toBe('Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
   });
 });
 
@@ -693,6 +693,6 @@ describe('replies stay in the person’s language', () => {
     db = tech(db, 'yes');
     expect(said(db)).toBe('Done. The bill is ready.');
     db = tech(db, 'IFB microwave is sparking');
-    expect(said(db)).toBe('There is no confirmed record for this. Shall I send it to Rameshbhai?');
+    expect(said(db)).toBe('We have tried what we could. Shall I send it to Rameshbhai now?');
   });
 });

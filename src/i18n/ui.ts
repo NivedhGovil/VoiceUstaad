@@ -351,12 +351,12 @@ const S1 = {
   'ustaad.webTried': ['Internet ne ye bataya tha', 'इंटरनेट ने यह बताया था', 'What the internet suggested'],
 
   // --- internet answers ---
-  'web.chip': ['Internet se · pakka record nahi', 'इंटरनेट से · पक्का रिकॉर्ड नहीं', 'From the internet · not a confirmed record'],
+  'web.chip': ['Internet se', 'इंटरनेट से', 'From the internet'],
   'web.sources': ['Kahan se mila', 'कहाँ से मिला', 'Where this comes from'],
   'web.note': [
-    'Ye internet se mila hai. Is shop ka verified record nahi hai, aur ginti mein nahi aata. Shak ho toh {name} se poochho.',
-    'यह इंटरनेट से मिला है। इस दुकान का वेरिफ़ाइड रिकॉर्ड नहीं है, और गिनती में नहीं आता। शक हो तो {name} से पूछें।',
-    "This comes from the internet. It is not this shop's verified record and is never counted as one. If in doubt, ask {name}.",
+    'Ye internet se mila hai. Shak ho toh {name} se poochho.',
+    'यह इंटरनेट से मिला है। शक हो तो {name} से पूछें।',
+    'This comes from the internet. If in doubt, ask {name}.',
   ],
   'web.searching': ['Internet par dhoondh raha hoon…', 'इंटरनेट पर ढूँढ रहा हूँ…', 'Searching the internet…'],
   'voice.web': ['Internet se jawab', 'इंटरनेट से जवाब', 'Internet answers'],

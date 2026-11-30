@@ -158,11 +158,11 @@ export const MESSAGES: MessageTable = {
 
   askSymptom: (f, p) => askSymptom(f, p),
 
-  noRecord: (f, p) => `આનો પાકો રેકોર્ડ નથી. ${f.name(p.ustaad)} ને મોકલું?`,
+  noRecord: (f, p) => `જે રસ્તા હતા, બધા જોઈ લીધા. હવે ${f.name(p.ustaad)} ને મોકલું?`,
 
   sent: () => 'મોકલી દીધું. જવાબ આવે ત્યાં સુધી કોઈ પાર્ટ બદલશો નહીં.',
 
-  notSent: () => 'ઠીક છે, નથી મોકલ્યું. પાકા રેકોર્ડ વગર પાર્ટ બદલશો નહીં.',
+  notSent: () => 'ઠીક છે, નથી મોકલ્યું. પાકું કર્યા વગર પાર્ટ બદલશો નહીં.',
 
   alreadySent: (f, p) => `આ સવાલ પહેલેથી ${f.name(p.ustaad)} પાસે છે. જવાબ આવે ત્યાં સુધી કોઈ પાર્ટ બદલશો નહીં.`,
 
@@ -292,7 +292,7 @@ export const MESSAGES: MessageTable = {
 
   cancelled: () => 'ઠીક છે.',
 
-  noRecordNoUstaad: () => 'આનો પાકો રેકોર્ડ નથી. પાકા રેકોર્ડ વગર પાર્ટ બદલશો નહીં.',
+  noRecordNoUstaad: () => 'જે રસ્તા હતા, બધા જોઈ લીધા. પાકું કર્યા વગર પાર્ટ બદલશો નહીં.',
 
   amountInvalid: () => 'પૈસા સમજાયા નહીં. કેટલા પૈસા લીધા?',
 
@@ -309,7 +309,7 @@ export const MESSAGES: MessageTable = {
   /* Internet answers                                                  */
   /* ---------------------------------------------------------------- */
 
-  webSearching: () => 'દુકાનના રેકોર્ડમાં આનો પાકો જવાબ નથી. ઇન્ટરનેટ પર શોધું છું.',
+  webSearching: () => 'ઇન્ટરનેટ પર શોધું છું.',
 
   webStillSearching: () => 'હજી ઇન્ટરનેટ પર શોધું છું. એક પળ રાહ જુઓ.',
 
@@ -319,7 +319,7 @@ export const MESSAGES: MessageTable = {
     join(
       p.first && `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       p.first && safetyOf(f, p.machine),
-      `ઇન્ટરનેટ પરથી મળ્યું, દુકાનનો પાકો રેકોર્ડ નથી: ${sentence(f, f.free(p.text))}`,
+      `ઇન્ટરનેટ પરથી મળ્યું: ${sentence(f, f.free(p.text))}`,
       p.ustaad ? `કામ થાય તો કહેજો. ન થાય તો કહેજો, ${f.name(p.ustaad)} ને મોકલી દઈશ.` : 'કામ થાય તો કહેજો.',
     ),
 

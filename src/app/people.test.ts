@@ -160,7 +160,7 @@ describe('data saved by the first build', () => {
     // Imran's fix is still with Sureshbhai, and so is anything he asks, on any machine.
     expect(waiting(db, 'u_07')).toEqual(['fix:fridge:replace:compressor']);
     for (const machine of ['microwave', 'fridge', 'ac']) expect(ustaadIdFor(db, IDS.imran, machine)).toBe('u_07');
-    expect(say(db, IDS.imran, 'IFB microwave mein sparking').convos[IDS.imran].messages.at(-1)?.text).toBe('Iska pakka record nahi hai. Sureshbhai ko bhejoon?');
+    expect(say(db, IDS.imran, 'IFB microwave mein sparking').convos[IDS.imran].messages.at(-1)?.text).toBe('Jo tareeke the, sab dekh liye. Ab Sureshbhai ko bhej doon?');
     // Rohan stays with Rameshbhai, question included.
     for (const machine of ['microwave', 'fridge']) expect(ustaadIdFor(db, IDS.rohan, machine)).toBe(IDS.ramesh);
     expect(waiting(db, IDS.ramesh)).toEqual(expect.arrayContaining(['question:fridge']));

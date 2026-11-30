@@ -58,7 +58,7 @@ describe('the machine is said, the fault is not: never "could not tell the machi
     expect(said(db)).toBe('Microwave mein kya dikkat hai?');
     expect(last(db).choices?.map((c) => c.payload.kind)).toContain('escalate');
     db = tech(db, '', { payload: { kind: 'escalate' } });
-    expect(said(db)).toBe('Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+    expect(said(db)).toBe('Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
   });
 });
 

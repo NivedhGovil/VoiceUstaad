@@ -15,8 +15,8 @@ const SOURCES = [
   { title: 'Why a microwave arcs', url: 'https://repair.example.org/microwave/arcing' },
   { title: 'IFB support: sparking inside the oven', url: 'https://www.ifbappliances.com/support/sparking' },
 ];
-const SEARCHING = 'Shop ke record mein iska pakka jawab nahi hai. Internet par dhoondh raha hoon.';
-const NO_RECORD = 'Iska pakka record nahi hai. Rameshbhai ko bhejoon?';
+const SEARCHING = 'Internet par dhoondh raha hoon.';
+const NO_RECORD = 'Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?';
 
 type Scripted = { status?: string; text?: string; sources?: typeof SOURCES } | 'fail';
 
@@ -46,13 +46,13 @@ test('no record in the shop: it searches the internet, says so, and shows where 
   await expectReply(page, SEARCHING);
   await expectReply(
     page,
-    `IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Internet se mila, shop ka pakka record nahi: ${MICA}. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.`,
+    `IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Internet se mila: ${MICA}. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.`,
   );
 
   // The card is plainly not a shop answer: no counts, no "verified", the pages, and a note.
   const card = page.getByTestId('web-card');
-  await expect(card).toContainText('Internet se · pakka record nahi');
-  await expect(card).toContainText('Is shop ka verified record nahi hai');
+  await expect(card).toContainText('Internet se');
+  await expect(card).toContainText('Ye internet se mila hai.');
   await expect(card).toContainText('High voltage');
   await expect(page.getByTestId('diagnosis-card')).toHaveCount(0);
   const links = card.getByTestId('web-source');
@@ -85,7 +85,7 @@ test('a back-and-forth, and then the standard line when it still does not work',
   await expectReply(page, 'Internet par aur dekh raha hoon.');
   await expectReply(
     page,
-    'Internet se mila, shop ka pakka record nahi: Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
+    'Internet se mila: Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
   );
   expect(sent[1].turns).toEqual([
     { role: 'assistant', text: MICA },
@@ -134,7 +134,7 @@ test('nothing found, or the search fails: it says so and goes to the standard li
   await answer(page, 'No');
 
   await say(page, 'Samsung fridge se awaaz aa rahi hai');
-  await expectReply(page, 'Iska pakka record nahi hai. Mukeshbhai ko bhejoon?');
+  await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Mukeshbhai ko bhej doon?');
   await expect(replies(page).nth(-2)).toHaveText('Internet se jawab nahi aa paya.');
 });
 
@@ -147,7 +147,7 @@ test('"theek hai" while it searches does not cancel the search', async ({ page }
   await expect(replies(page).filter({ hasText: 'Abhi internet par dhoondh raha hoon. Ek pal ruko.' })).toHaveCount(1);
   // The answer still arrives, and only one search was made.
   await expect(page.getByTestId('web-card')).toBeVisible();
-  await expectReply(page, /Internet se mila, shop ka pakka record nahi: Sparking aksar jali hui mica sheet se hoti hai\./);
+  await expectReply(page, /Internet se mila: Sparking aksar jali hui mica sheet se hoti hai\./);
   expect(sent).toHaveLength(1);
 });
 
@@ -161,7 +161,7 @@ test('a reload while it searches: the search is asked again by itself', async ({
   await page.reload();
   await login(page, 'u_rohan');
   await expect(page.getByTestId('web-card')).toBeVisible();
-  await expectReply(page, /Internet se mila, shop ka pakka record nahi: Sparking aksar jali hui mica sheet se hoti hai\./);
+  await expectReply(page, /Internet se mila: Sparking aksar jali hui mica sheet se hoti hai\./);
   expect(sent).toHaveLength(2);
 });
 
@@ -180,7 +180,7 @@ test('an answer that comes back while he is on Records is spoken when he returns
   await expect(page.getByTestId('web-card')).toBeVisible();
   await expect
     .poll(async () => (await spokenLines(page)).map((line) => line.text).join(' '))
-    .toMatch(/प्लग निकालो, कैपेसिटर डिस्चार्ज करो। इंटरनेट से मिला, दुकान का पक्का रिकॉर्ड नहीं/);
+    .toMatch(/प्लग निकालो, कैपेसिटर डिस्चार्ज करो। इंटरनेट से मिला:/);
 });
 
 test('a fault the shop knows never goes to the internet', async ({ page }) => {

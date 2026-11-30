@@ -70,7 +70,7 @@ export async function sendHeard(page: Page, value?: string | RegExp): Promise<vo
 const GUIDE_ROUND = /(na bane toh bolo|न बने तो बोलो|if it does not, say so|ન થાય તો બોલો|नाही झाले तर बोला|ಆಗದಿದ್ದರೆ ತಿಳಿಸಿ)\.?।?$/;
 const GUIDE_PROBE = /^(Theek hai, ek sawaal|ठीक है, एक सवाल|All right, one question|બરાબર, એક સવાલ|ठीक आहे, एका प्रश्न|ಸರಿ, ಒಂದು ಪ್ರಶ್ನೆ)/;
 /** The offer to ask the Ustaad, in every language. */
-const USTAAD_OFFER = /(ko bhejoon\?|को भेजूँ\?|Shall I send it to .+\?|ને મોકલું\?|यांना पाठवू\?|ಅವರಿಗೆ ಕಳುಹಿಸಲೇ\?)$/;
+const USTAAD_OFFER = /(ko bhej doon\?|को भेज दूँ\?|Shall I send it to .+ now\?|ને મોકલું\?|यांच्याकडे पाठवू का\?|ಅವರಿಗೆ ಕಳಿಸಲೇ\?)$/;
 
 /**
  * Walk a conversation through guided troubleshooting, as a technician whose

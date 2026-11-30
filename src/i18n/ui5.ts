@@ -11,9 +11,9 @@ export const S5 = {
   'prov.ustaad': ['{name} ka manzoor jawab', '{name} का मंज़ूर जवाब', 'Approved by {name}'],
   'prov.approvedBy': ['{name} ne manzoor kiya.', '{name} ने मंज़ूर किया।', 'Approved by {name}.'],
   'prov.records': ['Shop ke record se', 'दुकान के रिकॉर्ड से', "From the shop's records"],
-  'prov.none': ['Shop mein pakka record nahi', 'दुकान में पक्का रिकॉर्ड नहीं', 'No verified shop record'],
+  'prov.none': ['Ustaad se poochhna hai', 'उस्ताद से पूछना है', 'For the Ustaad'],
   'prov.pending': ['Ustaad ki manzoori baaki', 'उस्ताद की मंज़ूरी बाक़ी', 'Waiting for Ustaad approval'],
-  'prov.internet': ['Internet se · shop ka record nahi', 'इंटरनेट से · दुकान का रिकॉर्ड नहीं', 'From the internet · not shop-verified'],
+  'prov.internet': ['Internet se', 'इंटरनेट से', 'From the internet'],
   'prov.evidence': [
     'Shop ke {total} milte-julte verified job mein se {count} mein yahi nikla.',
     'दुकान के {total} मिलते-जुलते वेरिफ़ाइड जॉब में से {count} में यही निकला।',

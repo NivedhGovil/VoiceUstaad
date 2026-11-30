@@ -44,12 +44,12 @@ export const PHOTO = {
     kn: () => 'ಫೋಟೋಗಳನ್ನು ನೋಡುತ್ತಿದ್ದೇನೆ…',
   }),
   analysis: L<{ text: string }>({
-    hinglish: (_f, p) => `Photo dekh kar (AI ki jaanch, shop ka record nahi): ${p.text}`,
-    hi: (_f, p) => `फ़ोटो देखकर (AI की जाँच, दुकान का रिकॉर्ड नहीं): ${p.text}`,
-    en: (_f, p) => `From the photos (an AI reading, not the shop's record): ${p.text}`,
-    gu: (_f, p) => `ફોટા જોઈને (AI ની તપાસ, દુકાનનો રેકોર્ડ નહીં): ${p.text}`,
-    mr: (_f, p) => `फोटो पाहून (AI ची तपासणी, दुकानाची नोंद नाही): ${p.text}`,
-    kn: (_f, p) => `ಫೋಟೋ ನೋಡಿ (AI ಪರಿಶೀಲನೆ, ಅಂಗಡಿಯ ದಾಖಲೆ ಅಲ್ಲ): ${p.text}`,
+    hinglish: (_f, p) => `Photo dekh kar (AI ki jaanch): ${p.text}`,
+    hi: (_f, p) => `फ़ोटो देखकर (AI की जाँच): ${p.text}`,
+    en: (_f, p) => `From the photos (an AI reading): ${p.text}`,
+    gu: (_f, p) => `ફોટા જોઈને (AI ની તપાસ): ${p.text}`,
+    mr: (_f, p) => `फोटो पाहून (AI ची तपासणी): ${p.text}`,
+    kn: (_f, p) => `ಫೋಟೋ ನೋಡಿ (AI ಪರಿಶೀಲನೆ): ${p.text}`,
   }),
   reopened: L<{ ustaad: string; photos: number }>({
     hinglish: (_f, p) => `${p.ustaad} ko dobara bhej diya${p.photos ? `, ${p.photos} photo ke saath` : ''}, aur ye bhi ki unki baat se kaam nahi bana. Jawab aane tak part mat badlo.`,
