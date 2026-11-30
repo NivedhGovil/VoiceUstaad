@@ -78,6 +78,9 @@ export function MenuSheet() {
           </Fragment>
         ))}
       </div>
+          <p className="menu__version" data-testid="menu-version">
+        {t('lp.version')} {typeof __APP_BUILD__ === 'string' ? __APP_BUILD__ : ''}
+      </p>
     </Sheet>
   );
 }

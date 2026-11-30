@@ -87,7 +87,8 @@ export function Carousel({
       onMouseLeave={() => (hovering.current = false)}
       onFocusCapture={hold}
     >
-      <div className="carousel__track" ref={track} onScroll={onScroll} onPointerDown={hold} onWheel={hold}>
+      {/* Reachable with the keyboard too: Tab to it, then the arrow keys move along. */}
+      <div className="carousel__track" ref={track} onScroll={onScroll} onPointerDown={hold} onWheel={hold} tabIndex={0} aria-label={label}>
         {slides.map((slide, i) => (
           <div key={i} className="carousel__slide" aria-roledescription="slide" aria-label={`${i + 1} / ${slides.length}`}>
             {slide}

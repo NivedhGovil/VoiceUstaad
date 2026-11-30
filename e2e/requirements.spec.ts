@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { login, open, openMenu, replies, say } from './helpers';
+import { fakeMic, login, open, openMenu, replies, say, sendHeard } from './helpers';
 
 /*
  * The project owner's requests from the last working day, checked one by one
@@ -199,3 +199,19 @@ test.describe('in the app', () => {
     await expect(page.getByTestId('home-howto').locator('li')).toHaveCount(3);
   });
 });
+
+test.describe('voice, for Bengaluru', () => {
+  test('a Kannada speaker says a Kanglish line into the microphone and is answered in Kannada (07:52)', async ({ page }) => {
+    await fakeMic(page, { steps: [{ text: 'ಫ್ರಿಜ್ ಕೂಲಿಂಗ್ ಆಗ್ತಿಲ್ಲ', final: true }] });
+    await page.goto('./');
+    await page.getByTestId('welcome-lang').selectOption('kn');
+    await login(page, 'u_rohan');
+    await page.getByTestId('bolo').click();
+    await sendHeard(page);
+    // The reply is in Kannada script and about the fridge; nothing in it names a source.
+    await expect(replies(page).last()).toContainText(/[\u0C80-\u0CFF]/);
+    await expect(page.locator('[data-machine="fridge"]').last()).toBeVisible();
+    expect((await replies(page).allInnerTexts()).join(' ')).not.toMatch(/internet|ಇಂಟರ್ನೆಟ್/i);
+  });
+});
+

@@ -1,6 +1,25 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react';
+import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
+
+/**
+ * Which version this is: the commit (when git is there; a Docker build has no
+ * .git) and when it was built. Shown small at the foot of the landing page and
+ * in the menu, so anyone can tell at a glance whether a page is up to date.
+ */
+function buildStamp(): string {
+  let commit = process.env.BUILD_COMMIT ?? '';
+  if (!commit) {
+    try {
+      commit = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    } catch {
+      commit = '';
+    }
+  }
+  const when = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  return commit ? `${commit} · ${when} UTC` : `${when} UTC`;
+}
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -8,6 +27,7 @@ export default defineConfig({
   // (Docker, a static host, or a sub-path such as GitHub Pages).
   base: './',
   plugins: [react()],
+  define: { __APP_BUILD__: JSON.stringify(buildStamp()) },
   server: { host: true, port: 5173 },
   preview: { host: true, port: 4173 },
   // Never inline assets as data: URIs, so the server can keep a strict
