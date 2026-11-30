@@ -59,8 +59,11 @@ test('a new shop does not start from zero: the built-in library, counted from th
 test('the demo shop stories are labelled as examples, drawn not photographed, and in the chosen language', async ({ page }) => {
   await page.goto('./');
   const stories = page.getByTestId('lp-stories');
-  await expect(stories.getByTestId('lp-story-tag')).toHaveText(['Demo shop ka udaharan', 'Demo shop ka udaharan', 'Demo shop ka udaharan']);
-  await expect(stories).toContainText('kaalpanik log hain, asli customer nahi');
+  await expect(stories.getByTestId('lp-story-tag')).toHaveCount(5);
+  await expect(stories.getByTestId('lp-story-tag').first()).toHaveText('Demo shop ka udaharan');
+  await expect(page.getByTestId('lp-story-shah')).toContainText('Hema Shah');
+  await expect(page.getByTestId('lp-story-barot')).toContainText('Meena Barot');
+  await expect(stories).toContainText('demo shop ke kaalpanik log hain, asli log nahi');
   // A portrait, when there is one, is captioned as an AI image of a fictional person.
   await expect(stories.getByTestId('lp-story-ai')).toHaveCount(await stories.getByTestId('lp-story-photo').count());
   await expect(page.getByTestId('lp-story-ramesh')).toContainText('Rameshbhai');
