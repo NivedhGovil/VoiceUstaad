@@ -186,3 +186,25 @@ test('the name is Voice Ustaad in every language, written in that script, and ne
   }
 });
 
+test('the idea in thirty seconds, with faces, and every part of the page one tap away', async ({ page }) => {
+  await page.goto('./');
+  const how = page.getByTestId('lp-how');
+  await expect(how.getByRole('heading', { level: 2 })).toHaveText('Teen kadam. Bas itna.');
+  await expect(how.locator('.how30__step')).toHaveCount(3);
+  await expect(how.locator('.how30__step img')).toHaveCount(3);
+  await expect(page.getByTestId('lp-how-1')).toContainText('Technician bolta hai');
+  // The jump buttons take the reader straight to each part.
+  const jumps = page.getByTestId('lp-jump').getByRole('button');
+  await expect(jumps).toHaveCount(6);
+  await page.getByTestId('lp-jump-lp-price').click();
+  await expect(page.getByTestId('lp-price')).toBeInViewport();
+});
+
+test('customer stories come from different cities in Gujarat', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByTestId('lp-story-shah')).toContainText('Ahmedabad');
+  await expect(page.getByTestId('lp-story-makwana')).toContainText('Rajkot');
+  await expect(page.getByTestId('lp-story-barot')).toContainText('Vadodara');
+  await expect(page.getByTestId('lp-story-vaghela')).toContainText('Surat');
+});
+

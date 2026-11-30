@@ -10,6 +10,8 @@ export interface Prefs {
   muted: boolean;
   /** The short sounds when the microphone starts and stops listening. On unless turned off. */
   micSounds?: boolean;
+  /** The first-time "how to use" card on Home was closed. */
+  howToDone?: boolean;
   /** The sample row above the text box is open. */
   samplesOpen: boolean;
   /**

@@ -6,8 +6,9 @@ import { activeUstaads, ustaadQueue } from '../../kb/kb';
 import { answerStats, isDone, jobTime, knowledgeStats, periodStart } from '../../kb/stats';
 import { getTrade, tradeOf } from '../../lexicon';
 import { useApp } from '../context';
+import { setPrefs, usePrefs } from '../../store/prefs';
 import { Face, personaPhoto } from '../faces';
-import { CheckIcon, ChevronRight, ClipboardIcon, HardHatIcon, MicIcon, StampIcon, UsersIcon } from '../icons';
+import { CheckIcon, ChevronRight, ClipboardIcon, CrossIcon, HardHatIcon, MicIcon, SpeakerIcon, StampIcon, UsersIcon } from '../icons';
 import { MachineIcon } from '../machineIcons';
 import { Carousel } from '../Carousel';
 import { MachineScene, SCENE_IDS } from './HeroReel';
@@ -99,6 +100,9 @@ export function HomeScreen() {
           </span>
         </button>
       </section>
+
+      {/* First time here: how to use it, in three steps, until it is closed. */}
+      {!isUstaad && <HowToUse />}
 
       {clips.length > 0 && <Clips ids={clips} onPick={pickMachine} />}
 
@@ -280,3 +284,39 @@ function Banner({ demo }: { demo: boolean }) {
     </section>
   );
 }
+
+/** Three steps with big icons, for anyone opening the app for the first time. Closed once, it stays closed. */
+function HowToUse() {
+  const { t } = useApp();
+  const prefs = usePrefs();
+  if (prefs.howToDone) return null;
+  const steps = [
+    { icon: <MicIcon size={22} />, text: t('home.how.1') },
+    { icon: <SpeakerIcon size={22} />, text: t('home.how.2') },
+    { icon: <CheckIcon size={22} />, text: t('home.how.3') },
+  ];
+  return (
+    <section className="howto" data-testid="home-howto" aria-label={t('home.how.title')}>
+      <header>
+        <strong>{t('home.how.title')}</strong>
+        <button type="button" className="howto__close" onClick={() => setPrefs({ howToDone: true })} aria-label={t('close')} data-testid="home-howto-close">
+          <CrossIcon size={18} />
+        </button>
+      </header>
+      <ol>
+        {steps.map((step, i) => (
+          <li key={i}>
+            <span className="howto__icon" aria-hidden="true">
+              {step.icon}
+            </span>
+            <span className="howto__n" aria-hidden="true">
+              {i + 1}
+            </span>
+            <span>{step.text}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+

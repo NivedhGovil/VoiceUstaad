@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectReply, open, replies, say } from './helpers';
+import { expectReply, login, open, replies, say } from './helpers';
 
 /**
  * Prompt 16: the Home tab, the four-tab bar, and a language change that
@@ -83,3 +83,21 @@ test('"IFB washing machine mein ACH error": the code is read back, with the opti
   await expect(page.getByTestId('guide-card').last().getByTestId('guide-code')).toHaveText('ACH');
   await expect(page.getByTestId('answers').getByRole('button', { name: 'Nahi bana' })).toBeVisible();
 });
+
+test('a first-time "how to use" card on Home: three steps, and once closed it stays closed', async ({ page }) => {
+  await page.goto('./');
+  await login(page, 'u_rohan');
+  await page.getByTestId('nav-home').click();
+  const howto = page.getByTestId('home-howto');
+  await expect(howto.locator('li')).toHaveCount(3);
+  await expect(howto).toContainText('Bolo button dabao');
+  await page.getByTestId('home-howto-close').click();
+  await expect(howto).toHaveCount(0);
+  // Back again later (the demo starts at the landing page): still closed.
+  await page.reload();
+  await login(page, 'u_rohan');
+  await page.getByTestId('nav-home').click();
+  await expect(page.getByTestId('home-ask')).toBeVisible();
+  await expect(page.getByTestId('home-howto')).toHaveCount(0);
+});
+
