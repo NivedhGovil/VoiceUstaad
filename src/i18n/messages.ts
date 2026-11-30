@@ -2,7 +2,7 @@ import { isExtraLang, type BaseLang, type Customer, type ExtraLang, type FixKey,
 import { getMachine } from '../lexicon';
 import {
   asSaid, asShown, capitalize, customerPossessive, faultPhrase, fixCheck, fixDone, fixFinding, fixTally, machinePhrase,
-  makeFmt, quietTip, screenOnly, splitFix, type Fmt,
+  makeFmt, quietTip, sayOnly, screenOnly, splitFix, type Fmt,
 } from './format';
 
 /**
@@ -116,7 +116,9 @@ export const diagnosis: Tpl<DiagnosisParams> = {
     join(
       screenOnly(`${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`),
       safetyOf(f, p.machine),
-      `${groupName(f, p.group)} ke aise ${f.n(p.total)} mein se ${f.n(p.count)} mein ${fixFinding(f, p.fix)}.`,
+      // Said: what to do first, then how often it was the cause. Shown: the finding in full.
+      sayOnly(`${capitalize(fixCheck(f, p.fix))}. ${fixTally(f, p.fix, p.count, p.total)}`),
+      screenOnly(`${groupName(f, p.group)} ke aise ${f.n(p.total)} mein se ${f.n(p.count)} mein ${fixFinding(f, p.fix)}.`),
       recheckLine(f, p.recheck),
       p.tip && sentence(f, f.local(quietTip(p.tip))),
       p.bill !== undefined && screenOnly(`Bill lagbhag ${f.rs(p.bill)}.`),
@@ -125,7 +127,8 @@ export const diagnosis: Tpl<DiagnosisParams> = {
     join(
       screenOnly(`${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}।`),
       safetyOf(f, p.machine),
-      `${groupName(f, p.group)} के ऐसे ${f.n(p.total)} में से ${f.n(p.count)} में ${fixFinding(f, p.fix)}।`,
+      sayOnly(`${fixCheck(f, p.fix)}। ${fixTally(f, p.fix, p.count, p.total)}`),
+      screenOnly(`${groupName(f, p.group)} के ऐसे ${f.n(p.total)} में से ${f.n(p.count)} में ${fixFinding(f, p.fix)}।`),
       recheckLine(f, p.recheck),
       p.tip && sentence(f, f.local(quietTip(p.tip))),
       p.bill !== undefined && screenOnly(`बिल लगभग ${f.rs(p.bill)}।`),
@@ -134,9 +137,10 @@ export const diagnosis: Tpl<DiagnosisParams> = {
     join(
       screenOnly(`${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`),
       safetyOf(f, p.machine),
-      `In ${f.n(p.count)} of ${f.n(p.total)} ${
+      sayOnly(`${capitalize(fixCheck(f, p.fix))}. ${fixTally(f, p.fix, p.count, p.total)}`),
+      screenOnly(`In ${f.n(p.count)} of ${f.n(p.total)} ${
         p.group.kind === 'brand' ? f.brand(p.group.id) : f.machine(p.group.id)
-      } jobs like this, ${fixFinding(f, p.fix)}.`,
+      } jobs like this, ${fixFinding(f, p.fix)}.`),
       recheckLine(f, p.recheck),
       p.tip && sentence(f, f.local(quietTip(p.tip))),
       p.bill !== undefined && screenOnly(`Bill is about ${f.rs(p.bill)}.`),

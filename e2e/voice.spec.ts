@@ -138,7 +138,7 @@ test('text is sent by itself two seconds after it stops', async ({ page }) => {
   expect(waited).toBeLessThan(4500);
 });
 
-test('replies are spoken with numbers and amounts as words, and can be silenced', async ({ page }) => {
+test('replies are spoken with numbers as words, what to do first, and can be silenced', async ({ page }) => {
   await captureSpeech(page);
   await open(page);
   await say(page, Q1);
@@ -147,10 +147,11 @@ test('replies are spoken with numbers and amounts as words, and can be silenced'
   const spoken = await spokenLines(page);
   expect(spoken.every((u) => u.lang === 'hi-IN')).toBe(true);
   const text = spoken.map((u) => u.text).join(' ');
-  expect(text).toContain('एल जी के ऐसे ग्यारह में से नौ में एच वी डायोड ख़राब निकला।');
-  expect(text).toContain('बिल लगभग तीन सौ पचास रुपये।');
+  // What to do first, then how often it was the cause; the likely bill is shown, not spoken.
+  expect(text).toContain('एच वी डायोड चेक करो। ग्यारह में से नौ बार वही निकला।');
+  expect(text).not.toContain('रुपये');
   // The safety warning is spoken before the guidance.
-  expect(text.indexOf('प्लग निकालो')).toBeLessThan(text.indexOf('ग्यारह में से नौ'));
+  expect(text.indexOf('प्लग निकालो')).toBeLessThan(text.indexOf('एच वी डायोड चेक करो'));
 
   // Sound off: the next reply is shown but not spoken.
   await openMenu(page, 'voice');

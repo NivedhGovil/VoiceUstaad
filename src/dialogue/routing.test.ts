@@ -55,16 +55,26 @@ describe('the Ustaad varies by product', () => {
     expect(said(again, IDS.imran)).toBe('Ye sawaal pehle se Mukeshbhai ke paas hai. Jawab aane tak part mat badlo.');
   });
 
-  it('a new fix goes to the Ustaad for its machine', () => {
+  it('a fix that worked is trusted at once and waits for nobody', () => {
     let db = tech(seed(), 'LG fridge, thanda nahi kar raha, compressor badla, 4500 rupaye', IDS.imran);
     db = tech(db, '4500', IDS.imran); // over three times the usual bill is checked first
+    db = tech(db, 'yes', IDS.imran);
+    expect(said(db, IDS.imran)).toBe('Ho gaya. Bill tayyar hai.');
+    expect(verificationOf(db, db.jobs.at(-1)!)).toBe('verified');
+    expect(waiting(db, IDS.mukesh)).toEqual([]);
+    expect(waiting(db, IDS.ramesh)).toEqual(['fix:microwave:replace:hv_capacitor']);
+  });
+
+  it('a fix with no fault named goes to the Ustaad for its machine', () => {
+    let db = tech(seed(), 'LG fridge, compressor badla, 4500 rupaye', IDS.imran);
+    db = tech(db, 'pata nahi', IDS.imran);
     db = tech(db, 'yes', IDS.imran);
     expect(said(db, IDS.imran)).toBe('Ho gaya. Bill tayyar hai.');
     expect(waiting(db, IDS.mukesh)).toEqual(['fix:fridge:replace:compressor']);
     expect(waiting(db, IDS.ramesh)).toEqual(['fix:microwave:replace:hv_capacitor']);
 
     db = ustaadEnter(db, IDS.mukesh, tick());
-    expect(said(db, IDS.mukesh)).toBe('Imran ka naya fix: LG fridge, thanda nahi kar raha, compressor badla. Yes ya no?');
+    expect(said(db, IDS.mukesh)).toBe('Imran ka naya fix: LG fridge, compressor badla. Yes ya no?');
     db = as(db, IDS.mukesh, 'yes');
     expect(verificationOf(db, db.jobs.at(-1)!)).toBe('verified');
     expect(db.fixes.at(-1)).toMatchObject({ status: 'approved', decidedBy: IDS.mukesh });

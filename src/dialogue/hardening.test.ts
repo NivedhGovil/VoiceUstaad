@@ -160,15 +160,17 @@ describe('a fix is approved for a fault, not for a machine', () => {
     db = ust(db, 'next');
     expect(ustaadQueue(db, IDS.ramesh)).toHaveLength(0);
 
-    // The same part for sparking is a new fix: it waits for him, and it answers nothing.
+    // The fix approved with no fault vouches for nothing else: sparking still has no record.
+    expect(said(tech(db, 'IFB microwave mein sparking', IDS.sunil), IDS.sunil)).toBe(NO_RECORD);
+    // The same part logged for sparking, once it worked on the job, is trusted for sparking only.
     for (const [who, brand] of [[IDS.imran, 'IFB'], [IDS.jignesh, 'Samsung'], [IDS.sunil, 'Whirlpool']] as const) {
       db = tech(db, `${brand} microwave, sparking, capacitor badla, 500 rupaye`, who);
       db = tech(db, 'yes', who);
       expect(said(db, who)).toBe('Ho gaya. Bill tayyar hai.');
-      expect(verificationOf(db, db.jobs.at(-1)!)).toBe('pending');
+      expect(verificationOf(db, db.jobs.at(-1)!)).toBe('verified');
     }
-    expect(ustaadQueue(db, IDS.ramesh)).toHaveLength(1);
-    expect(said(tech(db, 'IFB microwave mein sparking', IDS.sunil), IDS.sunil)).toBe(NO_RECORD);
+    // Nothing that worked waits in his queue.
+    expect(ustaadQueue(db, IDS.ramesh)).toHaveLength(0);
   });
 
   it('a job with no fault recorded is not verified by a fix approved for a known fault', () => {

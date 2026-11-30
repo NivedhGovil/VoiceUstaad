@@ -13,6 +13,8 @@ export const S7 = {
   ...LP,
   ...HOME,
   ...OWNER,
+  'kb.worked': ['Job par kaam kiya', 'जॉब पर काम किया', 'Worked on the job', 'જોબ પર કામ કર્યું', 'कामावर उपयोगी ठरले', 'ಕೆಲಸದಲ್ಲಿ ಫಲಿಸಿತು'],
+  'prov.worked': ['Job par kaam kiya, isliye pakka', 'जॉब पर काम किया, इसलिए पक्का', 'Trusted because it worked on the job', 'જોબ પર કામ કર્યું, એટલે પાકું', 'कामावर उपयोगी ठरले, म्हणून पक्के', 'ಕೆಲಸದಲ್ಲಿ ಫಲಿಸಿದ್ದರಿಂದ ಖಚಿತ'],
   'login.add.save': ['Jodo aur chuno', 'जोड़ें और चुनें', 'Add and choose', 'ઉમેરો અને પસંદ કરો', 'जोडा आणि निवडा', 'ಸೇರಿಸಿ ಮತ್ತು ಆಯ್ಕೆಮಾಡಿ'],
   'solved.shop': ['Shop record se hal', 'दुकान के रिकॉर्ड से हल', "Solved from the shop's record", 'દુકાનના રેકોર્ડથી ઉકેલ', 'दुकानाच्या नोंदीतून सुटले', 'ಅಂಗಡಿ ದಾಖಲೆಯಿಂದ ಪರಿಹಾರ'],
   'solved.guide': ['Guide se hal', 'गाइड से हल', 'Solved with the guide', 'ગાઇડથી ઉકેલ', 'गाइडने सुटले', 'ಮಾರ್ಗದರ್ಶಿಯಿಂದ ಪರಿಹಾರ'],
