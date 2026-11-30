@@ -520,6 +520,9 @@ export interface ParseOptions {
   expect?: 'part' | 'machine';
 }
 
+/** The sound said to work, next to a missing picture: "has sound but", "awaaz aa rahi hai par", "sound ok". */
+const SOUND_WORKS = /\b(has|have|got|with|there is|there's)\s+(the\s+)?(sound|audio)\b|\b(sound|audio|awaaz|awaz|aawaz)\s+(is\s+)?(there|fine|ok|okay|working|comes|coming|aa rahi|aati|aa raha|theek|thik|hai)\b|(आवाज़|आवाज)\s+(आ रही|आती|ठीक|है)|\b(sound|awaaz|awaz)\b[^.]{0,20}\b(but|lekin|par|magar|pan)\b/i;
+
 export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): Parsed {
   // Words a recogniser split, joined or spelt out are put back together first.
   const tokens = repairTokens(tokenize(text), lex);
@@ -618,6 +621,11 @@ export function parse(text: string, lex: Lexicon, options: ParseOptions = {}): P
   /* ---- symptoms and part status ---- */
   const clauses = buildClauses(spans);
   out.symptoms = detectSymptoms(clauses, lex, out.machine ?? options.machineHint);
+  // "Sound is there but no picture", "awaaz aa rahi hai, picture nahi": the sound works; that is
+  // not a noise fault. Only when the picture or display is what is missing.
+  if (out.symptoms.includes('noise') && out.symptoms.some((s) => s === 'no_picture' || s === 'display_off') && SOUND_WORKS.test(text)) {
+    out.symptoms = out.symptoms.filter((s) => s !== 'noise');
+  }
 
   // "Diode theek hai", and also "diode toh theek hai", "diode check kiya, theek hai",
   // "diode aur magnetron dono theek hain": parts named on their own wait for the verdict.

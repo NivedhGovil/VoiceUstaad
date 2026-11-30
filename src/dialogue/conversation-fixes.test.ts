@@ -344,3 +344,16 @@ describe('the internet card: the same layout as the shop\'s answer', () => {
     expect(messages(db).at(-1)?.card).toMatchObject({ type: 'web_answer', checks: ['Check the inlet valve filter for dirt', 'Test the inlet valve coils with a meter'] });
   });
 });
+
+describe('"sound but no picture" is not a noise fault', () => {
+  it.each(['TV has sound but no picture', 'TV mein awaaz aa rahi hai par picture nahi', 'टीवी में आवाज़ आ रही है पर तस्वीर नहीं'])('"%s"', (line) => {
+    const db = turn(shop(), line);
+    const query = (pending(db) as { query?: { symptoms: string[] } } | null)?.query;
+    expect(query?.symptoms ?? []).not.toContain('noise');
+  });
+  it('a real noise is still a noise', () => {
+    const db = turn(shop(), 'TV no picture and making noise');
+    const query = (pending(db) as { query?: { symptoms: string[] } } | null)?.query;
+    expect(query?.symptoms).toEqual(expect.arrayContaining(['noise']));
+  });
+});
