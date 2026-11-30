@@ -7259,14 +7259,6 @@ html[data-font='system'] {
 .replycard__prov {
   margin-left: auto;
   display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  background: var(--info-bg);
-  color: var(--info);
 }
 .replycard__prov--shop {
   background: var(--ok-bg);
@@ -7578,4 +7570,31 @@ html[data-font='system'] {
   min-width: 0;
   border-top-left-radius: 0 !important;
   border-bottom-left-radius: 0 !important;
+}
+
+/* Where an answer came from: a small silent icon tag, not words. */
+.srctag {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--info-bg);
+  color: var(--info);
+}
+.srctag--ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.srctag--warn {
+  background: var(--warn-bg, #fff4d6);
+  color: var(--warn, #9a6700);
+}
+details.websources summary {
+  cursor: pointer;
+  list-style: none;
+}
+details.websources summary::-webkit-details-marker {
+  display: none;
 }

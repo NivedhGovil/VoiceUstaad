@@ -14,7 +14,7 @@ import {
   ShieldIcon, UndoIcon,
   HelpIcon,
 } from './icons';
-import { Row, StatusChip, type Tone } from './kit';
+import { Row, StatusChip, type Tone, SourceTag } from './kit';
 import { MachineIcon } from './machineIcons';
 
 /* ------------------------------------------------------------------ */
@@ -154,13 +154,9 @@ export function DiagnosisCard({ d, noSafety }: { d: Diagnosis; noSafety?: boolea
     <section className="card card--diag" data-testid="diagnosis-card">
       <header className="card__head">
         {fromJobs ? (
-          <StatusChip tone="ok" icon={<ShieldIcon size={14} />}>
-            <span data-testid="provenance">{t('prov.shop')}</span>
-          </StatusChip>
+          <SourceTag tone="ok" icon={<ShieldIcon size={13} />} label={t('prov.shop')} />
         ) : (
-          <StatusChip tone="info" icon={<ChatIcon size={14} />}>
-            <span data-testid="provenance">{t('prov.ustaad', { name: nameOf(answered?.answer?.by) })}</span>
-          </StatusChip>
+          <SourceTag tone="info" icon={<ChatIcon size={13} />} label={t('prov.ustaad', { name: nameOf(answered?.answer?.by) })} />
         )}
         <span className="card__title">
           <MachineIcon id={d.machine} size={24} />
@@ -636,9 +632,7 @@ export function WebAnswerCard({ machine, brand, symptoms, sources, noSafety }: {
   return (
     <section className="card card--web" data-testid="web-card">
       <header className="card__head">
-        <StatusChip tone="info" icon={<GlobeIcon size={14} />}>
-          {t('web.chip')}
-        </StatusChip>
+        <SourceTag tone="info" icon={<GlobeIcon size={13} />} label={t('web.chip')} />
         <span className="card__title">
           <MachineIcon id={machine} size={24} />
           {capitalize(machinePhrase(f, machine, brand))} · {faultPhrase(f, symptoms)}
@@ -646,8 +640,8 @@ export function WebAnswerCard({ machine, brand, symptoms, sources, noSafety }: {
       </header>
       {!noSafety && <SafetyBox machine={machine} />}
       {sources.length > 0 && (
-        <div className="websources">
-          <span className="websources__label">{t('web.sources')}</span>
+        <details className="websources">
+          <summary className="websources__label">{t('web.sources')}</summary>
           <ul>
             {sources.map((source) => (
               <li key={source.url}>
@@ -658,7 +652,7 @@ export function WebAnswerCard({ machine, brand, symptoms, sources, noSafety }: {
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       )}
       <p className="card__note card__note--warn">{t('web.note', { name: ustaadNameFor(machine) })}</p>
     </section>
@@ -672,9 +666,7 @@ function GuideCard({ card, noSafety }: { card: Extract<Card, { type: 'guide' }>;
   return (
     <section className="card card--guide" data-testid="guide-card" data-round={card.round}>
       <header className="card__head">
-        <StatusChip tone="info" icon={<HelpIcon size={14} />}>
-          <span data-testid="provenance">{t('guide.prov')}</span>
-        </StatusChip>
+        <SourceTag tone="info" icon={<HelpIcon size={13} />} label={t('guide.prov')} />
         <span className="card__title">
           <MachineIcon id={card.machine} size={24} />
           {capitalize(f.machine(card.machine))} · {faultPhrase(f, card.symptoms)}

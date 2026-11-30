@@ -24,6 +24,9 @@ export const NEG = [
   'ಆಗಿಲ್ಲ', 'ಬರುತ್ತಿಲ್ಲ', 'ಬರ್ತಿಲ್ಲ', 'ಬರಲ್ಲ', 'ಬರೋದಿಲ್ಲ', 'ಬರುವುದಿಲ್ಲ', 'ಮಾಡುತ್ತಿಲ್ಲ', 'ಮಾಡ್ತಿಲ್ಲ',
   'ಮಾಡಲ್ಲ', 'ಬೇಡ', 'illa', 'aagtilla', 'agtilla', 'aaguttilla', 'aagalla', 'bartilla', 'baruttilla',
   'madtilla', 'maadtilla', 'beda',
+  // North Karnataka (Dharwad, Hubballi, Belagavi): "-aakattilla" is "isn't …-ing" ("aagakattilla", "it isn't happening").
+  'ಆಗಾಕತ್ತಿಲ್ಲ', 'ಬರಾಕತ್ತಿಲ್ಲ', 'ಮಾಡಾಕತ್ತಿಲ್ಲ', 'ಹೋಗಾಕತ್ತಿಲ್ಲ', 'ತಿರುಗಾಕತ್ತಿಲ್ಲ',
+  'aagakattilla', 'agakattilla', 'barakattilla', 'madakattilla', 'maadakattilla', 'hogakattilla', 'tirugakattilla',
 ];
 
 /** Words that start a new clause. */

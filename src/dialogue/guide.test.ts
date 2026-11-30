@@ -32,7 +32,7 @@ describe('cavity light on, turntable not turning: troubleshooting before the Ust
     expect(pending(db)).toMatchObject({ kind: 'solved_which' });
     const before = db.jobs.filter((j) => j.status === 'done').length;
     db = tech(db, 'Coupler badla', { kind: 'fix', key: 'replace:coupler' });
-    expect(said(db)).toBe('Record mein daal diya (troubleshooting guide se). Kitna paisa liya? Baad mein bhi daal sakte ho.');
+    expect(said(db)).toBe('Record mein daal diya. Kitna paisa liya? Baad mein bhi daal sakte ho.');
     const job = db.jobs.find((j) => j.status === 'done' && j.fix === 'replace:coupler')!;
     expect(db.jobs.filter((j) => j.status === 'done')).toHaveLength(before + 1);
     // The machine, the fault and Shah ji's open job carry over; it is marked as solved with the guide.
@@ -56,7 +56,7 @@ describe('cavity light on, turntable not turning: troubleshooting before the Ust
   it('worked: the part and the amount said together are saved together', () => {
     let db = tech(tech(createSeed(NOW), PLATE), 'Kaam ban gaya', { kind: 'web_worked' });
     db = tech(db, 'coupler badla, 150 rupaye');
-    expect(said(db)).toBe('Record mein daal diya (troubleshooting guide se), ₹150 ke saath. Bill tayyar hai.');
+    expect(said(db)).toBe('Record mein daal diya, ₹150 ke saath. Bill tayyar hai.');
     expect(db.jobs.find((j) => j.fix === 'replace:coupler')).toMatchObject({ amount: 150, status: 'done' });
   });
 

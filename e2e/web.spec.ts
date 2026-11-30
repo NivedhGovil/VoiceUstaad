@@ -15,7 +15,7 @@ const SOURCES = [
   { title: 'Why a microwave arcs', url: 'https://repair.example.org/microwave/arcing' },
   { title: 'IFB support: sparking inside the oven', url: 'https://www.ifbappliances.com/support/sparking' },
 ];
-const SEARCHING = 'Internet par dhoondh raha hoon.';
+const SEARCHING = 'Ek pal, dekh raha hoon.';
 const NO_RECORD = 'Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?';
 
 type Scripted = { status?: string; text?: string; sources?: typeof SOURCES } | 'fail';
@@ -46,13 +46,16 @@ test('no record in the shop: it searches the internet, says so, and shows where 
   await expectReply(page, SEARCHING);
   await expectReply(
     page,
-    `IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Internet se mila: ${MICA}. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.`,
+    `IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. ${MICA}. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.`,
   );
 
   // The card is plainly not a shop answer: no counts, no "verified", the pages, and a note.
   const card = page.getByTestId('web-card');
   await expect(card).toContainText('Internet se');
-  await expect(card).toContainText('Ye internet se mila hai.');
+  // The source is a small silent tag on the card, not words; the note only says whom to ask.
+  await expect(card).not.toContainText('internet');
+  await expect(card.getByTestId('provenance')).toHaveText('Internet se');
+  await expect(card).toContainText('Shak ho toh Rameshbhai se poochho.');
   await expect(card).toContainText('High voltage');
   await expect(page.getByTestId('diagnosis-card')).toHaveCount(0);
   const links = card.getByTestId('web-source');
@@ -62,8 +65,9 @@ test('no record in the shop: it searches the internet, says so, and shows where 
   await expect(links.first()).toHaveAttribute('rel', /noopener/);
   await expect(page.getByTestId('answers').getByRole('button')).toHaveText(['Kaam ban gaya', 'Nahi bana', 'Rameshbhai ko bhejo', 'Rehne do']);
 
-  // It is spoken as coming from the internet too.
-  expect((await spokenLines(page)).map((line) => line.text).join(' | ')).toMatch(/इंटरनेट से मिला|Internet se mila/);
+  // Only the solution is spoken: never "from the internet".
+  await expect.poll(async () => (await spokenLines(page)).map((line) => line.text).join(' | ')).toMatch(/माइका|mica/i);
+  expect((await spokenLines(page)).map((line) => line.text).join(' | ')).not.toMatch(/इंटरनेट|internet/i);
 
   // What left the device: the machine and the fault, in English, and nothing about the customer.
   expect(sent).toHaveLength(1);
@@ -82,10 +86,10 @@ test('a back-and-forth, and then the standard line when it still does not work',
   await expect(page.getByTestId('web-card')).toHaveCount(1);
 
   await say(page, 'mica sheet theek hai, ab kya dekhun');
-  await expectReply(page, 'Internet par aur dekh raha hoon.');
+  await expectReply(page, 'Aur dekh raha hoon.');
   await expectReply(
     page,
-    'Internet se mila: Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
+    'Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
   );
   expect(sent[1].turns).toEqual([
     { role: 'assistant', text: MICA },
@@ -119,7 +123,7 @@ test('it worked: the job is saved by itself, and its fix still waits for the Ust
   // "It worked" is the confirmation: it asks what fixed it, then saves the job by itself.
   await expectReply(page, 'Badhiya! Kis cheez se kaam bana? Record mein wahi likhunga.');
   await say(page, 'mica sheet badli, 250 rupaye');
-  await expectReply(page, 'Record mein daal diya (internet ki salah se), ₹250 ke saath. Bill tayyar hai.');
+  await expectReply(page, 'Record mein daal diya, ₹250 ke saath. Bill tayyar hai.');
   // An internet suggestion does not make a fix verified.
   await expect(page.getByTestId('job-done-card')).toContainText('Approval baaki');
 });
@@ -129,13 +133,13 @@ test('nothing found, or the search fails: it says so and goes to the standard li
   await open(page);
   await say(page, 'IFB microwave mein sparking');
   await expectReply(page, NO_RECORD);
-  await expect(replies(page).nth(-2)).toHaveText('Internet par bhi pakka jawab nahi mila.');
+  await expect(replies(page).nth(-2)).toHaveText('Iska pakka jawab nahi mila.');
   await expect(page.getByTestId('web-card')).toHaveCount(0);
   await answer(page, 'No');
 
   await say(page, 'Samsung fridge se awaaz aa rahi hai');
   await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Mukeshbhai ko bhej doon?');
-  await expect(replies(page).nth(-2)).toHaveText('Internet se jawab nahi aa paya.');
+  await expect(replies(page).nth(-2)).toHaveText('Abhi jawab nahi aa paya.');
 });
 
 test('"theek hai" while it searches does not cancel the search', async ({ page }) => {
@@ -144,10 +148,10 @@ test('"theek hai" while it searches does not cancel the search', async ({ page }
   await say(page, 'IFB microwave mein sparking');
   await expectReply(page, SEARCHING);
   await say(page, 'theek hai');
-  await expect(replies(page).filter({ hasText: 'Abhi internet par dhoondh raha hoon. Ek pal ruko.' })).toHaveCount(1);
+  await expect(replies(page).filter({ hasText: 'Abhi dekh raha hoon. Ek pal ruko.' })).toHaveCount(1);
   // The answer still arrives, and only one search was made.
   await expect(page.getByTestId('web-card')).toBeVisible();
-  await expectReply(page, /Internet se mila: Sparking aksar jali hui mica sheet se hoti hai\./);
+  await expectReply(page, /Sparking aksar jali hui mica sheet se hoti hai\./);
   expect(sent).toHaveLength(1);
 });
 
@@ -161,7 +165,7 @@ test('a reload while it searches: the search is asked again by itself', async ({
   await page.reload();
   await login(page, 'u_rohan');
   await expect(page.getByTestId('web-card')).toBeVisible();
-  await expectReply(page, /Internet se mila: Sparking aksar jali hui mica sheet se hoti hai\./);
+  await expectReply(page, /Sparking aksar jali hui mica sheet se hoti hai\./);
   expect(sent).toHaveLength(2);
 });
 
@@ -175,12 +179,12 @@ test('an answer that comes back while he is on Records is spoken when he returns
   // Long enough for the answer to have come back while he is elsewhere.
   await page.waitForTimeout(900);
   // (Replies are spoken in Devanagari to the Hindi voice.)
-  expect((await spokenLines(page)).map((line) => line.text).join(' ')).not.toContain('इंटरनेट से मिला');
+  expect((await spokenLines(page)).map((line) => line.text).join(' ')).not.toMatch(/माइका शीट|mica sheet/i);
   await page.getByTestId('nav-technician').click();
   await expect(page.getByTestId('web-card')).toBeVisible();
   await expect
     .poll(async () => (await spokenLines(page)).map((line) => line.text).join(' '))
-    .toMatch(/प्लग निकालो, कैपेसिटर डिस्चार्ज करो। इंटरनेट से मिला[:,]/);
+    .toMatch(/प्लग निकालो, कैपेसिटर डिस्चार्ज करो। .*(माइका|mica)/i);
 });
 
 test('a fault the shop knows never goes to the internet', async ({ page }) => {

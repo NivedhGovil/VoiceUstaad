@@ -280,27 +280,27 @@ export const MESSAGES: MessageTable = {
 
   /* ---- Internet answers ---- */
 
-  webSearching: () => 'ಇಂಟರ್ನೆಟ್‌ನಲ್ಲಿ ಹುಡುಕುತ್ತಿದ್ದೇನೆ.',
+  webSearching: () => 'ಒಂದು ಕ್ಷಣ, ನೋಡುತ್ತೇನೆ.',
 
-  webStillSearching: () => 'ಇನ್ನೂ ಇಂಟರ್ನೆಟ್‌ನಲ್ಲಿ ಹುಡುಕುತ್ತಿದ್ದೇನೆ. ಒಂದು ಕ್ಷಣ.',
+  webStillSearching: () => 'ಇನ್ನೂ ನೋಡುತ್ತಿದ್ದೇನೆ. ಒಂದು ಕ್ಷಣ.',
 
-  webSearchingMore: () => 'ಇಂಟರ್ನೆಟ್‌ನಲ್ಲಿ ಇನ್ನಷ್ಟು ನೋಡುತ್ತಿದ್ದೇನೆ.',
+  webSearchingMore: () => 'ಇನ್ನಷ್ಟು ನೋಡುತ್ತಿದ್ದೇನೆ.',
 
   webAnswer: (f, p) =>
     join(
       p.first && `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       p.first && safetyOf(f, p.machine),
-      `ಇಂಟರ್ನೆಟ್‌ನಿಂದ ಸಿಕ್ಕಿದ್ದು: ${sentence(f.free(p.text))}`,
+      sentence(f.free(p.text)),
       p.ustaad
         ? `ಕೆಲಸ ಆದರೆ ತಿಳಿಸಿ. ಆಗದಿದ್ದರೆ ಹೇಳಿ, ${f.name(p.ustaad)} ಅವರಿಗೆ ಕಳಿಸುತ್ತೇನೆ.`
         : 'ಕೆಲಸ ಆದರೆ ತಿಳಿಸಿ.',
     ),
 
-  webNothing: () => 'ಇಂಟರ್ನೆಟ್‌ನಲ್ಲೂ ನಂಬಬಹುದಾದ ಉತ್ತರ ಸಿಗಲಿಲ್ಲ.',
+  webNothing: () => 'ಇದಕ್ಕೆ ಖಚಿತ ಉತ್ತರ ಸಿಗಲಿಲ್ಲ.',
 
-  webFailed: () => 'ಇಂಟರ್ನೆಟ್‌ನಿಂದ ಉತ್ತರ ಬರಲಿಲ್ಲ.',
+  webFailed: () => 'ಈಗ ಉತ್ತರ ಬರಲಿಲ್ಲ.',
 
-  webNeedsUstaad: () => 'ಇಂಟರ್ನೆಟ್ ಹೇಳುವ ಪ್ರಕಾರ, ಇದು ಉಸ್ತಾದ್ ಜೊತೆ ಮಾಡಬೇಕಾದ ಕೆಲಸ.',
+  webNeedsUstaad: () => 'ಇದು ಉಸ್ತಾದ್ ಜೊತೆ ಮಾಡಬೇಕಾದ ಕೆಲಸ.',
 
   webWorked: () => 'ಒಳ್ಳೆಯದು. ಕೆಲಸ ಮುಗಿದ ಮೇಲೆ ಒಂದೇ ಸಾಲಿನಲ್ಲಿ ಹೇಳಿ: ಮೆಷಿನ್, ಏನು ಬದಲಾಯಿಸಿದಿರಿ, ಮತ್ತು ಎಷ್ಟು ಹಣ.',
 

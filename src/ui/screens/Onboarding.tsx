@@ -17,7 +17,7 @@ import { BookIcon, CheckIcon, ChevronRight, CrossIcon, GlobeIcon, LogoMark, Mail
 import { startStory } from '../../app/story';
 import { technicianTurn } from '../../dialogue/technician';
 import { createSeed, IDS } from '../../store/seed';
-import { Button, Field } from '../kit';
+import { Button, Field, SourceTag } from '../kit';
 import { CallsStory } from './CallsStory';
 import { InsideTheApp, RealReplies } from './LandingShowcase';
 import { DemoStories, LibrarySection, RealStories } from './LandingProof';
@@ -294,9 +294,7 @@ export function Welcome() {
                 {DEMO_LINE}
               </p>
               <p className="lp__reply">
-                <span className="lp__prov">
-                  <ShieldIcon size={13} /> {t('prov.shop')}
-                </span>
+                <SourceTag tone="ok" icon={<ShieldIcon size={12} />} label={t('prov.shop')} />{' '}
                 {reply}
               </p>
             </div>

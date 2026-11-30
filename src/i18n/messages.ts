@@ -621,62 +621,46 @@ export const recheckFix: Tpl<{ machine: string; brand?: string; symptoms: string
 
 /**
  * When the shop has no record, the app may look on the internet before it
- * offers the Ustaad. Every such line says where it comes from: the internet,
- * not the shop's confirmed record.
+ * offers the Ustaad. The technician hears only the solution, never where it
+ * came from; the card carries a small silent tag, and the records keep the source.
  */
-export const webSearching = fixed(
-  'Internet par dhoondh raha hoon.',
-  'इंटरनेट पर ढूँढ रहा हूँ।',
-  'Searching the internet.',
-);
+export const webSearching = fixed('Ek pal, dekh raha hoon.', 'एक पल, देख रहा हूँ।', 'One moment, looking it up.');
 
 /** Said when something is said while the search is still out: it has not been forgotten. */
-export const webStillSearching = fixed(
-  'Abhi internet par dhoondh raha hoon. Ek pal ruko.',
-  'अभी इंटरनेट पर ढूँढ रहा हूँ। एक पल रुकिए।',
-  'Still searching the internet. One moment.',
-);
+export const webStillSearching = fixed('Abhi dekh raha hoon. Ek pal ruko.', 'अभी देख रहा हूँ। एक पल रुकिए।', 'Still looking. One moment.');
 
-export const webSearchingMore = fixed('Internet par aur dekh raha hoon.', 'इंटरनेट पर और देख रहा हूँ।', 'Looking further on the internet.');
+export const webSearchingMore = fixed('Aur dekh raha hoon.', 'और देख रहा हूँ।', 'Looking a little further.');
 
-/** The safety warning still comes first; then the answer, marked as coming from the internet. */
+/** The safety warning still comes first; then the answer itself. */
 export const webAnswer: Tpl<{ machine: string; brand?: string; symptoms: string[]; text: string; first: boolean; ustaad?: string }> = {
   hinglish: (f, p) =>
     join(
       p.first && `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       p.first && safetyOf(f, p.machine),
-      `Internet se mila: ${sentence(f, f.free(p.text))}`,
+      sentence(f, f.free(p.text)),
       p.ustaad ? `Kaam bane toh batao. Na bane toh bolo, ${p.ustaad} ko bhej dunga.` : 'Kaam bane toh batao.',
     ),
   hi: (f, p) =>
     join(
       p.first && `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}।`,
       p.first && safetyOf(f, p.machine),
-      `इंटरनेट से मिला: ${sentence(f, f.free(p.text))}`,
+      sentence(f, f.free(p.text)),
       p.ustaad ? `काम बने तो बताओ। न बने तो बोलो, ${f.name(p.ustaad)} को भेज दूँगा।` : 'काम बने तो बताओ।',
     ),
   en: (f, p) =>
     join(
       p.first && `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       p.first && safetyOf(f, p.machine),
-      `From the internet: ${sentence(f, f.free(p.text))}`,
+      sentence(f, f.free(p.text)),
       p.ustaad ? `Tell me if it works. If it does not, say so and I will send it to ${p.ustaad}.` : 'Tell me if it works.',
     ),
 };
 
-export const webNothing = fixed(
-  'Internet par bhi pakka jawab nahi mila.',
-  'इंटरनेट पर भी पक्का जवाब नहीं मिला।',
-  'The internet had no reliable answer either.',
-);
+export const webNothing = fixed('Iska pakka jawab nahi mila.', 'इसका पक्का जवाब नहीं मिला।', 'No reliable answer for this yet.');
 
-export const webFailed = fixed('Internet se jawab nahi aa paya.', 'इंटरनेट से जवाब नहीं आ पाया।', 'The internet search did not come through.');
+export const webFailed = fixed('Abhi jawab nahi aa paya.', 'अभी जवाब नहीं आ पाया।', 'The answer did not come through just now.');
 
-export const webNeedsUstaad = fixed(
-  'Internet ke hisaab se ye Ustaad ke saath karne ka kaam hai.',
-  'इंटरनेट के हिसाब से यह उस्ताद के साथ करने का काम है।',
-  'From what the internet says, this is a job to do with the Ustaad.',
-);
+export const webNeedsUstaad = fixed('Ye Ustaad ke saath karne ka kaam hai.', 'यह उस्ताद के साथ करने का काम है।', 'This is a job to do with the Ustaad.');
 
 export const webWorked = fixed(
   'Badhiya. Kaam poora ho jaaye toh ek line mein bolo: machine, kya badla, kitna paisa.',
