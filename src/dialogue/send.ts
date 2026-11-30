@@ -263,12 +263,12 @@ const S = {
     kn: () => 'ಇನ್ನೂ ಕಳುಹಿಸುತ್ತಿದ್ದೇನೆ. WhatsApp ಉತ್ತರ ಬಂದ ತಕ್ಷಣ ಹೇಳುತ್ತೇನೆ.',
   } as Tpl<void>,
   sent: {
-    hinglish: (_f, p) => `WhatsApp ne le liya: record aur receipt ${p.who} ko bheje gaye (${p.count} message). Pahuncha ya padha, ye WhatsApp alag se batata hai; ye app use nahi dekhti.`,
-    hi: (_f, p) => `WhatsApp ने ले लिया: रिकॉर्ड और रसीद ${p.who} को भेजे गए (${p.count} मैसेज)। पहुँचा या पढ़ा, यह WhatsApp अलग से बताता है; यह ऐप उसे नहीं देखता।`,
-    en: (_f, p) => `WhatsApp accepted it: the record and the receipt were sent to ${p.who} (${p.count} messages). WhatsApp reports delivery and reading separately; this app does not see that.`,
-    gu: (_f, p) => `WhatsApp એ લઈ લીધું: રેકોર્ડ અને રસીદ ${p.who} ને મોકલ્યા (${p.count} મેસેજ). પહોંચ્યું કે વાંચ્યું, એ WhatsApp અલગથી કહે છે; આ એપ એ જોતી નથી.`,
-    mr: (_f, p) => `WhatsApp ने स्वीकारले: नोंद आणि पावती ${p.who} यांना पाठवली (${p.count} संदेश). पोहोचले की वाचले, हे WhatsApp वेगळे सांगते; हे अ‍ॅप ते पाहत नाही.`,
-    kn: (_f, p) => `WhatsApp ಸ್ವೀಕರಿಸಿದೆ: ದಾಖಲೆ ಮತ್ತು ರಸೀದಿ ${p.who} ಅವರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ (${p.count} ಸಂದೇಶ). ತಲುಪಿತೇ ಅಥವಾ ಓದಿದರೇ ಎಂಬುದನ್ನು WhatsApp ಬೇರೆಯಾಗಿ ತಿಳಿಸುತ್ತದೆ; ಈ ಆ್ಯಪ್ ಅದನ್ನು ನೋಡುವುದಿಲ್ಲ.`,
+    hinglish: (_f, p) => `WhatsApp ne le liya: record aur receipt ${p.who} ko bheje gaye (${p.count} message). Pahuncha ya padha, ye job ke card par 'WhatsApp bill' mein dikhega, jab WhatsApp batayega.`,
+    hi: (_f, p) => `WhatsApp ने ले लिया: रिकॉर्ड और रसीद ${p.who} को भेजे गए (${p.count} मैसेज)। पहुँचा या पढ़ा, यह जॉब के कार्ड पर 'WhatsApp बिल' में दिखेगा, जब WhatsApp बताएगा।`,
+    en: (_f, p) => `WhatsApp accepted it: the record and the receipt were sent to ${p.who} (${p.count} messages). Delivered and read show on the job's card under 'WhatsApp bill' when WhatsApp reports them.`,
+    gu: (_f, p) => `WhatsApp એ લઈ લીધું: રેકોર્ડ અને રસીદ ${p.who} ને મોકલ્યા (${p.count} મેસેજ). પહોંચ્યું કે વાંચ્યું, એ જોબના કાર્ડ પર 'WhatsApp બિલ' માં દેખાશે, જ્યારે WhatsApp કહેશે.`,
+    mr: (_f, p) => `WhatsApp ने स्वीकारले: नोंद आणि पावती ${p.who} यांना पाठवली (${p.count} संदेश). पोहोचले की वाचले, हे कामाच्या कार्डवर 'WhatsApp बिल' मध्ये दिसेल, जेव्हा WhatsApp सांगेल.`,
+    kn: (_f, p) => `WhatsApp ಸ್ವೀಕರಿಸಿದೆ: ದಾಖಲೆ ಮತ್ತು ರಸೀದಿ ${p.who} ಅವರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ (${p.count} ಸಂದೇಶ). ತಲುಪಿತೇ ಅಥವಾ ಓದಿದರೇ ಎಂಬುದು ಕೆಲಸದ ಕಾರ್ಡ್‌ನ 'WhatsApp ಬಿಲ್' ನಲ್ಲಿ, WhatsApp ತಿಳಿಸಿದಾಗ, ಕಾಣುತ್ತದೆ.`,
   } as Tpl<{ who: string; count: number }>,
   failed: {
     hinglish: (_f, p) => `Nahi bheja gaya. ${p.why}${p.partial ? ' Record wala message chala gaya, receipt nahi gayi.' : ''}`,

@@ -64,6 +64,11 @@ services:
       WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
       WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-}
       WHATSAPP_BASE_URL: ${WHATSAPP_BASE_URL:-}
+      # Optional: receipts to customers who never wrote first, and delivery reports (.env.example).
+      WHATSAPP_RECEIPT_TEMPLATE: ${WHATSAPP_RECEIPT_TEMPLATE:-}
+      WHATSAPP_TEMPLATE_LANG: ${WHATSAPP_TEMPLATE_LANG:-}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
       # Real shops are kept on this server too, each reached only with its own
       # shop key (Settings). SHOP_STORAGE=off keeps them in each browser only.
       SHOP_STORAGE: ${SHOP_STORAGE:-}
