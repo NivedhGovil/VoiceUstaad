@@ -129,6 +129,9 @@ const SEED_TIPS: Record<string, LocalText> = {
     hinglish: 'Magnetron se pehle ₹40 ka diode check karo.',
     hi: 'मैग्नेट्रॉन से पहले ₹40 का डायोड चेक करो।',
     en: 'Check the ₹40 HV diode before replacing the magnetron.',
+    gu: 'મેગ્નેટ્રોન બદલતા પહેલાં ₹40 નો HV ડાયોડ ચેક કરો.',
+    mr: 'मॅग्नेट्रॉन बदलण्याआधी ₹40 चा HV डायोड तपासा.',
+    kn: 'ಮ್ಯಾಗ್ನೆಟ್ರಾನ್ ಬದಲಿಸುವ ಮೊದಲು ₹40 ರ HV ಡಯೋಡ್ ಪರೀಕ್ಷಿಸಿ.',
   },
 };
 
