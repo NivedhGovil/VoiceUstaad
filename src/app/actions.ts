@@ -269,7 +269,7 @@ export function runWebLookup(userId: string): void {
     open?.kind === 'web_lookup'
       ? open
       : open?.kind === 'guide' && open.research?.state === 'searching'
-        ? { id: open.research.id, query: open.query, statement: open.statement, ruledOut: open.ruledOut, turns: [], sources: [] }
+        ? { kind: 'web_lookup' as const, id: open.research.id, query: open.query, statement: open.statement, ruledOut: open.ruledOut, turns: [], sources: [] }
         : undefined;
   if (!user || !pending) return;
   const id = pending.id;
