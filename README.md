@@ -43,7 +43,7 @@ Three optional features are off until you switch them on, each with your own key
 17. [Wispr Flow](#wispr-flow)
 18. [Known limitations](#known-limitations)
 19. [Future improvements](#future-improvements)
-20. Latest changes, newest first: [Internet search with no API; job lists; "what can you do"; dictation 3 s](#latest-internet-search-with-no-api-job-lists-what-can-you-do-dictation-waits-3-s) · [Submission check, the bill to a number, help requests, the heading](#latest-submission-check-keys-envexample-docker-the-bill-to-a-number-help-requests-the-heading) · [Owner reports; trusted after two jobs](#latest-owner-reports-a-fix-is-trusted-after-it-works-on-two-jobs-the-voice-says-what-to-do-first) · [The voice gets to the point; every step says exactly what to check](#latest-the-voice-gets-to-the-point-every-step-says-exactly-what-to-check) · [Corrections and new details change the advice](#latest-corrections-and-new-details-change-the-advice) · [The owner's portal, "not fixed yet", +91 only, bigger text](#latest-the-owners-portal-not-fixed-yet-understood-91-only-bigger-text) · [A machine or part from outside the shop's trade](#latest-a-machine-or-part-from-outside-the-shops-trade-is-understood) · [3 seconds to pause, Bolo inside the box](#latest-3-seconds-to-pause-bolo-inside-the-box) · [English first, no AI captions](#latest-english-first-no-ai-captions) · [Full check against the day's requests](#full-check-against-the-days-requests). The *Prompt N* sections further down are the build's log, oldest first; where a later change replaced an earlier one, the later section says so and wins.
+20. Latest changes, newest first: [Repair help first, records, the bill by WhatsApp with its status](#latest-repair-help-first-records-that-keep-every-job-the-bill-by-whatsapp-with-its-real-status) · [Internet search with no API; job lists; "what can you do"; dictation 3 s](#latest-internet-search-with-no-api-job-lists-what-can-you-do-dictation-waits-3-s) · [Submission check, the bill to a number, help requests, the heading](#latest-submission-check-keys-envexample-docker-the-bill-to-a-number-help-requests-the-heading) · [Owner reports; trusted after two jobs](#latest-owner-reports-a-fix-is-trusted-after-it-works-on-two-jobs-the-voice-says-what-to-do-first) · [The voice gets to the point; every step says exactly what to check](#latest-the-voice-gets-to-the-point-every-step-says-exactly-what-to-check) · [Corrections and new details change the advice](#latest-corrections-and-new-details-change-the-advice) · [The owner's portal, "not fixed yet", +91 only, bigger text](#latest-the-owners-portal-not-fixed-yet-understood-91-only-bigger-text) · [A machine or part from outside the shop's trade](#latest-a-machine-or-part-from-outside-the-shops-trade-is-understood) · [3 seconds to pause, Bolo inside the box](#latest-3-seconds-to-pause-bolo-inside-the-box) · [English first, no AI captions](#latest-english-first-no-ai-captions) · [Full check against the day's requests](#full-check-against-the-days-requests). The *Prompt N* sections further down are the build's log, oldest first; where a later change replaced an earlier one, the later section says so and wins.
 
 ---
 
@@ -520,7 +520,7 @@ Without `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` the app **sends nothing 
 2. Put both in `.env`: `WHATSAPP_TOKEN=…`, `WHATSAPP_PHONE_NUMBER_ID=…` (optional: `WHATSAPP_API_VERSION`, default `v21.0`). Restart. The server log says *Sending records: WhatsApp Cloud API*.
 3. Save the owner's (or anyone's) number in **Settings → People**. A 10-digit Indian number gets 91 in front.
 
-**WhatsApp's 24-hour rule.** WhatsApp delivers free-form business messages only to someone who wrote to the shop's WhatsApp number in the last 24 hours; outside it, WhatsApp needs a pre-approved template, which this build does not use. The app reports that refusal in plain words: ask the owner to send the shop number a message, then say it again. "Accepted" means WhatsApp took the message; delivery and read receipts come by webhook, which this app does not receive, and the reply says so.
+**WhatsApp's 24-hour rule.** WhatsApp delivers free-form business messages only to someone who wrote to the shop's WhatsApp number in the last 24 hours; outside it, WhatsApp needs a pre-approved template: set `WHATSAPP_RECEIPT_TEMPLATE` (see [Repair help first](#latest-repair-help-first-records-that-keep-every-job-the-bill-by-whatsapp-with-its-real-status)). Without one the app reports the refusal in plain words and names the setting. "Accepted" means WhatsApp took the message; delivered, read and failed come by webhook (`WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`) and show on the job's card. Without the webhook a bill stays "accepted", never "delivered".
 
 **Tested how.** `server/messaging.test.ts` checks settings, number and content validation, the three calls and their order, the token header, and the error mapping; `src/dialogue/send.test.ts` the whole conversation in Hinglish and Marathi; `e2e/send.spec.ts` the real page and server against a WhatsApp stand-in (`e2e/fake-whatsapp.mjs`), including that nothing reaches WhatsApp before the "yes", a refusal, and the no-key path. **It has not met the real WhatsApp API**: no token was available while it was built.
 
@@ -663,7 +663,7 @@ docker build --secret id=npm_ca,src=/path/to/ca.crt -t voice-ustaad .
 
 ## Environment variables
 
-**None are required.** `docker compose up` works on a fresh clone with no `.env` file. Four variables are secrets, all optional: the key for [internet answers](#internet-answers-optional) (which also reads photos), the key for [Sarvam speech to text](#setting-up-sarvam), the [WhatsApp](#sending-records-by-whatsapp-optional) token and the [stories review key](#the-landing-page-proof-not-promises). Every variable is listed in [`.env.example`](.env.example) with an empty placeholder; no real key is in this repository.
+**None are required.** `docker compose up` works on a fresh clone with no `.env` file. Six variables are secrets, all optional: the key for [internet answers](#internet-answers-optional) (which also reads photos), the key for [Sarvam speech to text](#setting-up-sarvam), the [WhatsApp](#sending-records-by-whatsapp-optional) token, its webhook's verify token and app secret, and the [stories review key](#the-landing-page-proof-not-promises). Every variable is listed in [`.env.example`](.env.example) with an empty placeholder; no real key is in this repository.
 
 | Variable | Default | What it does |
 |----------|---------|--------------|
@@ -690,6 +690,10 @@ docker build --secret id=npm_ca,src=/path/to/ca.crt -t voice-ustaad .
 | `WHATSAPP_PHONE_NUMBER_ID` | *(empty)* | The shop's WhatsApp Business phone number ID (digits, from Meta's API Setup page). |
 | `WHATSAPP_API_VERSION` | `v21.0` | Graph API version. |
 | `WHATSAPP_BASE_URL` | `https://graph.facebook.com` | Only for a local stand-in; `https://` or `http://localhost` only. |
+| `WHATSAPP_RECEIPT_TEMPLATE` | *(empty: free-form messages only)* | An approved template (DOCUMENT header; body {{1}} job, {{2}} amount, {{3}} bill number) so the bill reaches a customer who never wrote to the shop's number. |
+| `WHATSAPP_TEMPLATE_LANG` | `en` | The template's language code. |
+| `WHATSAPP_VERIFY_TOKEN` | *(empty: no delivery reports)* | **Secret.** The verify token you set for the webhook in Meta's app settings. With the next one, switches on delivery reports. |
+| `WHATSAPP_APP_SECRET` | *(empty)* | **Secret.** The Meta app secret; every webhook call's `X-Hub-Signature-256` is checked with it, and an unsigned or wrongly signed call is refused. |
 | `SHOP_STORAGE` | *(empty: on)* | `off` keeps real shops only in each browser. On, each real shop is also saved on this server, reached only with its shop key. |
 | `SHOP_DATA_DIR` | `./data/shops` (Docker: `/data/shops`, the `shop-data` volume) | Where the server keeps real shops, one JSON file each. Back it up like business data. |
 | `STORIES_REVIEW_KEY` | *(empty: stories off)* | **Secret.** 16+ characters. Switches on **Share your experience** on the landing page; stories wait in `SHOP_DATA_DIR` until approved with this key ([how](#the-landing-page-proof-not-promises)). Needs server storage. |
@@ -994,6 +998,79 @@ Written for 40 to 50-year-old shop owners, technicians, judges and investors see
 - **Time to read.** Carousels never move on by themselves faster than one card in seven seconds, and after a tap or a swipe they wait twenty seconds before moving again.
 - **Customers from across Gujarat.** The four customer stories are now from Ahmedabad (Hema Shah), Rajkot (Harish Makwana), Vadodara (Meena Barot) and Surat (Sunita Vaghela), still marked as fictional examples with AI-generated portraits.
 - **In the app: how to use it, once.** The first time a technician opens Home, a card shows three steps with big icons: press the yellow Bolo button and say the machine and the problem; listen to and read the answer; when it is done, say one line ("diode badla, 350 rupaye") and the app does the rest. Closed once, it stays closed.
+
+## Latest: repair help first, records that keep every job, the bill by WhatsApp with its real status
+
+**What was wrong, and why**
+
+| What happened | Root cause | Now |
+|---|---|---|
+| "Customer's TV was broken, I replaced the LCD display, ₹5,000, send the receipt to 98765 43210" skipped the TV job, was not saved, and sent an *earlier* job's bill | A line with a phone number and a send word went straight to "send the last bill", before the line was read as a job. The shop's word list also had no TV parts, so "LCD display" was unknown | The job in the line is read back and saved first, then *its* bill goes to that number. TV, mobile and computer parts said in any shop are understood |
+| A bill number was read as the amount ("bill 98765 43210" as ₹98,765) | Every number in the line was a candidate amount | The phone number is taken out before the amount is read |
+| "Microwave not heating, replaced the magnetron, still not working, what should I do?" became a bill | "Replaced" was taken as a finished job | A still-not-fixed line is a request for help; the parts in it are kept as already checked |
+| No guide answer when internet search was on; "TV has no display" went straight to the Ustaad offer | With the internet on, the guide was skipped; a TV's "no display" was the microwave fault "display off", which has no TV checks | Records, then the guide, then the internet, then the Ustaad (below). A TV's "no display" is its "no picture" |
+| "Delivered" could never be shown | The app had no way to hear from WhatsApp after it accepted a message | A signed webhook (below) |
+
+**The order of help** (you chose it: *records, guide, internet, then the Ustaad*)
+1. **The shop's own jobs.** For a fault the shop has fixed, the answer comes from its jobs with real counts ("LG ke aise 11 mein se 9 mein HV diode kharab nikla"). The card adds how many similar jobs there were and how many came back. "Have we seen this before?" ("pehle bhi aaya hai kya?") is answered from the jobs: how many, the fixes that ended them, how many customers came back, how many the Ustaad has not confirmed, or that there are none. Nothing is estimated.
+2. **The guide's checks, at once.** Unconfirmed shop notes are marked as such.
+3. **The internet, searched beside them.** It runs automatically, with no key (`server/websearch.mjs`), or through Claude if `INTERNET_ANSWERS_API_KEY` is set. Its answer is added below the checks. The card says *From the internet · not shop-verified* and lists its pages as links. Nothing from it becomes shop knowledge; that still needs the Ustaad, or two jobs. If the search fails, the app says why: the phone is offline, the server could not reach the search sites, they were too slow, there were too many searches, or search is switched off. The checks and the Ustaad stay.
+4. **The Ustaad**, with the question, what was already checked, and what the internet said.
+
+High-voltage and gas work is marked "only with the Ustaad", as before.
+
+**Understanding what is meant**
+- Several things in one line are each handled: a past-case question with a new fault, or a job with a bill to send.
+- "I checked the motor, but that didn't solve it", "already checked the power supply" and "not the bearing": those parts are ruled out and never suggested again. Each part is read as that machine's guide names it; a TV's "power supply" is its power board.
+- "Explain the second possibility" gives that step on its own.
+- A detail such as "the customer says it worked yesterday" is kept with the case, and the next check is said again.
+- "What should I check before replacing the display?" lists the cheaper causes first, then that part's own check. It is never taken as a finished job.
+- "Display nahi, backlight badli" corrects the part while the job is read back.
+- "Pata nahi" to the fault goes by the likeliest fault; what was already checked is kept.
+
+**Sales and repairs**
+- "LCD display becha, 5000" is a sale: billed and counted in the accounts.
+- A sale is never a repair and never shop knowledge.
+- "Sold and replaced" in one line is a repair.
+
+**The bill by WhatsApp, and its real status**
+- The send is asked for, then confirmed with a "yes".
+- The job card shows each stage, only as WhatsApp reported it: *bill made*, *going to WhatsApp*, *accepted by WhatsApp*, *sent*, *delivered*, *read*, *not delivered (with WhatsApp's reason)*, or *WhatsApp did not take it (with the reason)*.
+- Delivered and read need the webhook: set `WHATSAPP_VERIFY_TOKEN` and `WHATSAPP_APP_SECRET`, and point Meta at `https://<your address>/api/whatsapp/webhook`. Every call is checked against the app secret.
+- A customer who never wrote to the shop's number can only be reached with an approved template (`WHATSAPP_RECEIPT_TEMPLATE`). Without one, WhatsApp refuses, and the app says so and names the setting.
+- With no WhatsApp key, the reply says *Key not set (WHATSAPP_TOKEN)* and offers a prefilled WhatsApp link. Nothing is ever called sent.
+- No duplicates:
+  - a repeated send of the same request (a double tap, a retry) is answered from the first, by its key, and sends nothing;
+  - "send it to that number" again for a bill already sent asks before sending twice;
+  - the same job said twice within 10 minutes is caught.
+
+**Records.** Every job, sale and transaction is in Records (jobs, accounts, the technician's report), with the customer's number and its WhatsApp status. A failed send stays on the job. Storage is unchanged, as you chose: each real shop is kept on the phone and on the server, one file per shop on the volume.
+
+**Understanding, measured** ([eval/RESULTS.md](eval/RESULTS.md), `npm run eval`). These sets score lines as text, through the real conversation engine, in all six languages. They do not measure speech to text itself, which needs recorded audio and a Sarvam key.
+- **Main set** (96 lines): 69 of 96 before today's work, 96 of 96 after. This set was used to find and fix the misses, so its "after" score is not independent.
+- **Held-out set** (48 lines, written afterwards and not used for fixes): 29 of 48 before, 46 of 48 after. The two misses are past-case questions.
+- Part of the "before" gap is new features rather than better recognition: past-case questions and sales did not exist before.
+
+**Tests for these scenarios** (`e2e/repair-workflow.spec.ts`, and the WhatsApp one in `e2e/send.spec.ts`), in a real browser against the real server:
+
+| # | Scenario | Result |
+|---|---|---|
+| 1 | TV with a blank screen, asking for help | shop records first, then the guide's checks |
+| 2 | Similar past cases exist | real counts and fixes, from the jobs |
+| 3 | No shop record | the internet is searched beside the guide; answer with source links (stand-in web) |
+| 4 | A check that already failed | ruled out, not suggested again |
+| 5 | LCD replaced for ₹5,000 | saved; in Records with its status |
+| 6 | Bill to a WhatsApp number | sent after "yes", to that number; "delivered" shown when the webhook reports it; a forged report refused (stand-in WhatsApp) |
+| 7 | WhatsApp not set up | "Key not set", prefilled link, never "sent" |
+| 8 | A part corrected | the read-back changes; the conversation carries on |
+| 9 | A follow-up question | answered in the same case |
+| 10 | The same job or send repeated | caught; nothing saved or sent twice |
+| 11 | Search sites out of reach | says why; the checks and the Ustaad stay |
+| 12 | A new shop with no records | "no record yet"; the guide still helps; Records empty |
+
+These use stand-ins for the web and for WhatsApp. **No real WhatsApp message and no real web search were made in this sandbox:** it has no WhatsApp credentials and cannot reach DuckDuckGo or Bing. With real credentials, test with your own number first.
+
+**Landing page.** *Your shops on this phone* now sits right under *Explore the demo shop yourself*.
 
 ## Latest: internet search with no API; job lists; "what can you do"; dictation waits 3 s
 
