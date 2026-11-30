@@ -15,6 +15,8 @@ export interface RuntimeConfig {
   assist?: boolean;
   /** The server has a key for a speech-to-text service (Sarvam). Only the provider and model reach the page. */
   stt?: { provider: 'sarvam'; model: string };
+  /** Spoken replies by Sarvam's natural voices, one per language (server/speak.mjs). */
+  tts?: { provider: 'sarvam'; model: string };
   /** The server can send WhatsApp messages (WhatsApp Cloud API). Only the provider reaches the page. */
   messaging?: 'whatsapp';
   /** The server keeps real shops (shops.mjs), reached with each shop's own key. */
@@ -38,7 +40,8 @@ export function runtimeConfig(): RuntimeConfig {
   const raw = window.__VU_CONFIG__ ?? {};
   const clean = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
   const stt = raw.stt && raw.stt.provider === 'sarvam' ? { provider: 'sarvam' as const, model: clean(raw.stt.model) ?? 'saaras:v4' } : undefined;
-  return { shopName: clean(raw.shopName), upiId: clean(raw.upiId), upiName: clean(raw.upiName), assist: raw.assist === true, stt, messaging: raw.messaging === 'whatsapp' ? 'whatsapp' : undefined, storage: raw.storage === true, photos: raw.photos === true, stories: raw.stories === true };
+  const tts = raw.tts && raw.tts.provider === 'sarvam' ? { provider: 'sarvam' as const, model: clean(raw.tts.model) ?? 'bulbul:v4-flash' } : undefined;
+  return { shopName: clean(raw.shopName), upiId: clean(raw.upiId), upiName: clean(raw.upiName), assist: raw.assist === true, stt, tts, messaging: raw.messaging === 'whatsapp' ? 'whatsapp' : undefined, storage: raw.storage === true, photos: raw.photos === true, stories: raw.stories === true };
 }
 
 /** A UPI ID looks like name@bank. Anything else is treated as not set. */

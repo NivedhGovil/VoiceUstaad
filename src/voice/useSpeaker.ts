@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DB, Lang, Message } from '../domain/types';
+import { talk, talkForm } from './talk';
 import { onVoicesChanged, speak, stopSpeaking, ttsStatus, type TtsStatus } from './tts/browserTts';
 
 /**
  * Speaks every new reply once. Replies that were already on screen when the
  * page loaded are never read out again.
  */
-export function useSpeaker(db: DB, messages: Message[], lang: Lang, muted: boolean, active: boolean) {
+export function useSpeaker(db: DB, messages: Message[], lang: Lang, muted: boolean, active: boolean, name?: string) {
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [fallback, setFallback] = useState(false);
   const [status, setStatus] = useState<TtsStatus>(() => ttsStatus());
@@ -21,8 +22,9 @@ export function useSpeaker(db: DB, messages: Message[], lang: Lang, muted: boole
 
   const say = useCallback(
     (items: Message[]) => {
-      const hi = items.map((m) => m.say?.hi || m.text).join(' ');
-      const en = items.map((m) => m.say?.en || m.text).join(' ');
+      // Said the way a person would say it, not read out as written (voice/talk.ts).
+      const hi = items.map((m) => talk(m, m.say?.hi || m.text, talkForm(lang, 'native'), { name })).join(' ');
+      const en = items.map((m) => talk(m, m.say?.en || m.text, talkForm(lang, 'latin'), { name })).join(' ');
       const last = items[items.length - 1];
       const result = speak({ hi, en }, lang, {
         onStart: () => setSpeakingId(last.id),
@@ -30,7 +32,7 @@ export function useSpeaker(db: DB, messages: Message[], lang: Lang, muted: boole
       });
       setFallback(result.fallback);
     },
-    [lang],
+    [lang, name],
   );
 
   useEffect(() => {

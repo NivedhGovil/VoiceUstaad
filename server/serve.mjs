@@ -29,6 +29,7 @@ import { AssistError, assistSettings, createAssist, createLimiter, toAssistError
 import {
   createTranscriber, MAX_AUDIO_BYTES, toTranscribeError, TranscribeError, transcribeSettings, validateRequest as validateSpeech,
 } from './transcribe.mjs';
+import { createSpeaker, SpeakError, speakSettings, toSpeakError, validateSpeak } from './speak.mjs';
 
 const ROOT = resolve(process.env.STATIC_DIR?.trim() || fileURLToPath(new URL('../dist', import.meta.url)));
 const PORT = Number(process.env.PORT?.trim() || 8080);
@@ -137,6 +138,16 @@ if (runTranscribe) config.stt = { provider: 'sarvam', model: speech.model };
 /** A person speaks a few times a minute at most; this is far above that and far below abuse. */
 const allowSpeech = createLimiter({ max: 120, windowMs: 10 * 60_000 });
 const allowSpeechToday = createLimiter({ max: speech.dailyLimit, windowMs: 24 * 60 * 60_000 });
+/* ---------- optional: Sarvam voices for spoken replies (same key, see speak.mjs) ---------- */
+
+const voice = speakSettings(process.env);
+const runSpeak = voice.enabled ? createSpeaker({ apiKey: String(process.env.SARVAM_API_KEY).trim(), settings: voice }) : null;
+// The page learns that natural voices are on, never the key.
+if (runSpeak) config.tts = { provider: 'sarvam', model: voice.model };
+/** A reply or two a minute per person is normal; this is far above it. */
+const allowSpeak = createLimiter({ max: 300, windowMs: 10 * 60_000 });
+const allowSpeakToday = createLimiter({ max: voice.dailyLimit, windowMs: 24 * 60 * 60_000 });
+
 /* ---------- optional: sending records by WhatsApp (needs keys, see messaging.mjs) ---------- */
 
 const messaging = messagingSettings(process.env);
@@ -354,6 +365,42 @@ async function handleTranscribe(req, res) {
 }
 
 /**
+ * POST /api/speak: { text, lang } → the reply spoken by a Sarvam voice for
+ * that language, as audio/mpeg. JSON only, from this page only. The page falls
+ * back to the phone's own voice on any error.
+ */
+async function handleSpeak(req, res) {
+  if (!runSpeak) return sendJson(res, 404, { status: 'error', reason: 'disabled' });
+  if (!fromThisPage(req) || !/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) {
+    return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
+  }
+  if (!allowSpeak(clientOf(req))) return sendJson(res, 429, { status: 'error', reason: 'busy' });
+  const abort = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) abort.abort();
+  });
+  try {
+    let body;
+    try {
+      body = await readJson(req);
+    } catch (error) {
+      throw new SpeakError(error?.reason === 'too_large' ? 'too_large' : 'bad_request', error?.reason === 'too_large' ? 413 : 400);
+    }
+    const request = validateSpeak(body);
+    // A line already made costs nothing; only new ones count towards the day.
+    const result = await runSpeak(request, abort.signal, () => {
+      if (!allowSpeakToday('all')) throw new SpeakError('daily_limit', 429, 'The daily limit for Sarvam voices (SPEAK_DAILY_LIMIT) was reached.');
+    });
+    send(res, 200, { 'Content-Type': result.type, 'Cache-Control': 'no-store' }, result.audio, false);
+  } catch (error) {
+    const failure = toSpeakError(error);
+    // What was to be said is never logged; only why it failed.
+    if (failure.reason !== 'cancelled') console.warn(`Voice failed: ${failure.reason}${failure.message !== failure.reason ? ` (${failure.message})` : ''}`);
+    if (!res.headersSent && !res.destroyed) sendJson(res, failure.status === 499 ? 400 : failure.status, { status: 'error', reason: failure.reason });
+  }
+}
+
+/**
  * POST /api/send: send a job record and its receipt by WhatsApp. JSON only,
  * from this page only. The reply says what WhatsApp accepted.
  */
@@ -524,6 +571,10 @@ const server = createServer((req, res) => {
     void handleSend(req, res);
     return;
   }
+  if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/speak') {
+    void handleSpeak(req, res);
+    return;
+  }
   if (req.method === 'POST' && (req.url ?? '').split('?')[0] === '/api/transcribe') {
     void handleTranscribe(req, res);
     return;
@@ -592,6 +643,11 @@ server.listen(PORT, HOST, () => {
     runTranscribe
       ? `Speech to text: Sarvam AI ${speech.model} (SARVAM_API_KEY is set), at most ${speech.dailyLimit} recordings a day. The browser's own recognition stays as the fallback.`
       : "Speech to text: the browser's own recognition (the fallback). Set SARVAM_API_KEY to use Sarvam AI Saaras v4 for Hindi, Gujarati, English and mixed speech.",
+  );
+  console.log(
+    runSpeak
+      ? `Spoken replies: Sarvam AI ${voice.model} voices, one per language (Hindi ${voice.voices.hi}, Hinglish ${voice.voices.hinglish}, English ${voice.voices.en}, Gujarati ${voice.voices.gu}, Marathi ${voice.voices.mr}, Kannada ${voice.voices.kn}), at most ${voice.dailyLimit} new clips a day. The phone's own voice stays as the fallback.`
+      : "Spoken replies: the phone's own voices. With SARVAM_API_KEY set, replies are spoken by Sarvam's natural voice for each language.",
   );
   console.log(
     runAssist

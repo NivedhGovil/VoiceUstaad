@@ -1,6 +1,7 @@
 import { DEFAULT_SPEECH_RATE, getPrefs } from '../../store/prefs';
 import { isExtraLang, type Lang } from '../../domain/types';
 import { LANG_INFO } from '../../i18n/locales/registry';
+import { runtimeConfig } from '../../store/config';
 
 /**
  * Spoken replies through the browser's built-in voices (speechSynthesis).
@@ -70,14 +71,100 @@ export function forEnglishVoice(text: string): string {
   return text.replace(/\bUst(a{1,2})d(s?)\b/gi, (_m, _a, plural: string) => `Oostaad${plural}`);
 }
 
+/* ---------- natural voices from the app's server (Sarvam), when it has them ---------- */
+
+/** The clip playing now, so a stop or a newer reply can cut it. */
+let playing: HTMLAudioElement | null = null;
+/** After a few failures in a row the server voice is left alone for this visit, so replies are not slowed. */
+let serverFailures = 0;
+
+const serverVoiceOn = (): boolean =>
+  runtimeConfig().tts?.provider === 'sarvam' && serverFailures < 3 && typeof window !== 'undefined' && typeof Audio !== 'undefined' && typeof fetch === 'function';
+
+/** The words in the reply's own script, as the server voice for that language wants them. */
+function serverText(text: SpeakText, lang: Lang): string {
+  const content = lang === 'en' ? text.en || text.hi : text.hi || text.en;
+  return speakableSentences(content, SAID).join(' ');
+}
+
+function stopClip(): void {
+  if (!playing) return;
+  playing.pause();
+  playing.src = '';
+  playing = null;
+}
+
+/**
+ * Ask the server for the reply in that language's natural voice and play it.
+ * Resolves false if it could not, so the phone's own voice speaks instead.
+ */
+async function speakWithServer(text: string, lang: Lang, mine: number, callbacks: { onStart?(): void; onEnd?(): void }, rate: number): Promise<boolean> {
+  try {
+    const response = await fetch('./api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, lang }) });
+    if (!response.ok) throw new Error(String(response.status));
+    const blob = await response.blob();
+    if (mine !== generation) return true;
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    audio.playbackRate = Math.min(1.5, Math.max(0.75, rate));
+    let started = false;
+    const finish = () => {
+      URL.revokeObjectURL(url);
+      if (playing === audio) playing = null;
+      if (mine === generation) callbacks.onEnd?.();
+    };
+    audio.onplaying = () => {
+      if (!started && mine === generation) {
+        started = true;
+        callbacks.onStart?.();
+      }
+    };
+    audio.onended = finish;
+    audio.onerror = finish;
+    stopClip();
+    playing = audio;
+    await audio.play();
+    serverFailures = 0;
+    return true;
+  } catch {
+    serverFailures++;
+    return mine !== generation;
+  }
+}
+
 export function speak(text: SpeakText, lang: Lang, callbacks: { onStart?(): void; onEnd?(): void } = {}, rate?: number): SpeakResult {
+  const s = synth();
+  stopClip();
+  const mine = ++generation;
+  const pace = rate ?? getPrefs().speechRate ?? DEFAULT_SPEECH_RATE;
+  if (serverVoiceOn()) {
+    const words = serverText(text, lang);
+    if (!words) {
+      callbacks.onEnd?.();
+      return { fallback: false };
+    }
+    s?.cancel();
+    // The natural voice for the language; if it cannot be had, the phone's own voice says it.
+    void speakWithServer(words, lang, mine, callbacks, pace).then((ok) => {
+      if (!ok && mine === generation) speakWithBrowser(text, lang, callbacks, rate, mine);
+    });
+    return { fallback: false };
+  }
+  if (!s) {
+    callbacks.onEnd?.();
+    return { fallback: false };
+  }
+  return speakWithBrowser(text, lang, callbacks, rate, mine);
+}
+
+/** The phone's own voices (speechSynthesis), sentence by sentence. */
+function speakWithBrowser(text: SpeakText, lang: Lang, callbacks: { onStart?(): void; onEnd?(): void }, rate: number | undefined, mine: number): SpeakResult {
   const s = synth();
   if (!s) {
     callbacks.onEnd?.();
     return { fallback: false };
   }
   s.cancel();
-  const mine = ++generation;
 
   let voice: SpeechSynthesisVoice | undefined;
   let content: string;
@@ -122,7 +209,7 @@ export function speak(text: SpeakText, lang: Lang, callbacks: { onStart?(): void
     }
   }
 
-  const sentences = speakableSentences(content);
+  const sentences = speakableSentences(content, SAID);
   if (!sentences.length) {
     callbacks.onEnd?.();
     return { fallback };
@@ -152,13 +239,15 @@ export function speak(text: SpeakText, lang: Lang, callbacks: { onStart?(): void
 /** The most a reply says aloud. The whole reply is always on screen. */
 export const MAX_SPOKEN_SENTENCES = 5;
 const MAX_SPOKEN_CHARS = 420;
+/** With the opener and the close around it (voice/talk.ts), a spoken reply is at most this long. */
+const SAID = { sentences: MAX_SPOKEN_SENTENCES + 2, chars: MAX_SPOKEN_CHARS + 120 };
 
 /**
  * Text fit to be read aloud: no web addresses, no code, braces or markup
  * symbols, and not too long. Replies put the safety warning first, so cutting
  * from the end never drops it.
  */
-export function speakableSentences(text: string): string[] {
+export function speakableSentences(text: string, limits: { sentences: number; chars: number } = { sentences: MAX_SPOKEN_SENTENCES, chars: MAX_SPOKEN_CHARS }): string[] {
   const clean = text
     .replace(/https?:\/\/\S+/g, ' ')
     .replace(/`{1,3}[^`]*`{1,3}/g, ' ')
@@ -169,7 +258,7 @@ export function speakableSentences(text: string): string[] {
   const out: string[] = [];
   let length = 0;
   for (const sentence of all) {
-    if (out.length >= MAX_SPOKEN_SENTENCES || (out.length && length + sentence.length > MAX_SPOKEN_CHARS)) break;
+    if (out.length >= limits.sentences || (out.length && length + sentence.length > limits.chars)) break;
     out.push(sentence);
     length += sentence.length;
   }
@@ -179,5 +268,6 @@ export function speakableSentences(text: string): string[] {
 /** Stop speaking at once, for example the moment the person starts to talk. */
 export function stopSpeaking(): void {
   generation++;
+  stopClip();
   synth()?.cancel();
 }
