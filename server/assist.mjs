@@ -26,6 +26,7 @@
  * @property {string} [brand]
  * @property {string} [model] A model code he said, e.g. "MS2049".
  * @property {string} fault English description of the symptoms, e.g. "sparking".
+ * @property {string} [code] The error code on the display, when there is one.
  * @property {string} [statement] The technician's own words.
  * @property {string[]} ruledOut Parts already checked and found fine.
  * @property {string} [safety] The warning the app speaks before the reply.
@@ -144,6 +145,8 @@ export function validateRequest(body) {
     // A model code only: letters, digits and dashes.
     model: /^[A-Za-z0-9][A-Za-z0-9 -]{2,23}$/.test(text(input.model, 24)) ? text(input.model, 24) : undefined,
     fault,
+    // An error code as shown on the display: letters, digits, dashes, at most 10.
+    code: /^[A-Za-z0-9][A-Za-z0-9-]{0,9}$/.test(text(input.code, 10)) ? text(input.code, 10) : undefined,
     statement: text(input.statement, 400) || undefined,
     ruledOut,
     safety: text(input.safety, 200) || undefined,
@@ -222,6 +225,7 @@ export function buildMessages(request) {
     `Machine: ${[request.brand, request.machine].filter(Boolean).join(' ')}`,
     request.model ? `Model: ${request.model}` : '',
     `Fault: ${request.fault}`,
+    request.code ? `Error code on the display: ${request.code} (search for the brand, the machine and this code together, and say first what it means)` : '',
     request.statement ? `In his words: "${request.statement}"` : '',
     request.ruledOut.length ? `Already checked and found fine: ${request.ruledOut.join(', ')}` : '',
   ].filter(Boolean);
