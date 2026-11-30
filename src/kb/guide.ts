@@ -1,4 +1,5 @@
-import type { MachineId, PartId, SymptomId } from '../domain/types';
+import type { Lang, MachineId, PartId, SymptomId } from '../domain/types';
+import { codeGuide } from './errorCodes';
 import type { CheckKind, FixKind, ProbeKind } from './guideText';
 
 /**
@@ -15,11 +16,14 @@ import type { CheckKind, FixKind, ProbeKind } from './guideText';
  */
 
 export interface Cause {
-  part: PartId;
-  check: CheckKind;
-  fix: FixKind;
+  /** The part, when the step is about one (it is what a solved job records). */
+  part?: PartId;
+  check?: CheckKind;
+  fix?: FixKind;
   /** High voltage, gas or mains: not for a junior on his own. */
   expert?: boolean;
+  /** The step in its own words, in each language (an error-code chart's step); otherwise built from part, check and fix. */
+  text?: Partial<Record<Lang, string>> & { en: string };
 }
 
 export interface Probe {
@@ -33,7 +37,13 @@ export interface Probe {
 
 export interface GuideEntry {
   causes: Cause[];
-  probe: Probe;
+  /** One question that narrows it down. An error code's own steps need none: the code already says what it is. */
+  probe?: Probe;
+  /** For an error code: what the code means, said first, and where that comes from. */
+  meaning?: Partial<Record<Lang, string>> & { en: string };
+  source?: string;
+  /** The brand the code belongs to, when it was worked out from the code alone. */
+  brand?: string;
 }
 
 const c = (part: PartId, check: CheckKind, fix: FixKind, expert = false): Cause => ({ part, check, fix, ...(expert ? { expert } : {}) });
@@ -170,8 +180,17 @@ const ANY_ERROR_CODE: GuideEntry = {
   probe: q('power_ok', 1, 0),
 };
 
-export function guideFor(machine: MachineId | undefined, symptoms: SymptomId[]): { key: string; entry: GuideEntry } | undefined {
+export function guideFor(
+  machine: MachineId | undefined,
+  symptoms: SymptomId[],
+  code?: { brand?: string; code?: string },
+): { key: string; entry: GuideEntry } | undefined {
   if (!machine) return undefined;
+  // A known error code for this brand and machine comes first: its meaning and its own checks.
+  if (code?.code && symptoms.includes('error_code')) {
+    const known = codeGuide(machine, code.brand, code.code);
+    if (known) return known;
+  }
   for (const symptom of symptoms) {
     const key = `${machine}:${symptom}`;
     if (GUIDE[key]) return { key, entry: GUIDE[key] };

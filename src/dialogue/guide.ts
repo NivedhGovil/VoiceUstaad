@@ -23,7 +23,7 @@ import { getMachine, getPart, getSymptom } from '../lexicon';
  *  5. Still not fixed after these three rounds (six fixes at most): the Ustaad.
  */
 
-export type Step = { source: 'shop' | 'history' | 'guide'; text: string; expert?: boolean; part?: string; fix?: FixKey };
+export type Step = { source: 'shop' | 'history' | 'guide' | 'code'; text: string; expert?: boolean; part?: string; fix?: FixKey };
 
 const partName = (id: string, lang: Lang): string => {
   const part = getPart(id);
@@ -34,12 +34,16 @@ const partName = (id: string, lang: Lang): string => {
 
 /** "Coupler: look closely at the coupler…; replace the coupler if it is faulty". */
 export function causeStep(cause: Cause, lang: Lang): Step {
-  const name = partName(cause.part, lang);
-  const text = `${capitalize(name)}: ${six(CHECK[cause.check], lang, name)}; ${six(FIX[cause.fix], lang, name)}`;
-  return { source: 'guide', text, expert: cause.expert, part: cause.part, fix: guideFix(cause.part, cause.fix) };
+  const fix = cause.part && cause.fix ? guideFix(cause.part, cause.fix) : undefined;
+  // An error-code chart's step, in its own words.
+  if (cause.text) return { source: 'code', text: cause.text[lang] ?? cause.text.en, expert: cause.expert, part: cause.part, fix };
+  const name = partName(cause.part as string, lang);
+  const text = `${capitalize(name)}: ${six(CHECK[cause.check as keyof typeof CHECK], lang, name)}; ${six(FIX[cause.fix as keyof typeof FIX], lang, name)}`;
+  return { source: 'guide', text, expert: cause.expert, part: cause.part, fix };
 }
 
 export function probeText(entry: GuideEntry, lang: Lang): string {
+  if (!entry.probe) return '';
   return six(PROBE[entry.probe.kind], lang, entry.probe.part ? partName(entry.probe.part, lang) : '');
 }
 
@@ -107,7 +111,7 @@ export function firstRound(entry: GuideEntry | undefined, leads: Step[], lang: L
   if (entry) {
     entry.causes.forEach((cause, i) => {
       // A part already checked and found fine is not suggested again.
-      if (shop.length + shown.length < 2 && !named.has(cause.part) && !checked.includes(cause.part)) shown.push(i);
+      if (shop.length + shown.length < 2 && !(cause.part && (named.has(cause.part) || checked.includes(cause.part)))) shown.push(i);
     });
   }
   return { steps: [...guideSteps(entry, shop, lang, shown), ...history], shown };
@@ -122,7 +126,7 @@ export const GUIDE_MSG = {
   first: {
     hinglish: (f, p) =>
       join(
-        `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}.`,
+        `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${p.meaning ? `error code ${p.code} ka matlab: ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`,
         p.safety,
         'Pehle ye do cheezein dekho:',
         list(p.steps),
@@ -131,7 +135,7 @@ export const GUIDE_MSG = {
       ),
     hi: (f, p) =>
       join(
-        `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}।`,
+        `${machinePhrase(f, p.machine, p.brand)}, ${p.meaning ? `एरर कोड ${p.code} का मतलब: ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}।`,
         p.safety,
         'पहले ये दो चीज़ें देखो:',
         list(p.steps),
@@ -140,7 +144,7 @@ export const GUIDE_MSG = {
       ),
     en: (f, p) =>
       join(
-        `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}.`,
+        `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${p.meaning ? `error code ${p.code} means ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`,
         p.safety,
         'Check these two first:',
         list(p.steps),
@@ -149,7 +153,7 @@ export const GUIDE_MSG = {
       ),
     gu: (f, p) =>
       join(
-        `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}.`,
+        `${machinePhrase(f, p.machine, p.brand)}, ${p.meaning ? `એરર કોડ ${p.code} નો અર્થ: ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`,
         p.safety,
         'પહેલાં આ બે વસ્તુ જુઓ:',
         list(p.steps),
@@ -158,7 +162,7 @@ export const GUIDE_MSG = {
       ),
     mr: (f, p) =>
       join(
-        `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}.`,
+        `${machinePhrase(f, p.machine, p.brand)}, ${p.meaning ? `एरर कोड ${p.code} चा अर्थ: ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`,
         p.safety,
         'आधी या दोन गोष्टी पाहा:',
         list(p.steps),
@@ -167,14 +171,14 @@ export const GUIDE_MSG = {
       ),
     kn: (f, p) =>
       join(
-        `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}.`,
+        `${machinePhrase(f, p.machine, p.brand)}, ${p.meaning ? `ಎರರ್ ಕೋಡ್ ${p.code} ಅರ್ಥ: ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`,
         p.safety,
         'ಮೊದಲು ಈ ಎರಡನ್ನು ನೋಡಿ:',
         list(p.steps),
         p.expert && 'ಹೈ ವೋಲ್ಟೇಜ್ ಅಥವಾ ಗ್ಯಾಸ್ ಕೆಲಸವನ್ನು ಉಸ್ತಾದ್ ಜೊತೆಗೇ ಮಾಡಿ.',
         'ಕೆಲಸ ಆದರೆ ಹೇಳಿ; ಆಗದಿದ್ದರೆ ತಿಳಿಸಿ.',
       ),
-  } as Tpl<{ machine: string; brand?: string; symptoms: string[]; safety: string; steps: Step[]; expert: boolean; code?: string }>,
+  } as Tpl<{ machine: string; brand?: string; symptoms: string[]; safety: string; steps: Step[]; expert: boolean; code?: string; meaning?: string }>,
   probe: {
     hinglish: (_f, p) => `Theek hai, ek sawaal se wajah chhoti karte hain: ${p.question}`,
     hi: (_f, p) => `ठीक है, एक सवाल से वजह छोटी करते हैं: ${p.question}`,
