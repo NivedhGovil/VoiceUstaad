@@ -51,7 +51,14 @@ test('a new shop does not start from zero: the built-in library, counted from th
     expect(Number(await lib.getByTestId(`lp-lib-${id}`).locator('strong').innerText())).toBeGreaterThan(9);
   }
   await expect(lib.getByTestId('lp-lib-langs').locator('strong')).toHaveText('6');
+  // Every machine and brand, grouped as a household thinks of them; "All" shows the whole field.
+  await lib.getByTestId('lp-field-tab-all').click();
   await expect(lib.getByTestId('lp-lib-chips')).toContainText('Microwave');
+  await expect(lib.locator('.field__machines li')).toHaveCount(Number(await lib.getByTestId('lp-lib-machines').locator('strong').innerText()));
+  await expect(lib.locator('.field__brands li')).toHaveCount(Number(await lib.getByTestId('lp-lib-brands').locator('strong').innerText()));
+  await lib.getByTestId('lp-field-tab-water').click();
+  await expect(lib.locator('.field__group')).toHaveCount(1);
+  await expect(lib.getByTestId('lp-field-water')).toContainText('Kent');
   // It says what the numbers are, and what they are not.
   await expect(lib).toContainText('Ye customers ya repairs ki ginti nahi hai.');
 });
@@ -127,7 +134,9 @@ test('what the app does, how to start and who gains are swipe-through carousels 
   await page.goto('./');
   await expect(page.getByTestId('lp-what-cards').locator('.carousel__slide')).toHaveCount(6);
   await expect(page.getByTestId('lp-steps-cards').locator('.carousel__slide')).toHaveCount(3);
-  await expect(page.getByTestId('calls-gains').locator('.carousel__slide')).toHaveCount(3);
+  await expect(page.getByTestId('calls-gains').locator('.carousel__slide')).toHaveCount(4);
+  // The customer's side of trust, said plainly, with no claims or figures.
+  await expect(page.getByTestId('calls-gains')).toContainText('Customer ko sab saaf');
   await expect(page.getByTestId('calls-gains')).toContainText('Ghar ki machine jaldi chalu');
   // The arrow moves the row on.
   const track = page.getByTestId('lp-what-cards').locator('.carousel__track');
