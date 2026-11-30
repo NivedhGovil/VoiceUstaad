@@ -534,6 +534,8 @@ export function createAssist({ client, settings, log = () => {} }) {
  */
 export function toAssistError(error, Anthropic) {
   if (error instanceof AssistError) return error;
+  // The keyless web search has no SDK loaded: anything else is a plain failure.
+  if (!Anthropic) return new AssistError('failed', 500, error instanceof Error ? error.message : String(error));
   if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
     return new AssistError('key_rejected', 502, 'The Anthropic API key was rejected. Check INTERNET_ANSWERS_API_KEY.');
   }

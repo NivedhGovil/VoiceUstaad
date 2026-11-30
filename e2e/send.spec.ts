@@ -83,7 +83,7 @@ test.describe('with WhatsApp set up on the server', () => {
 test('without WhatsApp keys nothing is sent, the reply says so, and a link lets the person send it by hand', async ({ page }) => {
   await ownerNumberAndJob(page);
   await say(page, 'send that record to the owner with a copy of the receipt');
-  await expectReply(page, /WhatsApp bhejna abhi set nahi hai, isliye maine kuch nahi bheja/);
+  await expectReply(page, /WhatsApp bhejne ki key set nahi hai \(WHATSAPP_TOKEN\), isliye maine kuch nahi bheja/);
   const card = page.getByTestId('send-card').last();
   await expect(card).toHaveAttribute('data-status', 'not_set_up');
   await expect(card.getByTestId('send-share')).toHaveAttribute('href', /^https:\/\/wa\.me\/919876543210\?text=/);

@@ -43,7 +43,7 @@ Three optional features are off until you switch them on, each with your own key
 17. [Wispr Flow](#wispr-flow)
 18. [Known limitations](#known-limitations)
 19. [Future improvements](#future-improvements)
-20. Latest changes, newest first: [Submission check, the bill to a number, help requests, the heading](#latest-submission-check-keys-envexample-docker-the-bill-to-a-number-help-requests-the-heading) · [Owner reports; trusted after two jobs](#latest-owner-reports-a-fix-is-trusted-after-it-works-on-two-jobs-the-voice-says-what-to-do-first) · [The voice gets to the point; every step says exactly what to check](#latest-the-voice-gets-to-the-point-every-step-says-exactly-what-to-check) · [Corrections and new details change the advice](#latest-corrections-and-new-details-change-the-advice) · [The owner's portal, "not fixed yet", +91 only, bigger text](#latest-the-owners-portal-not-fixed-yet-understood-91-only-bigger-text) · [A machine or part from outside the shop's trade](#latest-a-machine-or-part-from-outside-the-shops-trade-is-understood) · [3 seconds to pause, Bolo inside the box](#latest-3-seconds-to-pause-bolo-inside-the-box) · [English first, no AI captions](#latest-english-first-no-ai-captions) · [Full check against the day's requests](#full-check-against-the-days-requests). The *Prompt N* sections further down are the build's log, oldest first; where a later change replaced an earlier one, the later section says so and wins.
+20. Latest changes, newest first: [Internet search with no API; job lists; "what can you do"; dictation 3 s](#latest-internet-search-with-no-api-job-lists-what-can-you-do-dictation-waits-3-s) · [Submission check, the bill to a number, help requests, the heading](#latest-submission-check-keys-envexample-docker-the-bill-to-a-number-help-requests-the-heading) · [Owner reports; trusted after two jobs](#latest-owner-reports-a-fix-is-trusted-after-it-works-on-two-jobs-the-voice-says-what-to-do-first) · [The voice gets to the point; every step says exactly what to check](#latest-the-voice-gets-to-the-point-every-step-says-exactly-what-to-check) · [Corrections and new details change the advice](#latest-corrections-and-new-details-change-the-advice) · [The owner's portal, "not fixed yet", +91 only, bigger text](#latest-the-owners-portal-not-fixed-yet-understood-91-only-bigger-text) · [A machine or part from outside the shop's trade](#latest-a-machine-or-part-from-outside-the-shops-trade-is-understood) · [3 seconds to pause, Bolo inside the box](#latest-3-seconds-to-pause-bolo-inside-the-box) · [English first, no AI captions](#latest-english-first-no-ai-captions) · [Full check against the day's requests](#full-check-against-the-days-requests). The *Prompt N* sections further down are the build's log, oldest first; where a later change replaced an earlier one, the later section says so and wins.
 
 ---
 
@@ -272,7 +272,7 @@ The Bolo button no longer needs a second tap. After the person has spoken, **3 s
 
   After two unusable lines the tap buttons still take over, as the brief asks.
 - **Nothing with sound in it is thrown away.** A recording is held back from the speech service only when it is too short to hold a word or has no signal at all. Weak and noisy recordings are sent.
-- **Review before sending.** Tap **Bolo**, speak, tap **Ruko** (or pause for two seconds). The words appear in the box for review, with a four-second countdown, **Record again** and **Send now**. Touching the words stops the countdown, so they can be corrected; a transcript the engine itself marked as unsure never sends on its own. Typed text still sends two seconds after the keys stop, as the brief says.
+- **Review before sending.** Tap **Bolo**, speak, tap **Ruko** (or pause for three seconds). The words appear in the box for review, with a four-second countdown, **Record again** and **Send now**. Touching the words stops the countdown, so they can be corrected; a transcript the engine itself marked as unsure never sends on its own. Typed text still sends two seconds after the keys stop, as the brief says; dictated text (voice typing, Wispr Flow) waits three seconds, like the microphone.
 - **Android no longer cuts a sentence at the first pause.** The engine is started again, keeping what was heard, until the person taps Stop.
 - **Raw and tidied transcripts are kept apart.** Each spoken line stores exactly what the engine returned (`heard.raw`) beside what was sent. The tidied text only rejoins names the engine split (`L G micro wave` → `LG microwave`), applies spelling corrections the shop confirmed (`megnetron` → `magnetron`), and writes Indian digits as 0–9 (`src/nlu/normalizeTranscript.ts`). Nothing is translated or added. **Original transcript** under a line shows the raw text, which engine heard it, and whether it was edited.
 - **The shop's speech terms.** Records → Dictionary → *Words for speech recognition*: the owner or an Ustaad adds parts, brands and abbreviations (`thermistor`, `PCB`, `HV diode`). They are offered to the engine first, before the trade's own parts, brands and machines.
@@ -284,7 +284,7 @@ The Bolo button no longer needs a second tap. After the person has spoken, **3 s
 |-----|--------------|---------|
 | **The Bolo button, primary** | **Sarvam AI, Saaras v4** (`saaras:v4`), through this app's server (`POST /api/transcribe`, `server/transcribe.mjs`). The page records the audio itself (`src/voice/audio/recorder.ts`: mono, echo cancellation and gain control on, Opus in WebM/Ogg or AAC in MP4, whichever the browser can record, nothing converted) and the server forwards it with `mode=codemix`, the language, word timings and up to 50 shop terms as `keyterms`. | `SARVAM_API_KEY`, on the server only |
 | **The Bolo button, fallback** | The browser's own **Web Speech API** (`SpeechRecognition`). Used when no Sarvam key is set, or when the browser cannot record audio. Several guesses per stretch, the shop's words as a phrase list where the engine takes one. | None |
-| **Dictation into the text box** | **Wispr Flow**, or any keyboard microphone. The box is always ready; the line is sent two seconds after the text lands. | None in this app |
+| **Dictation into the text box** | **Wispr Flow**, or any keyboard microphone. The box is always ready; the line is sent three seconds after the text lands (the same quiet as the microphone). | None in this app |
 | **Spoken replies** | The browser's own voices (`speechSynthesis`): a Hindi voice for Hinglish and Hindi, an English voice for English. | None |
 | **Understanding** | The rule-based parser in `src/nlu`. No language model. | None |
 
@@ -995,6 +995,47 @@ Written for 40 to 50-year-old shop owners, technicians, judges and investors see
 - **Customers from across Gujarat.** The four customer stories are now from Ahmedabad (Hema Shah), Rajkot (Harish Makwana), Vadodara (Meena Barot) and Surat (Sunita Vaghela), still marked as fictional examples with AI-generated portraits.
 - **In the app: how to use it, once.** The first time a technician opens Home, a card shows three steps with big icons: press the yellow Bolo button and say the machine and the problem; listen to and read the answer; when it is done, say one line ("diode badla, 350 rupaye") and the app does the rest. Closed once, it stays closed.
 
+## Latest: internet search with no API; job lists; "what can you do"; dictation waits 3 s
+
+**The internet is searched with no API and no key** (`server/websearch.mjs`). When the shop has no record of a fault, the server looks it up the way a person would:
+1. It searches a public search page: DuckDuckGo, then DuckDuckGo Lite, then Bing if one fails or is blocked.
+2. It opens the top three result pages.
+3. It keeps the sentences that say what to check or do for this machine and fault.
+
+The answer is those steps, numbered, with the pages as sources. Nothing is written by a model: every step is a sentence from a real page.
+
+What it filters out:
+- adverts, shopping and video sites, and "call us / buy now" lines;
+- bare safety lines (the app always says the machine's own safety line first);
+- parts the technician already checked.
+
+How it stays robust:
+- every request has a time limit, and so does the whole lookup (14 s);
+- a failed or blocked search page falls back to the next one;
+- unreadable result pages are skipped, and the search snippets are used instead;
+- answers are cached for 6 hours;
+- the existing per-person and daily limits apply;
+- when nothing can be reached, the app says it could not search and goes on to the Ustaad.
+
+As before, a web answer is never shop knowledge until a job proves it. `WEB_SEARCH=off` switches it off. With `INTERNET_ANSWERS_API_KEY` set, Claude writes the answers instead. Tests:
+- `server/websearch.test.ts`: saved search and result pages; DuckDuckGo blocked, so Bing is used; pages unreadable, so snippets are used; nothing reachable; the cache.
+- `e2e/web-keyless.spec.ts`: the real server searches a stand-in web (`e2e/fake-web.mjs`).
+
+The live search engines could not be reached from the build machine (its network blocks them), so this has been tested against saved pages and the stand-in, not live.
+
+**Fewer than five jobs are listed, not just counted.** "How many jobs this week" still gives the count. Under five, a second line lists each job: who, the machine, what was done, for whom and the amount, with the jobs as tappable rows.
+
+**"What can you do?"** now explains each thing the app does, with something to say for each:
+- fix a fault;
+- log a job in one line;
+- send the bill to a number;
+- the Ustaad;
+- shop questions;
+- corrections;
+- the six languages.
+
+**Dictation waits 3 seconds, like the microphone.** Text from a phone keyboard's voice typing or Wispr Flow lands all at once. It now waits the same 3 seconds of quiet before sending (it used to wait 2). Typed text keeps the brief's 2 seconds.
+
 ## Latest: submission check (keys, .env.example, Docker), the bill to a number, help requests, the heading
 
 **Submission check, done and tested on 30 Nov:**
@@ -1077,7 +1118,7 @@ He can still reject or send back any fix from Records. "Undo" after a save also 
 
 Tests: `src/dialogue/spoken.test.ts`.
 
-**Internet search on the live site.** The message "Internet search is not set up on this app" is true. The internet step runs only when the server has its key. Add `INTERNET_ANSWERS_API_KEY` in the host's environment settings (on Render: the service's Environment page), then redeploy. Without it, the app goes from the shop's records and the guide straight to the Ustaad, and says so.
+**Internet search on the live site.** (Since changed: the internet is now searched with no key at all; see the latest section. `INTERNET_ANSWERS_API_KEY`, set on the host's Environment page, makes Claude write the answers instead.)
 
 ## Latest: corrections and new details change the advice
 
@@ -1210,7 +1251,7 @@ npm run loadtest:browsers
 | "A new shop has no invented fixes", versus "a fix is offered after it is approved" | A new shop's answers follow the brief's evidence rule unchanged: a fix is offered once three verified jobs share the machine and fault, and an Ustaad's answer to a question is offered at once. One approved job is in Verified knowledge straight away, but is not yet spoken as "x mein se y". |
 | Records Portal "customers, transactions, warranty records, skill logs" as entities, versus one job record behind all four outputs | They are **views of the job**, not separate stores, so a bill, its hisaab entry and its skill line can never disagree. |
 | Zero-key voice (chosen earlier), versus "browser speech should not be the only production engine" | **Sarvam Saaras v4 when the server has a key, the browser engine as the labelled fallback** (chosen by the project owner). The app still starts and works with no key. |
-| "Process speech about two seconds after it stops", versus "do not send a transcript before it can be reviewed" | **Review with a short countdown** (chosen by the project owner): two seconds of quiet end the recording, the words then wait four seconds on screen, touching them stops the countdown, and an unsure transcript never sends by itself. Typed text keeps the brief's two seconds. |
+| "Process speech about two seconds after it stops", versus "do not send a transcript before it can be reviewed" | **Review with a short countdown** (chosen by the project owner): three seconds of quiet end the recording (it was two, then one, and is three again at the owner's request), the words then wait four seconds on screen, touching them stops the countdown, and an unsure transcript never sends by itself. Typed text keeps the brief's two seconds. |
 | The brief's "Awaaz saaf nahi aayi. Phone paas laakar dobara bolo." for any line with no machine or symptom, versus "never say bring the phone closer merely because transcription failed" | **The brief's line only after a measured weak level** (chosen by the project owner). Every other cause has its own message. |
 | "Start nahi ho raha" | Not treated as "completely dead": the display may be showing the time. The app asks the machine's either-or question instead of assuming. |
 | "Each sample returns its quoted reply", versus "every count comes from real records" | Counts are always real. On fresh or reset data every sample returns its quoted reply; after you save a job, the count moves on. |

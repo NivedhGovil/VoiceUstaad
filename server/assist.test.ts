@@ -615,8 +615,17 @@ describe('POST /api/assist on the app server', () => {
     }
   });
 
-  it('with no key the route is off and the page is told nothing is there, even if other tools have a key here', async () => {
-    const plain = await start({ ANTHROPIC_API_KEY: 'sk-other-tools', ANTHROPIC_BASE_URL: apiUrl });
+  it('with no key the internet is still searched (no API), and a key other tools have is never used', async () => {
+    const keyless = await start({ ANTHROPIC_API_KEY: 'sk-other-tools', ANTHROPIC_BASE_URL: apiUrl });
+    try {
+      expect(await (await fetch(`${keyless.url}/config.js`)).text()).toMatch(/"assist":true/);
+    } finally {
+      keyless.child.kill();
+    }
+  });
+
+  it('with no key and WEB_SEARCH=off the route is off and the page is told the key is not set', async () => {
+    const plain = await start({ ANTHROPIC_API_KEY: 'sk-other-tools', ANTHROPIC_BASE_URL: apiUrl, WEB_SEARCH: 'off' });
     try {
       // Nothing about internet answers; the only thing said is whether shops can be kept on this server.
       expect(await (await fetch(`${plain.url}/config.js`)).text()).toMatch(/^window\.__VU_CONFIG__ = \{("storage":true)?\};\n$/);

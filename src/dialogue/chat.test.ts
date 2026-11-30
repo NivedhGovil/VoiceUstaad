@@ -28,7 +28,10 @@ describe('talking like a person', () => {
   });
 
   it('explains what it can do, naming his Ustaad', () => {
-    expect(said(tech(createSeed(NOW), 'tum kya kar sakte ho'))).toMatch(/^Main ye karta hoon: 1\).*Rameshbhai ko bhej deta hoon/);
+    const text = said(tech(createSeed(NOW), 'tum kya kar sakte ho'));
+    // What it does, each with something to say: faults, a job in one line, the bill to a number, the Ustaad, shop questions, corrections.
+    expect(text).toMatch(/^Main is shop ka repair madadgaar hoon\./);
+    for (const part of ['garam nahi ho raha', 'HV diode badla, 350 rupaye', 'bill 98765 43210 par bhejo', 'Rameshbhai ko bhejta hoon', 'is hafte kitne job hue', 'LG nahi, Samsung hai']) expect(text).toContain(part);
   });
 
   it('"ab kya karun" after an answer says how to go on', () => {
