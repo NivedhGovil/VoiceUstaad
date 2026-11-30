@@ -87,6 +87,17 @@ export function withoutPersonal(text: string, db: DB): string {
     .slice(0, 300);
 }
 
+/**
+ * A model number he said ("MS2049", "RT28-K3", "MC 28H5"), which helps the
+ * search more than anything else. Only codes that mix letters and digits are
+ * taken, so a phone number or a name never is.
+ */
+export function modelOf(text: string): string | undefined {
+  const codes = text.match(/\b(?=[a-z0-9-]*[a-z])(?=[a-z0-9-]*\d)[a-z0-9]+(?:-[a-z0-9]+)*\b/gi) ?? [];
+  const model = codes.find((code) => code.length >= 4 && code.length <= 16 && !/\d{7,}/.test(code));
+  return model?.toUpperCase();
+}
+
 export function assistRequest(db: DB, user: User, lookup: Lookup) {
   const machine = getMachine(lookup.query.machine);
   const lex = buildLexicon(tradeOf(db.shop).id, db.words);
@@ -97,6 +108,7 @@ export function assistRequest(db: DB, user: User, lookup: Lookup) {
     lang: langFor(user.lang),
     machine: machine?.label.en ?? (lookup.query.machine || 'not identified (see his words)'),
     brand: getBrand(lookup.query.brand)?.name,
+    model: modelOf(lookup.statement),
     fault: lookup.query.symptoms.map((id) => getSymptom(id)?.label.en ?? id).join(', ') || 'not clear (see his words)',
     statement: unplaced ? withoutPersonal(lookup.statement, db) : onlyKnownWords(lookup.statement, lex),
     ruledOut: lookup.ruledOut.map((key) => {

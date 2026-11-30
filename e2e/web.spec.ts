@@ -105,17 +105,16 @@ test('a back-and-forth, and then the standard line when it still does not work',
   await expect(page.getByTestId('question-web').last()).toContainText('Toh waveguide ke aas-paas jala hua paint dekho');
 });
 
-test('it worked: the job is logged in one line, and its fix still waits for the Ustaad', async ({ page }) => {
+test('it worked: the job is saved by itself, and its fix still waits for the Ustaad', async ({ page }) => {
   await internet(page, [{ text: MICA, sources: SOURCES }]);
   await open(page);
   await say(page, 'IFB microwave mein sparking');
   await expect(page.getByTestId('web-card')).toHaveCount(1);
   await answer(page, 'Kaam ban gaya');
-  await expectReply(page, 'Badhiya. Kaam poora ho jaaye toh ek line mein bolo: machine, kya badla, kitna paisa.');
+  // "It worked" is the confirmation: it asks what fixed it, then saves the job by itself.
+  await expectReply(page, 'Badhiya! Kis cheez se kaam bana? Record mein wahi likhunga.');
   await say(page, 'mica sheet badli, 250 rupaye');
-  await expectReply(page, 'IFB microwave, mica sheet badli, bill ₹250. Yes ya no?');
-  await answer(page, 'Yes');
-  await expectReply(page, 'Ho gaya. Bill tayyar hai.');
+  await expectReply(page, 'Record mein daal diya (internet ki salah se), ₹250 ke saath. Bill tayyar hai.');
   // An internet suggestion does not make a fix verified.
   await expect(page.getByTestId('job-done-card')).toContainText('Approval baaki');
 });

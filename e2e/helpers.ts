@@ -20,7 +20,8 @@ export async function enterDemo(page: Page): Promise<void> {
 export async function login(page: Page, userId: string, role: 'technician' | 'ustaad' | 'owner' = 'technician'): Promise<void> {
   await enterDemo(page);
   await expect(page.getByTestId('login-screen')).toBeVisible();
-  if (role !== 'technician') await page.getByTestId(`login-role-${role}`).click();
+  // The portal starts on whoever was last in on this phone, so the role is always chosen.
+  await page.getByTestId(`login-role-${role}`).click();
   await page.getByTestId('login-name').selectOption(userId);
   await page.getByTestId('login-start').click();
   await expect(page.getByTestId('login-screen')).toBeHidden();

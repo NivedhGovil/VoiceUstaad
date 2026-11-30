@@ -23,6 +23,17 @@ import { MachineIcon } from './machineIcons';
 
 const VERIFY_TONE: Record<Verification, Tone> = { verified: 'ok', pending: 'warn', rejected: 'bad', none: 'muted' };
 
+/** How a job saved by itself was solved: shop record, guide, internet or the Ustaad. */
+export function SolvedChip({ job }: { job: Job }) {
+  const { t } = useApp();
+  if (!job.solvedWith) return null;
+  return (
+    <span className="chip chip--muted" data-testid="solved-with">
+      <CheckIcon size={12} /> {t(`solved.${job.solvedWith}`)}
+    </span>
+  );
+}
+
 export function VerifyChip({ status }: { status: Verification }) {
   const { t } = useApp();
   const icon = status === 'verified' ? <CheckIcon size={14} /> : status === 'pending' ? <ClockIcon size={14} /> : status === 'rejected' ? <CrossIcon size={14} /> : undefined;
@@ -372,6 +383,7 @@ export function JobDoneCard({ jobId }: { jobId: string }) {
           {t('job.saved')}
         </StatusChip>
         <VerifyChip status={status} />
+        <SolvedChip job={job} />
       </header>
       <p className="card__summary">
         <strong>{[customerName(lang, job.customer), capitalize(machinePhrase(f, job.machine, job.brand))].filter(Boolean).join(' · ')}</strong>

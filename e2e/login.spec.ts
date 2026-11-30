@@ -127,6 +127,7 @@ test('Hasmukhbhai adds a new technician and a new Ustaad on the Setup page', asy
   // Farhan now appears at login, and his AC questions go to Sureshbhai.
   await page.getByTestId('user-chip').click();
   await page.getByTestId('logout').click();
+  await page.getByTestId('login-role-technician').click();
   await page.getByTestId('login-name').selectOption({ label: 'Farhan' });
   await expect(page.getByTestId('login-ustaad-ac').locator('option:checked')).toHaveText('Sureshbhai');
   await expect(page.getByTestId('login-ustaad-microwave').locator('option:checked')).toHaveText('Rameshbhai');

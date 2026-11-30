@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askInternet, assistRequest, onlyKnownWords } from '../assist/client';
+import { askInternet, assistRequest, modelOf, onlyKnownWords } from '../assist/client';
 import type { DB, Message, Payload, TechPending, WebResult } from '../domain/types';
 import { verificationOf, verifiedJobs } from '../kb/kb';
 import { buildLexicon } from '../nlu/lexindex';
@@ -84,7 +84,8 @@ describe('no record in the shop: the internet is tried first', () => {
   it('is not used when the shop has a record, or the Ustaad has already answered', () => {
     const fromJobs = tech(seed(), 'LG microwave garam nahi ho raha');
     expect(said(fromJobs)).toContain('LG ke aise 11 mein se 9 mein HV diode kharab nikla.');
-    expect(fromJobs.convos[IDS.rohan].pending).toBeNull();
+    // No lookup: only "did it work?" is open.
+    expect(fromJobs.convos[IDS.rohan].pending?.kind).toBe('diag_check');
 
     let db = tech(tech(seed(), SPARK, IDS.rohan, undefined, false), 'yes', IDS.rohan, undefined, false);
     db = ustaadEnter(db, IDS.ramesh, tick());
@@ -129,18 +130,17 @@ describe('talking it through', () => {
     ['Kaam ban gaya', { kind: 'web_worked' } as Payload],
   ])('"%s" ends it well', (line, payload) => {
     const db = tech(answered(), line, IDS.rohan, payload);
-    expect(said(db)).toBe('Badhiya. Kaam poora ho jaaye toh ek line mein bolo: machine, kya badla, kitna paisa.');
-    expect(db.convos[IDS.rohan].pending).toBeNull();
+    // It worked: the record is next, so it asks what fixed it.
+    expect(said(db)).toBe('Badhiya! Kis cheez se kaam bana? Record mein wahi likhunga.');
+    expect(db.convos[IDS.rohan].pending?.kind).toBe('solved_which');
   });
 
   it('a job logged after that knows the machine and the fault, and its fix still waits for the Ustaad', () => {
     let db = tech(answered(), 'ho gaya');
     db = tech(db, 'mica sheet badli, 250 rupaye');
-    expect(said(db)).toBe('IFB microwave, mica sheet badli, bill ₹250. Yes ya no?');
-    db = tech(db, 'yes');
-    expect(said(db)).toBe('Ho gaya. Bill tayyar hai.');
+    expect(said(db)).toBe('Record mein daal diya (internet ki salah se), ₹250 ke saath. Bill tayyar hai.');
     const job = db.jobs.at(-1)!;
-    expect(job).toMatchObject({ machine: 'microwave', brand: 'ifb', symptoms: ['sparking'], fix: 'replace:mica_sheet' });
+    expect(job).toMatchObject({ machine: 'microwave', brand: 'ifb', symptoms: ['sparking'], fix: 'replace:mica_sheet', amount: 250, solvedWith: 'web' });
     // The internet suggested it; that does not make it verified.
     expect(verificationOf(db, job)).toBe('pending');
   });
@@ -396,7 +396,7 @@ describe('after an answer: only what is about the repair goes back to the intern
 
   it('the fault is "the job in hand" for a few hours, not for the next customer', () => {
     const soon = tech(tech(answered(), 'ho gaya'), 'mica sheet badli, 250 rupaye');
-    expect(said(soon)).toBe('IFB microwave, mica sheet badli, bill ₹250. Yes ya no?');
+    expect(soon.jobs.at(-1)).toMatchObject({ machine: 'microwave', symptoms: ['sparking'], fix: 'replace:mica_sheet' });
     // The next day, a job on an IFB microwave is its own job: the fault is asked, not assumed.
     const done = tech(answered(), 'ho gaya');
     clock += 26 * 60 * 60 * 1000;
@@ -508,5 +508,18 @@ describe('what leaves the device', () => {
       throw new TypeError('Failed to fetch');
     }) as unknown as typeof fetch;
     expect(await askInternet(request, offline)).toEqual({ status: 'error', text: '', sources: [] });
+  });
+});
+
+describe('the model number helps the search', () => {
+  it.each([
+    ['LG MS2049 microwave garam nahi ho raha', 'MS2049'],
+    ['Samsung fridge RT28-K3022 thanda nahi kar raha', 'RT28-K3022'],
+    ['IFB 25PM-MEC2B mein sparking', '25PM-MEC2B'],
+  ])('"%s" sends %s', (line, model) => {
+    expect(modelOf(line)).toBe(model);
+  });
+  it.each(['Shah ji ka number 9876543210 hai', 'Mrs Shah, Vasna Bhayli', 'microwave garam nahi ho raha', 'bill 350 rupaye'])('"%s" sends no model', (line) => {
+    expect(modelOf(line)).toBeUndefined();
   });
 });

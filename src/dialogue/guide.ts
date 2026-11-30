@@ -1,3 +1,4 @@
+import { guideFix } from './solved';
 import type { DB, FixKey, Job, Lang, MachineId, SymptomId, User } from '../domain/types';
 import { capitalize, faultPhrase, fixDone, labelText, machinePhrase, makeFmt, splitFix } from '../i18n/format';
 import type { Tpl } from '../i18n/messages';
@@ -22,7 +23,7 @@ import { getMachine, getPart, getSymptom } from '../lexicon';
  *     where it is switched on and has not been tried).
  */
 
-export type Step = { source: 'shop' | 'history' | 'guide'; text: string; expert?: boolean; part?: string };
+export type Step = { source: 'shop' | 'history' | 'guide'; text: string; expert?: boolean; part?: string; fix?: FixKey };
 
 const partName = (id: string, lang: Lang): string => {
   const part = getPart(id);
@@ -35,7 +36,7 @@ const partName = (id: string, lang: Lang): string => {
 export function causeStep(cause: Cause, lang: Lang): Step {
   const name = partName(cause.part, lang);
   const text = `${capitalize(name)}: ${six(CHECK[cause.check], lang, name)}; ${six(FIX[cause.fix], lang, name)}`;
-  return { source: 'guide', text, expert: cause.expert, part: cause.part };
+  return { source: 'guide', text, expert: cause.expert, part: cause.part, fix: guideFix(cause.part, cause.fix) };
 }
 
 export function probeText(entry: GuideEntry, lang: Lang): string {
@@ -54,7 +55,7 @@ export function shopLeads(db: DB, user: User, machine: MachineId, symptoms: Symp
   for (const job of same) byFix.set(job.fix as FixKey, (byFix.get(job.fix as FixKey) ?? 0) + 1);
   const top = [...byFix.entries()].filter(([fix]) => !ruledOut.includes(fix)).sort((a, b) => b[1] - a[1]).slice(0, 2);
   for (const [fix, count] of top) {
-    steps.push({ source: 'shop', text: LEAD[lang](capitalize(fixDone(f, fix)), count), part: splitFix(fix).part });
+    steps.push({ source: 'shop', text: LEAD[lang](capitalize(fixDone(f, fix)), count), part: splitFix(fix).part, fix });
   }
   // This customer's own history on this machine: the open job's customer.
   const open = db.jobs.find((j) => j.status === 'open' && j.technicianId === user.id && j.machine === machine && j.customer?.name);

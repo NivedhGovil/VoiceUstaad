@@ -187,6 +187,18 @@ export interface Customer {
   area?: string;
 }
 
+/** What is known when a problem is solved, before it is saved. */
+export interface SolvedInfo {
+  machine: MachineId;
+  brand?: BrandId;
+  symptoms: SymptomId[];
+  /** The fixes that were suggested; one of them is what worked. */
+  fixes: FixKey[];
+  with: 'shop' | 'guide' | 'web' | 'ustaad';
+  statement?: string;
+  questionId?: string;
+}
+
 export interface Job {
   id: string;
   /** Bill number, assigned when the job is completed. */
@@ -215,6 +227,8 @@ export interface Job {
   fixRecordId?: string;
   /** Times the customer came back within 30 days for the same fault. */
   repeatVisits?: number;
+  /** Saved by itself when the technician said it worked: where the answer that fixed it came from. */
+  solvedWith?: 'shop' | 'guide' | 'web' | 'ustaad';
 }
 
 export type FixStatus = 'approved' | 'pending' | 'rejected';
@@ -456,6 +470,10 @@ export type Payload =
   /** After an internet answer: it worked, it did not, or send it to the Ustaad now. */
   | { kind: 'web_worked' }
   | { kind: 'web_failed' }
+  /** It worked, but none of the suggested fixes was it: say what was done. */
+  | { kind: 'solved_other' }
+  /** It worked: save the record without a part. */
+  | { kind: 'solved_nofix' }
   | { kind: 'escalate' }
   /** The Ustaad wants more detail before deciding on a fix. */
   | { kind: 'ask_info' };
@@ -567,9 +585,15 @@ export type TechPending =
    * Guided troubleshooting before the Ustaad: round 1 shows the commonest causes, then one
    * question (stage "probe"), then round 2. `shown` are the guide's causes already given.
    */
-  | { kind: 'guide'; query: QuerySlots; statement: string; ruledOut: FixKey[]; round: 1 | 2; stage: 'result' | 'probe'; shown: number[] }
+  | { kind: 'guide'; query: QuerySlots; statement: string; ruledOut: FixKey[]; round: 1 | 2; stage: 'result' | 'probe'; shown: number[]; current?: FixKey[] }
   /** The Ustaad's answer has arrived: did it fix it? `needPhotos` once photos have been asked for. */
   | { kind: 'after_answer'; questionId: string; needPhotos?: boolean }
+  /** A shop answer was given: did it fix it? `fix` is the fix it named. */
+  | { kind: 'diag_check'; fix?: FixKey; with: 'shop' | 'ustaad' }
+  /** It worked: which of the suggested fixes was it? `saying` once "something else" was tapped. */
+  | { kind: 'solved_which'; solved: SolvedInfo; saying?: boolean }
+  /** The solved job is saved: how much was charged? */
+  | { kind: 'solved_amount'; jobId: string }
   /** The photos are being looked at (/api/photos). `id` ties the answer to this check. */
   | { kind: 'photo_check'; id: string; questionId: string }
   /** "Send that record to the owner": which job is it? */

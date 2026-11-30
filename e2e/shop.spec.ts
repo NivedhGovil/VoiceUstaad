@@ -248,7 +248,7 @@ test.describe('a new shop sets itself up', () => {
     // Back in the first shop, its job is still there and nothing from the second came across.
     await page.getByTestId('menu-button').click();
     await page.getByTestId('menu-leave').click();
-    await page.getByTestId(/^welcome-shop-/).filter({ hasText: 'Shakti Electronics' }).click();
+    await page.getByTestId(/^welcome-row-/).filter({ hasText: 'Shakti Electronics' }).getByTestId(/^welcome-shop-/).click();
     await page.getByTestId('login-role-owner').click();
     await page.getByTestId('login-name').selectOption(OWNER);
     await page.getByTestId('login-start').click();
@@ -324,7 +324,8 @@ test.describe('a new shop sets itself up', () => {
     await page.getByTestId('menu-reset').click();
     await page.getByTestId('reset-confirm').click();
     await page.getByTestId('demo-leave').click();
-    await page.getByTestId(/^welcome-shop-/).filter({ hasText: 'Shakti Electronics' }).click();
+    await page.getByTestId(/^welcome-row-/).filter({ hasText: 'Shakti Electronics' }).getByTestId(/^welcome-shop-/).click();
+    await page.getByTestId('login-role-technician').click();
     await page.getByTestId('login-name').selectOption(NISH);
     await page.getByTestId('login-start').click();
     await page.getByTestId('nav-records').click();
