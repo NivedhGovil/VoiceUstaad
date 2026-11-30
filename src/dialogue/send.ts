@@ -188,6 +188,30 @@ const S = {
     mr: () => 'दुकानात मालकाचे नाव नाही, म्हणून कोणालाही पाठवले नाही. कोणाला पाठवू, नाव सांगा.',
     kn: () => 'ಅಂಗಡಿಯಲ್ಲಿ ಮಾಲೀಕರ ಹೆಸರಿಲ್ಲ, ಆದ್ದರಿಂದ ಯಾರಿಗೂ ಕಳುಹಿಸಿಲ್ಲ. ಯಾರಿಗೆ ಕಳುಹಿಸಲಿ, ಹೆಸರು ಹೇಳಿ.',
   } as Tpl<void>,
+  toNumberNotSetUp: {
+    hinglish: (_f, p) => `${p.what} ka bill tayyar hai. Key set nahi (WHATSAPP_TOKEN), isliye app khud nahi bhej sakta. Neeche WhatsApp kholo: ${p.number} aur bill pehle se bhare hain, bas Send dabao.`,
+    hi: (_f, p) => `${p.what} का बिल तैयार है। Key सेट नहीं (WHATSAPP_TOKEN), इसलिए ऐप ख़ुद नहीं भेज सकता। नीचे WhatsApp खोलो: ${p.number} और बिल पहले से भरे हैं, बस Send दबाओ।`,
+    en: (_f, p) => `The bill for ${p.what} is ready. Key not set (WHATSAPP_TOKEN), so the app cannot send it itself. Open WhatsApp below: ${p.number} and the bill are already filled in, just press Send.`,
+    gu: (_f, p) => `${p.what} નું બિલ તૈયાર છે. Key સેટ નથી (WHATSAPP_TOKEN), એટલે એપ જાતે મોકલી શકતી નથી. નીચે WhatsApp ખોલો: ${p.number} અને બિલ પહેલેથી ભરેલા છે, બસ Send દબાવો.`,
+    mr: (_f, p) => `${p.what} चे बिल तयार आहे. Key सेट नाही (WHATSAPP_TOKEN), म्हणून अ‍ॅप स्वतः पाठवू शकत नाही. खाली WhatsApp उघडा: ${p.number} आणि बिल आधीच भरलेले आहे, फक्त Send दाबा.`,
+    kn: (_f, p) => `${p.what} ಬಿಲ್ ಸಿದ್ಧವಾಗಿದೆ. Key ಸೆಟ್ ಆಗಿಲ್ಲ (WHATSAPP_TOKEN), ಆದ್ದರಿಂದ ಆ್ಯಪ್ ತಾನೇ ಕಳುಹಿಸಲಾಗದು. ಕೆಳಗೆ WhatsApp ತೆರೆಯಿರಿ: ${p.number} ಮತ್ತು ಬಿಲ್ ಈಗಾಗಲೇ ತುಂಬಿದೆ, Send ಒತ್ತಿ.`,
+  } as Tpl<{ number: string; what: string }>,
+  noBillYet: {
+    hinglish: () => 'Abhi koi bill nahi bana. Pehle kaam bolo, jaise "LG microwave, HV diode badla, 350 rupaye", phir number bolo.',
+    hi: () => 'अभी कोई बिल नहीं बना। पहले काम बोलो, जैसे "LG microwave, HV diode बदला, 350 रुपये", फिर नंबर बोलो।',
+    en: () => 'There is no bill yet. Say the job first, like "LG microwave, replaced HV diode, 350 rupees", then the number.',
+    gu: () => 'હજી કોઈ બિલ બન્યું નથી. પહેલા કામ બોલો, જેમ કે "LG microwave, HV diode બદલ્યો, 350 રૂપિયા", પછી નંબર બોલો.',
+    mr: () => 'अजून कोणतेही बिल नाही. आधी काम सांगा, जसे "LG microwave, HV diode बदलला, 350 रुपये", मग नंबर सांगा.',
+    kn: () => 'ಇನ್ನೂ ಯಾವ ಬಿಲ್ ಇಲ್ಲ. ಮೊದಲು ಕೆಲಸ ಹೇಳಿ, ಉದಾ "LG microwave, HV diode ಬದಲಿಸಿದೆ, 350 ರೂಪಾಯಿ", ನಂತರ ನಂಬರ್ ಹೇಳಿ.',
+  } as Tpl<void>,
+  whatNext: {
+    hinglish: () => 'Ye samajh nahi aaya. Bill bhejna ho toh number bolo, jaise "bill 98765 43210 par bhejo". Nayi dikkat ho toh machine aur dikkat bolo.',
+    hi: () => 'यह समझ नहीं आया। बिल भेजना हो तो नंबर बोलो, जैसे "बिल 98765 43210 पर भेजो"। नई दिक़्क़त हो तो मशीन और दिक़्क़त बोलो।',
+    en: () => 'I did not catch that. To send the bill, say the number, like "send the bill to 98765 43210". For a new problem, say the machine and the fault.',
+    gu: () => 'આ સમજાયું નહીં. બિલ મોકલવું હોય તો નંબર બોલો, જેમ કે "બિલ 98765 43210 પર મોકલો". નવી તકલીફ હોય તો મશીન અને તકલીફ બોલો.',
+    mr: () => 'हे समजले नाही. बिल पाठवायचे असेल तर नंबर सांगा, जसे "बिल 98765 43210 वर पाठवा". नवी अडचण असेल तर मशीन आणि अडचण सांगा.',
+    kn: () => 'ಇದು ಅರ್ಥವಾಗಲಿಲ್ಲ. ಬಿಲ್ ಕಳುಹಿಸಬೇಕಾದರೆ ನಂಬರ್ ಹೇಳಿ, ಉದಾ "ಬಿಲ್ 98765 43210 ಗೆ ಕಳುಹಿಸಿ". ಹೊಸ ತೊಂದರೆ ಇದ್ದರೆ ಯಂತ್ರ ಮತ್ತು ತೊಂದರೆ ಹೇಳಿ.',
+  } as Tpl<void>,
   confirm: {
     hinglish: (f, p) => `${p.who} ko WhatsApp par bhejun: ${p.what}${p.amount !== undefined ? `, ${f.rs(p.amount)}` : ''}, bill ${p.bill}, receipt ke saath? Yes ya no?`,
     hi: (f, p) => `${p.who} को WhatsApp पर भेजूँ: ${p.what}${p.amount !== undefined ? `, ${f.rs(p.amount)}` : ''}, बिल ${p.bill}, रसीद के साथ? हाँ या ना?`,
@@ -373,6 +397,87 @@ export function startSend(ctx: Ctx, send: SendDraft): void {
   });
 }
 
+/* ------------------------------------------------------------------ */
+/* The bill to a phone number: "send to 98765 43210"                     */
+/* ------------------------------------------------------------------ */
+
+/** A mobile number in the line: "9902359757", "+91 99023 59757", "099023-59757". Ten digits, starting 6 to 9. */
+export function phoneIn(text: string): string | undefined {
+  const m = text.replace(/[\s().-]/g, '').match(/(?:\+?91|0)?([6-9]\d{9})(?!\d)/);
+  return m ? m[1] : undefined;
+}
+
+/** "+91 99023 59757" */
+const prettyNumber = (digits: string): string => {
+  const local = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+  return local.length === 10 ? `+91 ${local.slice(0, 5)} ${local.slice(5)}` : `+${digits}`;
+};
+
+/**
+ * "Send to 9902359757", "bill 98765 43210 par bhejo", or the number on its own right
+ * after the app said a number was missing: the bill of the job just done goes to that
+ * number. Anything else with a number in it ("Shah ji ka phone aaya tha 98…") is not this.
+ */
+export function detectSendToNumber(ctx: Ctx, parsed: Parsed): string | undefined {
+  const number = phoneIn(ctx.turn.text);
+  if (!number) return undefined;
+  const folds = new Set(words(parsed.tokens).map((t) => t.fold));
+  if (has(folds, SEND)) return number;
+  const lastApp = [...ctx.convo.messages].reverse().find((m) => m.from === 'app');
+  const justAsked = lastApp?.card?.type === 'send' && (lastApp.card.status === 'no_phone' || lastApp.card.status === 'not_set_up');
+  return justAsked && !parsed.machine && !parsed.symptoms.length ? number : undefined;
+}
+
+/** The customer's bill, as WhatsApp text, with the receipt. */
+function billRequest(ctx: Ctx, job: Job, to: string): SendRequest {
+  const bill = buildBill(ctx.db, job, ctx.lang, shopOf(ctx.db));
+  return {
+    to,
+    text: bill.text,
+    receipt: { filename: `receipt-${bill.billNo.replace(/[^\w.-]/g, '_')}.txt`, body: bill.text.replace(/\*/g, ''), caption: `${CAPTION[ctx.lang]} ${bill.billNo}` },
+  };
+}
+
+export function startSendToNumber(ctx: Ctx, number: string): void {
+  // The job just saved here, or else this person's latest finished job.
+  const saved = ctx.convo.lastSave ? ctx.db.jobs.find((j) => j.id === ctx.convo.lastSave?.jobId && isDone(j)) : undefined;
+  const job = saved ?? jobsInScope(ctx)[0];
+  if (!job) {
+    ctx.convo.pending = null;
+    reply(ctx, S.noBillYet, undefined, { tone: 'info' });
+    return;
+  }
+  const to = whatsappNumber(number, ctx.db) as string;
+  // The number is the customer's: kept on the job, so the bill and records show it.
+  job.customer = { ...(job.customer ?? { name: '' }), phone: to };
+  const f = fmtOf(ctx);
+  const what = jobLabel(ctx.lang, f, job);
+  const request = billRequest(ctx, job, to);
+  const shown = prettyNumber(to);
+  if (!ctx.turn.messaging) {
+    ctx.convo.pending = null;
+    reply(ctx, S.toNumberNotSetUp, { number: shown, what }, {
+      tone: 'warning',
+      card: { type: 'send', jobId: job.id, to: '', toNumber: shown, status: 'not_set_up', text: request.text, share: `https://wa.me/${to}?text=${encodeURIComponent(request.text)}` },
+    });
+    return;
+  }
+  ctx.convo.pending = { kind: 'confirm_send', send: { toNumber: to, jobId: job.id, receipt: true } };
+  reply(ctx, S.confirm, { who: shown, what, amount: job.amount, bill: job.billNo ?? job.id }, {
+    tone: 'question',
+    choices: yesNoChoices(),
+    card: { type: 'send', jobId: job.id, to: '', toNumber: shown, status: 'confirm', text: request.text },
+  });
+}
+
+/** After a job, a line the app cannot place: say what can be done next, like a person would. */
+export function sayWhatNext(ctx: Ctx): boolean {
+  const save = ctx.convo.lastSave;
+  if (!save || ctx.now - save.at > 60 * 60_000) return false;
+  reply(ctx, S.whatNext, undefined, { tone: 'info' });
+  return true;
+}
+
 /** The machine, after "which machine was it?". */
 export function onSendWhichJob(ctx: Ctx, pending: Extract<TechPending, { kind: 'send_which_job' }>, parsed: Parsed): boolean {
   if (!parsed.machine) return false;
@@ -388,6 +493,14 @@ export function onConfirmSend(ctx: Ctx, pending: Extract<TechPending, { kind: 'c
   }
   if (!parsed.yes) return 'asked';
   const job = ctx.db.jobs.find((j) => j.id === pending.send.jobId);
+  // The customer's bill to the number that was said.
+  if (job && pending.send.toNumber) {
+    const request = billRequest(ctx, job, pending.send.toNumber);
+    const shown = prettyNumber(pending.send.toNumber);
+    ctx.convo.pending = { kind: 'sending', id: newId(ctx.db, 'send', 'S'), send: { ...pending.send, jobId: job.id }, request };
+    reply(ctx, S.sending, { who: shown }, { tone: 'info', card: { type: 'send', jobId: job.id, to: '', toNumber: shown, status: 'sending', text: request.text } });
+    return 'sending';
+  }
   const recipient = ctx.db.users.find((u) => u.id === pending.send.to);
   const to = recipient && whatsappNumber(phoneOf(ctx.db, recipient), ctx.db);
   if (!job || !recipient || !to) {
@@ -412,12 +525,13 @@ export function technicianSendResult(source: DB, userId: string, sendId: string,
   ctx.convo.pending = null;
   const job = ctx.db.jobs.find((j) => j.id === pending.send.jobId);
   const recipient = ctx.db.users.find((u) => u.id === pending.send.to);
-  const who = recipient?.name ?? '';
+  const toNumber = pending.send.toNumber ? prettyNumber(pending.send.toNumber) : undefined;
+  const who = recipient?.name ?? toNumber ?? '';
   if (result.status === 'ok' && job) {
-    job.sent = [...(job.sent ?? []), { to: pending.send.to as string, by: ctx.user.id, at: now, channel: 'whatsapp', messages: result.messageIds.length }];
+    job.sent = [...(job.sent ?? []), { to: (pending.send.to ?? pending.send.toNumber) as string, by: ctx.user.id, at: now, channel: 'whatsapp', messages: result.messageIds.length }];
     reply(ctx, S.sent, { who, count: result.messageIds.length }, {
       tone: 'success',
-      card: { type: 'send', jobId: job.id, to: pending.send.to as string, status: 'sent', text: pending.request.text },
+      card: { type: 'send', jobId: job.id, to: pending.send.to ?? '', toNumber, status: 'sent', text: pending.request.text },
     });
     return ctx.db;
   }
@@ -426,7 +540,7 @@ export function technicianSendResult(source: DB, userId: string, sendId: string,
   const tpl = reason === 'interrupted' ? S.unknown : S.failed;
   reply(ctx, tpl, { why: per((lang) => WHY[reason][lang](who)), partial }, {
     tone: 'warning',
-    card: job ? { type: 'send', jobId: job.id, to: pending.send.to as string, status: 'failed', text: pending.request.text } : undefined,
+    card: job ? { type: 'send', jobId: job.id, to: pending.send.to ?? '', toNumber, status: 'failed', text: pending.request.text } : undefined,
   });
   return ctx.db;
 }
