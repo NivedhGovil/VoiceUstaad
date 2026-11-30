@@ -135,7 +135,7 @@ function machineInPlay(pending: TechPending | null): string | undefined {
 /** What the open question is asking for, so a near-miss word there is worth a "… bola?". */
 function expects(pending: TechPending | null): 'part' | 'machine' | undefined {
   if (!pending) return undefined;
-  if (pending.kind === 'ask_machine') return 'machine';
+  if (pending.kind === 'ask_machine' || pending.kind === 'send_which_job') return 'machine';
   if (pending.kind === 'solved_which') return 'part';
   if (pending.kind !== 'fix_field' && pending.kind !== 'job_missing') return undefined;
   if (pending.field === 'part' || pending.field === 'fix') return 'part';

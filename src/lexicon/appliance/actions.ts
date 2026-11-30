@@ -13,7 +13,10 @@ export const actions: ActionDef[] = [
     words: [
       'badla', 'badli', 'badle', 'badal diya', 'badal di', 'badal diye', 'badal dala',
       'change kiya', 'change kar diya', 'change kari', 'change kar di', 'replace kiya',
-      'replace kar diya', 'replace kar di', 'replaced', 'changed', 'naya lagaya', 'nayi lagayi',
+      'replace kar diya', 'replace kar di', 'replaced', 'changed', 'have replaced', 'has been replaced', 'got replaced',
+      // "Fixed it by replacing the diode": said of work already done.
+      'by replacing', 'by changing', 'after replacing', 'after changing', 'replacing', 'swapped', 'put a new', 'fitted a new', 'installed a new',
+      'naya lagaya', 'nayi lagayi',
       'naya dala', 'nayi dali', 'naya daal diya', 'lagaya', 'lagayi', 'laga diya', 'laga di',
       'daal diya', 'daal di', 'badlyu', 'badlyo', 'badli nakhyu', 'badli nakhi', 'बदला', 'बदली',
       'बदले', 'बदल दिया', 'बदल दी', 'बदल दिए', 'लगाया', 'लगाई', 'लगा दिया', 'लगा दी',
@@ -48,7 +51,7 @@ export const actions: ActionDef[] = [
     done: true,
     words: [
       'repair kiya', 'repair kar diya', 'repair ki', 'repair kar di', 'repaired', 'theek kiya',
-      'thik kiya', 'theek kar diya', 'thik kar diya', 'theek kar di', 'sahi kiya', 'sudhara',
+      'thik kiya', 'theek kar diya', 'thik kar diya', 'theek kar di', 'sahi kiya', 'sudhara', 'by repairing', 'after repairing',
       'solder kiya', 'soldering ki', 'joda', 'jod diya', 'fixed', 'tight kiya', 'kas diya',
       'रिपेयर किया', 'रिपेयर कर दिया', 'ठीक किया', 'ठीक कर दिया', 'ठीक कर दी', 'जोड़ा',
       'जोड़ दिया', 'રિપેર કર્યું',

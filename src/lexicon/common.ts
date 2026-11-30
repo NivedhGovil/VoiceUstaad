@@ -229,6 +229,8 @@ export const FILLER = [
   'making', 'makes', 'make', 'gets', 'remove', 'removed', 'open', 'opened', 'close', 'closed',
   'properly', 'sometimes', 'always', 'today', 'yesterday', 'since', 'about', 'think', 'maybe',
   'machine', 'solo', 'convection', 'grill', 'liter', 'litre', 'star', 'old', 'years',
+  // Asking for the bill or the record: "create a bill and send it to the owner".
+  'create', 'created', 'generate', 'generated', 'prepare', 'prepared', 'send', 'sent', 'owner', 'copy', 'receipt', 'invoice', 'and', 'then', 'with', 'via',
   // Everyday words one letter away from a part or a brand: never ask "… bola?" about these.
   'senior', 'junior', 'really', 'actually', 'time', 'times', 'volts', 'market', 'shop', 'both', 'all',
   // A kind of fridge, not ice and not a free job.
