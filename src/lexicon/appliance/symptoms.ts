@@ -205,6 +205,13 @@ export const symptoms: SymptomDef[] = [
     rules: [{ all: ['VIBRATE'] }],
   },
   {
+    id: 'error_code',
+    kind: 'fault',
+    label: { hinglish: 'error code dikha raha hai', hi: 'एरर कोड दिखा रहा है', en: 'showing an error code', sayHi: 'एरर कोड दिखा रहा है', sayEn: 'showing an error code' },
+    short: { hinglish: 'Error code', hi: 'एरर कोड', en: 'Error code' },
+    rules: [{ all: ['ERRCODE'] }],
+  },
+  {
     id: 'trips_mcb',
     kind: 'fault',
     label: { hinglish: 'MCB trip ho rahi hai', hi: 'MCB ट्रिप हो रही है', en: 'trips the MCB', sayHi: 'एम सी बी ट्रिप हो रही है', sayEn: 'trips the M C B' },

@@ -21,7 +21,7 @@ import { GUESS, guessFault, guessMachine } from './guess';
 import { onAfterAnswer, PHOTO, workedChoices } from './photos';
 import { SOLVED, SOLVED_HOW, SOLVED_LABEL } from './solved';
 import { CHAT, detectChat, type ChatIntent } from './chat';
-import { firstRound, GUIDE_MSG, guideFor, guideSteps, machineSafety, probeText, shopLeads } from './guide';
+import { errorCodeIn, firstRound, GUIDE_MSG, guideFor, guideSteps, machineSafety, probeText, shopLeads } from './guide';
 import { detectSend, onConfirmSend, onSendWhichJob, sayStillSending, startSend } from './send';
 import { answerCommand, askToConfirm, commandCancelled, detectCommand, paymentSaved, refuseCommand } from './commands';
 
@@ -699,11 +699,13 @@ function startGuide(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: 
   ctx.convo.lastDiagnosis = { machine, brand: query.brand, symptoms: [...query.symptoms], group: null, total: 0, fixes: [], ruledOut: [...ruledOut], statement, at: ctx.now, fromGuide: true };
   logAnswer(ctx, machine, query.symptoms, 'none');
   const ustaad = ustaadFor(ctx.db, ctx.user, machine);
+  // An error code said with the fault ("U4") is repeated back, so it is on the card and goes to the Ustaad.
+  const code = query.symptoms.includes('error_code') ? errorCodeIn(statement) : undefined;
   reply(
     ctx,
     GUIDE_MSG.first,
-    { machine, brand: query.brand, symptoms: query.symptoms, safety: machineSafety(machine, ctx.lang), steps, expert: steps.some((s) => s.expert) },
-    { tone: 'answer', card: { type: 'guide', machine, symptoms: [...query.symptoms], round: 1, steps }, choices: webChoices(ctx, ustaad?.name) },
+    { machine, brand: query.brand, symptoms: query.symptoms, safety: machineSafety(machine, ctx.lang), steps, expert: steps.some((s) => s.expert), code },
+    { tone: 'answer', card: { type: 'guide', machine, symptoms: [...query.symptoms], round: 1, steps, ...(code ? { code } : {}) }, choices: webChoices(ctx, ustaad?.name) },
   );
   return true;
 }

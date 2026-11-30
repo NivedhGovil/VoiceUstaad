@@ -122,7 +122,7 @@ export const GUIDE_MSG = {
   first: {
     hinglish: (f, p) =>
       join(
-        `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
+        `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}.`,
         p.safety,
         'Pehle ye do cheezein dekho:',
         list(p.steps),
@@ -131,7 +131,7 @@ export const GUIDE_MSG = {
       ),
     hi: (f, p) =>
       join(
-        `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}।`,
+        `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}।`,
         p.safety,
         'पहले ये दो चीज़ें देखो:',
         list(p.steps),
@@ -140,7 +140,7 @@ export const GUIDE_MSG = {
       ),
     en: (f, p) =>
       join(
-        `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
+        `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}.`,
         p.safety,
         'Check these two first:',
         list(p.steps),
@@ -149,7 +149,7 @@ export const GUIDE_MSG = {
       ),
     gu: (f, p) =>
       join(
-        `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}.`,
+        `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}.`,
         p.safety,
         'પહેલાં આ બે વસ્તુ જુઓ:',
         list(p.steps),
@@ -158,7 +158,7 @@ export const GUIDE_MSG = {
       ),
     mr: (f, p) =>
       join(
-        `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}.`,
+        `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}.`,
         p.safety,
         'आधी या दोन गोष्टी पाहा:',
         list(p.steps),
@@ -167,14 +167,14 @@ export const GUIDE_MSG = {
       ),
     kn: (f, p) =>
       join(
-        `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}.`,
+        `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}.`,
         p.safety,
         'ಮೊದಲು ಈ ಎರಡನ್ನು ನೋಡಿ:',
         list(p.steps),
         p.expert && 'ಹೈ ವೋಲ್ಟೇಜ್ ಅಥವಾ ಗ್ಯಾಸ್ ಕೆಲಸವನ್ನು ಉಸ್ತಾದ್ ಜೊತೆಗೇ ಮಾಡಿ.',
         'ಕೆಲಸ ಆದರೆ ಹೇಳಿ; ಆಗದಿದ್ದರೆ ತಿಳಿಸಿ.',
       ),
-  } as Tpl<{ machine: string; brand?: string; symptoms: string[]; safety: string; steps: Step[]; expert: boolean }>,
+  } as Tpl<{ machine: string; brand?: string; symptoms: string[]; safety: string; steps: Step[]; expert: boolean; code?: string }>,
   probe: {
     hinglish: (_f, p) => `Theek hai, ek sawaal se wajah chhoti karte hain: ${p.question}`,
     hi: (_f, p) => `ठीक है, एक सवाल से वजह छोटी करते हैं: ${p.question}`,
@@ -216,6 +216,16 @@ export const GUIDE_MSG = {
     kn: () => 'ಕಾರಣ ಇನ್ನೂ ಸಿಗಲಿಲ್ಲ. ಈಗ ಉಸ್ತಾದ್ ಸಹಾಯ ಪಡೆಯೋಣ.',
   } as Tpl<void>,
 };
+
+/**
+ * The error code in what was said, when there is one: "U4", "E1", "F-07", "CH05".
+ * One or two letters, then one to three digits. Letters alone ("dE") are not
+ * taken, and model numbers (longer runs of digits) are not either.
+ */
+export function errorCodeIn(text: string): string | undefined {
+  const m = text.match(/(?:^|[^\p{L}\p{N}])([A-Za-z]{1,2}-?\d{1,3})(?![\p{L}\p{N}])/u);
+  return m ? m[1].toUpperCase() : undefined;
+}
 
 export const machineSafety = (machine: MachineId, lang: Lang): string => {
   const def = getMachine(machine);

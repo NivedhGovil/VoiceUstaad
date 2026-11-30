@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { UiKey } from '../../i18n/ui';
 import { Carousel, PhotoCard } from '../Carousel';
 import { personaPhoto } from '../faces';
-import { CheckIcon, CrossIcon, StoreIcon, ToolboxIcon, UserIcon } from '../icons';
+import { BookIcon, CheckIcon, CrossIcon, MicIcon, ShieldIcon, StoreIcon, ToolboxIcon, UserIcon } from '../icons';
 
 type T = (key: UiKey, vars?: Record<string, string | number>) => string;
 
@@ -71,6 +71,7 @@ export function CallsStory({ t }: { t: T }) {
           <p className="calls__kicker">{t('lp.calls.kicker')}</p>
           <h2>{t('lp.calls.t')}</h2>
           <p>{t('lp.calls.b')}</p>
+          <p className="calls__all">{t('lp.calls.all')}</p>
         </div>
       </div>
 
@@ -102,6 +103,14 @@ export function CallsStory({ t }: { t: T }) {
       </div>
 
       {/* 3. Who gains what. */}
+      {/* Why not just search the web: three things a search cannot do. */}
+      <h3 className="calls__gainsT">{t('lp.vs.title')}</h3>
+      <Carousel label={t('lp.vs.title')} testId="calls-vs" className="carousel--gains" auto={6500}>
+        <PhotoCard n={1} photo={personaPhoto('ramesh-scene')} icon={<ShieldIcon size={18} />} title={t('lp.vs.1.t')} body={t('lp.vs.1.b')} />
+        <PhotoCard n={2} photo={personaPhoto('rohan-scene')} icon={<MicIcon size={18} />} title={t('lp.vs.2.t')} body={t('lp.vs.2.b')} />
+        <PhotoCard n={3} photo={personaPhoto('jignesh-scene')} icon={<BookIcon size={18} />} title={t('lp.vs.3.t')} body={t('lp.vs.3.b')} />
+      </Carousel>
+
       <h3 className="calls__gainsT">{t('lp.calls.gains')}</h3>
       <Carousel label={t('lp.calls.gains')} testId="calls-gains" className="carousel--gains" auto={6000}>
         <PhotoCard photo={personaPhoto('sunil-scene')} icon={<ToolboxIcon size={18} />} title={t('lp.calls.tech.t')} body={t('lp.calls.tech.b')} tone="tech" />

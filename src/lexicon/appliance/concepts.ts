@@ -264,6 +264,14 @@ export const concepts: ConceptDef[] = [
     ],
   },
   {
+    // An error code on the display: "U4 error", "error code aa raha", "E1 dikha raha".
+    id: 'ERRCODE',
+    words: [
+      'error', 'errors', 'eror', 'erorr', 'errer', 'code', 'codes', 'एरर', 'कोड', 'त्रुटि', 'એરર', 'કોડ', 'ભૂલ',
+      'ಎರರ್', 'ಕೋಡ್', 'ದೋಷ',
+    ],
+  },
+  {
     id: 'TRIP',
     words: [
       'trip', 'tripping', 'trips', 'mcb', 'm c b', 'ट्रिप', 'एमसीबी', 'ટ્રિપ',
