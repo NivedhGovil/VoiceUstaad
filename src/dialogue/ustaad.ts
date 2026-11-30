@@ -193,6 +193,8 @@ function onReviewFix(ctx: Ctx, pending: Extract<UstaadPending, { kind: 'review_f
   const wasRecheck = !!record.recheck;
   record.reviewedRepeatVisits = repeatVisitsOfFix(ctx.db, record.id);
   delete record.recheck;
+  // His decision replaces "it worked on the job".
+  delete record.trusted;
   record.decidedBy = ctx.user.id;
   record.decidedAt = ctx.now;
 

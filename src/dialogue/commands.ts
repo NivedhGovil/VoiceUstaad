@@ -2,7 +2,7 @@ import type { Command, CommandPeriod, Job, Lang, ResultRow, User } from '../doma
 import { customerName, fixDone, machinePhrase, makeFmt, type Fmt } from '../i18n/format';
 import type { Tpl } from '../i18n/messages';
 import { formatDate } from '../jobs/outputs';
-import { canSetUp, ustaadQueue, verificationOf } from '../kb/kb';
+import { canSetUp, reviewerOfFix, ustaadQueue, verificationOf } from '../kb/kb';
 import {
   isDone, jobStats, jobTime, leaderboard, pendingPayments, periodStart, technicianStats, topFaults, type Period,
 } from '../kb/stats';
@@ -447,7 +447,8 @@ export function answerCommand(ctx: Ctx, command: Command): void {
         .sort((a, b) => jobTime(b) - jobTime(a))[0];
       const state = job ? verificationOf(db, job) : 'none';
       const record = job ? db.fixes.find((x) => x.machine === job.machine && x.fix === job.fix && x.symptoms.some((s) => job.symptoms.includes(s))) : undefined;
-      const ustaad = nameOf(db, record?.decidedBy) || nameOf(db, db.users.find((u) => u.role === 'ustaad')?.id);
+      // Who decided it, or, while it waits, the Ustaad for its machine (not just the first Ustaad).
+      const ustaad = nameOf(db, record?.decidedBy) || nameOf(db, record ? reviewerOfFix(db, record) : undefined) || nameOf(db, db.users.find((u) => u.role === 'ustaad')?.id);
       reply(
         ctx,
         M.fixStatus,

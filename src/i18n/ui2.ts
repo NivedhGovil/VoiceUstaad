@@ -7,9 +7,9 @@ export const S2 = {
   // --- welcome ---
   'welcome.title': ['Voice Ustaad, aapki dukaan ke liye', 'वॉइस उस्ताद, आपकी दुकान के लिए', 'Voice Ustaad for your repair shop'],
   'welcome.sub': [
-    'Technician bolkar poochhte hain. Jawab aapki dukaan ke apne verified kaam se aata hai, aur naya fix aapke Ustaad pakka karte hain.',
-    'टेक्नीशियन बोलकर पूछते हैं। जवाब आपकी दुकान के अपने वेरिफ़ाइड काम से आता है, और नया फ़िक्स आपके उस्ताद पक्का करते हैं।',
-    "Technicians ask out loud. Answers come from your own shop's verified jobs, and your Ustaad approves every new fix.",
+    'Technician bolkar poochhte hain. Jawab aapki dukaan ke apne kaam se aata hai; jo fix kaam kar gaya wo turant sabke liye, aur jo hal nahi hua wahi Ustaad ke paas.',
+    'टेक्नीशियन बोलकर पूछते हैं। जवाब आपकी दुकान के अपने काम से आता है; जो फ़िक्स काम कर गया वह तुरंत सबके लिए, और जो हल नहीं हुआ वही उस्ताद के पास।',
+    "Technicians ask out loud. Answers come from your shop's own jobs; a fix that works is shared at once, and only what is not solved goes to your Ustaad.",
   ],
   'welcome.setup': ['Apni dukaan set up karo', 'अपनी दुकान सेट अप करें', 'Set up my shop'],
   'welcome.setup.hint': ['4 chhote kadam, lagbhag 3 minute. Koi API key nahi chahiye.', '4 छोटे कदम, लगभग 3 मिनट। कोई API key नहीं चाहिए।', 'Four short steps, about three minutes. No API keys needed.'],
@@ -108,7 +108,7 @@ export const S2 = {
   'ob.sum.ustaad': ['Ustaad', 'उस्ताद', 'Ustaad'],
   'ob.sum.team': ['Technician', 'टेक्नीशियन', 'Technicians'],
   'ob.sum.equipment': ['Machines', 'मशीनें', 'Equipment'],
-  'ob.sum.empty': ['Koi knowledge pehle se nahi: dukaan apne kaam aur Ustaad ki manzoori se seekhegi.', 'कोई जानकारी पहले से नहीं: दुकान अपने काम और उस्ताद की मंज़ूरी से सीखेगी।', 'The shop starts with no knowledge of its own: it is built from your jobs and your Ustaad’s approvals.'],
+  'ob.sum.empty': ['Koi knowledge pehle se nahi: dukaan apne kaam aur Ustaad ke jawab se seekhegi.', 'कोई जानकारी पहले से नहीं: दुकान अपने काम और उस्ताद के जवाब से सीखेगी।', "No knowledge to start with: the shop learns from its own jobs and the Ustaad's answers."],
   'trole.junior': ['Junior technician', 'जूनियर टेक्नीशियन', 'Junior technician'],
   'trole.senior': ['Senior technician', 'सीनियर टेक्नीशियन', 'Senior technician'],
   'trole.apprentice': ['Apprentice', 'अप्रेंटिस', 'Apprentice'],

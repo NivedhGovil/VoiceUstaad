@@ -73,7 +73,9 @@ describe('a waiting question is with the Ustaad who would be asked today', () =>
     sendTurnAs(IDS.rohan, FRIDGE_Q, 'typed');
     throughGuide(IDS.rohan);
     sendTurnAs(IDS.rohan, 'yes', 'typed');
-    sendTurnAs(IDS.imran, 'LG fridge, thanda nahi kar raha, compressor badla, 4500 rupaye', 'typed');
+    // A fix with no fault named still waits for the Ustaad (one that worked on a known fault would not).
+    sendTurnAs(IDS.imran, 'LG fridge, compressor badla, 4500 rupaye', 'typed');
+    sendTurnAs(IDS.imran, 'pata nahi', 'typed');
     sendTurnAs(IDS.imran, 'yes', 'typed');
     expect(waiting(getDB(), IDS.mukesh).sort()).toEqual(['fix:fridge:replace:compressor', 'question:fridge']);
     setMachineUstaad('fridge', IDS.ramesh);
@@ -120,10 +122,10 @@ function throughGuide(userId: string): void {
 }
 
 const say = (db: DB, userId: string, text: string): DB => pastGuide(technicianTurn(db, { userId, text, source: 'typed', now: (clock += 1000) }), userId, () => (clock += 1000));
-/** Rohan has a fridge question waiting, and Imran a new fridge fix. */
+/** Rohan has a fridge question waiting, and Imran a new fridge fix logged with no fault named (so it waits). */
 function withWaitingFridgeWork(db: DB): DB {
   let next = say(say(db, IDS.rohan, FRIDGE_Q), IDS.rohan, 'yes');
-  next = say(say(next, IDS.imran, 'LG fridge, thanda nahi kar raha, compressor badla, 4500 rupaye'), IDS.imran, 'yes');
+  next = say(say(say(next, IDS.imran, 'LG fridge, compressor badla, 4500 rupaye'), IDS.imran, 'pata nahi'), IDS.imran, 'yes');
   return structuredClone(next);
 }
 

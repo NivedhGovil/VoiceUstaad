@@ -137,14 +137,14 @@ describe('talking it through', () => {
     expect(db.convos[IDS.rohan].pending?.kind).toBe('solved_which');
   });
 
-  it('a job logged after that knows the machine and the fault, and its fix still waits for the Ustaad', () => {
+  it('a job logged after that knows the machine and the fault, and the fix that worked is trusted', () => {
     let db = tech(answered(), 'ho gaya');
     db = tech(db, 'mica sheet badli, 250 rupaye');
     expect(said(db)).toBe('Record mein daal diya, ₹250 ke saath. Bill tayyar hai.');
     const job = db.jobs.at(-1)!;
     expect(job).toMatchObject({ machine: 'microwave', brand: 'ifb', symptoms: ['sparking'], fix: 'replace:mica_sheet', amount: 250, solvedWith: 'web' });
-    // The internet suggested it; that does not make it verified.
-    expect(verificationOf(db, job)).toBe('pending');
+    // It worked on the job: trusted at once, not queued for the Ustaad.
+    expect(verificationOf(db, job)).toBe('verified');
   });
 
   it('"theek hai" is heard as "I will try", and the buttons stay', () => {

@@ -277,6 +277,12 @@ export interface FixRecord {
    * it stays pending and never counts as verified.
    */
   infoRequest?: { text: string; by: string; at: number; reply?: { text: string; at: number } };
+  /**
+   * Trusted because it worked on the job: a fix that cured the fault is shop
+   * knowledge at once, without waiting in the Ustaad's queue. He can still
+   * reject it or send it back from Records; customers coming back sends it back too.
+   */
+  trusted?: 'worked';
   /** Repeat visits the Ustaad's last decision already took into account. */
   reviewedRepeatVisits?: number;
 }
@@ -658,6 +664,8 @@ export interface LastSave {
   previous?: Job;
   /** A knowledge record that was created by this save. */
   createdFixRecordId?: string;
+  /** A waiting knowledge record this save trusted because the fix worked, as it was before. */
+  fixBefore?: FixRecord;
   at: number;
 }
 

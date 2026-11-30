@@ -266,7 +266,8 @@ export function DiagnosisCard({ d, noSafety }: { d: Diagnosis; noSafety?: boolea
 function approverLine(db: ReturnType<typeof useApp>['db'], d: Diagnosis, fix: FixKey, t: ReturnType<typeof useApp>['t']): string {
   const record = db.fixes.find((r) => r.status === 'approved' && r.machine === d.machine && r.fix === fix && r.symptoms.some((s) => d.symptoms.includes(s)));
   const name = db.users.find((u) => u.id === record?.decidedBy)?.name;
-  return name ? t('prov.approvedBy', { name }) : '';
+  if (name) return t('prov.approvedBy', { name });
+  return record?.trusted === 'worked' ? t('prov.worked') : '';
 }
 
 type Stage = 'ask' | 'search' | 'escalate' | 'review' | 'decided' | 'shared';
@@ -275,7 +276,8 @@ const STAGES: Stage[] = ['ask', 'search', 'escalate', 'review', 'decided', 'shar
 /**
  * Where a piece of knowledge is in its life: asked, looked for in the shop's
  * record, sent to the Ustaad, reviewed, approved (or rejected), and then
- * available to every technician. Nothing skips the Ustaad.
+ * available to every technician. (A fix that worked on a job is trusted at once
+ * and does not pass through the Ustaad; this shows a question's way to him.)
  */
 export function Lifecycle({ at, rejected, lang }: { at: Stage; rejected?: boolean; lang?: Lang }) {
   const t = useText(lang);

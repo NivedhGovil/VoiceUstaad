@@ -84,6 +84,13 @@ describe('a technician asks by voice', () => {
     let db = tech(seed(), 'Samsung microwave, garam nahi ho raha, HV capacitor badla, 650 rupaye');
     db = tech(db, 'yes');
     db = tech(db, 'mera fix approve hua kya');
+    // It worked on the job, so it is trusted at once.
+    expect(said(db)).toMatch(/pakka hai\.$/);
+    // One with no fault named is still with the Ustaad.
+    db = tech(db, 'LG fridge, relay badla, 600 rupaye');
+    db = tech(db, 'pata nahi');
+    db = tech(db, 'yes');
+    db = tech(db, 'mera fix approve hua kya');
     expect(said(db)).toMatch(/abhi Rameshbhai ke paas hai\. Manzoori baaki\.$/);
   });
 });

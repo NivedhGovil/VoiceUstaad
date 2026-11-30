@@ -131,7 +131,7 @@ test.describe('a new shop sets itself up', () => {
     await expectReply(page, /Imranbhai ka jawab: T-con board check karo, cable dhili hogi\.$/);
   });
 
-  test('B: a new fix from Nish waits for Imranbhai, and only then becomes shop knowledge', async ({ page }) => {
+  test('B: a fix from Nish that worked is shop knowledge at once; it never waits for Imranbhai', async ({ page }) => {
     await setUpShop(page, SHAKTI);
     await switchTo(page, NISH);
     await say(page, 'Sony TV mein picture nahi aa rahi, backlight badli, 1800 rupaye');
@@ -139,31 +139,22 @@ test.describe('a new shop sets itself up', () => {
     await answer(page, 'Yes');
     await expectReply(page, 'Ho gaya. Bill tayyar hai.');
 
+    // It worked on the job: nothing is queued for the Ustaad, and it is in the knowledge as such.
     await page.getByTestId('nav-records').click();
     await page.getByTestId('tab-approvals').click();
-    await expect(page.getByTestId('approval-row')).toHaveCount(1);
-    await expect(page.getByTestId('approval-row')).toContainText('Nish');
-    // Nish cannot approve his own fix.
-    await expect(page.getByTestId('approve-fix')).toHaveCount(0);
-    await expect(page.getByTestId('approval-row')).toContainText('Sirf Imranbhai faisla kar sakte hain.');
-
-    await switchTo(page, USTAAD);
-    await page.getByTestId('nav-records').click();
-    await page.getByTestId('tab-approvals').click();
-    await page.getByTestId('approve-fix').click();
     await expect(page.getByTestId('approval-row')).toHaveCount(0);
     await page.getByTestId('tab-knowledge').click();
     await expect(page.getByTestId('fix-row')).toHaveCount(1);
-    await expect(page.getByTestId('fix-row')).toContainText('Imranbhai ne pakka kiya');
+    await expect(page.getByTestId('fix-row')).toContainText('Job par kaam kiya');
 
-    // One approved job is not yet evidence: an answer needs three verified jobs (the brief's rule).
+    // One trusted job is not yet evidence: an answer needs three verified jobs (the brief's rule).
     await switchTo(page, 'u_04');
     await page.getByTestId('nav-technician').click();
     await say(page, 'Sony TV mein picture nahi aa rahi');
     await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Imranbhai ko bhej doon?');
     await answer(page, 'No');
 
-    // Two more jobs with the approved fix count as verified at once, with no new approval.
+    // Two more jobs with the trusted fix count as verified at once, with no approval.
     for (const amount of [1700, 1900]) {
       await say(page, `Sony TV mein picture nahi aa rahi, backlight badli, ${amount} rupaye`);
       await expectReply(page, `Sony TV, backlight badli, bill ₹${amount.toLocaleString('en-IN')}. Yes ya no?`);

@@ -108,7 +108,8 @@ describe('when Rohan is stuck', () => {
     const db = tech(seed(), Q1);
     const say = last(db).say;
     // The machine and fault he just said, the likely bill and the part's price stay on the screen only.
-    expect(say?.hi).toBe('प्लग निकालो, कैपेसिटर डिस्चार्ज करो। एल जी के ऐसे ग्यारह में से नौ में एच वी डायोड ख़राब निकला। मैग्नेट्रॉन से पहले डायोड चेक करो।');
+    // What to do comes first, then how often it was the cause.
+    expect(say?.hi).toBe('प्लग निकालो, कैपेसिटर डिस्चार्ज करो। एच वी डायोड चेक करो। ग्यारह में से नौ बार वही निकला। मैग्नेट्रॉन से पहले डायोड चेक करो।');
     expect(say?.en).not.toMatch(/rupaye|bill/i);
     expect(said(db)).toContain('Bill lagbhag ₹350.');
     expect(said(db)).toMatch(/^LG microwave, garam nahi ho raha\./);
@@ -281,15 +282,19 @@ describe('when the job is done', () => {
     expect(said(asked)).toBe('Voltas AC, gas bhari, bill ₹0. Yes ya no?');
   });
 
-  it('a new fix goes to Rameshbhai as pending and never counts until approved', () => {
+  it('a new fix that worked on the job is trusted at once, and does not wait in Rameshbhai\'s queue', () => {
+    const before = ustaadQueue(seed(), IDS.ramesh).length;
     let db = tech(seed(), 'IFB microwave, garam nahi ho raha, HV transformer badla, 2200 rupaye');
     expect(said(db)).toBe('IFB microwave, HV transformer badla, bill ₹2,200. Yes ya no?');
     db = tech(db, 'yes');
     expect(said(db)).toBe('Ho gaya. Bill tayyar hai.');
     const job = db.jobs.at(-1)!;
-    expect(verificationOf(db, job)).toBe('pending');
-    expect(verifiedJobs(db)).toHaveLength(40);
-    expect(db.fixes.filter((f) => f.status === 'pending')).toHaveLength(2);
+    expect(verificationOf(db, job)).toBe('verified');
+    expect(verifiedJobs(db)).toHaveLength(41);
+    expect(db.fixes.find((f) => f.fix === 'replace:hv_transformer' && f.machine === 'microwave')).toMatchObject({ status: 'approved', trusted: 'worked' });
+    // Only the seed's waiting fix is pending; the queue did not grow.
+    expect(db.fixes.filter((f) => f.status === 'pending')).toHaveLength(1);
+    expect(ustaadQueue(db, IDS.ramesh)).toHaveLength(before);
   });
 
   it('a double submission is caught', () => {
@@ -439,10 +444,12 @@ describe('when Rameshbhai is free', () => {
     expect(db.questions[0].answer?.fixRecordId).toBeUndefined();
   });
 
-  it('a new fix from someone with no Ustaad set still reaches the shop’s Ustaad', () => {
+  it('a fix with no fault named, from someone with no Ustaad set, still reaches the shop’s Ustaad', () => {
     const db = seed();
     db.users.push({ id: 'u_new', name: 'Farhan', role: 'technician', lang: 'hinglish' });
-    let logged = technicianTurn(db, { userId: 'u_new', text: 'Kent RO, paani nahi aa raha, pump badla, 1500 rupaye', source: 'typed', now: tick() });
+    // With no fault it vouches for nothing yet, so the Ustaad says what it fixed.
+    let logged = technicianTurn(db, { userId: 'u_new', text: 'Kent RO, pump badla, 1500 rupaye', source: 'typed', now: tick() });
+    logged = technicianTurn(logged, { userId: 'u_new', text: 'pata nahi', source: 'typed', now: tick() });
     logged = technicianTurn(logged, { userId: 'u_new', text: 'yes', source: 'typed', now: tick() });
     const waiting = ustaadQueue(logged, IDS.ramesh).map((item) => (item.kind === 'fix' ? item.record.fix : 'question'));
     expect(waiting).toEqual(['replace:hv_capacitor', 'replace:pump']);
@@ -685,7 +692,7 @@ describe('replies stay in the person’s language', () => {
     expect(said(db)).toBe(
       'LG microwave, not heating. Unplug it and discharge the capacitor. In 9 of 11 LG jobs like this, the HV diode was faulty. Check the ₹40 HV diode before replacing the magnetron. Bill is about ₹350.',
     );
-    expect(last(db).say?.en).toContain('In nine of eleven L G jobs like this');
+    expect(last(db).say?.en).toContain('Check the H V diode. It was the cause nine times out of eleven.');
     // The likely bill is shown, not spoken, until the job is done.
     expect(last(db).say?.en).not.toContain('rupees');
     db = tech(db, 'The diode is fine.');
