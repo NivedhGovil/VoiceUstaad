@@ -29,7 +29,9 @@ export const concepts: ConceptDef[] = [
       'thanda', 'thandi', 'thande', 'thandak', 'thandu', 'cool', 'cooling', 'cools', 'cold',
       'chilled', 'chilling', 'ठंडा', 'ठंडी', 'ठंडे', 'ठंडक', 'कूलिंग', 'कूल', 'ઠંડુ', 'ઠંડું',
       'ઠંડક', 'ઠંડી',
-      'थंड', 'थंडगार', 'थंडी', 'thand', 'ತಣ್ಣಗೆ', 'ತಣ್ಣಗಿದೆ', 'ತಂಪು', 'ತಂಪಾಗಿದೆ', 'ಕೂಲಿಂಗ್', 'ಕೂಲ್', 'tannage',
+      'थंड', 'थंडगार', 'थंडी', 'thand', 'ತಣ್ಣಗೆ', 'ತಣ್ಣಗಿದೆ', 'ತಂಪು', 'ತಂಪಾಗಿದೆ', 'ಕೂಲಿಂಗ್', 'ಕೂಲ್',
+      // "ತಣ್ಣಗ" without the final vowel, as North Karnataka says it; and in Roman letters.
+      'ತಣ್ಣಗ', 'tannaga', 'tannage', 'tannagide', 'tannage',
     ],
     negWords: [
       'ತಣ್ಣಗಾಗುತ್ತಿಲ್ಲ', 'ತಣ್ಣಗಾಗ್ತಿಲ್ಲ', 'ತಂಪಾಗುತ್ತಿಲ್ಲ', 'ತಂಪಾಗ್ತಿಲ್ಲ', 'tannagagtilla',

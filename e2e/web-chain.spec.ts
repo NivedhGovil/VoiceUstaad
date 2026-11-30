@@ -17,9 +17,9 @@ test.use({ baseURL: `${KEYED}/` });
 // The stand-in keeps one list of what it was sent, so these tests take turns.
 test.describe.configure({ mode: 'serial' });
 
-const SEARCHING = 'Internet par dhoondh raha hoon.';
+const SEARCHING = 'Ek pal, dekh raha hoon.';
 const FIRST =
-  'IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Internet se mila: Sparking aksar jali hui mica sheet se hoti hai. Pehle andar jama khana saaf karo, phir mica sheet par jalne ka nishaan dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.';
+  'IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Sparking aksar jali hui mica sheet se hoti hai. Pehle andar jama khana saaf karo, phir mica sheet par jalne ka nishaan dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.';
 
 type Sent = { hasKey: boolean; beta: string; body: { model: string; system: string; messages: Array<{ role: string; content: unknown }>; tools: Array<Record<string, unknown>>; fallbacks?: string } };
 const seen = async (): Promise<Sent[]> => (await (await fetch(`${API}/__seen`)).json()) as Sent[];
@@ -68,7 +68,7 @@ test('a real lookup: the page asks its own server, the server asks the API, and 
   await say(page, 'mica sheet theek hai, ab kya dekhun');
   await expectReply(
     page,
-    'Internet se mila: Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
+    'Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
   );
   // The second answer comes with the page it was found on in that turn.
   await expect(page.getByTestId('web-card').last().getByTestId('web-source')).toHaveText([/Waveguide damage in a microwave oven/]);
@@ -98,7 +98,7 @@ test('nothing about the customer or the shop goes with a lookup', async ({ page 
 
   await say(page, 'Whirlpool fridge se smell aa rahi hai');
   // The stand-in finds nothing for this one, so the standard line follows, naming the fridge Ustaad.
-  await expect(replies(page).filter({ hasText: 'Internet par bhi pakka jawab nahi mila.' })).toHaveCount(1);
+  await expect(replies(page).filter({ hasText: 'Iska pakka jawab nahi mila.' })).toHaveCount(1);
   await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Mukeshbhai ko bhej doon?');
 
   const sent = JSON.stringify((await seen()).map((request) => request.body));

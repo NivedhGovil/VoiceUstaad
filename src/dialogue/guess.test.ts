@@ -42,7 +42,7 @@ describe('the machine is said, the fault is not: never "could not tell the machi
     let db = tech(seed(), 'microwave kharab hai', { web: true });
     db = tech(db, 'microwave mein dikkat hai', { web: true });
     db = tech(db, 'No', { web: true });
-    expect(db.convos[IDS.rohan].messages.map((m) => m.text)).toContain('Pakka nahi samjha, isliye jo bola usse internet par dhoondh raha hoon.');
+    expect(db.convos[IDS.rohan].messages.map((m) => m.text)).toContain('Pakka nahi samjha, isliye jo bola usi se dhoondh raha hoon.');
     const p = pending(db);
     expect(p).toMatchObject({ kind: 'web_lookup', query: { machine: 'microwave', symptoms: [] } });
     if (p?.kind !== 'web_lookup') throw new Error('no lookup');

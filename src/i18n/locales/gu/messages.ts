@@ -309,25 +309,25 @@ export const MESSAGES: MessageTable = {
   /* Internet answers                                                  */
   /* ---------------------------------------------------------------- */
 
-  webSearching: () => 'ઇન્ટરનેટ પર શોધું છું.',
+  webSearching: () => 'એક પળ, જોઉં છું.',
 
-  webStillSearching: () => 'હજી ઇન્ટરનેટ પર શોધું છું. એક પળ રાહ જુઓ.',
+  webStillSearching: () => 'હજી જોઉં છું. એક પળ રાહ જુઓ.',
 
-  webSearchingMore: () => 'ઇન્ટરનેટ પર હજી આગળ જોઉં છું.',
+  webSearchingMore: () => 'હજી આગળ જોઉં છું.',
 
   webAnswer: (f, p) =>
     join(
       p.first && `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       p.first && safetyOf(f, p.machine),
-      `ઇન્ટરનેટ પરથી મળ્યું: ${sentence(f, f.free(p.text))}`,
+      sentence(f, f.free(p.text)),
       p.ustaad ? `કામ થાય તો કહેજો. ન થાય તો કહેજો, ${f.name(p.ustaad)} ને મોકલી દઈશ.` : 'કામ થાય તો કહેજો.',
     ),
 
-  webNothing: () => 'ઇન્ટરનેટ પર પણ પાકો જવાબ ન મળ્યો.',
+  webNothing: () => 'આનો પાકો જવાબ ન મળ્યો.',
 
-  webFailed: () => 'ઇન્ટરનેટ પરથી જવાબ ન આવી શક્યો.',
+  webFailed: () => 'અત્યારે જવાબ ન આવી શક્યો.',
 
-  webNeedsUstaad: () => 'ઇન્ટરનેટ મુજબ આ કામ ઉસ્તાદની સાથે રહીને કરવાનું છે.',
+  webNeedsUstaad: () => 'આ કામ ઉસ્તાદની સાથે રહીને કરવાનું છે.',
 
   webWorked: () => 'સરસ. કામ પૂરું થાય એટલે એક લાઇનમાં બોલો: મશીન, શું બદલ્યું, કેટલા પૈસા.',
 
