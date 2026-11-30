@@ -595,7 +595,8 @@ describe('POST /api/assist on the app server', () => {
   it('passes on why the API failed, without the detail', async () => {
     script = [{ status: 401 }];
     const response = await post(REQUEST);
-    expect(response.status).toBe(502);
+    // An answer in itself ("it did not work, and why"), so the phone's console stays clean.
+    expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: 'error', reason: 'key_rejected' });
   });
 
