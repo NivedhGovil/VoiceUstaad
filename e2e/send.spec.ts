@@ -13,7 +13,10 @@ const WA = process.env.E2E_FAKE_WHATSAPP_URL ?? 'http://127.0.0.1:4178';
 
 type Seen = { kind: 'media'; text: string } | { kind: 'message'; message: { to: string; type: string; text?: { body: string }; document?: { filename: string } } };
 const seen = async (): Promise<Seen[]> => (await (await fetch(`${WA}/__seen`)).json()) as Seen[];
-const setMode = (mode: 'ok' | 'window_closed') => fetch(`${WA}/__mode`, { method: 'POST', body: JSON.stringify({ mode }) });
+const setMode = (next: 'ok' | 'window_closed') => {
+  mode = next;
+  return fetch(`${WA}/__mode`, { method: 'POST', body: JSON.stringify({ mode: next }) });
+};
 
 test.use({ serviceWorkers: 'block' });
 test.describe.configure({ mode: 'serial' });
@@ -32,7 +35,15 @@ async function ownerNumberAndJob(page: Page): Promise<void> {
   await expectReply(page, /Yes ya no\?$/);
   await answer(page, 'Yes');
   await expect(page.getByTestId('job-done-card').last()).toBeVisible();
+  // With WhatsApp set up, the finished job also goes to the owner by itself; wait for it, then start the count afresh.
+  const sending = await page.evaluate(() => (window as unknown as { __VU_CONFIG__?: { messaging?: string } }).__VU_CONFIG__?.messaging === 'whatsapp');
+  if (!sending) return;
+  await expect.poll(async () => (await seen()).filter((s) => s.kind === 'message').length, { timeout: 15_000 }).toBeGreaterThan(0);
+  await setMode((await currentMode()) ?? 'ok');
 }
+
+let mode: 'ok' | 'window_closed' = 'ok';
+const currentMode = async () => mode;
 
 test.describe('with WhatsApp set up on the server', () => {
   test.use({ baseURL: `${SENDING}/` });
@@ -142,5 +153,42 @@ test.describe('a customer\'s bill to the number said, with its delivery status (
     await answer(page, 'No');
     const after = ((await (await fetch(`${WA}/__seen`)).json()) as Array<{ kind: string }>).filter((s) => s.kind === 'message');
     expect(after).toHaveLength(sent.length);
+  });
+});
+
+test.describe('every finished job goes to the owner and the Ustaad', () => {
+  test.use({ baseURL: `${SENDING}/` });
+
+  test('the owner gets it by WhatsApp by itself and sees it in New jobs; the Ustaad sees it too, with nothing to approve', async ({ page }) => {
+    await setMode('ok');
+    await page.goto('./');
+    await login(page, 'u_owner', 'owner');
+    await page.getByTestId('nav-setup').click();
+    await page.getByTestId('setup-edit-u_owner').click();
+    await page.getByTestId('person-phone').fill('98765 43210');
+    await page.getByTestId('person-save').click();
+    await switchTo(page, 'u_rohan');
+    await page.getByTestId('nav-technician').click();
+    await say(page, JOB);
+    await expectReply(page, /Yes ya no\?$/);
+    await answer(page, 'Yes');
+    await expect(page.getByTestId('job-done-card').last()).toBeVisible();
+    // The record to the owner's number, by itself (no question asked).
+    await expect
+      .poll(async () => (await seen()).filter((s) => s.kind === 'message').map((s) => (s as Extract<Seen, { kind: 'message' }>).message.to), { timeout: 15_000 })
+      .toContain('919876543210');
+
+    await switchTo(page, 'u_owner');
+    await page.getByTestId('nav-owner').click();
+    const feed = page.getByTestId('job-feed');
+    await expect(feed.getByTestId('job-feed-item').first()).toContainText('Rohan');
+    await expect(feed.getByTestId('job-feed-item').first()).toContainText('₹350');
+    await expect(feed.getByTestId('job-feed-wa').first()).toHaveAttribute('data-status', 'accepted');
+    await page.getByTestId('job-feed-seen').click();
+    await expect(page.getByTestId('job-feed-count')).toHaveCount(0);
+
+    await switchTo(page, 'u_ramesh');
+    await page.getByTestId('nav-ustaad').click();
+    await expect(page.getByTestId('job-feed').getByTestId('job-feed-item').first()).toContainText('Rohan');
   });
 });

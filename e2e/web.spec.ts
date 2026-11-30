@@ -192,12 +192,15 @@ test('an answer that comes back while he is on Records is spoken when he returns
     .toMatch(/प्लग निकालो, कैपेसिटर डिस्चार्ज करो। .*(अर्थिंग|earthing)/i);
 });
 
-test('a fault the shop knows never goes to the internet', async ({ page }) => {
-  const sent = await internet(page, []);
+test('a fault the shop knows: its answer first, the internet searched beside it and added below', async ({ page }) => {
+  const sent = await internet(page, [{ text: 'HV diode ko multimeter se check karo', sources: SOURCES }]);
   await open(page);
   await say(page, 'LG microwave garam nahi ho raha');
-  await expectReply(page, /LG ke aise 11 mein se 9 mein HV diode kharab nikla\./);
-  expect(sent).toHaveLength(0);
+  await expect(replies(page).filter({ hasText: /LG ke aise 11 mein se 9 mein HV diode kharab nikla\./ })).toHaveCount(1);
+  await expectReply(page, 'HV diode ko multimeter se check karo. Kaam bane toh batao.');
+  await expect(page.getByTestId('diagnosis-card')).toHaveCount(1);
+  await expect(page.getByTestId('web-card')).toHaveCount(1);
+  expect(sent).toHaveLength(1);
 });
 
 test('with no key on the server the app behaves as before, and says the feature is off', async ({ page }) => {
@@ -251,19 +254,12 @@ test('machine said, fault not clear: a guess first, then the internet, then the 
   await expectReply(page, NO_RECORD);
 });
 
-test('a fault the guide covers: its checks at once, and the internet answer added below them with its sources', async ({ page }) => {
-  const sent = await internet(page, [{ text: 'Sparking aksar jali hui mica sheet se hoti hai', sources: SOURCES }]);
+test('no shop record: the internet only; when it finds nothing, the guide\'s checks are the backup', async ({ page }) => {
+  const sent = await internet(page, [{ status: 'not_found', text: '' }]);
   await open(page);
   await say(page, 'IFB microwave mein sparking');
+  await expect(replies(page).filter({ hasText: 'Iska pakka jawab nahi mila.' })).toHaveCount(1);
   await expect(page.getByTestId('guide-card').last()).toBeVisible();
-  await expect(replies(page).filter({ hasText: 'Internet par bhi dhoondh raha hoon; jo milega, neeche source ke saath aayega.' })).toHaveCount(1);
-  await expectReply(page, 'Sparking aksar jali hui mica sheet se hoti hai. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.');
-  const card = page.getByTestId('web-card').last();
-  await expect(card).toContainText('shop ka pakka record nahi');
-  await expect(card.getByTestId('web-source')).toHaveCount(2);
-  expect(sent).toHaveLength(1);
-  // The guide carries on: "Nahi bana" moves to its question, not another search.
-  await answer(page, 'Nahi bana');
-  await expect(replies(page).last()).toContainText('?');
+  await expect(replies(page).last()).toContainText('Pehle ye do cheezein dekho');
   expect(sent).toHaveLength(1);
 });

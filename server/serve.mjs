@@ -548,7 +548,7 @@ function readShopBody(req) {
 
 /**
  * GET /api/shop: a shop's records, for the holder of its shop key (X-Shop-Key).
- * PUT /api/shop: save them. JSON only, from this page only.
+ * PUT /api/shop: save them. DELETE /api/shop: delete the shop for good. From this page only.
  */
 async function handleShop(req, res) {
   if (!shopStore) return sendJson(res, 404, { status: 'error', reason: 'disabled' });
@@ -557,6 +557,8 @@ async function handleShop(req, res) {
   const key = String(req.headers['x-shop-key'] ?? '');
   try {
     if (req.method === 'GET') return sendJson(res, 200, { status: 'ok', ...shopStore.load(key) });
+    // DELETE: the owner deleted the shop; its copy here goes too, for good.
+    if (req.method === 'DELETE') return sendJson(res, 200, { status: 'ok', ...shopStore.remove(key) });
     if (!/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) throw new ShopError('forbidden', 403);
     const body = await readShopBody(req);
     sendJson(res, 200, { status: 'ok', ...shopStore.save(key, body?.db) });
@@ -651,7 +653,7 @@ const server = createServer((req, res) => {
     void handleAssist(req, res);
     return;
   }
-  if ((req.method === 'GET' || req.method === 'PUT') && (req.url ?? '').split('?')[0] === '/api/shop') {
+  if ((req.method === 'GET' || req.method === 'PUT' || req.method === 'DELETE') && (req.url ?? '').split('?')[0] === '/api/shop') {
     void handleShop(req, res);
     return;
   }

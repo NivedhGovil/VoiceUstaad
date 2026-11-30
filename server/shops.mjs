@@ -13,7 +13,7 @@
  * written to a temporary file and renamed, so a crash never leaves half a file.
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync, accessSync, constants } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, accessSync, constants } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 export const MAX_SHOP_BYTES = 8 * 1024 * 1024;
@@ -114,6 +114,24 @@ export function createShopStore({ dir, now = () => Date.now() }) {
   }
 
   /**
+   * Delete a shop for good, for the holder of its key. A shop that is not here is already gone.
+   * @param {string} key
+   */
+  function remove(key) {
+    const { id, secret } = parseShopKey(key);
+    const stored = headOf(id);
+    if (!stored) return { removed: false };
+    if (!same(stored.keyHash, hashOf(secret))) throw new ShopError('wrong_key', 403);
+    try {
+      unlinkSync(fileOf(id));
+    } catch (error) {
+      if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT') throw new ShopError('unavailable', 503);
+    }
+    heads.delete(id);
+    return { removed: true };
+  }
+
+  /**
    * @param {string} key
    * @param {any} db
    */
@@ -146,5 +164,5 @@ export function createShopStore({ dir, now = () => Date.now() }) {
     }
   };
 
-  return { load, save, exists };
+  return { load, save, remove, exists };
 }

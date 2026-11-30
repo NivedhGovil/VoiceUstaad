@@ -113,27 +113,36 @@ test.describe('the shop app as it ships (no keys, internet search off)', () => {
   });
 });
 
-test.describe('3. no shop record: the internet is searched beside the guide (stand-in web)', () => {
+test.describe('3. no shop record: the internet only (stand-in web)', () => {
   test.use({ baseURL: `${KEYLESS}/` });
-  test('the guide at once, then the internet answer with its sources, marked as not shop-verified', async ({ page }) => {
+  test('the internet answer with its sources, marked as not shop-verified, and no guide checks', async ({ page }) => {
     await rohan(page);
     await say(page, TV_FAULT);
-    await expect(replies(page).filter({ hasText: 'Internet par bhi dhoondh raha hoon; jo milega, neeche source ke saath aayega.' })).toHaveCount(1);
-    await expect(page.getByTestId('guide-card').last()).toBeVisible();
     const card = page.getByTestId('web-card').last();
     await expect(card).toBeVisible({ timeout: 20_000 });
     await expect(replies(page).last()).toContainText(/torch|backlight|T-con/i);
     await expect(card).toContainText('shop ka pakka record nahi');
     await expect(card.locator('a[href="https://tv.example.org/no-picture"]')).toBeVisible();
+    await expect(page.getByTestId('guide-card')).toHaveCount(0);
+  });
+
+  test('with shop records: the shop\'s answer first, the internet\'s answer below it', async ({ page }) => {
+    await rohan(page);
+    await say(page, 'LG solo microwave mein light chalu hai, plate ghoom rahi hai, lekin garam nahi ho raha.');
+    await expect(page.getByTestId('diagnosis-card').last()).toBeVisible();
+    await expect(replies(page).filter({ hasText: 'LG ke aise 11 mein se 9 mein HV diode kharab nikla' })).toHaveCount(1);
+    await expect(page.getByTestId('web-card').last()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('answers').getByRole('button', { name: 'Kaam ban gaya' })).toBeVisible();
   });
 });
 
 test.describe('11. the search sites cannot be reached', () => {
   test.use({ baseURL: `${NO_SEARCH}/` });
-  test('says why the search failed, keeps the checks, and offers the Ustaad', async ({ page }) => {
+  test('says why the search failed, then the guide\'s checks as the backup, and the Ustaad', async ({ page }) => {
     await rohan(page);
     await say(page, TV_FAULT);
-    await expectReply(page, /^Internet search nahi ho paya: (server se search sites tak pahunch nahi hui|search ka jawab nahi aaya|bharose layak kuch nahi mila)\. Upar wali jaanch karo; kaam na bane toh bolo, Rameshbhai ko bhej dunga\.$/);
+    await expect(replies(page).filter({ hasText: /^Internet search nahi ho paya: (server se search sites tak pahunch nahi hui|search ka jawab nahi aaya)\.$/ })).toHaveCount(1, { timeout: 20_000 });
+    await expect(replies(page).last()).toContainText('Pehle ye do cheezein dekho');
     await expect(page.getByTestId('answers').getByRole('button', { name: 'Rameshbhai ko bhejo' })).toBeVisible();
   });
 });
