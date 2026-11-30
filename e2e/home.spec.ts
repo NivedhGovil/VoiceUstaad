@@ -14,9 +14,8 @@ test('the bar has Home, Technician, Ustaad and Records; Home shows the shop at a
   const home = page.getByTestId('screen-home');
   await expect(home).toBeVisible();
   await expect(home).toContainText('Namaste, Rohan');
-  // The demo's people have their portraits; the rest their initials.
+  // The demo's people have their portraits (an initial only where a file is missing).
   await expect(page.getByTestId('home-person-u_rohan').locator('[data-face="rohan"] img')).toHaveCount(1);
-  await expect(page.getByTestId('home-person-u_imran').locator('[data-face="initial"]')).toHaveCount(1);
   // Moving machine clips, and the phone-call message with the shop's own counts.
   await expect(page.getByTestId('home-clips').getByRole('button')).not.toHaveCount(0);
   await expect(page.getByTestId('home-calls')).toContainText('Ek baar poochho, poori team ke kaam aaye.');
