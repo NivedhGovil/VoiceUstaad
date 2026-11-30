@@ -24,10 +24,13 @@ describe('the safety warning, once', () => {
     expect(last(db).noSafety).toBe(true);
   });
 
-  it('a different machine gets its own warning', () => {
+  it('once is enough: after the first warning, another machine gets none either, and no "high voltage or gas" line', () => {
     let db = tech(createSeed(NOW), 'LG microwave garam nahi ho raha');
     db = tech(db, 'Samsung fridge se awaaz aa rahi hai');
-    expect(last(db).text).toContain('Plug nikaalo.');
+    expect(last(db).text).not.toContain('Plug nikaalo.');
+    expect(last(db).noSafety).toBe(true);
+    db = tech(db, 'AC thanda nahi kar raha');
+    expect(last(db).text).not.toMatch(/Plug nikaalo|High voltage|gas wala kaam/);
   });
 
   it('another technician is warned on his own first answer', () => {
