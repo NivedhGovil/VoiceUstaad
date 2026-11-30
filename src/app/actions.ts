@@ -402,7 +402,10 @@ export function recheckFix(fixRecordId: string): void {
 export interface ProfileInput {
   id: string;
   name: string;
+  /** The app's language on this device. */
   lang: Lang;
+  /** The language this person is answered in; undefined: the same as the app. */
+  answerLang?: Lang;
   micLang?: string;
   /** For a technician or the owner: their Ustaad for each machine. */
   ustaadByMachine?: Record<string, string>;
@@ -416,7 +419,8 @@ export function saveProfile(input: ProfileInput): void {
     if (!person || !input.name.trim()) return db;
     person.name = input.name.trim();
     person.lang = input.lang;
-    // A person choosing their language chooses it for this device: the whole app follows.
+    person.answerLang = input.answerLang && input.answerLang !== input.lang ? input.answerLang : undefined;
+    // The app language is this device's: the whole screen follows it.
     if (input.id === next.currentUserId) setPrefs({ lang: input.lang });
     person.micLang = input.micLang || undefined;
     if (input.ustaadByMachine && person.role !== 'ustaad') {

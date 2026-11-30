@@ -207,7 +207,7 @@ export async function fakeMic(
 export async function captureSpeech(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const w = window as unknown as Record<string, unknown>;
-    const spoken: Array<{ text: string; lang: string }> = [];
+    const spoken: Array<{ text: string; lang: string; rate: number }> = [];
     w.__spoken = spoken;
     const voices = [
       { name: 'Test Hindi', lang: 'hi-IN', default: false, localService: true, voiceURI: 'hi' },
@@ -230,8 +230,8 @@ export async function captureSpeech(page: Page): Promise<void> {
       configurable: true,
       value: {
         getVoices: () => voices,
-        speak: (u: { text: string; lang: string; onstart?: () => void; onend?: () => void }) => {
-          spoken.push({ text: u.text, lang: u.lang });
+        speak: (u: { text: string; lang: string; rate: number; onstart?: () => void; onend?: () => void }) => {
+          spoken.push({ text: u.text, lang: u.lang, rate: u.rate });
           window.setTimeout(() => {
             u.onstart?.();
             window.setTimeout(() => u.onend?.(), 30);
@@ -245,5 +245,5 @@ export async function captureSpeech(page: Page): Promise<void> {
   });
 }
 
-export const spokenLines = (page: Page): Promise<Array<{ text: string; lang: string }>> =>
-  page.evaluate(() => (window as unknown as { __spoken: Array<{ text: string; lang: string }> }).__spoken);
+export const spokenLines = (page: Page): Promise<Array<{ text: string; lang: string; rate: number }>> =>
+  page.evaluate(() => (window as unknown as { __spoken: Array<{ text: string; lang: string; rate: number }> }).__spoken);

@@ -5,12 +5,12 @@ import { closeSheet, openSheet, requestSample, showToast } from '../app/uiState'
 import { line, type LineKey } from '../dialogue/samples';
 import type { DB, Lang, User } from '../domain/types';
 import { capitalize, makeFmt } from '../i18n/format';
-import type { UiKey } from '../i18n/ui';
+import { tr, type UiKey } from '../i18n/ui';
 import { canSetUp, ustaadIdFor, ustaadQueue } from '../kb/kb';
 import { tradeOf } from '../lexicon';
 import { DEFAULT_SHOP_NAME, runtimeConfig } from '../store/config';
 import { getDB } from '../store/db';
-import { setPrefs, usePrefs, langFor, type FontChoice, type TextSize } from '../store/prefs';
+import { DEFAULT_SPEECH_RATE, SPEECH_RATES, setPrefs, usePrefs, langFor, type FontChoice, type TextSize } from '../store/prefs';
 import { IDS } from '../store/seed';
 import { activeSttProvider, micLangFor, micLanguagesFor, STT_PROVIDERS } from '../voice/stt/registry';
 import { speak, ttsStatus } from '../voice/tts/browserTts';
@@ -137,6 +137,10 @@ export function ProfileSheet() {
   const [name, setName] = useState(user.name);
   // Starts at the language the app is in now, so saving without a change changes nothing.
   const [lang, setLang] = useState<Lang>(shown);
+  // '' means "the same as the app".
+  const [answerLang, setAnswerLang] = useState<Lang | ''>(user.answerLang ?? '');
+  const prefs = usePrefs();
+  const [rate, setRate] = useState<number>(prefs.speechRate ?? DEFAULT_SPEECH_RATE);
   const [micLang, setMicLang] = useState(user.micLang ?? '');
   const [changed, setChanged] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
@@ -150,7 +154,8 @@ export function ProfileSheet() {
       setError(t('profile.nameNeeded'));
       return;
     }
-    saveProfile({ id: user.id, name, lang, micLang, ustaadByMachine: user.role === 'ustaad' ? undefined : ustaads });
+    saveProfile({ id: user.id, name, lang, answerLang: answerLang || undefined, micLang, ustaadByMachine: user.role === 'ustaad' ? undefined : ustaads });
+    setPrefs({ speechRate: rate === DEFAULT_SPEECH_RATE ? undefined : rate });
     closeSheet();
   };
 
@@ -170,11 +175,46 @@ export function ProfileSheet() {
       <Field label={t('profile.name')} error={error}>
         <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" data-testid="profile-name" />
       </Field>
-      <p className="sheet__label">{t('profile.lang')}</p>
-      <div className="segmented" role="group">
+      {/* Two languages: the screen's, and the one he is answered and spoken to in. */}
+      <p className="sheet__label">{t('profile.appLang')}</p>
+      <p className="sheet__hint">{t('profile.appLang.hint')}</p>
+      <div className="segmented segmented--wrap" role="group" aria-label={t('profile.appLang')}>
         {LANGS.map((code) => (
           <button key={code} type="button" className={lang === code ? 'on' : ''} aria-pressed={lang === code} onClick={() => setLang(code)} data-testid={`lang-${code}`}>
             {t(`lang.${code}`)}
+          </button>
+        ))}
+      </div>
+      <p className="sheet__label">{t('profile.answerLang')}</p>
+      <p className="sheet__hint">{t('profile.answerLang.hint')}</p>
+      <div className="segmented segmented--wrap" role="group" aria-label={t('profile.answerLang')}>
+        <button type="button" className={answerLang === '' ? 'on' : ''} aria-pressed={answerLang === ''} onClick={() => setAnswerLang('')} data-testid="answer-same">
+          {t('profile.answerLang.same')}
+        </button>
+        {LANGS.map((code) => (
+          <button key={code} type="button" className={answerLang === code ? 'on' : ''} aria-pressed={answerLang === code} onClick={() => setAnswerLang(code)} data-testid={`answer-${code}`}>
+            {t(`lang.${code}`)}
+          </button>
+        ))}
+      </div>
+      <p className="sheet__label">{t('profile.rate')}</p>
+      <div className="segmented segmented--wrap" role="group" aria-label={t('profile.rate')}>
+        {[DEFAULT_SPEECH_RATE, ...SPEECH_RATES].map((value) => (
+          <button
+            key={value}
+            type="button"
+            className={rate === value ? 'on' : ''}
+            aria-pressed={rate === value}
+            onClick={() => {
+              setRate(value);
+              // Heard at once, at the new pace.
+              const heard = answerLang || lang;
+              const line = tr('profile.rate.sample', heard);
+              speak({ hi: heard === 'hinglish' ? tr('profile.rate.sample', 'hi') : line, en: line }, heard, {}, value);
+            }}
+            data-testid={`rate-${value.toFixed(2)}`}
+          >
+            {value === DEFAULT_SPEECH_RATE ? t('profile.rate.normal', { n: value.toFixed(2) }) : `${value.toFixed(2)}×`}
           </button>
         ))}
       </div>
