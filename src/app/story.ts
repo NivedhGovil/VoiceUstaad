@@ -181,7 +181,7 @@ export function runMove(move: Move): void {
   } else {
     // Make sure the screen with the conversation is open, then send the line as a labelled sample.
     const screen = getPrefs().screen;
-    if (screen === 'records' || screen === 'setup') goScreen('technician');
+    if (screen === 'records' || screen === 'setup' || screen === 'owner') goScreen('technician');
     requestSample(move.text);
   }
 }

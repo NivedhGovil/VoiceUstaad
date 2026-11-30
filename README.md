@@ -43,7 +43,7 @@ Three optional features are off until you switch them on, each with your own key
 17. [Wispr Flow](#wispr-flow)
 18. [Known limitations](#known-limitations)
 19. [Future improvements](#future-improvements)
-20. Latest changes, newest first: [A machine or part from outside the shop's trade](#latest-a-machine-or-part-from-outside-the-shops-trade-is-understood) · [3 seconds to pause, Bolo inside the box](#latest-3-seconds-to-pause-bolo-inside-the-box) · [English first, no AI captions](#latest-english-first-no-ai-captions) · [Full check against the day's requests](#full-check-against-the-days-requests). The *Prompt N* sections further down are the build's log, oldest first; where a later change replaced an earlier one, the later section says so and wins.
+20. Latest changes, newest first: [The owner's portal, "not fixed yet", +91 only, bigger text](#latest-the-owners-portal-not-fixed-yet-understood-91-only-bigger-text) · [A machine or part from outside the shop's trade](#latest-a-machine-or-part-from-outside-the-shops-trade-is-understood) · [3 seconds to pause, Bolo inside the box](#latest-3-seconds-to-pause-bolo-inside-the-box) · [English first, no AI captions](#latest-english-first-no-ai-captions) · [Full check against the day's requests](#full-check-against-the-days-requests). The *Prompt N* sections further down are the build's log, oldest first; where a later change replaced an earlier one, the later section says so and wins.
 
 ---
 
@@ -950,7 +950,7 @@ Added for the hackathon build (Prompt 4):
 - **More of the photos, in motion.** The login screen opens on a slow reel of the demo shop's people dissolving into one another, and the banner at the foot of Home is a swipe-through of the whole team and four customers, each named with their role (AI-generated images of fictional people, captioned so). Both are still for people who ask for less motion.
 - **Real feedback from technicians.** Three working technicians (one who services IFB washing machines, two who service Daikin ACs) said the app would help because it works by voice: better than Google, where they have to type, and it saves them typing while they work. Their words are summarised, their names withheld at their request, and the cards are marked *Real feedback*, apart from the demo shop's fictional people. They appear after *Why not just search Google?* and at the top of the stories. Pictures beside them are illustrative AI images and say so (*not the technician's photo*); until those files are added, a machine icon is shown.
 - **Eleven story acts.** Acts 1–3 (the problem, he asks, the shop answers) are one act; the plate act is now only "it worked saves the job by itself", which already shows the causes first; "the knowledge is kept" is part of "the whole team benefits". The WhatsApp bill and the account entry stay separate.
-- **One type scale, small by default.** Every font size in the app is one of seven steps (11, 12.5, 14, 15.5, 18, 21, 26 px), so text no longer jumps between sizes; *Small* is the default text size.
+- **One type scale, small by default.** Every font size in the app is one of seven steps (now 12, 13.5, 15, 16.5, 19, 22.5, 28 px, one step bigger than the first 11 to 26), so text no longer jumps between sizes; *Small* is the default text size.
 
 ## Prompt 17: seven machines' replies, the bill by WhatsApp or email, contact, and a code review
 
@@ -967,7 +967,7 @@ Added for the hackathon build (Prompt 4):
 - **Replies are said, not read out.** A spoken layer turns each written reply into how a person would say it: an opener (*"Achha Rohan, suno."*), lists as *"pehli baat… doosri baat…"*, no brackets or "1)", and an invitation after a shop answer (*"Karke dekho, phir batana."*), in everyday Delhi Hindi, Gujarati, Marathi, Kannada and Indian English. With a Sarvam key, each language is spoken by Sarvam's natural voice for that language. Details: [Spoken replies](#spoken-replies-said-like-a-person-in-each-languages-own-voice).
 - **Every machine in the home, every brand on it.** Under *You do not start from zero*, the 47 machines and 87 brands the app already knows are laid out the way a household thinks of them: kitchen (microwave, mixer, fridge…), cooling and air (AC, cooler, fan…), water (RO, geyser, pump, taps…), laundry and cleaning (washing machine, vacuum cleaner), TV and music (TV, sound system, set-top box), phones and computers, power and wiring (inverter, stabilizer, switchboard…), and vehicles, each group with its own colour, its machines as icons and its brands as name tags (Kent, Aquaguard, Livpure for water; Voltas, Daikin, Blue Star for cooling; and so on). It moves through the groups on its own until tapped; **All** shows the whole field. Everything is read from the built-in catalogue, and the page says brand names are there so the app recognises them, with no tie to any company.
 - **The customer's trust, said plainly.** *Who gains what* has a fourth card, *Clear to the customer*: the fix comes from the shop's own past jobs, not a guess, and the bill names the part, the work, the price and the warranty; nothing hidden, so less to doubt. Harish Makwana's story (a fictional demo customer, labelled so) adds one line: the technician showed him on his phone what had fixed the same fault in this shop before, and the bill listed just that part. No figures and no promises are made about trust.
-- **Phone numbers start with +91.** Every phone field (shop, Ustaad, people, the customer on the bill) shows **+91** already, so only the 10-digit number is typed; another country can be picked. A number pasted in full (+91 98765 43210, 919876543210, 09876543210) is understood, and numbers are kept with their country code, so the bill's WhatsApp link always works.
+- **Phone numbers start with +91.** Every phone field (shop, Ustaad, people, the customer on the bill) shows **+91** already, so only the 10-digit number is typed; another country could be picked (since changed: +91 only, see the latest section). A number pasted in full (+91 98765 43210, 919876543210, 09876543210) is understood, and numbers are kept with their country code, so the bill's WhatsApp link always works.
 
 ## Prompt 19: a sound when it listens, and more accents understood
 
@@ -994,6 +994,33 @@ Written for 40 to 50-year-old shop owners, technicians, judges and investors see
 - **Time to read.** Carousels never move on by themselves faster than one card in seven seconds, and after a tap or a swipe they wait twenty seconds before moving again.
 - **Customers from across Gujarat.** The four customer stories are now from Ahmedabad (Hema Shah), Rajkot (Harish Makwana), Vadodara (Meena Barot) and Surat (Sunita Vaghela), still marked as fictional examples with AI-generated portraits.
 - **In the app: how to use it, once.** The first time a technician opens Home, a card shows three steps with big icons: press the yellow Bolo button and say the machine and the problem; listen to and read the answer; when it is done, say one line ("diode badla, 350 rupaye") and the app does the rest. Closed once, it stays closed.
+
+## Latest: the owner's portal, "not fixed yet" understood, +91 only, bigger text
+
+**The owner's portal.** The shop's owner now has a portal of their own. They land on it at login, and it is their first tab (**Malik / Owner**, in place of Home). It is one page, in all six languages:
+- **Period:** today, this week, this month or all time.
+- **Money:** billed, received, still due, and jobs whose payment nobody noted.
+- **Work:** jobs done, jobs open now, jobs approved by the Ustaad, customers served.
+- **Needs you:** money owed, unnoted payments, fixes and questions waiting for the Ustaad, open jobs. Each one opens the Records section it counts.
+- **The team:** one row per person, with jobs done, open and billed.
+- **Latest jobs:** each opens its job card.
+- **Shortcuts:** accounts, all jobs, technicians, customers, shop settings and the shop's Home.
+
+Every number comes from the shop's records through the same counting code as Records (`src/kb/stats.ts`), so the two always agree; nothing is estimated. A technician or Ustaad has no owner tab, and the portal cannot be opened for them. Files: `src/ui/screens/OwnerScreen.tsx`, `src/i18n/owner.ts`; browser tests in `e2e/owner.spec.ts`.
+
+**"Changed it, but the problem is still there" is never taken as solved.** This was reported from the RO guide. *"एडेप्टर चेंज किया है लेकिन तभी इशू आ रहा है"* ("changed the adapter, but the issue is still coming") was read as "adapter replaced", and the app asked *"Kitna paisa liya?"*. After that, *"abhi issue resolve hua hi nahi"* only repeated *"Paisa samajh nahi aaya"*. Now:
+- **Understood:** "lekin tabhi / tab bhi", "issue aa raha hai", "resolve nahi hua", "abhi tak", "even after", "still not", "not yet resolved" (in Hinglish, Hindi script and English) all mean the fault is still there.
+- **In the guide:** the part named is ruled out, and the guide goes on to its next question or causes.
+- **At "Kitna paisa liya?":** such a line stops the bill. Nothing is saved, and the fault is looked at again with that part ruled out.
+- **At the guide's yes/no question:** "still not working, what's the solution?" moves on to the next causes instead of repeating "Yes ya no boliye".
+
+Tests are in `src/dialogue/guide.test.ts`.
+
+**Phone numbers: +91 only.** No country code is asked for or picked. A fixed "+91" sits in front of the box, and only the 10-digit number is typed. A number pasted in full ("+91 98765 43210", "09876543210") keeps its ten digits. Numbers are stored with +91, so WhatsApp links work.
+
+**The send flow understands the machine.** "Send the bill to the owner" in a shop whose type does not list the machine used to ask "Which machine was it?" again after the answer "microwave". It now reads that answer against the whole catalogue too. English "by replacing" counts as "replaced", and "create a bill… send it to the owner" leaves no unknown words behind.
+
+**Text one step bigger** everywhere, about 7%, with the same proportions.
 
 ## Latest: a machine or part from outside the shop's trade is understood
 

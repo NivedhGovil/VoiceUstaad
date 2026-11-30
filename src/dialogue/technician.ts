@@ -785,7 +785,8 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
   }
   if (pending.stage === 'probe') {
     // "Pata nahi", tapped or said: no answer to go on.
-    const skip = tapped === 'skip' || /\b(pata nahi|patha nahi|maloom nahi|malum nahi|don't know|dont know|not sure)\b/i.test(ctx.turn.text);
+    // "Abhi bhi kaam nahi kar raha, solution kya hai?" answers nothing either: move on to the next causes.
+    const skip = tapped === 'skip' || parsed.still || /\b(pata nahi|patha nahi|maloom nahi|malum nahi|don't know|dont know|not sure)\b/i.test(ctx.turn.text);
     if (!parsed.yes && !parsed.no && !skip) {
       if (parsed.machine && parsed.machine !== machine) return fresh(ctx, parsed);
       say(ctx, M.yesOrNo, { tone: 'question', choices: [...yesNoChoices(), { label: per((lang) => word('skip', lang)), payload: { kind: 'skip' }, tone: 'plain' }] });
@@ -821,6 +822,8 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
   const failed = tapped === 'web_failed' || parsed.no || parsed.still || (parsed.negated && (parsed.bare || !parsed.symptoms.length)) || parsed.partStatus.length > 0;
   if (failed) {
     heard(ctx);
+    // "Adapter badla lekin abhi bhi wahi problem": the adapter is ruled out from here on.
+    if (parsed.fix && !pending.ruledOut.includes(parsed.fix.key)) pending = { ...pending, ruledOut: [...pending.ruledOut, parsed.fix.key] };
     if (pending.round === 1 && entry?.probe) {
       ctx.convo.pending = { ...pending, stage: 'probe' };
       reply(ctx, GUIDE_MSG.probe, { question: probeText(entry, ctx.lang) }, {
@@ -1467,6 +1470,10 @@ function onJobField(ctx: Ctx, draft: JobDraft, field: JobField, parsed: Parsed, 
   } else if (field === 'amount') {
     // An amount, or a number and nothing else. "Bata do" and "ek minute" are not answers.
     const value = parsed.amount ?? parsed.bareNumber;
+    // "Abhi issue resolve hua hi nahi", "still not working": the repair did not work, so there is
+    // no bill to ask about. The job is not saved; what was tried counts as ruled out, and the
+    // fault is looked at again.
+    if (value === undefined && parsed.still) return notFixedAfterAll(ctx, draft, parsed);
     if (value === undefined) {
       ctx.convo.pending = correcting ? { kind: 'fix_field', draft, field: 'amount' } : { kind: 'job_missing', draft, field: 'amount' };
       say(ctx, M.amountInvalid, { tone: 'warning', choices: amountChoices(ctx, draft) });
@@ -1479,6 +1486,23 @@ function onJobField(ctx: Ctx, draft: JobDraft, field: JobField, parsed: Parsed, 
     draft.symptomAsked = true;
   }
   continueJob(ctx, draft);
+}
+
+/** The repair being logged did not cure the fault after all: back to finding the cause, with the fix tried ruled out. */
+function notFixedAfterAll(ctx: Ctx, draft: JobDraft, parsed: Parsed): void {
+  ctx.convo.pending = null;
+  heard(ctx);
+  const tried = parsed.fix ?? (draft.fix ? { ...splitFix(draft.fix), key: draft.fix } : undefined);
+  const again: Parsed = {
+    ...parsed,
+    machine: parsed.machine ?? draft.machine,
+    brand: parsed.brand ?? draft.brand,
+    symptoms: parsed.symptoms.length ? parsed.symptoms : [...draft.symptoms],
+    fix: tried as Parsed['fix'],
+    still: true,
+    doneAction: undefined,
+  };
+  fresh(ctx, again);
 }
 
 function onConfirmAmount(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_amount' }>, parsed: Parsed): void {

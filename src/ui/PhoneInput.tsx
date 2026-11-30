@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 
 /**
- * A phone number with its country code already there: +91 by default, so
- * nobody types 91 first. Only the number itself is typed; another country can
- * be picked. A number typed or pasted in full ("+91 98765 43210",
- * "919876543210", "09876543210") is understood as well.
+ * A phone number with +91 already there: nobody types or picks a country
+ * code, only the 10-digit number. A number typed or pasted in full
+ * ("+91 98765 43210", "919876543210", "09876543210") is understood as well.
  *
  * The value given back is the whole number with its code ("+919876543210"),
  * or "" when no number was typed, so WhatsApp links and sends always carry the
@@ -58,52 +57,37 @@ export function PhoneInput({
   autoComplete?: string;
   codeLabel?: string;
 }) {
-  const parsed = splitPhone(value);
-  const [code, setCode] = useState(parsed.code);
-  const [number, setNumber] = useState(parsed.number);
+  // India only for now: "+91" is shown, never asked; only the 10-digit number is typed.
+  const code = DEFAULT_CODE;
+  const [number, setNumber] = useState(splitPhone(value).number);
   // A value set from outside (another sheet, a reset) shows here too.
   useEffect(() => {
     const next = splitPhone(value, code);
-    if (joinPhone(next.code, next.number) !== joinPhone(code, number)) {
-      setCode(next.code);
-      setNumber(next.number);
-    }
+    if (joinPhone(code, next.number) !== joinPhone(code, number)) setNumber(next.number);
     // Only when the value from outside changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
   const typed = (text: string) => {
-    // A whole number pasted with "+" brings its own code.
-    const next = text.trim().startsWith('+') ? splitPhone(text, code) : { code, number: localDigits(text, code) };
-    setCode(next.code);
-    setNumber(next.number);
-    onChange(joinPhone(next.code, next.number));
+    // A whole number typed or pasted ("+91 98765 43210", "09876543210") keeps just its ten digits.
+    const digits = (text.trim().startsWith('+') ? splitPhone(text, code).number : localDigits(text, code)).slice(0, 10);
+    setNumber(digits);
+    onChange(joinPhone(code, digits));
   };
 
   return (
     <span className="phonein">
-      <select
-        className="phonein__code"
-        value={code}
-        aria-label={codeLabel}
-        onChange={(e) => {
-          setCode(e.target.value);
-          onChange(joinPhone(e.target.value, number));
-        }}
-        data-testid={testId ? `${testId}-code` : undefined}
-      >
-        {COUNTRY_CODES.map((c) => (
-          <option key={c} value={c}>
-            {c}
-          </option>
-        ))}
-      </select>
+      <span className="phonein__code" aria-label={codeLabel} data-testid={testId ? `${testId}-code` : undefined}>
+        {code}
+      </span>
       <input
         className="phonein__number"
         value={number}
         onChange={(e) => typed(e.target.value)}
         onBlur={onBlur}
-        inputMode="tel"
+        type="tel"
+        inputMode="numeric"
+        maxLength={14}
         autoComplete={autoComplete}
         placeholder="98765 43210"
         data-testid={testId}
