@@ -105,7 +105,7 @@ export function CallsStory({ t }: { t: T }) {
       <h3 className="calls__gainsT">{t('lp.calls.gains')}</h3>
       <div className="calls__gains">
         <Gain photo={personaPhoto('sunil')} icon={<ToolboxIcon size={16} />} title={t('lp.calls.tech.t')} body={t('lp.calls.tech.b')} tone="tech" />
-        <Gain art="microwave" icon={<UserIcon size={16} />} title={t('lp.calls.cust.t')} body={t('lp.calls.cust.b')} tone="cust" />
+        <Gain photo={personaPhoto('customer')} art="microwave" icon={<UserIcon size={16} />} title={t('lp.calls.cust.t')} body={t('lp.calls.cust.b')} tone="cust" />
         <Gain photo={personaPhoto('hasmukh')} icon={<StoreIcon size={16} />} title={t('lp.calls.shop.t')} body={t('lp.calls.shop.b')} tone="shop" />
       </div>
       {reel.length > 0 && <p className="calls__ai">{t('home.ai')}</p>}
