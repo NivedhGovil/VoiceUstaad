@@ -75,7 +75,7 @@ export const useUi = (): UiState => useSyncExternalStore(subscribe, get, get);
 
 /* --- requests to the composer from elsewhere on the page (demo guide, example cards) --- */
 
-type BusEvent = { kind: 'sample'; line: string } | { kind: 'mic' };
+type BusEvent = { kind: 'sample'; line: string } | { kind: 'mic' } | { kind: 'draft'; line: string };
 const busListeners = new Set<(event: BusEvent) => void>();
 let queued: BusEvent | null = null;
 
@@ -91,6 +91,26 @@ export function requestSample(line: string): void {
     queued = null;
     busListeners.forEach((l) => l(event));
   }, 160);
+}
+/** Put words in the text box on screen, to finish and send (a machine tapped on Home). */
+export function requestDraft(line: string): void {
+  queued = { kind: 'draft', line };
+  window.setTimeout(() => {
+    if (!queued || !busListeners.size) return;
+    const event = queued;
+    queued = null;
+    busListeners.forEach((l) => l(event));
+  }, 160);
+}
+/** Start the microphone on screen; after a screen change it waits for the new screen's composer. */
+export function requestMicSoon(): void {
+  queued = { kind: 'mic' };
+  window.setTimeout(() => {
+    if (!queued || !busListeners.size) return;
+    const event = queued;
+    queued = null;
+    busListeners.forEach((l) => l(event));
+  }, 220);
 }
 export function requestMic(): void {
   busListeners.forEach((l) => l({ kind: 'mic' }));

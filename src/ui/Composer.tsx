@@ -150,7 +150,10 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
     () =>
       onComposerRequest((event) => {
         if (event.kind === 'sample') composer.runSample(event.line);
-        else composer.toggleMic();
+        else if (event.kind === 'draft') {
+          composer.draft(event.line);
+          window.setTimeout(() => box.current?.focus(), 0);
+        } else composer.toggleMic();
       }),
     [composer],
   );

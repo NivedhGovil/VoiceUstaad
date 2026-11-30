@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Face } from '../faces';
 import { addSpeechTerm, addWord, canEditWords, editWord, goScreen, openQueueItem, recheckFix, removeSpeechTerm, removeWord, reviewFromRecords } from '../../app/actions';
 import { noteSeen, openSheet, showToast, takeRecordsQuery, takeRecordsSection } from '../../app/uiState';
 import type { DB, FixRecord, Job, Lang, LearnedWord, Question, User } from '../../domain/types';
@@ -834,7 +835,7 @@ function Technicians({ open }: { open: Open }) {
           return (
             <button key={person.id} type="button" className="list__item list__item--button" onClick={() => open({ kind: 'tech', id: person.id })} data-testid="skill-person">
               <span className="setup__person">
-                <span className={`avatar avatar--${person.role}`}>{person.name.charAt(0).toUpperCase()}</span>
+                <Face person={person} />
                 <span className="person__text">
                   <strong>{t('skill.summary', { name: person.name, done: jobs.length, verified: verified.length })}</strong>
                   <span>
