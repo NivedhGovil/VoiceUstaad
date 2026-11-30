@@ -43,7 +43,7 @@ Three optional features are off until you switch them on, each with your own key
 17. [Wispr Flow](#wispr-flow)
 18. [Known limitations](#known-limitations)
 19. [Future improvements](#future-improvements)
-20. Latest changes, newest first: [Corrections and new details change the advice](#latest-corrections-and-new-details-change-the-advice) · [The owner's portal, "not fixed yet", +91 only, bigger text](#latest-the-owners-portal-not-fixed-yet-understood-91-only-bigger-text) · [A machine or part from outside the shop's trade](#latest-a-machine-or-part-from-outside-the-shops-trade-is-understood) · [3 seconds to pause, Bolo inside the box](#latest-3-seconds-to-pause-bolo-inside-the-box) · [English first, no AI captions](#latest-english-first-no-ai-captions) · [Full check against the day's requests](#full-check-against-the-days-requests). The *Prompt N* sections further down are the build's log, oldest first; where a later change replaced an earlier one, the later section says so and wins.
+20. Latest changes, newest first: [The voice gets to the point; every step says exactly what to check](#latest-the-voice-gets-to-the-point-every-step-says-exactly-what-to-check) · [Corrections and new details change the advice](#latest-corrections-and-new-details-change-the-advice) · [The owner's portal, "not fixed yet", +91 only, bigger text](#latest-the-owners-portal-not-fixed-yet-understood-91-only-bigger-text) · [A machine or part from outside the shop's trade](#latest-a-machine-or-part-from-outside-the-shops-trade-is-understood) · [3 seconds to pause, Bolo inside the box](#latest-3-seconds-to-pause-bolo-inside-the-box) · [English first, no AI captions](#latest-english-first-no-ai-captions) · [Full check against the day's requests](#full-check-against-the-days-requests). The *Prompt N* sections further down are the build's log, oldest first; where a later change replaced an earlier one, the later section says so and wins.
 
 ---
 
@@ -994,6 +994,27 @@ Written for 40 to 50-year-old shop owners, technicians, judges and investors see
 - **Time to read.** Carousels never move on by themselves faster than one card in seven seconds, and after a tap or a swipe they wait twenty seconds before moving again.
 - **Customers from across Gujarat.** The four customer stories are now from Ahmedabad (Hema Shah), Rajkot (Harish Makwana), Vadodara (Meena Barot) and Surat (Sunita Vaghela), still marked as fictional examples with AI-generated portraits.
 - **In the app: how to use it, once.** The first time a technician opens Home, a card shows three steps with big icons: press the yellow Bolo button and say the machine and the problem; listen to and read the answer; when it is done, say one line ("diode badla, 350 rupaye") and the app does the rest. Closed once, it stays closed.
+
+## Latest: the voice gets to the point; every step says exactly what to check
+
+**Said once, and only what is new.** The technician and the app both already know the machine and the fault, so the voice does not say them again. It also does not say lead-ins such as "Check these two first", "From your answer, check these next", "All right, one question to narrow it down" or "Tell me if it works; if it does not, say so". A step's label ("Inlet valve:") is not said before the step that names the part again. All of these stay on the screen. Only the spoken words change, through a small "shown, not said" mark in the reply templates (`screenOnly` in `src/i18n/format.ts`).
+
+**No amount is spoken in front of the customer before the job is done.** The likely bill ("Bill lagbhag ₹350") and a part's price inside a tip ("₹40 ka diode") are shown on the screen but not spoken. Amounts are spoken once the job is resolved and being recorded.
+
+**Every step says exactly what to check:**
+- **Wires are named.** No guide step says just "wire" any more:
+  - "power cord and plug" when nothing comes on;
+  - "wire to the plate motor", "wire to the bulb", "wire to the sensor", "wire to the heating element" and so on;
+  - "supply wiring and terminals" for tripping and shocks;
+  - "wiring inside" for a burning smell;
+  - "wire connectors on the PCB" for error codes.
+- **A microwave's "thermostat"** is called what it is: the thermal cut-out, the small safety thermostat on the magnetron or cavity. A dead microwave is checked in this order: main fuse, door switches, power cord, thermal cut-out, PCB.
+- **The vague error-code step is gone.** "If it still comes back, the indoor or outdoor PCB: with the Ustaad" is now a real check: is 230 V reaching the indoor and the outdoor PCB, and does each board's status LED blink? Look for a blown board fuse or burnt tracks, and repair or replace the dead board with the Ustaad. The washing-machine version checks the supply to the control board, the sensor's resistance against its rating, and the board for burnt tracks or a swollen capacitor.
+- **Counts match.** "One more to check" when one step is left, not "Two more".
+
+Tests: `src/dialogue/spoken.test.ts`.
+
+**Internet search on the live site.** The message "Internet search is not set up on this app" is true. The internet step runs only when the server has its key. Add `INTERNET_ANSWERS_API_KEY` in the host's environment settings (on Render: the service's Environment page), then redeploy. Without it, the app goes from the shop's records and the guide straight to the Ustaad, and says so.
 
 ## Latest: corrections and new details change the advice
 

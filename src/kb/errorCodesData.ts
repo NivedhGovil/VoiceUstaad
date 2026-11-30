@@ -66,12 +66,12 @@ const FAN_MOTOR_TEST = step(
 );
 const BOTH_PCBS = step(
   {
-    hinglish: 'Phir bhi aaye toh indoor aur outdoor PCB check karo: Ustaad ke saath',
-    hi: 'फिर भी आए तो इनडोर और आउटडोर PCB चेक करो: उस्ताद के साथ',
-    en: 'If it still comes back, check the indoor and outdoor PCBs: with the Ustaad',
-    gu: 'તો પણ આવે તો ઇન્ડોર અને આઉટડોર PCB ચેક કરો: ઉસ્તાદ સાથે',
-    mr: 'तरीही आला तर इनडोअर आणि आउटडोअर PCB तपासा: उस्तादांसोबत',
-    kn: 'ಇನ್ನೂ ಬಂದರೆ ಇಂಡೋರ್ ಮತ್ತು ಔಟ್‌ಡೋರ್ PCB ಚೆಕ್ ಮಾಡಿ: ಉಸ್ತಾದ್ ಜೊತೆ',
+    hinglish: 'Dono board check karo: indoor aur outdoor PCB tak 230 V pahunch raha hai, aur dono ki status LED blink karti hai? Board ka fuse uda ya track jala to nahi, dekho; jo board band hai use repair karo ya badlo. Ye kaam Ustaad ke saath karo',
+    hi: 'दोनों बोर्ड चेक करो: इनडोर और आउटडोर PCB तक 230 V पहुँच रहा है, और दोनों की स्टेटस LED ब्लिंक करती है? बोर्ड का फ़्यूज़ उड़ा या ट्रैक जला तो नहीं, देखो; जो बोर्ड बंद है उसे रिपेयर करो या बदलो। ये काम उस्ताद के साथ करो',
+    en: 'Check both boards: is 230 V reaching the indoor and the outdoor PCB, and does each status LED blink? Look for a blown board fuse or burnt tracks; repair or replace the board that is dead. Do this with the Ustaad',
+    gu: 'બંને બોર્ડ તપાસો: ઇન્ડોર અને આઉટડોર PCB સુધી 230 V પહોંચે છે, અને બંનેની સ્ટેટસ LED બ્લિંક કરે છે? બોર્ડનો ફ્યુઝ ઊડ્યો કે ટ્રેક બળ્યો તો નથી, જુઓ; જે બોર્ડ બંધ છે તેને રિપેર કરો કે બદલો. આ કામ ઉસ્તાદ સાથે કરો',
+    mr: 'दोन्ही बोर्ड तपासा: इनडोअर आणि आउटडोअर PCB पर्यंत 230 V पोहोचते का, आणि दोघांची स्टेटस LED ब्लिंक करते का? बोर्डचा फ्यूज उडाला किंवा ट्रॅक जळला तर नाही, पाहा; जो बोर्ड बंद आहे तो दुरुस्त करा किंवा बदला. हे काम उस्तादांसोबत करा',
+    kn: 'ಎರಡೂ ಬೋರ್ಡ್ ಪರಿಶೀಲಿಸಿ: ಇಂಡೋರ್ ಮತ್ತು ಔಟ್‌ಡೋರ್ PCB ಗೆ 230 V ತಲುಪುತ್ತಿದೆಯೇ, ಎರಡರ ಸ್ಟೇಟಸ್ LED ಬ್ಲಿಂಕ್ ಆಗುತ್ತದೆಯೇ? ಬೋರ್ಡ್ ಫ್ಯೂಸ್ ಹಾರಿದೆಯೇ ಅಥವಾ ಟ್ರ್ಯಾಕ್ ಸುಟ್ಟಿದೆಯೇ ನೋಡಿ; ಕೆಲಸ ಮಾಡದ ಬೋರ್ಡ್ ರಿಪೇರಿ ಮಾಡಿ ಅಥವಾ ಬದಲಿಸಿ. ಈ ಕೆಲಸ ಉಸ್ತಾದ್ ಜೊತೆ ಮಾಡಿ',
   },
   { part: 'pcb', fix: 'repair', expert: true },
 );
