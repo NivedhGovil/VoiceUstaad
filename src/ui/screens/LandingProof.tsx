@@ -133,7 +133,7 @@ function Avatar({ kind }: { kind: 'rohan' | 'ramesh' | 'hasmukh' }) {
   );
 }
 
-type Person = { id: string; name: string; role: UiKey; quote: UiKey; drawn?: 'rohan' | 'ramesh' | 'hasmukh' };
+type Person = { id: string; name: string; role: UiKey; quote: UiKey; drawn?: 'rohan' | 'ramesh' | 'hasmukh'; city?: UiKey };
 
 const TEAM: Person[] = [
   { id: 'rohan', name: 'Rohan', role: 'lp.role.technician', quote: 'lp.story.rohan', drawn: 'rohan' },
@@ -147,10 +147,10 @@ const TEAM: Person[] = [
  * (drain pipe cleaned).
  */
 const CUSTOMERS: Person[] = [
-  { id: 'shah', name: 'Hema Shah', role: 'lp.role.customer', quote: 'lp.story.shah' },
-  { id: 'makwana', name: 'Harish Makwana', role: 'lp.role.customer', quote: 'lp.story.makwana' },
-  { id: 'barot', name: 'Meena Barot', role: 'lp.role.customer', quote: 'lp.story.barot' },
-  { id: 'vaghela', name: 'Sunita Vaghela', role: 'lp.role.customer', quote: 'lp.story.vaghela' },
+  { id: 'shah', name: 'Hema Shah', role: 'lp.role.customer', quote: 'lp.story.shah', city: 'lp.city.ahmedabad' },
+  { id: 'makwana', name: 'Harish Makwana', role: 'lp.role.customer', quote: 'lp.story.makwana', city: 'lp.city.rajkot' },
+  { id: 'barot', name: 'Meena Barot', role: 'lp.role.customer', quote: 'lp.story.barot', city: 'lp.city.vadodara' },
+  { id: 'vaghela', name: 'Sunita Vaghela', role: 'lp.role.customer', quote: 'lp.story.vaghela', city: 'lp.city.surat' },
 ];
 
 /** One person's story as a photo card: their picture, the quote, who they are. */
@@ -178,7 +178,7 @@ function StoryCard({ p, t }: { p: Person; t: T }) {
         <span>
           <strong>{p.name}</strong>
           <small>
-            {t(p.role)} · {t('lp.city.vadodara')}
+            {t(p.role)} · {t(p.city ?? 'lp.city.vadodara')}
           </small>
           {face && (
             <small className="lp__ai" data-testid="lp-story-ai">

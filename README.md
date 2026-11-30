@@ -984,6 +984,16 @@ Added for the hackathon build (Prompt 4):
   - **English as spoken across South India**: *"is not cooling only"*, *"is not coming on itself"*, *"is giving sound"*, *"hot water is not coming"*, *"fridj not kooling"*.
   A line that says the machine works (*"AC cooling aagta ide"*) is not read as a fault. With a Sarvam key, Kannada and Kanglish recordings are transcribed by Saaras in code-mix mode and, on **Mic: Auto**, the language is detected per recording.
 
+## Prompt 21: plain enough for anyone, at any age
+
+Written for 40 to 50-year-old shop owners, technicians, judges and investors seeing it for the first time. The default text size stays *Small*, as the project owner chose; the ⋯ menu still makes it larger.
+
+- **The idea in thirty seconds.** Right under the opening, *"Teen kadam. Bas itna."* shows three big steps, each with a face and one plain sentence: the technician speaks at the machine in his own language, the app says what to do from what the shop's Ustaad fixed before (and says it aloud), and one line records the job with the bill ready for the customer. It ends on what each person gets: the owner sees every job, the Ustaad's time is saved, the customer's machine works sooner.
+- **Every part of the page one tap away.** Buttons under the opening jump straight to *How it works, Why it matters, What it does, Stories, Price* and *Questions*.
+- **Time to read.** Carousels never move on by themselves faster than one card in seven seconds, and after a tap or a swipe they wait twenty seconds before moving again.
+- **Customers from across Gujarat.** The four customer stories are now from Ahmedabad (Hema Shah), Rajkot (Harish Makwana), Vadodara (Meena Barot) and Surat (Sunita Vaghela), still marked as fictional examples with AI-generated portraits.
+- **In the app: how to use it, once.** The first time a technician opens Home, a card shows three steps with big icons: press the yellow Bolo button and say the machine and the problem; listen to and read the answer; when it is done, say one line ("diode badla, 350 rupaye") and the app does the rest. Closed once, it stays closed.
+
 ## Load and crash testing: 50 people at once
 
 Two load tests come with the repository, both run against the real server with no API keys:
