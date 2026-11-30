@@ -3,7 +3,7 @@ import type {
   WebSource, WebTurn,
   SendDraft,
 } from '../domain/types';
-import { capitalize, fixDone, isFault, makeFmt, rupees, splitFix } from '../i18n/format';
+import { capitalize, fixDone, isFault, isSale, makeFmt, rupees, splitFix } from '../i18n/format';
 import {
   diagnose, findFixRecord, nextFix, recheckOfJobs, reviewerOfFix, sharesSymptoms, ustaadIdFor, usualBill, verifiedJobs,
   withRuledOut,
@@ -24,7 +24,7 @@ import { SOLVED, SOLVED_HOW, SOLVED_LABEL } from './solved';
 import { CHAT, detectChat, type ChatIntent } from './chat';
 import { findCode } from '../kb/errorCodes';
 import { errorCodeIn, firstRound, GUIDE_MSG, guideFor, guideSteps, machineSafety, probeText, shopLeads } from './guide';
-import { detectSend, detectSendToNumber, onConfirmSend, onSendWhichJob, sayStillSending, sayWhatNext, startSend, startSendToNumber } from './send';
+import { detectSend, detectSendToNumber, onConfirmSend, onSendWhichJob, sayStillSending, sayWhatNext, startSend, startSendToNumber, whatsappNumber } from './send';
 import { answerCommand, askToConfirm, commandCancelled, detectCommand, paymentSaved, refuseCommand } from './commands';
 
 /**
@@ -79,6 +79,13 @@ export function technicianTurn(source: DB, turn: Turn): DB {
   if (!turn.payload && !(pending && (CONFIRM_KINDS.has(pending.kind) || pending.kind === 'sending' || 'draft' in pending))) {
     const number = detectSendToNumber(ctx, parsed);
     if (number) {
+      // "TV ka LCD display badla, 5000, receipt 98765 43210 pe bhejo": the job in this line is
+      // recorded first (read back, "yes"), and its own bill goes to that number. Never the
+      // bill of an earlier job.
+      if (isJobLine(parsed) || parsed.fix || sale(parsed)) {
+        startJob(ctx, parsed, { toNumber: whatsappNumber(number, ctx.db) as string, receipt: true });
+        return ctx.db;
+      }
       startSendToNumber(ctx, number);
       return ctx.db;
     }
@@ -436,6 +443,17 @@ const triedInVain = (p: Parsed): string[] =>
 
 /** "What should I do?", "ab kya karun?": asking for help, not reporting a finished job. */
 const ASKS_HELP = /\bwhat (should|do|can) i do\b|\bwhat (is|'s) the (solution|fix|problem)\b|\bwhat next\b|\bhow (do|can|should) i (fix|repair)\b|\b(ab|aage|to|toh) kya kar(u|un|oon|en)\b|\bkya karu(n)?\b|\bkya solution\b|\bsolution kya\b|\bab kya\b|क्या करूँ|अब क्या/i;
+
+/**
+ * "LCD display becha, 5000": a part sold over the counter. When the same line also says the
+ * machine was repaired with it ("replaced", "fixed"), it is a repair, not a sale.
+ */
+const REPAIRED = /\b(replaced|repaired|fixed|changed|installed|fitted|badla|badli|badal diya|theek kiya|theek kar diya|repair kiya|lagaya|lagayi)\b|बदला|बदली|ठीक किया|रिपेयर किया|બદલ્યો|બદલ્યું|बदलला|ಬದಲಾಯಿಸಿದೆ/i;
+const sale = (p: Parsed): boolean => p.fix?.action === 'sell' && !REPAIRED.test(p.raw);
+/** The repair in a line that said both "sold" and "replaced": the part was fitted. */
+function repairNotSale(p: Parsed): void {
+  if (p.fix?.action === 'sell' && REPAIRED.test(p.raw)) p.fix = { action: 'replace', part: p.fix.part, key: `replace:${p.fix.part}` };
+}
 
 /** A finished repair or a bill: "HV diode badla, 350 rupaye". */
 const isJobLine = (p: Parsed): boolean =>
@@ -1348,6 +1366,7 @@ function onConfirmWord(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_
 /* ------------------------------------------------------------------ */
 
 function startJob(ctx: Ctx, parsed: Parsed, sendAfter?: SendDraft): void {
+  repairNotSale(parsed);
   // An internet answer is "the job in hand" for a few hours, not for the next customer's machine.
   const last = ctx.convo.lastDiagnosis?.fromWeb ? webLast(ctx) : ctx.convo.lastDiagnosis;
   const draft: JobDraft = {
@@ -1449,7 +1468,8 @@ function continueJob(ctx: Ctx, draft: JobDraft): void {
     return;
   }
   attachOpenJob(ctx, draft);
-  if (!draft.symptoms.length && !draft.symptomAsked) return askField(ctx, draft, 'symptom', false);
+  // A part sold over the counter has no fault to name.
+  if (!draft.symptoms.length && !draft.symptomAsked && !isSale(draft.fix)) return askField(ctx, draft, 'symptom', false);
 
   // An amount over three times the usual bill gets a "this or that?" question.
   const usual = usualBill(db, draft.machine, draft.fix);
@@ -1686,9 +1706,10 @@ function saveJob(ctx: Ctx, draft: JobDraft, quiet = false): Job {
   const machine = draft.machine as string;
   const fix = draft.fix as FixKey;
 
-  let record = findFixRecord(db, machine, draft.symptoms, fix);
+  // A sale is a transaction: it is billed and counted in the accounts, never shop knowledge.
+  let record = isSale(fix) ? undefined : findFixRecord(db, machine, draft.symptoms, fix);
   let createdFixRecordId: string | undefined;
-  if (!record) {
+  if (!record && !isSale(fix)) {
     // An Ustaad's own work on a machine he covers needs nobody else's yes.
     const byUstaad = user.role === 'ustaad' && ustaadIdFor(db, user.id, machine) === user.id;
     // A fix that worked on a job with its fault named is a trial: suggested, and not in the
@@ -1716,8 +1737,8 @@ function saveJob(ctx: Ctx, draft: JobDraft, quiet = false): Job {
   // with no approval needed. One sent back (customers came back) or that the Ustaad asked
   // about stays with him.
   let fixBefore: FixRecord | undefined;
-  const earlierJobs = db.jobs.filter((j) => j.status === 'done' && j.fixRecordId === record.id && j.id !== draft.openJobId).length;
-  if (record.status === 'pending' && !record.recheck && !record.infoRequest && draft.symptoms.some(isFault) && earlierJobs >= 1) {
+  const earlierJobs = record ? db.jobs.filter((j) => j.status === 'done' && j.fixRecordId === record?.id && j.id !== draft.openJobId).length : 0;
+  if (record && record.status === 'pending' && !record.recheck && !record.infoRequest && draft.symptoms.some(isFault) && earlierJobs >= 1) {
     fixBefore = structuredClone(record);
     Object.assign(record, { status: 'approved', trusted: 'worked', decidedAt: now });
     delete record.trial;
@@ -1745,7 +1766,7 @@ function saveJob(ctx: Ctx, draft: JobDraft, quiet = false): Job {
     statement: draft.statement,
     source: draft.source,
     doneAt: now,
-    fixRecordId: record.id,
+    fixRecordId: record?.id,
     customer: draft.customer ?? job.customer,
   } satisfies Partial<Job>);
 
@@ -1753,7 +1774,8 @@ function saveJob(ctx: Ctx, draft: JobDraft, quiet = false): Job {
   convo.lastDiagnosis = null;
   convo.lastSave = { jobId: job.id, previous, createdFixRecordId, ...(fixBefore ? { fixBefore } : {}), at: now };
   if (!quiet) say(ctx, M.jobDone, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
-  if (draft.sendAfter) startSend(ctx, { ...draft.sendAfter, jobId: job.id });
+  if (draft.sendAfter?.toNumber) startSendToNumber(ctx, draft.sendAfter.toNumber, job);
+  else if (draft.sendAfter) startSend(ctx, { ...draft.sendAfter, jobId: job.id });
   return job;
 }
 

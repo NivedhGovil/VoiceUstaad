@@ -218,6 +218,9 @@ export function machinePhrase(f: Fmt, machine?: string, brand?: string): string 
   return [f.brand(brand), f.machine(machine)].filter(Boolean).join(' ');
 }
 
+/** A part sold over the counter, not a repair. */
+export const isSale = (key: FixKey | undefined): boolean => !!key && key.startsWith('sell:');
+
 export function splitFix(key: FixKey): { action: string; part: string } {
   const at = key.indexOf(':');
   return { action: key.slice(0, at), part: key.slice(at + 1) };
@@ -233,6 +236,7 @@ export function fixDone(f: Fmt, key: FixKey): string {
   if (part === 'service') {
     return f.lang === 'hi' ? 'सर्विस की' : f.lang === 'en' ? 'serviced it' : 'service ki';
   }
+  if (action === 'sell') return f.lang === 'hi' ? `${p} ${fem ? 'बेची' : 'बेचा'}` : f.lang === 'en' ? `sold ${p}` : `${p} ${fem ? 'bechi' : 'becha'}`;
   if (f.lang === 'hi') {
     if (action === 'clean') return `${p} साफ़ ${fem ? 'की' : 'किया'}`;
     if (action === 'repair') return `${p} रिपेयर ${fem ? 'की' : 'किया'}`;

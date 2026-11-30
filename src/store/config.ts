@@ -19,6 +19,8 @@ export interface RuntimeConfig {
   tts?: { provider: 'sarvam'; model: string };
   /** The server can send WhatsApp messages (WhatsApp Cloud API). Only the provider reaches the page. */
   messaging?: 'whatsapp';
+  /** WhatsApp reports delivered / read / failed to the server's webhook, so the page can show them. */
+  delivery?: boolean;
   /** The server keeps real shops (shops.mjs), reached with each shop's own key. */
   storage?: boolean;
   /** The server can look at photos (photos.mjs; the internet-answers key). */
@@ -41,7 +43,7 @@ export function runtimeConfig(): RuntimeConfig {
   const clean = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
   const stt = raw.stt && raw.stt.provider === 'sarvam' ? { provider: 'sarvam' as const, model: clean(raw.stt.model) ?? 'saaras:v4' } : undefined;
   const tts = raw.tts && raw.tts.provider === 'sarvam' ? { provider: 'sarvam' as const, model: clean(raw.tts.model) ?? 'bulbul:v4-flash' } : undefined;
-  return { shopName: clean(raw.shopName), upiId: clean(raw.upiId), upiName: clean(raw.upiName), assist: raw.assist === true, stt, tts, messaging: raw.messaging === 'whatsapp' ? 'whatsapp' : undefined, storage: raw.storage === true, photos: raw.photos === true, stories: raw.stories === true };
+  return { shopName: clean(raw.shopName), upiId: clean(raw.upiId), upiName: clean(raw.upiName), assist: raw.assist === true, stt, tts, messaging: raw.messaging === 'whatsapp' ? 'whatsapp' : undefined, delivery: raw.messaging === 'whatsapp' && raw.delivery === true, storage: raw.storage === true, photos: raw.photos === true, stories: raw.stories === true };
 }
 
 /** A UPI ID looks like name@bank. Anything else is treated as not set. */

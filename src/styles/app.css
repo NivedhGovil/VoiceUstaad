@@ -8173,3 +8173,8 @@ details.websources summary::-webkit-details-marker {
 .owner__trend--unknown {
   color: var(--muted);
 }
+
+/* A job's WhatsApp bill: where it is, as WhatsApp reported it. */
+.receipt { margin-top: 4px; }
+.receipt--ok .row__value { color: var(--ok); font-weight: 600; }
+.receipt--bad .row__value { color: var(--bad); font-weight: 600; }
