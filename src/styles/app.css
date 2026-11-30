@@ -1,13 +1,14 @@
 :root {
   color-scheme: only light;
   /* One type scale for the whole app: every size is one of these seven. */
-  --fs-xs: 11px;
-  --fs-sm: 12.5px;
-  --fs-base: 14px;
-  --fs-md: 15.5px;
-  --fs-lg: 18px;
-  --fs-xl: 21px;
-  --fs-2xl: 26px;
+  /* Raised about 7% (one step) on request: slightly bigger everywhere, same proportions. */
+  --fs-xs: 12px;
+  --fs-sm: 13.5px;
+  --fs-base: 15px;
+  --fs-md: 16.5px;
+  --fs-lg: 19px;
+  --fs-xl: 22.5px;
+  --fs-2xl: 28px;
 }
 
 /* ==========================================================================
@@ -7801,7 +7802,7 @@ details.websources summary::-webkit-details-marker {
 /* Safety and security, said in very small print at the foot of the page and the menu. */
 .safenote {
   margin: 12px 0 0;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
   color: var(--muted);
 }
