@@ -336,7 +336,10 @@ async function handleAssist(req, res) {
     const failure = toAssistError(error, Anthropic);
     // What was asked is not logged; only why it failed.
     if (failure.reason !== 'cancelled') console.warn(`Internet answer failed: ${failure.reason}${failure.message !== failure.reason ? ` (${failure.message})` : ''}`);
-    if (!res.headersSent && !res.destroyed) sendJson(res, failure.status === 499 ? 400 : failure.status, { status: 'error', reason: failure.reason });
+    // The search sites or the model not answering is an answer in itself ("it did not work, and
+    // why"), not a fault of this request: it goes back as 200, so a phone's console stays clean.
+    const outside = failure.status >= 500;
+    if (!res.headersSent && !res.destroyed) sendJson(res, outside ? 200 : failure.status === 499 ? 400 : failure.status, { status: 'error', reason: failure.reason });
   }
 }
 

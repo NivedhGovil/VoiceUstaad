@@ -154,8 +154,13 @@ export async function askInternet(request: ReturnType<typeof assistRequest>, fet
       const reason = response.status === 429 ? 'busy' : response.status === 404 ? 'not_set_up' : response.status >= 502 ? 'unreachable' : 'error';
       return { ...failed, reason };
     }
-    const body = (await response.json()) as Partial<WebResult>;
+    const body = (await response.json()) as Omit<Partial<WebResult>, 'reason'> & { reason?: string };
     const status = body.status;
+    // The search did not work, and the server says why.
+    if (status === 'error') {
+      const why = body.reason === 'timeout' ? 'timeout' : body.reason === 'busy' ? 'busy' : body.reason === 'disabled' ? 'not_set_up' : 'unreachable';
+      return { ...failed, reason: why };
+    }
     if (status !== 'found' && status !== 'not_found' && status !== 'ask_ustaad' && status !== 'declined') return failed;
     return {
       status,
