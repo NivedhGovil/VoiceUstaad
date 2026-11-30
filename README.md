@@ -1085,6 +1085,12 @@ These use stand-ins for the web and for WhatsApp. **No real WhatsApp message and
 - The guide no longer adds "high voltage or gas: only with the Ustaad".
 - All text is 10% bigger.
 
+**Landing page.**
+- It opens in English on every phone, whatever the phone's language; any other language is one tap away. The page's language tag follows what is shown.
+- The technicians' feedback pictures no longer say "Representative picture, not the technician's own photo".
+- *Three steps. That is all.* is 10% bigger again.
+- The safety and security note is set at the size of body text, no longer in 11 px print.
+
 ## Latest: internet search with no API; job lists; "what can you do"; dictation waits 3 s
 
 **The internet is searched with no API and no key** (`server/websearch.mjs`). When the shop has no record of a fault, the server looks it up the way a person would:
@@ -1276,7 +1282,7 @@ Two loops reported from real use are fixed. Both came from an electronics shop: 
 
 ## Latest: English first, no AI captions
 
-- **The landing page opens in English** for a first visit (in Hindi on a phone set to Hindi). Every other language is one tap away in the header, and a language once chosen is remembered. Inside the demo, each person still answers in their own language unless one is chosen for the phone.
+- **The landing page opens in English** for a first visit (since 30 Nov, on every phone, whatever its language). Every other language is one tap away in the header, and a language once chosen is remembered. Inside the demo, each person still answers in their own language unless one is chosen for the phone.
 - **No "AI-generated image" captions.** At the project owner's request, the pictures of the demo shop's people and customers no longer carry the caption *"AI-generated image of a fictional person"* (on the landing page, the login screen and Home), and their alternative text is just the person's name. The stories section still says its people are the demo shop's examples, not real customers. The three real technicians' cards keep a short note that the picture is a representative one, not the technician's own photo, without mentioning AI. Wherever this README below says a picture is *captioned* as AI-generated, that caption has since been removed.
 
 ## Full check against the day's requests

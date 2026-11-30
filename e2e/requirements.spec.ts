@@ -225,13 +225,14 @@ test.describe('voice, for Bengaluru', () => {
 });
 
 test.describe('safety and security note (14:45 IST)', () => {
-  test('a very small note at the foot of the page and in the menu, and what it says is true', async ({ page, request }) => {
+  test('a note at the foot of the page and in the menu (made bigger on 30 Nov), and what it says is true', async ({ page, request }) => {
     await page.goto('./');
     await page.getByTestId('welcome-lang').selectOption('en');
     const note = page.getByTestId('lp-safe');
     await expect(note).toContainText('Safety and security');
     await expect(note).toContainText('API keys never reach the browser');
-    expect(parseFloat(await note.evaluate((el) => getComputedStyle(el).fontSize))).toBeLessThanOrEqual(11);
+    // Made easier to read on request: the body text size, no longer the tiny 11 px.
+    expect(parseFloat(await note.evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(14);
     // What it claims: outside scripts and embedding blocked, no trackers.
     const res = await request.get('./');
     const csp = res.headers()['content-security-policy'] ?? '';
