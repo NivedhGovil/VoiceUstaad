@@ -26,6 +26,9 @@ export default defineConfig({
     baseURL: external ?? 'http://localhost:4173',
     viewport: { width: 390, height: 844 },
     locale: 'en-IN',
+    // The landing page opens in English for a first visit. Most tests here follow the Hinglish
+    // demo, so they start with Hinglish chosen; the English first visit has a test of its own.
+    storageState: 'e2e/start-hinglish.json',
     trace: 'off',
     launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : undefined,
   },

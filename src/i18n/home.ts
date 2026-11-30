@@ -47,7 +47,6 @@ export const HOME = {
     'प्रश्न बोला, उत्तर दुकानाच्या अनुभवातून. जे शिकलो, ते नोंदीत.',
     'ಪ್ರಶ್ನೆ ಹೇಳಿ, ಉತ್ತರ ಅಂಗಡಿಯ ಅನುಭವದಿಂದ. ಕಲಿತದ್ದು ದಾಖಲೆಯಲ್ಲಿ ಉಳಿಯುತ್ತದೆ.',
   ],
-  'home.ai': ['AI se bani tasveer, kaalpanik log', 'AI से बनी तस्वीर, काल्पनिक लोग', 'AI-generated images of fictional people', 'AI થી બનેલી તસવીર, કાલ્પનિક લોકો', 'AI ने बनवलेली चित्रे, काल्पनिक लोक', 'AI ರಚಿಸಿದ ಚಿತ್ರಗಳು, ಕಾಲ್ಪನಿಕ ವ್ಯಕ್ತಿಗಳು'],
   'home.switchTo': ['{name} bano', '{name} बनें', 'Be {name}', '{name} બનો', '{name} व्हा', '{name} ಆಗಿ'],
 
   /* The landing page: what a phone call loses, and what keeping it brings. */
@@ -247,7 +246,7 @@ export const HOME = {
     'Google वर टाइप करून शोधावे लागते. इथे बोलताच उत्तर, हे उपयोगी ठरेल.',
     'Google ನಲ್ಲಿ ಟೈಪ್ ಮಾಡಿ ಹುಡುಕಬೇಕು. ಇಲ್ಲಿ ಹೇಳಿದರೆ ಸಾಕು ಉತ್ತರ, ಇದು ಸಹಾಯಕವಾಗುತ್ತದೆ.',
   ],
-  'lp.fb.illus': ['Saamaanya tasveer (AI), technician ki apni photo nahi', 'प्रतीकात्मक तस्वीर (AI), टेक्नीशियन की अपनी फ़ोटो नहीं', "Illustrative image (AI), not the technician's photo", 'પ્રતીકાત્મક તસવીર (AI), ટેક્નિશિયનનો પોતાનો ફોટો નથી', 'प्रातिनिधिक चित्र (AI), टेक्निशियनचा स्वतःचा फोटो नाही', 'ಸಾಂಕೇತಿಕ ಚಿತ್ರ (AI), ತಂತ್ರಜ್ಞರ ಸ್ವಂತ ಫೋಟೋ ಅಲ್ಲ'],
+  'lp.fb.illus': ['Pratinidhi tasveer, technician ki apni photo nahi', 'प्रतिनिधि तस्वीर, टेक्नीशियन की अपनी फ़ोटो नहीं', "Representative picture, not the technician's own photo", 'પ્રતિનિધિ તસવીર, ટેક્નિશિયનનો પોતાનો ફોટો નથી', 'प्रातिनिधिक चित्र, टेक्निशियनचा स्वतःचा फोटो नाही', 'ಪ್ರತಿನಿಧಿ ಚಿತ್ರ, ತಂತ್ರಜ್ಞರ ಸ್ವಂತ ಫೋಟೋ ಅಲ್ಲ'],
   /* Landing: real replies for seven appliances, and what the app makes from a job. */
   'lp.replies.title': ['Demo shop ke asli jawab', 'डेमो दुकान के असली जवाब', 'Real replies from the demo shop', 'ડેમો દુકાનના સાચા જવાબ', 'डेमो दुकानाची खरी उत्तरे', 'ಡೆಮೊ ಅಂಗಡಿಯ ನಿಜವಾದ ಉತ್ತರಗಳು'],
   'lp.replies.sub': [
