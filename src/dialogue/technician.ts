@@ -24,7 +24,7 @@ import { SOLVED, SOLVED_HOW, SOLVED_LABEL } from './solved';
 import { CHAT, detectChat, type ChatIntent } from './chat';
 import { findCode } from '../kb/errorCodes';
 import { errorCodeIn, firstRound, GUIDE_MSG, guideFor, guideSteps, machineSafety, probeText, shopLeads } from './guide';
-import { detectSend, onConfirmSend, onSendWhichJob, sayStillSending, startSend } from './send';
+import { detectSend, detectSendToNumber, onConfirmSend, onSendWhichJob, sayStillSending, sayWhatNext, startSend, startSendToNumber } from './send';
 import { answerCommand, askToConfirm, commandCancelled, detectCommand, paymentSaved, refuseCommand } from './commands';
 
 /**
@@ -73,6 +73,15 @@ export function technicianTurn(source: DB, turn: Turn): DB {
     ctx.convo.pending = null;
     say(ctx, wasJob ? M.jobNotSaved : M.cancelled, { tone: 'info' });
     return ctx.db;
+  }
+  // "Send to 98765 43210", "bill is number par bhejo": the bill of the job just done goes to that
+  // number, whatever was being asked (a number is never taken as an amount here).
+  if (!turn.payload && !(pending && (CONFIRM_KINDS.has(pending.kind) || pending.kind === 'sending' || 'draft' in pending))) {
+    const number = detectSendToNumber(ctx, parsed);
+    if (number) {
+      startSendToNumber(ctx, number);
+      return ctx.db;
+    }
   }
   // A correction or a new detail about the case being worked on ("LG nahi, Samsung hai",
   // "aur sparking bhi ho rahi hai", "RO nahi, geyser"): the whole case is looked up again.
@@ -1158,6 +1167,8 @@ function notUnderstood(ctx: Ctx, parsed: Parsed): void {
     reply(ctx, GUESS.machine, { machine: guess }, { tone: 'question', choices: [...yesNoChoices(), ...machineChoices(ctx, guess).slice(1)] });
     return;
   }
+  // Just after a job: say what can be done next (send the bill, or a new problem), not "machine and fault?".
+  if (sayWhatNext(ctx)) return;
   noiseReply(ctx, { choices: machineChoices(ctx, openJobOf(ctx)?.machine) });
 }
 
@@ -1763,6 +1774,9 @@ function askWhichFix(ctx: Ctx, info: SolvedInfo): void {
   });
 }
 
+/** Words for something still to do ("check karna", "dekhna hai", "ab kya karun"), not something done. */
+const TO_DO = /\b(check|test|dekh|jaanch|jaanch)\s*(karna|karni|karne|karo|karenge|karunga|karungi|lena|lo|na)\b|\bdekhna\b|\bdekho\b|\bdekhun\b|kya kar(u|un|oon)\b|\baur batao\b|\bab kya\b|\b(need|have) to check\b|\bshould i\b|\bwhat (do|should) i\b|चेक करना|देखना|क्या करूँ/i;
+
 function onSolvedWhich(ctx: Ctx, pending: Extract<TechPending, { kind: 'solved_which' }>, parsed: Parsed): void {
   const payload = ctx.turn.payload;
   if (payload?.kind === 'fix') return recordSolved(ctx, pending.solved, payload.key);
@@ -1776,7 +1790,9 @@ function onSolvedWhich(ctx: Ctx, pending: Extract<TechPending, { kind: 'solved_w
   // its own right and is read back for a "yes" as usual.
   const fullLine = isJobLine(parsed) && !!parsed.machine;
   // "Mica sheet theek hai", "phir bhi nahi chala": that is not what fixed it; the line is taken as it is.
-  const notAFix = parsed.partStatus.length > 0 || parsed.still || parsed.negated;
+  // "HV fuse bhi check karna", "ab kya dekhun": something still to do, not what fixed it.
+  const stillToDo = !parsed.fix && !parsed.doneAction && TO_DO.test(ctx.turn.text);
+  const notAFix = parsed.partStatus.length > 0 || parsed.still || parsed.negated || stillToDo;
   if (notAFix) {
     ctx.convo.pending = null;
     return fresh(ctx, parsed);

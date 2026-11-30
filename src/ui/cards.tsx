@@ -706,7 +706,7 @@ const SEND_TONE: Record<Extract<Card, { type: 'send' }>['status'], Tone> = {
 /** A record sent, or to be sent, by WhatsApp: to whom, what, and what really happened. */
 function SendCard({ card }: { card: Extract<Card, { type: 'send' }> }) {
   const { db, t } = useApp();
-  const who = db.users.find((u) => u.id === card.to)?.name ?? '';
+  const who = db.users.find((u) => u.id === card.to)?.name ?? card.toNumber ?? '';
   return (
     <section className="card" data-testid="send-card" data-status={card.status}>
       <header className="card__head">
