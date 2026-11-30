@@ -7058,3 +7058,72 @@ html[data-font='system'] {
   font-size: var(--fs-xs);
   color: var(--muted);
 }
+
+/* Real feedback from technicians: quote cards with a machine icon, no portraits. */
+.fbcard {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 10px;
+  margin: 0;
+  padding: 16px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, #1b1e25, #0b0d12);
+  color: #fff;
+  box-shadow: var(--shadow);
+}
+.fbcard__tag {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(23, 122, 75, 0.25);
+  border: 1px solid rgba(120, 220, 160, 0.4);
+  color: #9be3b8;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.fbcard blockquote {
+  position: relative;
+  margin: 0;
+  padding-left: 26px;
+  font-size: var(--fs-md);
+  line-height: 1.5;
+}
+.fbcard blockquote::before {
+  content: '\201C';
+  position: absolute;
+  left: 0;
+  top: -8px;
+  font-size: 40px;
+  color: var(--brand);
+  font-weight: 800;
+}
+.fbcard figcaption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-sm);
+  color: #c7ccd8;
+}
+.fb {
+  display: grid;
+  gap: 10px;
+  margin: 6px 0 8px;
+}
+.fbcard__face {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--brand);
+}
+.fbcard figcaption > span {
+  display: grid;
+}
+.fbcard figcaption small {
+  font-size: var(--fs-xs);
+  color: #9aa1b2;
+}
