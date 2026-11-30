@@ -66,7 +66,7 @@ export const machines: MachineDef[] = [
     trainedOnly: true,
     symptoms: [
       'not_cooling', 'water_leak', 'no_power', 'noise', 'ice_forming', 'auto_off',
-      'remote_not_working', 'trips_mcb', 'burning_smell',
+      'remote_not_working', 'trips_mcb', 'burning_smell', 'error_code',
     ],
     clarify: {
       question: {
@@ -94,7 +94,7 @@ export const machines: MachineDef[] = [
       hi: 'प्लग निकालो।',
       en: 'Unplug it first.',
     },
-    symptoms: ['not_cooling', 'ice_forming', 'water_leak', 'noise', 'no_power', 'light_off', 'auto_off'],
+    symptoms: ['not_cooling', 'ice_forming', 'water_leak', 'noise', 'no_power', 'light_off', 'auto_off', 'error_code'],
     clarify: {
       question: {
         hinglish: 'Bilkul band hai, ya chal raha hai par thanda nahi kar raha?',
@@ -124,7 +124,7 @@ export const machines: MachineDef[] = [
       hi: 'प्लग निकालो, पानी का नल बंद करो।',
       en: 'Unplug it and close the water tap.',
     },
-    symptoms: ['not_draining', 'not_spinning', 'water_leak', 'noise', 'vibration', 'no_power', 'no_water'],
+    symptoms: ['not_draining', 'not_spinning', 'water_leak', 'noise', 'vibration', 'no_power', 'no_water', 'error_code'],
     clarify: {
       question: {
         hinglish: 'Paani nahi nikal raha, ya drum nahi ghoom raha?',

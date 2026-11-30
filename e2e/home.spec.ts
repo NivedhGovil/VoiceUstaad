@@ -58,3 +58,11 @@ test('the founders are shown with their photos', async ({ page }) => {
   await expect(page.getByTestId('founder-jivesh-photo')).toBeVisible();
   await expect(page.getByTestId('lp-calls')).toContainText('Ustaad ko har phone ek job theek karta hai. Phir jawab kho jaata hai.');
 });
+
+test('an error code is understood: "Daikin Inverter Window AC, U4 error code" shows the code and the options', async ({ page }) => {
+  await open(page);
+  await say(page, 'Daikin Inverter Window AC, U4 error code');
+  await expect(replies(page).last()).toContainText('Daikin AC, error code dikha raha hai (U4).');
+  await expect(page.getByTestId('guide-card').last().getByTestId('guide-code')).toHaveText('U4');
+  await expect(page.getByTestId('answers').getByRole('button', { name: 'Nahi bana' })).toBeVisible();
+});
