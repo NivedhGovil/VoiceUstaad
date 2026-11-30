@@ -37,6 +37,14 @@ const ADDED = {
 };
 
 export const ALL_MACHINES = (): MachineDef[] => [...MACHINES.values()];
+
+/**
+ * Every machine the app knows, with every part, as one word list: the second
+ * reading of a line when a shop's own list finds no machine or no part in it
+ * (a TV shop that also repairs a microwave, an "HV diode" said in a shop whose
+ * own list has no such part).
+ */
+export const catalogueTradeId = (): string => tradeOf({ trade: 'general', equipment: [...MACHINES.keys()] }).id;
 /** Every brand in the built-in catalogue, once each. */
 export const ALL_BRANDS = (): BrandDef[] => [...BRANDS.values()];
 
@@ -103,8 +111,14 @@ function build(source: CatalogSource, key: string): Trade {
     .map((m) => (faultIds.length ? { ...m, symptoms: [...m.symptoms, ...faultIds] } : m));
   const taken = new Set<string>();
   const machines = claim([...builtIn, ...(catalog.machines ?? []).map((item) => addedMachine(item, pack, faultIds))], taken);
+  // A machine the shop added from another shop type brings that type's parts with it,
+  // so a TV shop that also repairs microwaves understands "HV diode".
+  const borrowed = builtIn
+    .filter((m) => !pack.machines.includes(m.id))
+    .flatMap((m) => PACKS.find((p) => p.id !== pack.id && p.machines.includes(m.id))?.parts ?? []);
+  const partIds = Array.from(new Set([...pack.parts, ...borrowed]));
   const parts = claim(
-    [...pack.parts.map((id) => PARTS.get(id)).filter((p): p is PartDef => !!p), ...(catalog.parts ?? []).map(addedPart)],
+    [...partIds.map((id) => PARTS.get(id)).filter((p): p is PartDef => !!p), ...(catalog.parts ?? []).map(addedPart)],
     taken,
   );
   const brands = claim(

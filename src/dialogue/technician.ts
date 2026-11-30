@@ -8,7 +8,8 @@ import {
   diagnose, findFixRecord, nextFix, recheckOfJobs, reviewerOfFix, sharesSymptoms, ustaadIdFor, usualBill, verifiedJobs,
   withRuledOut,
 } from '../kb/kb';
-import { getMachine } from '../lexicon';
+import { catalogueTradeId, getMachine, tradeOf } from '../lexicon';
+import { buildLexicon } from '../nlu/lexindex';
 import { ASK_MORE } from '../lexicon/common';
 import { tokenize, words } from '../nlu/normalize';
 import { parse, type Parsed } from '../nlu/parse';
@@ -63,6 +64,7 @@ export function technicianTurn(source: DB, turn: Turn): DB {
         machineHint: machineInPlay(pending),
         expect: expects(pending),
       });
+  if (!turn.payload && !(pending && CONFIRM_KINDS.has(pending.kind))) widenReading(ctx, turn.text, parsed, pending);
   pushUser(ctx, parsed);
 
   // "Rehne do" by voice or by tap: leave the open question. Nothing is saved.
@@ -74,6 +76,52 @@ export function technicianTurn(source: DB, turn: Turn): DB {
   }
   route(ctx, parsed);
   return ctx.db;
+}
+
+/**
+ * A shop's own word list covers the machines and parts of its shop type. When
+ * a line names a machine or a part the app knows from elsewhere (a TV shop
+ * that also repairs a microwave; "HV diode" said in an electronics shop), it is
+ * read again against everything the app knows, and what was missing is taken
+ * from that reading. A machine found that way is added to the shop's own list,
+ * so it is understood from then on. Without this, "Which machine was it?" or
+ * "What did you replace?" would be asked again and again.
+ */
+function widenReading(ctx: Ctx, text: string, parsed: Parsed, pending: TechPending | null): void {
+  // Only where a machine or part is plainly wanted: the question just asked for
+  // it, or the line is a finished job (something was done, or money was named).
+  // Elsewhere "Shah ji ka phone aaya" is a phone call, not a mobile repair.
+  const asked = expects(pending);
+  const jobLine = !pending && (!!parsed.doneAction || parsed.amount !== undefined);
+  const needsMachine = !parsed.machine && (asked === 'machine' || jobLine);
+  const needsPart = !parsed.fix && !parsed.parts.length && (asked === 'part' || jobLine);
+  if (!needsMachine && !needsPart) return;
+  const wide = parse(text, buildLexicon(catalogueTradeId(), ctx.db.words), {
+    allowBareAmount: wantsAmount(pending),
+    skipUnsure: true,
+    machineHint: machineInPlay(pending),
+    expect: expects(pending),
+  });
+  if (needsMachine && wide.machine) {
+    parsed.machine = wide.machine;
+    const shop = ctx.db.shop;
+    const own = shop.equipment ?? tradeOf(shop).machines.filter((m) => !m.custom).map((m) => m.id);
+    if (!own.includes(wide.machine)) {
+      shop.equipment = [...own, wide.machine];
+      ctx.lex = buildLexicon(tradeOf(shop).id, ctx.db.words);
+    }
+    if (!parsed.symptoms.length && wide.symptoms.length) parsed.symptoms = [...wide.symptoms];
+  }
+  if (needsPart && (wide.fix || wide.parts.length)) {
+    parsed.fix = wide.fix;
+    parsed.parts = [...wide.parts];
+    if (!parsed.doneAction && wide.doneAction) parsed.doneAction = wide.doneAction;
+    // "HP diode": the "HP" was the part's name (HV), not the computer brand.
+    if (parsed.brand && !wide.brand) parsed.brand = undefined;
+  }
+  // Words the shop's list did not know but the wider reading did are no longer unknown.
+  if ((needsMachine && wide.machine) || (needsPart && (wide.fix || wide.parts.length))) parsed.unknown = [...wide.unknown];
+  if (parsed.amount === undefined && wide.amount !== undefined) parsed.amount = wide.amount;
 }
 
 /** The machine a slot-filling question is about, so its answer is read in that light. */
