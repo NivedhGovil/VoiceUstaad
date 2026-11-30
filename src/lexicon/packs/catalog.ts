@@ -27,7 +27,7 @@ export const extraParts: PartDef[] = [
   p('battery', L('battery', 'बैटरी', 'battery'), 'f', ['battery', 'betri', 'battri', 'batri', 'cell', 'बैटरी', 'बेटरी', 'બેટરી']),
   p('charging_port', L('charging port', 'चार्जिंग पोर्ट', 'charging port'), 'm', ['charging port', 'charging jack', 'charging pin', 'type c port', 'usb port', 'चार्जिंग पोर्ट', 'चार्जिंग जैक']),
   p('motherboard', L('motherboard', 'मदरबोर्ड', 'motherboard'), 'm', ['motherboard', 'mother board', 'mainboard', 'logic board', 'मदरबोर्ड', 'મધરબોર્ડ']),
-  p('power_board', L('power board', 'पावर बोर्ड', 'power board'), 'm', ['power board', 'smps board', 'power supply board', 'पावर बोर्ड', 'एसएमपीएस बोर्ड']),
+  p('power_board', L('power board', 'पावर बोर्ड', 'power board'), 'm', ['power board', 'smps board', 'smps', 'power supply board', 'power supply', 'पावर बोर्ड', 'एसएमपीएस बोर्ड', 'पावर सप्लाई']),
   p('tcon_board', L('T-con board', 'टी-कॉन बोर्ड', 'T-con board', { sayHi: 'टी कॉन बोर्ड', sayEn: 'T con board' }), 'm', ['tcon', 't con', 'tcon board', 't con board', 'टीकॉन']),
   p('speaker', L('speaker', 'स्पीकर', 'speaker'), 'm', ['speaker', 'ringer', 'buzzer', 'स्पीकर', 'સ્પીકર']),
   p('microphone', L('mic', 'माइक', 'microphone'), 'm', ['mic part', 'mic badla', 'microphone part']),
