@@ -55,6 +55,8 @@ export function tokenize(text: string): Token[] {
   s = s.replace(/['’‘`]/g, '');
   s = s.replace(/[.,;:!?।॥|()[\]{}"“”…]+/g, ' , ');
   s = s.replace(/[-–—_/\\*+=<>~^]+/g, ' ');
+  // Latin letters joined to an Indian script ("ACનું", "TVचा"): two words.
+  s = s.replace(/([A-Za-z])(?=[\u0900-\u0DFF])/g, '$1 ').replace(/([\u0900-\u0DFF])(?=[A-Za-z])/g, '$1 ');
   s = s.replace(/\u0001/g, '.');
 
   const tokens: Token[] = [];
