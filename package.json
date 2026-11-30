@@ -18,7 +18,8 @@
     "test:watch": "vitest",
     "e2e": "playwright test --trace off",
     "loadtest": "npm run build && node scripts/loadtest.mjs 50 60",
-    "loadtest:browsers": "npm run build && node scripts/loadtest-browsers.mjs 50"
+    "loadtest:browsers": "npm run build && node scripts/loadtest-browsers.mjs 50",
+    "eval": "vitest run --config eval/vitest.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

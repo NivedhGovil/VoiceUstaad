@@ -25,7 +25,7 @@ import { CHAT, detectChat, type ChatIntent } from './chat';
 import { findCode } from '../kb/errorCodes';
 import { errorCodeIn, firstRound, GUIDE_MSG, guideFor, guideSteps, machineSafety, probeText, SEARCH_WHY, shopLeads, type Step } from './guide';
 import { asksBeforeReplacing, asksPast, checkedFixes, PAST_MSG, pastCases, saysChecked, stepLine, stepRef } from './followup';
-import { detectSend, detectSendToNumber, onConfirmSend, onSendWhichJob, sayStillSending, sayWhatNext, startSend, startSendToNumber, whatsappNumber } from './send';
+import { detectSend, detectSendToNumber, onConfirmSend, onSendWhichJob, sayStillSending, sayWhatNext, startSend, startSendToNumber, whatsappNumber, withoutPhone } from './send';
 import { answerCommand, askToConfirm, commandCancelled, detectCommand, paymentSaved, refuseCommand } from './commands';
 
 /**
@@ -84,6 +84,9 @@ export function technicianTurn(source: DB, turn: Turn): DB {
       // recorded first (read back, "yes"), and its own bill goes to that number. Never the
       // bill of an earlier job.
       if (isJobLine(parsed) || parsed.fix || sale(parsed)) {
+        // The amount is read from the line without the number ("bill 98765 43210" is not ₹98,765).
+        const rest = parse(withoutPhone(turn.text), ctx.lex, { skipUnsure: true });
+        parsed.amount = rest.amount;
         startJob(ctx, parsed, { toNumber: whatsappNumber(number, ctx.db) as string, receipt: true });
         return ctx.db;
       }
@@ -649,7 +652,7 @@ function answerPast(ctx: Ctx, parsed: Parsed, pending: TechPending | null): bool
   const past = pastCases(ctx.db, machine, symptoms, brand);
   // Too few of this brand: say what the shop has on this machine instead.
   const wide = past.total || !brand ? past : pastCases(ctx.db, machine, symptoms);
-  reply(ctx, wide.total ? PAST_MSG.summary : PAST_MSG.none, { machine, brand: wide === past ? brand : undefined, symptoms, past: wide }, { tone: 'info' });
+  reply(ctx, wide.total ? PAST_MSG.summary : PAST_MSG.none, { machine, brand: wide === past ? brand : undefined, symptoms, past: wide }, { tone: 'info' }).about = 'past_cases';
   if (newCase || !inPlay) return false;
   // The case carries on where it was: its buttons stay.
   const open = ctx.convo.pending as TechPending | null;
