@@ -75,7 +75,7 @@ describe('"send that record to the owner with the receipt"', () => {
   it('without WhatsApp keys it says so, sends nothing, and offers a link to send it by hand', () => {
     const db = tech(shop(), 'send the 350 receipt to the owner', { messaging: false });
     expect(pending(db)).toBeNull();
-    expect(said(db)).toMatch(/WhatsApp bhejna abhi set nahi hai, isliye maine kuch nahi bheja/);
+    expect(said(db)).toMatch(/WhatsApp bhejne ki key set nahi hai \(WHATSAPP_TOKEN\), isliye maine kuch nahi bheja/);
     const card = last(db).card;
     expect(card).toMatchObject({ type: 'send', status: 'not_set_up' });
     expect(card?.type === 'send' && card.share).toMatch(/^https:\/\/wa\.me\/919876543210\?text=/);
