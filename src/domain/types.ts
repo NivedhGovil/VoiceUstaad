@@ -451,6 +451,8 @@ export interface JobDraft {
 export interface SendDraft {
   /** The person it goes to. */
   to?: string;
+  /** Or a phone number said in the line ("send to 98765 43210"): the customer's bill goes there. Digits with the country code. */
+  toNumber?: string;
   jobId?: string;
   amount?: number;
   machine?: MachineId;
@@ -522,7 +524,7 @@ export type Card =
   | { type: 'guide'; machine: MachineId; symptoms: SymptomId[]; code?: string; meaning?: string; source?: string; round: 1 | 2 | 3; steps: Array<{ source: 'shop' | 'history' | 'guide' | 'code'; text: string; expert?: boolean }> }
   /** What a spoken command found, taken from the records when it was asked. */
   /** A record sent, or about to be sent, to someone in the shop. `share` is a wa.me link for sending it by hand. */
-  | { type: 'send'; jobId: string; to: string; status: 'confirm' | 'sending' | 'sent' | 'failed' | 'not_set_up' | 'no_phone'; text: string; share?: string }
+  | { type: 'send'; jobId: string; to: string; toNumber?: string; status: 'confirm' | 'sending' | 'sent' | 'failed' | 'not_set_up' | 'no_phone'; text: string; share?: string }
   | { type: 'results'; rows: ResultRow[]; open?: { section: 'jobs' | 'knowledge' | 'approvals' | 'technicians' | 'finance' | 'customers'; query?: string } };
 
 export type ResultRow =
