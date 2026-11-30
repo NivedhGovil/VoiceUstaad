@@ -139,3 +139,36 @@ describe('the guide itself', () => {
     }
   });
 });
+
+describe('"changed it, but the problem is still there" is never taken as solved (reported from the RO guide)', () => {
+  const RO = 'RO mein paani nahi aa raha';
+  it('"एडेप्टर चेंज किया है लेकिन तभी इशू आ रहा है…" during the guide: no amount is asked; the guide goes on, and the adapter is ruled out', () => {
+    let db = tech(createSeed(NOW), RO);
+    expect(pending(db)).toMatchObject({ kind: 'guide', round: 1 });
+    db = tech(db, 'एडेप्टर चेंज किया है लेकिन तभी इशू आ रहा है एडेप्टर में प्रॉब्लम नहीं है');
+    expect(said(db)).not.toMatch(/paisa/i);
+    expect(pending(db)).toMatchObject({ kind: 'guide' });
+    expect((pending(db) as { ruledOut: string[] }).ruledOut).toContain('replace:adapter');
+    expect(db.jobs.filter((j) => j.status === 'done' && j.fix === 'replace:adapter' && j.machine === 'ro')).toHaveLength(0);
+  });
+
+  it('"still not working, what is the solution?" at the guide\'s question moves on to the next causes, not "Yes ya no"', () => {
+    let db = tech(createSeed(NOW), RO);
+    db = tech(db, 'एडेप्टर चेंज किया है लेकिन तभी इशू आ रहा है');
+    db = tech(db, 'even after changing the adapter it is still not working, what is the solution');
+    expect(said(db)).not.toBe('Yes ya no boliye.');
+    expect(last(db).card).toMatchObject({ type: 'guide' });
+  });
+
+  for (const line of ['अभी इशू रिजल्ट तो हुआ ही नहीं', 'abhi issue resolve hua hi nahi', 'still not working', 'even after changing it the problem is not yet resolved']) {
+    it(`at "Kitna paisa liya?", "${line}" stops the bill: nothing is saved, and the fault is looked at again`, () => {
+      let db = tech(createSeed(NOW), 'LG microwave garam nahi ho raha, HV diode badla');
+      expect(said(db)).toMatch(/Kitna paisa liya\?/);
+      const done = db.jobs.filter((j) => j.status === 'done').length;
+      db = tech(db, line);
+      expect(said(db)).not.toMatch(/Paisa samajh nahi aaya|Kitna paisa liya/);
+      expect(db.jobs.filter((j) => j.status === 'done')).toHaveLength(done);
+      expect(pending(db)?.kind).not.toBe('job_missing');
+    });
+  }
+});

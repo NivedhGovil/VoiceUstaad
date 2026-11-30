@@ -128,6 +128,15 @@ export const STILL = [
   'phir bhi', 'fir bhi', 'abhi bhi', 'ab bhi', 'tab bhi', 'toh bhi', 'to bhi', 'still', 'haju', 'toy pan',
   'फिर भी', 'अभी भी', 'अब भी', 'तब भी', 'तो भी', 'હજુ', 'તોય',
   'तरीही', 'तरी पण', 'अजूनही', 'अजून', 'ಇನ್ನೂ', 'ಆದರೂ', 'ಆದ್ರೂ',
+  // "Adapter badla lekin tabhi (tab bhi) issue aa raha hai", "abhi issue resolve hua hi nahi",
+  // "even after changing the adapter it is still not working": the fault is still there.
+  'lekin tabhi', 'par tabhi', 'magar tabhi', 'लेकिन तभी', 'पर तभी', 'मगर तभी',
+  'issue aa raha', 'issue aa rahi', 'problem aa raha', 'problem aa rahi', 'dikkat aa rahi', 'dikkat aa raha',
+  'इशू आ रहा', 'इशू आ रही', 'इश्यू आ रहा', 'इश्यू आ रही', 'प्रॉब्लम आ रहा', 'प्रॉब्लम आ रही', 'प्रोब्लम आ रही', 'दिक्कत आ रही', 'दिक्कत आ रहा',
+  'resolve nahi', 'resolve nahin', 'solve nahi', 'hua hi nahi', 'hui hi nahi', 'abhi tak',
+  'रिजॉल्व नहीं', 'रिज़ॉल्व नहीं', 'रिजल्ट तो हुआ ही नहीं', 'सॉल्व नहीं', 'हुआ ही नहीं', 'हुई ही नहीं', 'अभी तक',
+  'even after', 'still not', 'not resolved', 'not yet resolved', 'same problem',
+  'इवन आफ्टर', 'स्टिल नॉट', 'स्टिल', 'नॉट येत', 'नॉट यट', 'नॉट रिजॉल्व', 'सेम प्रॉब्लम',
 ];
 
 /** "350 rupaye" */

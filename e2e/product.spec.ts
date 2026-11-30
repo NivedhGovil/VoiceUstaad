@@ -136,6 +136,9 @@ test('the Knowledge Map walks machine → fault → fix → evidence from the re
 test('the owner sees what the shop got done, counted from the records, with no invented savings', async ({ page }) => {
   await page.goto('./');
   await login(page, 'u_owner', 'owner');
+  // The owner lands on their portal; the impact card is on the speaking screen's dashboard.
+  await expect(page.getByTestId('owner-portal')).toBeVisible();
+  await page.getByTestId('nav-technician').click();
   const impact = page.getByTestId('impact');
   await impact.getByTestId('impact-all').click();
   await expect(impact.getByTestId('imp-done')).toContainText('41');

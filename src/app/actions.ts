@@ -39,7 +39,8 @@ import { DEMO_SHOP_ID, emptyConversation } from '../store/seed';
 export const currentUser = (db: DB): User => db.users.find((u) => u.id === db.currentUserId) ?? db.users[0];
 
 /** Where a person lands: the Ustaad on his queue, everyone else on the Home screen with the Bolo button. */
-const homeScreen = (role: Role): Prefs['screen'] => (role === 'ustaad' ? 'ustaad' : 'technician');
+/** Where a person lands after logging in: the owner on their portal, everyone else on their own screen. */
+const homeScreen = (role: Role): Prefs['screen'] => (role === 'ustaad' ? 'ustaad' : role === 'owner' ? 'owner' : 'technician');
 
 /* ------------------------------------------------------------------ */
 /* Shops on this device                                                */
@@ -197,6 +198,7 @@ export function runSend(userId: string): void {
 export function screenShown(db: DB, screen: Prefs['screen']): Prefs['screen'] {
   const user = currentUser(db);
   if (screen === 'setup' && !canSetUp(db, user)) return user.role === 'ustaad' ? 'ustaad' : 'technician';
+  if (screen === 'owner' && !canSetUp(db, user)) return user.role === 'ustaad' ? 'ustaad' : 'technician';
   if (screen === 'ustaad' && user.role !== 'ustaad') return 'technician';
   if (screen === 'technician' && user.role === 'ustaad') return 'ustaad';
   return screen;
