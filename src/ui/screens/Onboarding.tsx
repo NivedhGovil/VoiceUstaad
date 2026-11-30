@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { founderPhoto } from '../faces';
+import { Carousel, PhotoCard } from '../Carousel';
+import { founderPhoto, personaPhoto } from '../faces';
 import { continueShop, enterDemo, setUpShop, switchShop } from '../../app/actions';
 import type { CurrencyCode, Lang } from '../../domain/types';
 import { capitalize, CURRENCIES, makeFmt, labelText } from '../../i18n/format';
@@ -137,15 +138,18 @@ export function Welcome() {
 
   // What it does, in three plain steps.
   const what = [
-    { icon: <MicIcon size={22} />, title: t('lp.step2.t'), body: t('lp.step2.b') },
-    { icon: <ShieldIcon size={22} />, title: t('lp.how.answer.t'), body: t('lp.how.answer.b') },
-    { icon: <CheckIcon size={22} />, title: t('lp.step3.t'), body: t('lp.step3.b') },
+    { icon: <MicIcon size={20} />, title: t('lp.step2.t'), body: t('lp.step2.b'), photo: 'rohan' },
+    { icon: <ShieldIcon size={20} />, title: t('lp.how.answer.t'), body: t('lp.how.answer.b'), photo: 'ramesh' },
+    { icon: <WrenchIcon size={20} />, title: t('lp.feat.guide.t'), body: t('lp.feat.guide.b'), photo: 'jignesh' },
+    { icon: <CheckIcon size={20} />, title: t('lp.step3.t'), body: t('lp.step3.b'), photo: 'mukesh' },
+    { icon: <BookIcon size={20} />, title: t('lp.feat.bill.t'), body: t('lp.feat.bill.b'), photo: 'hasmukh' },
+    { icon: <GlobeIcon size={20} />, title: t('lp.feat.lang.t'), body: t('lp.feat.lang.b'), photo: 'imran' },
   ];
   // How a shop starts, in three plain steps.
   const steps = [
-    { title: t('lp.step1.t'), body: t('lp.step1.b') },
-    { title: t('lp.start.2.t'), body: t('lp.start.2.b') },
-    { title: t('lp.start.3.t'), body: t('lp.start.3.b') },
+    { title: t('lp.step1.t'), body: t('lp.step1.b'), photo: 'hasmukh', icon: <StoreIcon size={20} /> },
+    { title: t('lp.start.2.t'), body: t('lp.start.2.b'), photo: 'sunil', icon: <PlusIcon size={20} /> },
+    { title: t('lp.start.3.t'), body: t('lp.start.3.b'), photo: 'rohan', icon: <MicIcon size={20} /> },
   ];
   const tabs = [
     { icon: <MicIcon size={18} />, name: t('nav.home'), body: t('lp.nav.home') },
@@ -269,21 +273,11 @@ export function Welcome() {
         <h2>{t('lp.what.title')}</h2>
         <p className="lp__lead">{t('lp.what.sub')}</p>
         <div className="lp__what">
-          <ol className="lp__list">
+          <Carousel label={t('lp.what.title')} testId="lp-what-cards" className="carousel--features">
             {what.map((item, i) => (
-              <li key={item.title}>
-                <span className="lp__icon" aria-hidden="true">
-                  {item.icon}
-                </span>
-                <span>
-                  <strong>
-                    {i + 1}. {item.title}
-                  </strong>
-                  <span>{item.body}</span>
-                </span>
-              </li>
+              <PhotoCard key={item.title} n={i + 1} photo={personaPhoto(`${item.photo}-scene`)} icon={item.icon} title={item.title} body={item.body} />
             ))}
-          </ol>
+          </Carousel>
           <figure className="lp__phone" data-testid="lp-demo-reply">
             <figcaption>{t('lp.demo.label')}</figcaption>
             <div className="lp__screen">
@@ -310,15 +304,11 @@ export function Welcome() {
       {/* 3. How a shop starts. */}
       <section className="lp__section" data-testid="lp-steps">
         <h2>{t('lp.start.title')}</h2>
-        <ol className="lp__steps">
+        <Carousel label={t('lp.start.title')} testId="lp-steps-cards" className="carousel--features" auto={6000}>
           {steps.map((step, i) => (
-            <li key={step.title}>
-              <span className="lp__num">{i + 1}</span>
-              <strong>{step.title}</strong>
-              <span>{step.body}</span>
-            </li>
+            <PhotoCard key={step.title} n={i + 1} photo={personaPhoto(`${step.photo}-scene`)} icon={step.icon} title={step.title} body={step.body} />
           ))}
-        </ol>
+        </Carousel>
       </section>
 
       {/* 3b. A day in the demo shop (fictional, and labelled so), then real shops' own words. */}
@@ -940,3 +930,4 @@ function SummaryCard({ title, edit, onEdit, testId, children }: { title: string;
     </section>
   );
 }
+
