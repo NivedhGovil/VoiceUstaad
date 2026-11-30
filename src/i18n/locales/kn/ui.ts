@@ -632,7 +632,7 @@ export const UI: UiTable = {
   'voice.fallbackTag': 'ಬದಲಿ',
   'voice.inUse': 'ಬಳಕೆಯಲ್ಲಿದೆ',
   'voice.sarvam.on': 'ಆನ್ (ಸರ್ವರ್‌ನಲ್ಲಿ Sarvam key ಸೆಟ್ ಆಗಿದೆ)',
-  'voice.sarvam.off': 'ಆಫ್: ಸರ್ವರ್‌ನಲ್ಲಿ SARVAM_API_KEY ಸೆಟ್ ಆಗಿಲ್ಲ',
+  'voice.sarvam.off': 'Key ಸೆಟ್ ಆಗಿಲ್ಲ (SARVAM_API_KEY): ಫೋನ್‌ನ ಸ್ವಂತ ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ಬಳಸಲಾಗುತ್ತಿದೆ',
   'voice.sarvam.body': 'ಹಿಂದಿ, ಗುಜರಾತಿ, ಮರಾಠಿ, ಕನ್ನಡ, ಇಂಗ್ಲಿಷ್ ಮತ್ತು ಮಿಶ್ರ ಮಾತಿಗೆ. ಆಡಿಯೋ ಸರ್ವರ್‌ನಿಂದ Sarvam ಗೆ ಹೋಗುತ್ತದೆ; ಒಂದು ಗಂಟೆ ಆಡಿಯೋಗೆ ಸುಮಾರು ₹30.',
   'voice.browser.body': 'Key ಇಲ್ಲದೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ. ಒಂದು ರೆಕಾರ್ಡಿಂಗ್‌ನಲ್ಲಿ ಒಂದೇ ಭಾಷೆ ಕೇಳುತ್ತದೆ, ಮಿಶ್ರ ಮಾತಿನಲ್ಲಿ ಕಡಿಮೆ ನಿಖರ.',
   'voice.noiseFilter': 'ಹಿನ್ನೆಲೆ ಗದ್ದಲದ ಫಿಲ್ಟರ್',

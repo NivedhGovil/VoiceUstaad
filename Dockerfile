@@ -14,6 +14,9 @@ RUN --mount=type=secret,id=npm_ca \
     if [ -s /run/secrets/npm_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/npm_ca; fi; \
     npm ci --no-audit --no-fund
 COPY . .
+# The commit shown as the app's version (there is no .git in the image). Optional.
+ARG BUILD_COMMIT=
+ENV BUILD_COMMIT=${BUILD_COMMIT}
 RUN npm run build
 # The web app is now a bundle in dist/. Keep only what the server itself needs
 # at run time (the Anthropic SDK, used when a key is set).

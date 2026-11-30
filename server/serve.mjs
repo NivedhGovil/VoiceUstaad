@@ -30,6 +30,10 @@ import {
   createTranscriber, MAX_AUDIO_BYTES, toTranscribeError, TranscribeError, transcribeSettings, validateRequest as validateSpeech,
 } from './transcribe.mjs';
 import { createSpeaker, SpeakError, speakSettings, toSpeakError, validateSpeak } from './speak.mjs';
+import { clearPlaceholderSecrets, keyNotSet } from './env.mjs';
+
+// A key left empty or as its .env.example placeholder is no key: that feature is off and says "Key not set".
+clearPlaceholderSecrets(process.env);
 
 const ROOT = resolve(process.env.STATIC_DIR?.trim() || fileURLToPath(new URL('../dist', import.meta.url)));
 const PORT = Number(process.env.PORT?.trim() || 8080);
@@ -292,7 +296,7 @@ function fromThisPage(req) {
  * cannot send without permission) and the request must come from this origin.
  */
 async function handleAssist(req, res) {
-  if (!runAssist) return sendJson(res, 404, { status: 'error', reason: 'disabled' });
+  if (!runAssist) return sendJson(res, 404, keyNotSet('INTERNET_ANSWERS_API_KEY'));
   if (!fromThisPage(req) || !/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) {
     return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
   }
@@ -337,7 +341,7 @@ function readAudio(req) {
  * another site without the browser asking first, and this server never says yes.
  */
 async function handleTranscribe(req, res) {
-  if (!runTranscribe) return sendJson(res, 404, { status: 'error', reason: 'disabled' });
+  if (!runTranscribe) return sendJson(res, 404, keyNotSet('SARVAM_API_KEY'));
   if (!fromThisPage(req) || !/^audio\//i.test(String(req.headers['content-type'] ?? ''))) {
     return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
   }
@@ -370,7 +374,7 @@ async function handleTranscribe(req, res) {
  * back to the phone's own voice on any error.
  */
 async function handleSpeak(req, res) {
-  if (!runSpeak) return sendJson(res, 404, { status: 'error', reason: 'disabled' });
+  if (!runSpeak) return sendJson(res, 404, keyNotSet('SARVAM_API_KEY'));
   if (!fromThisPage(req) || !/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) {
     return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
   }
@@ -405,7 +409,7 @@ async function handleSpeak(req, res) {
  * from this page only. The reply says what WhatsApp accepted.
  */
 async function handleSend(req, res) {
-  if (!runSend) return sendJson(res, 404, { status: 'error', reason: 'not_set_up' });
+  if (!runSend) return sendJson(res, 404, { ...keyNotSet('WHATSAPP_TOKEN'), reason: 'not_set_up' });
   if (!fromThisPage(req) || !/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) {
     return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
   }
@@ -500,7 +504,7 @@ function readPhotoBody(req) {
 
 /** POST /api/photos: what the technician's photos show. Off without the internet-answers key. */
 async function handlePhotos(req, res) {
-  if (!runPhotos) return sendJson(res, 404, { status: 'error', reason: 'disabled' });
+  if (!runPhotos) return sendJson(res, 404, keyNotSet('INTERNET_ANSWERS_API_KEY'));
   if (!fromThisPage(req) || !/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) {
     return sendJson(res, 403, { status: 'error', reason: 'forbidden' });
   }
@@ -523,7 +527,7 @@ async function handlePhotos(req, res) {
  * POST /api/stories/review   { id, decision: "approve" | "reject" } (X-Review-Key)
  */
 async function handleStories(req, res, path) {
-  if (!storyStore) return sendJson(res, 404, { status: 'error', reason: 'disabled' });
+  if (!storyStore) return sendJson(res, 404, keyNotSet('STORIES_REVIEW_KEY'));
   try {
     if (path === '/api/stories/review') {
       if (!allowReview(clientOf(req))) return sendJson(res, 429, { status: 'error', reason: 'busy' });
@@ -642,17 +646,17 @@ server.listen(PORT, HOST, () => {
   console.log(
     runTranscribe
       ? `Speech to text: Sarvam AI ${speech.model} (SARVAM_API_KEY is set), at most ${speech.dailyLimit} recordings a day. The browser's own recognition stays as the fallback.`
-      : "Speech to text: the browser's own recognition (the fallback). Set SARVAM_API_KEY to use Sarvam AI Saaras v4 for Hindi, Gujarati, English and mixed speech.",
+      : "Speech to text: Key not set (SARVAM_API_KEY), so the browser's own recognition is used (the fallback). Set SARVAM_API_KEY to use Sarvam AI Saaras v4 for Hindi, Gujarati, English and mixed speech.",
   );
   console.log(
     runSpeak
       ? `Spoken replies: Sarvam AI ${voice.model} voices, one per language (Hindi ${voice.voices.hi}, Hinglish ${voice.voices.hinglish}, English ${voice.voices.en}, Gujarati ${voice.voices.gu}, Marathi ${voice.voices.mr}, Kannada ${voice.voices.kn}), at most ${voice.dailyLimit} new clips a day. The phone's own voice stays as the fallback.`
-      : "Spoken replies: the phone's own voices. With SARVAM_API_KEY set, replies are spoken by Sarvam's natural voice for each language.",
+      : "Spoken replies: Key not set (SARVAM_API_KEY), so the phone's own voices are used. With SARVAM_API_KEY set, replies are spoken by Sarvam's natural voice for each language.",
   );
   console.log(
     runAssist
       ? `Internet answers: ON (${assist.model}, up to ${assist.maxSearches} web searches per lookup, at most ${assist.dailyLimit} lookups a day). Used only when the shop has no record.`
-      : 'Internet answers: off. Set INTERNET_ANSWERS_API_KEY (your Anthropic API key) to let the app search the web when the shop has no record.',
+      : 'Internet answers: Key not set (INTERNET_ANSWERS_API_KEY), so this is off. Set INTERNET_ANSWERS_API_KEY (your Anthropic API key) to let the app search the web when the shop has no record.',
   );
   if (!assist.enabled && process.env.ANTHROPIC_API_KEY?.trim()) {
     console.log('ANTHROPIC_API_KEY is set here but is not used by this app. To switch internet answers on, set INTERNET_ANSWERS_API_KEY.');
@@ -665,12 +669,12 @@ server.listen(PORT, HOST, () => {
   console.log(
     storyStore
       ? 'Shared stories: ON. Stories sent from the landing page wait for review with STORIES_REVIEW_KEY; only approved ones are shown.'
-      : `Shared stories: off. ${shopStore ? 'Set STORIES_REVIEW_KEY (16+ characters)' : 'Needs server storage (SHOP_DATA_DIR) and STORIES_REVIEW_KEY'} to collect stories from the landing page.`,
+      : `Shared stories: Key not set (STORIES_REVIEW_KEY), so this is off. ${shopStore ? 'Set STORIES_REVIEW_KEY (16+ characters)' : 'Needs server storage (SHOP_DATA_DIR) and STORIES_REVIEW_KEY'} to collect stories from the landing page.`,
   );
   console.log(
     runSend
       ? `Sending records: WhatsApp Cloud API, phone number id ${messaging.phoneNumberId}. Messages are sent only after a "yes".`
-      : 'Sending records: off. Set WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID to send job records and receipts by WhatsApp.',
+      : 'Sending records: Key not set (WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID), so this is off. Set WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID to send job records and receipts by WhatsApp.',
   );
   console.log(
     config.upiId

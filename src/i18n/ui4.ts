@@ -64,7 +64,7 @@ export const S4 = {
   'voice.fallbackTag': ['Fallback', 'फ़ॉलबैक', 'Fallback'],
   'voice.inUse': ['Abhi yahi', 'अभी यही', 'In use'],
   'voice.sarvam.on': ['Chalu hai (server par Sarvam key lagi hai)', 'चालू है (सर्वर पर Sarvam key लगी है)', 'On (a Sarvam key is set on the server)'],
-  'voice.sarvam.off': ['Band hai: server par SARVAM_API_KEY nahi lagi', 'बंद है: सर्वर पर SARVAM_API_KEY नहीं लगी', 'Off: SARVAM_API_KEY is not set on the server'],
+  'voice.sarvam.off': ['Key set nahi (SARVAM_API_KEY): phone ki apni speech pehchaan chal rahi hai', 'Key सेट नहीं (SARVAM_API_KEY): फ़ोन की अपनी स्पीच पहचान चल रही है', "Key not set (SARVAM_API_KEY): using the phone's own speech recognition"],
   'voice.sarvam.body': [
     'Hindi, Gujarati, Marathi, Kannada, English aur mili-juli boli ke liye. Server se Sarvam ko jaati hai; lagbhag ₹30 prati ghanta awaaz.',
     'हिन्दी, गुजराती, मराठी, कन्नड़, अंग्रेज़ी और मिली-जुली बोली के लिए। सर्वर से Sarvam को जाती है; लगभग ₹30 प्रति घंटा आवाज़।',

@@ -625,7 +625,7 @@ export const UI: UiTable = {
   'voice.fallbackTag': 'पर्यायी',
   'voice.inUse': 'सध्या हेच',
   'voice.sarvam.on': 'चालू आहे (सर्व्हरवर Sarvam key लावलेली आहे)',
-  'voice.sarvam.off': 'बंद आहे: सर्व्हरवर SARVAM_API_KEY लावलेली नाही',
+  'voice.sarvam.off': 'Key सेट नाही (SARVAM_API_KEY): फोनची स्वतःची स्पीच ओळख वापरली जाते',
   'voice.sarvam.body': 'हिंदी, गुजराती, मराठी, कन्नड, इंग्रजी आणि मिश्र बोलण्यासाठी. आवाज सर्व्हरवरून Sarvam कडे जातो; साधारण ₹30 प्रति तास आवाज.',
   'voice.browser.body': 'key शिवाय चालते. एका रेकॉर्डिंगमध्ये एकच भाषा ऐकते, आणि मिश्र बोलण्यात कमी अचूक आहे.',
   'voice.noiseFilter': 'गोंगाट कमी करणारा फिल्टर',
