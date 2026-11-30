@@ -241,15 +241,6 @@ export const GUIDE_MSG = {
     mr: () => 'इंटरनेटवरही शोधतो आहे; जे मिळेल ते खाली स्रोतासह येईल.',
     kn: () => 'ಇಂಟರ್ನೆಟ್‌ನಲ್ಲೂ ಹುಡುಕುತ್ತಿದ್ದೇನೆ; ಸಿಕ್ಕಿದ್ದು ಕೆಳಗೆ ಮೂಲಗಳೊಂದಿಗೆ ಬರುತ್ತದೆ.',
   } as Tpl<void>,
-  /** The internet's answer, beside the guide's checks. Only the answer is said; its card is tagged "from the internet, not shop-verified" and lists its sources. */
-  research: {
-    hinglish: (f, p) => f.free(p.text),
-    hi: (f, p) => f.free(p.text),
-    en: (f, p) => f.free(p.text),
-    gu: (f, p) => f.free(p.text),
-    mr: (f, p) => f.free(p.text),
-    kn: (f, p) => f.free(p.text),
-  } as Tpl<{ text: string }>,
   /** The search did not work, with nothing else to go by: why, before the Ustaad is offered. */
   searchFailed: {
     hinglish: (_f, p) => `Internet search nahi ho paya: ${p.why}.`,

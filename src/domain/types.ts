@@ -674,7 +674,8 @@ export type TechPending =
   /** The record to send, read back and waiting for "yes". */
   | { kind: 'confirm_send'; send: SendDraft }
   /** On its way to WhatsApp. `id` ties the answer to this send. */
-  | { kind: 'sending'; id: string; send: SendDraft; request: SendRequest }
+  /** `key` is unique to this send (its job and when it was asked for): a retry of it sends nothing twice, a new send is never taken for an old one. */
+  | { kind: 'sending'; id: string; key?: string; send: SendDraft; request: SendRequest }
   /** A change asked for by voice, read back and waiting for "yes". */
   | { kind: 'confirm_command'; command: Extract<Command, { kind: 'complete_job' | 'record_payment' }> }
   | {
