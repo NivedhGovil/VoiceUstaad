@@ -33,6 +33,8 @@ services:
       # Ustaad. Without one, the app works exactly as it does with no key at
       # all. The name is this app's own, so a key you have exported for other
       # tools (ANTHROPIC_API_KEY) is never picked up by accident.
+      # With no key, the internet is searched without any API (WEB_SEARCH=off turns that off).
+      WEB_SEARCH: ${WEB_SEARCH:-}
       INTERNET_ANSWERS_API_KEY: ${INTERNET_ANSWERS_API_KEY:-}
       INTERNET_ANSWERS_MODEL: ${INTERNET_ANSWERS_MODEL:-}
       INTERNET_ANSWERS_EFFORT: ${INTERNET_ANSWERS_EFFORT:-}

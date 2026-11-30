@@ -31,6 +31,7 @@ import {
 } from './transcribe.mjs';
 import { createSpeaker, SpeakError, speakSettings, toSpeakError, validateSpeak } from './speak.mjs';
 import { clearPlaceholderSecrets, keyNotSet } from './env.mjs';
+import { createWebSearch, webSearchSettings } from './websearch.mjs';
 
 // A key left empty or as its .env.example placeholder is no key: that feature is off and says "Key not set".
 clearPlaceholderSecrets(process.env);
@@ -120,6 +121,14 @@ function clientOf(req) {
     if (forwarded) return forwarded.slice(0, 64);
   }
   return req.socket.remoteAddress ?? 'unknown';
+}
+// No key: the internet is still searched, with no API at all (a public search page and the
+// result pages themselves; see websearch.mjs). WEB_SEARCH=off switches that off.
+const webSearch = webSearchSettings(process.env);
+let keylessSearch = false;
+if (!runAssist && webSearch.enabled) {
+  runAssist = createWebSearch({ settings: webSearch, log: (line) => console.log(line) });
+  keylessSearch = true;
 }
 // The page only needs to know whether the feature is on. The key itself is never sent.
 if (runAssist) config.assist = true;
@@ -654,9 +663,11 @@ server.listen(PORT, HOST, () => {
       : "Spoken replies: Key not set (SARVAM_API_KEY), so the phone's own voices are used. With SARVAM_API_KEY set, replies are spoken by Sarvam's natural voice for each language.",
   );
   console.log(
-    runAssist
+    keylessSearch
+      ? `Internet answers: ON, with no API key (a public web search and the result pages; WEB_SEARCH=off turns it off), at most ${assist.dailyLimit} lookups a day. Used only when the shop has no record. INTERNET_ANSWERS_API_KEY, if set, uses Claude instead.`
+      : runAssist
       ? `Internet answers: ON (${assist.model}, up to ${assist.maxSearches} web searches per lookup, at most ${assist.dailyLimit} lookups a day). Used only when the shop has no record.`
-      : 'Internet answers: Key not set (INTERNET_ANSWERS_API_KEY), so this is off. Set INTERNET_ANSWERS_API_KEY (your Anthropic API key) to let the app search the web when the shop has no record.',
+      : 'Internet answers: off (WEB_SEARCH=off, and Key not set: INTERNET_ANSWERS_API_KEY). Remove WEB_SEARCH=off for a keyless web search, or set INTERNET_ANSWERS_API_KEY (your Anthropic API key) to let the app search the web when the shop has no record.',
   );
   if (!assist.enabled && process.env.ANTHROPIC_API_KEY?.trim()) {
     console.log('ANTHROPIC_API_KEY is set here but is not used by this app. To switch internet answers on, set INTERNET_ANSWERS_API_KEY.');
