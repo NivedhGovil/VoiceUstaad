@@ -127,7 +127,10 @@ describe('what Claude is asked', () => {
     expect(prompt).toMatch(/brand's own support or service pages and service manuals; established appliance-repair references; then forums/);
     expect(prompt).toContain('what finding would point to it being the cause');
     expect(prompt).toContain('"Plug nikaalo, capacitor discharge karo."');
-    expect(prompt).toContain('Do not give step-by-step instructions for work on live mains');
+    // The owner's instruction: trained technicians get the checks, mains work included; never bypassing a safety device.
+    expect(prompt).toContain('He is a trained, equipped repair technician');
+    expect(prompt).toContain('Never advise bypassing a fuse or a safety device');
+    expect(prompt).toContain('Electrical, high-voltage or gas work is NOT a reason');
     expect(prompt).toContain('STATUS: ASK_USTAAD');
     expect(systemPrompt(validateRequest({ ...REQUEST, lang: 'hi' }))).toContain('Devanagari');
     expect(systemPrompt(validateRequest({ ...REQUEST, lang: 'en' }))).toContain('plain English');
