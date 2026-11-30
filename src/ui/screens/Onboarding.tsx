@@ -15,6 +15,7 @@ import { startStory } from '../../app/story';
 import { technicianTurn } from '../../dialogue/technician';
 import { createSeed, IDS } from '../../store/seed';
 import { Button, Field } from '../kit';
+import { CallsStory } from './CallsStory';
 import { DemoStories, LibrarySection, RealStories } from './LandingProof';
 import { HeroReel } from './HeroReel';
 
@@ -261,40 +262,7 @@ export function Welcome() {
 
 
       {/* 1b. Why: a phone call to the Ustaad helps one job, then the answer is lost. */}
-      <section className="lp__section lp__calls" data-testid="lp-calls">
-        <h2>{t('lp.calls.t')}</h2>
-        <p className="lp__lead">{t('lp.calls.b')}</p>
-        <div className="lp__vs">
-          <div className="lp__vsCol lp__vsCol--phone">
-            <h3>{t('lp.calls.phone')}</h3>
-            <ul>
-              {(['lp.calls.phone.1', 'lp.calls.phone.2', 'lp.calls.phone.3'] as const).map((k) => (
-                <li key={k}>
-                  <CrossIcon size={14} /> {t(k)}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="lp__vsCol lp__vsCol--app">
-            <h3>{t('lp.calls.app')}</h3>
-            <ul>
-              {(['lp.calls.app.1', 'lp.calls.app.2', 'lp.calls.app.3'] as const).map((k) => (
-                <li key={k}>
-                  <CheckIcon size={14} /> {t(k)}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-        <div className="lp__gains">
-          {(['tech', 'cust', 'shop'] as const).map((k) => (
-            <article key={k} className={`lp__gain lp__gain--${k}`}>
-              <strong>{t(`lp.calls.${k}.t`)}</strong>
-              <p>{t(`lp.calls.${k}.b`)}</p>
-            </article>
-          ))}
-        </div>
-      </section>
+      <CallsStory t={t} />
 
       {/* 2. What it does, with a real example. */}
       <section className="lp__section" data-testid="lp-what">
