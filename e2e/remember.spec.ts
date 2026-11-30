@@ -28,6 +28,9 @@ test('the landing page remembers the shop and who was last in, and carries on in
   await carryOn.click();
   await expect(page.getByTestId('dashboard')).toBeVisible();
   await expect(page.getByTestId('login-screen')).toHaveCount(0);
+  // A real shop opens where it was left after a refresh (only the demo starts again on the landing page).
+  await page.reload();
+  await expect(page.getByTestId('dashboard')).toBeVisible();
 
   // "Someone else" opens the login portal with the last person chosen already.
   await page.getByTestId('menu-button').click();

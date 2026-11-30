@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { currentUser, goScreen, leaveShop, logout, resetDemoData, savePerson, saveProfile, saveShop, switchUser } from '../app/actions';
 import { stopStory } from '../app/story';
 import { closeSheet, openSheet, requestSample, showToast } from '../app/uiState';
@@ -10,14 +10,15 @@ import { canSetUp, ustaadIdFor, ustaadQueue } from '../kb/kb';
 import { tradeOf } from '../lexicon';
 import { DEFAULT_SHOP_NAME, runtimeConfig } from '../store/config';
 import { getDB } from '../store/db';
-import { setPrefs, usePrefs, langFor } from '../store/prefs';
+import { setPrefs, usePrefs, langFor, type FontChoice, type TextSize } from '../store/prefs';
 import { IDS } from '../store/seed';
 import { activeSttProvider, micLangFor, micLanguagesFor, STT_PROVIDERS } from '../voice/stt/registry';
 import { speak, ttsStatus } from '../voice/tts/browserTts';
 import { useApp } from './context';
 import {
-  CheckIcon, ChevronRight, HelpIcon, MicIcon, MuteIcon, PlayIcon, RefreshIcon, SpeakerIcon, StoreIcon, UserIcon,
+  CheckIcon, ChevronRight, GlobeIcon, HelpIcon, MicIcon, MuteIcon, PlayIcon, RefreshIcon, SpeakerIcon, StoreIcon, TextIcon, UserIcon,
 } from './icons';
+import { LANG_NAME } from './Header';
 import { Button, Field, Sheet, StatusChip } from './kit';
 import { UstaadPicker } from './UstaadPicker';
 import { HowItWorks } from './HowItWorks';
@@ -34,6 +35,9 @@ export function MenuSheet() {
   const demo = !!db.shop.demo;
   const admin = canSetUp(db, user);
   const items: Array<{ key: UiKey; icon: ReactNode; open(): void }> = [
+    // First: the language of the whole app, then how big and in which letters it is written.
+    { key: 'menu.lang', icon: <GlobeIcon size={20} />, open: () => openSheet({ type: 'lang' }) },
+    { key: 'menu.display', icon: <TextIcon size={20} />, open: () => openSheet({ type: 'display' }) },
     ...(demo ? [{ key: 'menu.demo' as const, icon: <HelpIcon size={20} />, open: () => openSheet({ type: 'demo' }) }] : []),
     { key: 'menu.profile', icon: <UserIcon size={20} />, open: () => openSheet({ type: 'profile' }) },
     // The shop's details are the owner's: in a real shop they live on the Settings page.
@@ -55,16 +59,21 @@ export function MenuSheet() {
   return (
     <Sheet title={t('menu.title')} closeLabel={t('close')} onClose={closeSheet} testId="menu-sheet">
       <div className="menu">
-        <button type="button" className="menu__item" onClick={() => setPrefs({ muted: !prefs.muted })} data-testid="menu-sound">
-          {prefs.muted ? <MuteIcon size={20} /> : <SpeakerIcon size={20} />}
-          <span>{prefs.muted ? t('sound.off') : t('sound.on')}</span>
-        </button>
-        {items.map((item) => (
-          <button key={item.key} type="button" className="menu__item" onClick={item.open} data-testid={item.key.replace('.', '-')}>
-            {item.icon}
-            <span>{t(item.key)}</span>
-            <ChevronRight size={18} />
-          </button>
+        {items.map((item, i) => (
+          <Fragment key={item.key}>
+            <button type="button" className="menu__item" onClick={item.open} data-testid={item.key.replace('.', '-')}>
+              {item.icon}
+              <span>{t(item.key)}</span>
+              <ChevronRight size={18} />
+            </button>
+            {/* Sound on or off comes right after the language and text settings. */}
+            {i === 1 && (
+              <button type="button" className="menu__item" onClick={() => setPrefs({ muted: !prefs.muted })} data-testid="menu-sound">
+                {prefs.muted ? <MuteIcon size={20} /> : <SpeakerIcon size={20} />}
+                <span>{prefs.muted ? t('sound.off') : t('sound.on')}</span>
+              </button>
+            )}
+          </Fragment>
         ))}
       </div>
     </Sheet>
@@ -438,6 +447,94 @@ export function ResetSheet() {
 /* ------------------------------------------------------------------ */
 /* Voice status                                                        */
 /* ------------------------------------------------------------------ */
+
+/** The language of the whole app on this device: every screen, reply, bill and demo line. */
+export function LangSheet() {
+  const { lang, t } = useApp();
+  return (
+    <Sheet title={t('menu.lang')} closeLabel={t('close')} onClose={closeSheet} testId="lang-sheet">
+      <p className="sheet__hint">{t('lang.sheet.hint')}</p>
+      <div className="choicelist" role="radiogroup" aria-label={t('menu.lang')}>
+        {LANGS.map((code) => (
+          <button
+            key={code}
+            type="button"
+            role="radio"
+            aria-checked={lang === code}
+            className={`choice${lang === code ? ' choice--on' : ''}`}
+            onClick={() => {
+              setPrefs({ lang: code });
+              closeSheet();
+            }}
+            data-testid={`lang-${code}`}
+          >
+            <span>{LANG_NAME[code]}</span>
+            {lang === code && <CheckIcon size={18} />}
+          </button>
+        ))}
+      </div>
+    </Sheet>
+  );
+}
+
+const SIZES: TextSize[] = ['small', 'normal', 'large', 'xl'];
+const FONTS: FontChoice[] = ['anek', 'mukta', 'system'];
+const FONT_FAMILY: Record<FontChoice, string> = {
+  anek: "'Anek Latin Variable', 'Anek Devanagari Variable', sans-serif",
+  mukta: "'Mukta', sans-serif",
+  system: 'system-ui, sans-serif',
+};
+
+/** How big everything is, and which letters: kept on this device. */
+export function DisplaySheet() {
+  const { t } = useApp();
+  const prefs = usePrefs();
+  const size = prefs.textSize ?? 'normal';
+  const font = prefs.font ?? 'anek';
+  return (
+    <Sheet title={t('menu.display')} closeLabel={t('close')} onClose={closeSheet} testId="display-sheet">
+      <p className="sheet__label">{t('display.size')}</p>
+      <div className="segmented segmented--4" role="radiogroup" aria-label={t('display.size')}>
+        {SIZES.map((option, i) => (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={size === option}
+            className={size === option ? 'on' : ''}
+            onClick={() => setPrefs({ textSize: option })}
+            data-testid={`size-${option}`}
+            style={{ fontSize: `${13 + i * 2}px` }}
+          >
+            {t(`display.size.${option}` as UiKey)}
+          </button>
+        ))}
+      </div>
+      <p className="sheet__label">{t('display.font')}</p>
+      <div className="choicelist" role="radiogroup" aria-label={t('display.font')}>
+        {FONTS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={font === option}
+            className={`choice${font === option ? ' choice--on' : ''}`}
+            onClick={() => setPrefs({ font: option })}
+            data-testid={`font-${option}`}
+            style={{ fontFamily: FONT_FAMILY[option] }}
+          >
+            <span>
+              {t(`display.font.${option}` as UiKey)}
+              <small>Machine · मशीन · 350</small>
+            </span>
+            {font === option && <CheckIcon size={18} />}
+          </button>
+        ))}
+      </div>
+      <p className="sheet__hint">{t('display.hint')}</p>
+    </Sheet>
+  );
+}
 
 export function VoiceSheet() {
   const { user, lang, online, t } = useApp();

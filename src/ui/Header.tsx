@@ -65,7 +65,7 @@ export function Header() {
         </div>
       </div>
       <div className="topbar__actions">
-        <LangSelect />
+        {/* The language is in the ⋯ menu, so the logo and the shop name have room. */}
         {!online && (
           <span className="offline-pill" title="Offline" data-testid="offline-pill">
             <WifiOffIcon size={16} /> Offline

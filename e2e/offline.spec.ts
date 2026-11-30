@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectReply, open } from './helpers';
+import { expectReply, open, login } from './helpers';
 
 test('once loaded, the app opens again with no network and still answers from the device', async ({ page, context }) => {
   await open(page);
@@ -23,6 +23,8 @@ test('once loaded, the app opens again with no network and still answers from th
 
   await context.setOffline(true);
   await page.reload();
+  // The demo starts again from the landing page; it opens with no network.
+  await login(page, 'u_rohan');
   await expect(page.getByTestId('screen-technician')).toBeVisible();
   await expect(page.getByTestId('offline-banner')).toBeVisible();
   await expect(page.getByTestId('open-job')).toContainText('Shah ji · LG microwave');

@@ -114,8 +114,10 @@ button:disabled {
   position: relative;
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  height: 100dvh;
+  /* The chosen text size scales the whole interface; the height is divided back so it still fills the screen. */
+  zoom: var(--ui-zoom, 0.93);
+  height: calc(100vh / var(--ui-zoom, 0.93));
+  height: calc(100dvh / var(--ui-zoom, 0.93));
   max-width: 620px;
   margin: 0 auto;
   background: var(--paper);
@@ -2498,8 +2500,8 @@ button:disabled {
     padding: 18px 0;
   }
   .app {
-    height: calc(100vh - 36px);
-    height: calc(100dvh - 36px);
+    height: calc((100vh - 36px) / var(--ui-zoom, 0.93));
+    height: calc((100dvh - 36px) / var(--ui-zoom, 0.93));
     border-radius: 28px;
   }
   .sheet {
@@ -4798,9 +4800,16 @@ textarea[data-review='unsure'] {
   padding: 0 8px 0 2px;
   max-width: 150px;
 }
-@media (max-width: 400px) {
-  .topbar .brand__text {
+/* The brand name always shows next to the logo; on a narrow phone the person chip gives way instead. */
+@media (max-width: 430px) {
+  .userchip__text span {
     display: none;
+  }
+  .userchip__text {
+    max-width: 72px;
+  }
+  .topbar .brand__name {
+    font-size: 17px;
   }
 }
 .onboard__later {
@@ -5484,4 +5493,144 @@ textarea[data-review='unsure'] {
   display: flex;
   gap: 12px;
   align-items: center;
+}
+
+/* ---------- Typeface chosen in the menu ---------- */
+html[data-font='mukta'] {
+  --font: 'Mukta', 'Anek Gujarati Variable', 'Anek Kannada Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+html[data-font='system'] {
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Gujarati', 'Noto Sans Kannada', sans-serif;
+}
+
+/* ---------- Language, text size and font sheets ---------- */
+.choicelist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  font-size: 17px;
+  font-weight: 650;
+  text-align: left;
+  color: var(--text);
+}
+.choice span {
+  display: flex;
+  flex-direction: column;
+}
+.choice small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.choice--on {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.choice svg {
+  color: var(--ok);
+}
+.segmented--4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 16px;
+}
+
+/* ---------- A compact bottom bar, like a chat app ---------- */
+.dock {
+  gap: 6px;
+  padding: 8px 10px 6px;
+  border-radius: 18px 18px 0 0;
+}
+.answers {
+  gap: 6px;
+}
+.answer {
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  font-size: 15.5px;
+}
+.answer--yes,
+.answer--no {
+  font-size: 17px;
+}
+.answers--many .answer {
+  min-height: 40px;
+  font-size: 14.5px;
+}
+.answer.answer--cancel {
+  min-height: 40px;
+  font-size: 13.5px;
+}
+.status {
+  min-height: 22px;
+  font-size: 12.5px;
+  gap: 6px;
+}
+.samples {
+  margin: 0;
+}
+.status .samples__toggle {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+}
+.status .status__mic {
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.composer {
+  align-items: flex-end;
+  gap: 8px;
+}
+.composer__box {
+  min-height: 46px;
+  padding: 4px 4px 4px 14px;
+  border-radius: 24px;
+}
+.dock .bolo,
+.dock:not(.dock--hero) .bolo,
+.dock--slim .bolo {
+  width: 48px;
+  height: 48px;
+  gap: 0;
+}
+.dock .bolo__rings {
+  inset: -3px;
+}
+.dock[data-empty='yes'] .composer__box textarea::placeholder {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* Voice Ustaad, said plainly next to the logo on every screen. */
+.topbar .brand__name {
+  color: #fff;
+  font-weight: 800;
+}
+.topbar .brand__name::first-letter {
+  color: var(--brand);
+}
+@media (max-width: 380px) {
+  .topbar .userchip__text {
+    display: none;
+  }
+  .topbar .userchip {
+    padding-right: 4px;
+  }
 }

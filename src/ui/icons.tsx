@@ -273,6 +273,12 @@ export const BoltIcon = (p: IconProps) => (
   </Svg>
 );
 
+export const TextIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 18 9 5h1l5 13M5.8 13.5h7.4M15.5 18l3-7.5 3 7.5M16.5 15.5h4" />
+  </Svg>
+);
+
 export function LogoMark({ size = 36 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
