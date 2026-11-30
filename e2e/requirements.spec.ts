@@ -254,10 +254,11 @@ test.describe('safety and security note (14:45 IST)', () => {
 test.describe('first visit (16:15 IST)', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test('the landing page opens in English, and no picture is captioned "AI-generated"', async ({ page }) => {
+  test('the landing page opens in English, "Voice Ustaad" is the main heading, and no picture is captioned "AI-generated"', async ({ page }) => {
     await page.goto('./');
     await expect(page.getByTestId('welcome-lang')).toHaveValue('en');
-    await expect(page.locator('h1')).toContainText('senior Ustaad');
+    await expect(page.locator('h1')).toHaveText('Voice Ustaad');
+    await expect(page.locator('.lp__tagline')).toContainText('senior Ustaad');
     await expect(page.getByTestId('welcome')).not.toContainText(/AI-generated|AI se bani|AI से बनी/);
     // Into the demo and Home: no such caption there either.
     await page.getByTestId('welcome-demo').click();

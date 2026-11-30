@@ -4251,6 +4251,21 @@ textarea[data-review='unsure'] {
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
+.lp__hero h1.lp__brandtitle {
+  font-size: clamp(40px, 11vw, 72px);
+  line-height: 1;
+  color: var(--brand);
+}
+/* The promise under the name: what used to be the heading. */
+.lp__tagline {
+  margin: 0;
+  font-size: clamp(22px, 5.6vw, 34px);
+  line-height: 1.15;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  max-width: 760px;
+}
 .lp__sub {
   font-size: clamp(16px, 4.2vw, 19px);
   line-height: 1.5;
