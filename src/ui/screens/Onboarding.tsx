@@ -196,7 +196,11 @@ export function Welcome() {
         <p className="lp__badge" data-testid="lp-free">
           <span aria-hidden="true">₹0</span> {t('lp.free.badge')}
         </p>
-        <h1>{t('lp.title')}</h1>
+        {/* The name is the heading, written in the page's own script but never translated. */}
+        <h1 className="lp__brandtitle" translate="no" data-testid="lp-heading">
+          {brandName(lang)}
+        </h1>
+        <p className="lp__tagline">{t('lp.title')}</p>
         <p className="lp__sub">{t('lp.sub')}</p>
         <div className="lp__ctas">
           <button type="button" className="lp__btn lp__btn--main" onClick={start} data-testid="welcome-setup">
