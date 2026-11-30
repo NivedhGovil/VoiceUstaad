@@ -12,6 +12,9 @@ services:
   voice-ustaad:
     build: .
     image: voice-ustaad:latest
+    # Always build from the code in this folder, so "docker compose up" after a
+    # "git pull" runs the new version, never an older image left from before.
+    pull_policy: build
     ports:
       - "${PORT:-8080}:8080"
     environment:
