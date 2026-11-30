@@ -109,11 +109,14 @@ function Avatar({ kind }: { kind: 'rohan' | 'ramesh' | 'hasmukh' }) {
   );
 }
 
-const DEMO_PEOPLE = [
-  { id: 'rohan', name: 'Rohan', role: 'lp.role.technician', quote: 'lp.story.rohan' },
-  { id: 'ramesh', name: 'Rameshbhai', role: 'lp.role.ustaad', quote: 'lp.story.ramesh' },
-  { id: 'hasmukh', name: 'Hasmukhbhai', role: 'lp.role.owner', quote: 'lp.story.hasmukh' },
-] as const;
+const DEMO_PEOPLE: Array<{ id: string; name: string; role: UiKey; quote: UiKey; drawn?: 'rohan' | 'ramesh' | 'hasmukh' }> = [
+  { id: 'rohan', name: 'Rohan', role: 'lp.role.technician', quote: 'lp.story.rohan', drawn: 'rohan' },
+  { id: 'ramesh', name: 'Rameshbhai', role: 'lp.role.ustaad', quote: 'lp.story.ramesh', drawn: 'ramesh' },
+  { id: 'hasmukh', name: 'Hasmukhbhai', role: 'lp.role.owner', quote: 'lp.story.hasmukh', drawn: 'hasmukh' },
+  // Two of the demo shop's customers: their jobs are in its records (the Shahs' LG microwave, the Barots' Whirlpool fridge).
+  { id: 'shah', name: 'Hema Shah', role: 'lp.role.customer', quote: 'lp.story.shah' },
+  { id: 'barot', name: 'Meena Barot', role: 'lp.role.customer', quote: 'lp.story.barot' },
+];
 
 export function DemoStories({ t, onDemo }: { t: T; onDemo(): void }) {
   return (
@@ -130,8 +133,12 @@ export function DemoStories({ t, onDemo }: { t: T; onDemo(): void }) {
             <figcaption>
               {portraitFor(p.id) ? (
                 <img className="lp__avatar lp__avatar--photo" src={portraitFor(p.id)} alt={t('lp.stories.aiAlt', { name: p.name })} width={56} height={56} loading="lazy" data-testid="lp-story-photo" />
+              ) : p.drawn ? (
+                <Avatar kind={p.drawn} />
               ) : (
-                <Avatar kind={p.id} />
+                <span className="lp__initial" aria-hidden="true">
+                  {p.name.charAt(0)}
+                </span>
               )}
               <span>
                 <strong>{p.name}</strong>
