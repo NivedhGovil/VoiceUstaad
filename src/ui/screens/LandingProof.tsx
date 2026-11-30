@@ -5,6 +5,7 @@ import type { UiKey } from '../../i18n/ui';
 import { guideCounts } from '../../kb/guide';
 import { ALL_MACHINES, catalogCounts } from '../../lexicon';
 import { approvedStories, sendStory, storiesOn, type SendResult, type Story, type StoryRole } from '../../store/stories';
+import { Carousel } from '../Carousel';
 import { BookIcon, CheckIcon, PlayIcon, WrenchIcon } from '../icons';
 
 /**
@@ -109,48 +110,81 @@ function Avatar({ kind }: { kind: 'rohan' | 'ramesh' | 'hasmukh' }) {
   );
 }
 
-const DEMO_PEOPLE: Array<{ id: string; name: string; role: UiKey; quote: UiKey; drawn?: 'rohan' | 'ramesh' | 'hasmukh' }> = [
+type Person = { id: string; name: string; role: UiKey; quote: UiKey; drawn?: 'rohan' | 'ramesh' | 'hasmukh' };
+
+const TEAM: Person[] = [
   { id: 'rohan', name: 'Rohan', role: 'lp.role.technician', quote: 'lp.story.rohan', drawn: 'rohan' },
   { id: 'ramesh', name: 'Rameshbhai', role: 'lp.role.ustaad', quote: 'lp.story.ramesh', drawn: 'ramesh' },
   { id: 'hasmukh', name: 'Hasmukhbhai', role: 'lp.role.owner', quote: 'lp.story.hasmukh', drawn: 'hasmukh' },
-  // Two of the demo shop's customers: their jobs are in its records (the Shahs' LG microwave, the Barots' Whirlpool fridge).
-  { id: 'shah', name: 'Hema Shah', role: 'lp.role.customer', quote: 'lp.story.shah' },
-  { id: 'barot', name: 'Meena Barot', role: 'lp.role.customer', quote: 'lp.story.barot' },
 ];
+/**
+ * Four of the demo shop's customers. Each story is a job in its records: the
+ * Shahs' LG microwave (HV diode), the Makwanas' Blue Star AC (capacitor), the
+ * Barots' Whirlpool fridge (relay) and the Vaghelas' LG washing machine
+ * (drain pipe cleaned).
+ */
+const CUSTOMERS: Person[] = [
+  { id: 'shah', name: 'Hema Shah', role: 'lp.role.customer', quote: 'lp.story.shah' },
+  { id: 'makwana', name: 'Harish Makwana', role: 'lp.role.customer', quote: 'lp.story.makwana' },
+  { id: 'barot', name: 'Meena Barot', role: 'lp.role.customer', quote: 'lp.story.barot' },
+  { id: 'vaghela', name: 'Sunita Vaghela', role: 'lp.role.customer', quote: 'lp.story.vaghela' },
+];
+
+/** One person's story as a photo card: their picture, the quote, who they are. */
+function StoryCard({ p, t }: { p: Person; t: T }) {
+  const scene = portraitFor(`${p.id}-scene`) ?? portraitFor(p.id);
+  const face = portraitFor(p.id);
+  return (
+    <figure className={`lp__story tcard${scene ? ' tcard--photo' : ''}`} data-testid={`lp-story-${p.id}`}>
+      <div className="tcard__pic">
+        {scene ? (
+          <img src={scene} alt={t('lp.stories.aiAlt', { name: p.name })} loading="lazy" decoding="async" data-testid="lp-story-photo" />
+        ) : p.drawn ? (
+          <Avatar kind={p.drawn} />
+        ) : (
+          <span className="tcard__initial" aria-hidden="true">
+            {p.name.charAt(0)}
+          </span>
+        )}
+        <p className="lp__story-tag" data-testid="lp-story-tag">
+          {t('lp.stories.tag')}
+        </p>
+      </div>
+      <blockquote>{t(p.quote)}</blockquote>
+      <figcaption>
+        <span>
+          <strong>{p.name}</strong>
+          <small>
+            {t(p.role)} · {t('lp.city.vadodara')}
+          </small>
+          {face && (
+            <small className="lp__ai" data-testid="lp-story-ai">
+              {t('lp.stories.ai')}
+            </small>
+          )}
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
 
 export function DemoStories({ t, onDemo }: { t: T; onDemo(): void }) {
   return (
     <section className="lp__section" data-testid="lp-stories">
       <h2>{t('lp.stories.title')}</h2>
       <p className="lp__lead">{t('lp.stories.note')}</p>
-      <div className="lp__stories">
-        {DEMO_PEOPLE.map((p) => (
-          <figure key={p.id} className="lp__story" data-testid={`lp-story-${p.id}`}>
-            <p className="lp__story-tag" data-testid="lp-story-tag">
-              {t('lp.stories.tag')}
-            </p>
-            <blockquote>{t(p.quote)}</blockquote>
-            <figcaption>
-              {portraitFor(p.id) ? (
-                <img className="lp__avatar lp__avatar--photo" src={portraitFor(p.id)} alt={t('lp.stories.aiAlt', { name: p.name })} width={56} height={56} loading="lazy" data-testid="lp-story-photo" />
-              ) : p.drawn ? (
-                <Avatar kind={p.drawn} />
-              ) : (
-                <span className="lp__initial" aria-hidden="true">
-                  {p.name.charAt(0)}
-                </span>
-              )}
-              <span>
-                <strong>{p.name}</strong>
-                <small>
-                  {t(p.role)} · {t('lp.city.vadodara')}
-                </small>
-                {portraitFor(p.id) && <small className="lp__ai" data-testid="lp-story-ai">{t('lp.stories.ai')}</small>}
-              </span>
-            </figcaption>
-          </figure>
+      <h3 className="lp__subhead">{t('lp.stories.customers')}</h3>
+      <Carousel label={t('lp.stories.customers')} testId="lp-customers" className="carousel--stories" auto={5500}>
+        {CUSTOMERS.map((p) => (
+          <StoryCard key={p.id} p={p} t={t} />
         ))}
-      </div>
+      </Carousel>
+      <h3 className="lp__subhead">{t('lp.stories.team')}</h3>
+      <Carousel label={t('lp.stories.team')} testId="lp-team" className="carousel--stories" auto={6500}>
+        {TEAM.map((p) => (
+          <StoryCard key={p.id} p={p} t={t} />
+        ))}
+      </Carousel>
       <button type="button" className="lp__link lp__storylink" onClick={onDemo} data-testid="lp-stories-demo">
         <PlayIcon size={16} /> {t('lp.stories.try')}
       </button>
