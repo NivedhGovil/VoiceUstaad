@@ -8,7 +8,9 @@ import { expect, test } from '@playwright/test';
 test('the landing page says what the app is and offers setup, the demo and the free plan', async ({ page }) => {
   await page.goto('./');
   const lp = page.getByTestId('welcome');
-  await expect(lp.getByRole('heading', { level: 1 })).toHaveText('Shop ka sabse senior Ustaad, har technician ki jeb mein.');
+  // The name is the main heading; the promise sits under it.
+  await expect(lp.getByRole('heading', { level: 1 })).toHaveText('Voice Ustaad');
+  await expect(lp.locator('.lp__tagline')).toHaveText('Shop ka sabse senior Ustaad, har technician ki jeb mein.');
   await expect(page.getByTestId('lp-free')).toContainText('free');
   // The example reply is the engine's own answer on the demo shop, not a picture of one.
   await expect(page.getByTestId('lp-demo-reply')).toContainText('LG ke aise 11 mein se 9 mein HV diode kharab nikla');
@@ -23,7 +25,9 @@ test('the landing page says what the app is and offers setup, the demo and the f
 test('the page follows the chosen language, the example reply included', async ({ page }) => {
   await page.goto('./');
   await page.getByTestId('welcome-lang').selectOption('kn');
-  await expect(page.getByTestId('welcome').getByRole('heading', { level: 1 })).toHaveText('ಅಂಗಡಿಯ ಅತ್ಯಂತ ಹಿರಿಯ ಉಸ್ತಾದ್, ಪ್ರತಿಯೊಬ್ಬ ಟೆಕ್ನೀಷಿಯನ್ ಜೇಬಿನಲ್ಲಿ.');
+  // The name in Kannada script (never translated), and the promise in Kannada.
+  await expect(page.getByTestId('welcome').getByRole('heading', { level: 1 })).toHaveText('ವಾಯ್ಸ್ ಉಸ್ತಾದ್');
+  await expect(page.getByTestId('welcome').locator('.lp__tagline')).toHaveText('ಅಂಗಡಿಯ ಅತ್ಯಂತ ಹಿರಿಯ ಉಸ್ತಾದ್, ಪ್ರತಿಯೊಬ್ಬ ಟೆಕ್ನೀಷಿಯನ್ ಜೇಬಿನಲ್ಲಿ.');
   await expect(page.getByTestId('lp-demo-reply')).toContainText(/[ಀ-೿]/);
   await page.getByTestId('welcome-lang').selectOption('en');
   await expect(page.getByTestId('lp-demo-reply')).toContainText('In 9 of 11 LG jobs like this, the HV diode was faulty');
