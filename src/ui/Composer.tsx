@@ -122,7 +122,8 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
   const prefs = usePrefs();
   const box = useRef<HTMLTextAreaElement>(null);
   const provider = activeSttProvider();
-  const micLang = micLangFor({ ...user, lang }, provider);
+  // He speaks in the language he is answered in.
+  const micLang = micLangFor({ ...user, lang: user.answerLang ?? lang }, provider);
   const micLabel = MIC_LANGUAGES.find((m) => m.code === micLang)?.short ?? micLang;
   const finePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches;
 

@@ -5631,3 +5631,15 @@ html[data-font='system'] {
     padding-right: 4px;
   }
 }
+
+/* Language and speed choices in the profile wrap onto more lines on a phone. */
+.segmented--wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.segmented--wrap button {
+  flex: 1 1 auto;
+  min-width: 64px;
+}
