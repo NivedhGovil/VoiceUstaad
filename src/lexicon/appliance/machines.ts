@@ -55,6 +55,8 @@ export const machines: MachineDef[] = [
     gender: 'm',
     words: [
       'ac', 'a c', 'a.c', 'air conditioner', 'aircon', 'split ac', 'window ac', 'inverter ac',
+      // As different accents say the letters: "e si", "eyesee", "ae see".
+      'e si', 'esi', 'eyesee', 'aysee', 'ae see',
       'air condition', 'एसी', 'ए सी', 'एयर कंडीशनर', 'स्प्लिट एसी', 'विंडो एसी', 'એસી', 'એ સી',
       'एअर कंडिशनर', 'एसी मशीन', 'ಎಸಿ', 'ಏಸಿ', 'ಎ ಸಿ', 'ಏರ್ ಕಂಡಿಷನರ್', 'ಸ್ಪ್ಲಿಟ್ ಎಸಿ',
     ],
@@ -170,6 +172,8 @@ export const machines: MachineDef[] = [
     gender: 'm',
     words: [
       'tv', 't v', 't.v', 'television', 'led tv', 'lcd tv', 'smart tv', 'टीवी', 'टी वी',
+      // As different accents say the letters: "teevee", "tivi", "tibi" (b for v, as in Bengali and Odia).
+      'teevee', 'tee vee', 'tivi', 'tibi', 'tebhi',
       'टेलीविजन', 'टेलीविज़न', 'ટીવી', 'ટી વી',
       'टीव्ही', 'टी व्ही', 'टिव्ही', 'ಟಿವಿ', 'ಟೀವಿ', 'ಟಿ ವಿ', 'ಟೆಲಿವಿಷನ್',
     ],

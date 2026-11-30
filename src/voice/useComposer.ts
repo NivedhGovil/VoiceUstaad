@@ -5,6 +5,7 @@ import { SARVAM_MAX_MS } from './stt/sarvam';
 import { activeSttProvider, STT_PROVIDERS } from './stt/registry';
 import { END_OF_SPEECH_MS, type SttErrorCode, type SttResult, type SttSession } from './stt/types';
 import { stopSpeaking } from './tts/browserTts';
+import { earcon, primeEarcons } from './earcon';
 import { setVoiceBusy } from '../app/uiState';
 
 /** Typed text sends this long after the keys stop, as the brief asks. */
@@ -323,6 +324,8 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases,
       return;
     }
     stopSpeaking();
+    // Wake the audio from the tap itself, so the "listening" sound is allowed to play.
+    primeEarcons();
     onActivityRef.current?.();
     cancelTimer();
     setMicError(null);
@@ -339,6 +342,19 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases,
     micTokenRef.current = token;
     let gotResult = false;
     let failed = false;
+    // A rising sound the moment the microphone is really listening, a falling one when it stops.
+    let chimed = false;
+    let chimedOff = false;
+    const chimeOn = () => {
+      if (chimed) return;
+      chimed = true;
+      earcon('start');
+    };
+    const chimeOff = () => {
+      if (!chimed || chimedOff) return;
+      chimedOff = true;
+      earcon('stop');
+    };
 
     const startClock = () => {
       stopClock();
@@ -403,6 +419,7 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases,
           startedRef.current = true;
           clearWatchdog();
           startClock();
+          chimeOn();
         },
         onLevel: (value, _elapsed, speaking, quietMs) => {
           if (micTokenRef.current !== token) return;
@@ -421,6 +438,7 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases,
             startedRef.current = true;
             clearWatchdog();
             startClock();
+            chimeOn();
           }
           // Live words, shown as they come. Nothing is sent while the person is speaking.
           setText(words, 'mic');
@@ -429,6 +447,7 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases,
         },
         onProcessing: () => {
           if (micTokenRef.current !== token) return;
+          chimeOff();
           setSendInMs(null);
           setListening(false);
           stopClock();
@@ -449,6 +468,7 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases,
         },
         onEnd: () => {
           if (micTokenRef.current !== token) return;
+          chimeOff();
           clearWatchdog();
           clearPause();
           stopClock();
