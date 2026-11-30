@@ -92,7 +92,7 @@ export const WORKED = [
   'ho gaya', 'ho gayi', 'it worked', 'working now', 'solved', 'काम हो गया', 'काम बन गया', 'बन गया', 'चल गया',
   'हो गया', 'हो गई', 'થઈ ગયું', 'થઈ ગઈ',
   // Marathi "झालं" (it happened) is in SPELT_ONLY: it sounds like "jala" (burnt).
-  'काम झालं', 'जमलं', 'ಆಯ್ತು', 'ಕೆಲಸ ಆಯ್ತು', 'aaytu', 'aaithu',
+  'काम झालं', 'जमलं', 'ಆಯ್ತು', 'ಕೆಲಸ ಆಯ್ತು', 'ಆಯಿತು', 'ಕೆಲಸ ಆಯಿತು', 'aaytu', 'aaithu',
 ];
 
 /** After an internet answer: hand it to the Ustaad. Never a "yes": the question is still asked. */

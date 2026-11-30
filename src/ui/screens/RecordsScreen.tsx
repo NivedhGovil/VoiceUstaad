@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { addSpeechTerm, addWord, canEditWords, editWord, goScreen, openQueueItem, recheckFix, removeSpeechTerm, removeWord, reviewFromRecords } from '../../app/actions';
-import { openSheet, showToast, takeRecordsQuery, takeRecordsSection } from '../../app/uiState';
+import { noteSeen, openSheet, showToast, takeRecordsQuery, takeRecordsSection } from '../../app/uiState';
 import type { DB, FixRecord, Job, Lang, LearnedWord, Question, User } from '../../domain/types';
 import { capitalize, customerName, fixDone, machinePhrase, makeFmt, pickLocal, rupees, labelText } from '../../i18n/format';
 import type { UiKey } from '../../i18n/ui';
@@ -112,6 +112,7 @@ const jobStatus = (db: DB, job: Job): JobStatus => (job.status === 'open' ? 'ope
 export function RecordsScreen() {
   const { db, shop, t } = useApp();
   const [section, setSection] = useState<Section>(() => (takeRecordsSection() as Section | null) ?? 'jobs');
+  useEffect(() => noteSeen(`records:${section}`), [section]);
   const [detail, setDetail] = useState<Detail>(null);
   const [query, setQuery] = useState(() => takeRecordsQuery() ?? '');
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);

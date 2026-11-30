@@ -126,6 +126,26 @@ export const LINES = {
   part: { hinglish: 'Part', hi: 'पार्ट', en: 'Part', gu: 'પાર્ટ', mr: 'पार्ट', kn: 'ಪಾರ್ಟ್' },
   machine: { hinglish: 'Machine', hi: 'मशीन', en: 'Machine', gu: 'મશીન', mr: 'मशीन', kn: 'ಮೆಷಿನ್' },
   next: { hinglish: 'Next', hi: 'अगला', en: 'Next', gu: 'આગળ', mr: 'पुढे', kn: 'ಮುಂದೆ' },
+  // The guided story's later acts.
+  plate: {
+    hinglish: 'LG microwave mein light jal rahi hai par plate nahi ghoom rahi',
+    hi: 'LG माइक्रोवेव में लाइट जल रही है पर प्लेट नहीं घूम रही',
+    en: 'LG microwave: the light is on but the plate is not turning',
+    gu: 'LG માઇક્રોવેવમાં લાઇટ ચાલુ છે પણ પ્લેટ ફરતી નથી',
+    mr: 'LG मायक्रोवेव्हमध्ये लाईट चालू आहे पण प्लेट फिरत नाही',
+    kn: 'LG ಮೈಕ್ರೋವೇವ್‌ನಲ್ಲಿ ಲೈಟ್ ಆನ್ ಆಗಿದೆ ಆದರೆ ಪ್ಲೇಟ್ ತಿರುಗುತ್ತಿಲ್ಲ',
+  },
+  worked: { hinglish: 'Kaam ban gaya', hi: 'काम बन गया', en: 'It worked', gu: 'કામ થઈ ગયું', mr: 'काम झाले', kn: 'ಕೆಲಸ ಆಯಿತು' },
+  coupler: { hinglish: 'Coupler badla', hi: 'कपलर बदला', en: 'Replaced the coupler', gu: 'કપલર બદલ્યું', mr: 'कपलर बदलला', kn: 'ಕಪ್ಲರ್ ಬದಲಿಸಿದೆ' },
+  amount: { hinglish: '150', hi: '150', en: '150', gu: '150', mr: '150', kn: '150' },
+  smell: {
+    hinglish: 'Whirlpool fridge se smell aa rahi hai',
+    hi: 'व्हर्लपूल फ्रिज से बदबू आ रही है',
+    en: 'The Whirlpool fridge has a burning smell',
+    gu: 'વ્હર્લપૂલ ફ્રિજમાંથી વાસ આવે છે',
+    mr: 'व्हर्लपूल फ्रीजमधून वास येत आहे',
+    kn: 'ವರ್ಲ್‌ಪೂಲ್ ಫ್ರಿಜ್‌ನಿಂದ ವಾಸನೆ ಬರುತ್ತಿದೆ',
+  },
 } as const satisfies Record<string, Lines>;
 
 export type LineKey = keyof typeof LINES;

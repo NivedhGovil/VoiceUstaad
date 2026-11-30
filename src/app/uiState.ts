@@ -4,6 +4,9 @@ import { useSyncExternalStore } from 'react';
 
 export type SheetState =
   | { type: 'menu' }
+  /** Language for the whole app, and the text size and typeface. */
+  | { type: 'lang' }
+  | { type: 'display' }
   /** Going back to the main page while a recording is still running. */
   | { type: 'home' }
   | { type: 'users' }
@@ -34,9 +37,20 @@ let toastTimer: number | undefined;
 let toastSeq = 0;
 
 export function openSheet(sheet: SheetState): void {
+  if (sheet) seen.set(`sheet:${sheet.type}`, Date.now());
   state = { ...state, sheet };
   emit();
 }
+
+/** When each sheet or Records section was last opened, so the guided story can tick what was shown. */
+const seen = new Map<string, number>();
+export function noteSeen(key: string): void {
+  seen.set(key, Date.now());
+  // A fresh object, so whatever shows progress (the guided story) is drawn again.
+  state = { ...state };
+  emit();
+}
+export const seenSince = (key: string, since: number): boolean => (seen.get(key) ?? 0) >= since;
 export function closeSheet(): void {
   if (!state.sheet) return;
   state = { ...state, sheet: null };

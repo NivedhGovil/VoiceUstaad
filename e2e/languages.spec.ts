@@ -118,19 +118,24 @@ for (const lang of LANGS) {
     await page.getByTestId('login-role-owner').click();
     await page.getByTestId('login-name').selectOption('u_owner');
     await page.getByTestId('login-start').click();
-    await expect(page.getByTestId('lang-select')).toHaveValue(lang);
+    // The language lives in the ⋯ menu, first item, and is the one chosen on the landing page.
+    const chosen = async () => {
+      await page.getByTestId('menu-button').click();
+      await page.getByTestId('menu-lang').click();
+      const on = await page.getByTestId('lang-sheet').locator('[aria-checked="true"]').getAttribute('data-testid');
+      await page.keyboard.press('Escape');
+      return on;
+    };
+    expect(await chosen()).toBe(`lang-${lang}`);
     for (const screen of ['technician', 'records', 'setup', 'ustaad'] as const) {
       await page.getByTestId(`nav-${screen}`).click();
       await page.waitForTimeout(200);
       await check(screen);
     }
     // The person changed (the Ustaad tab is Rameshbhai's): the language did not.
-    await expect(page.getByTestId('lang-select')).toHaveValue(lang);
+    expect(await chosen()).toBe(`lang-${lang}`);
+    // The demo starts again from the landing page after a reload, still in the same language.
     await page.reload();
-    await expect(page.getByTestId('lang-select')).toHaveValue(lang);
-    await check('after reload');
-    // Back on the landing page, still the same language.
-    await page.getByTestId('home-button').click();
     await expect(page.getByTestId('welcome-lang')).toHaveValue(lang);
     await check('landing again');
   });

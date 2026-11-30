@@ -7,20 +7,25 @@ import { answer, expectReply, login, open, replies, say, switchTo, throughGuide 
  * the owner's impact panel, customers, and the wide layout.
  */
 
-test('the guided story runs all eight acts on the real app, and every act is ticked from the records', async ({ page }) => {
-  test.setTimeout(90_000);
+test('the guided story runs all fifteen acts on the real app, and every act is ticked from the records', async ({ page }) => {
+  test.setTimeout(150_000);
   await page.goto('./');
   await page.getByTestId('welcome-demo').click();
   await page.getByTestId('story-start').click();
   const story = page.getByTestId('story');
   await expect(story).toHaveAttribute('data-act', 'problem');
-  const acts = ['problem', 'ask', 'answer', 'gap', 'review', 'preserved', 'reuse', 'complete'];
+  const acts = [
+    'problem', 'ask', 'answer', 'gap', 'review', 'preserved', 'reuse', 'complete',
+    'bill', 'hisaab', 'guided', 'solved', 'internet', 'team', 'settings',
+  ];
   for (const act of acts) {
     await expect(story).toHaveAttribute('data-act', act);
     for (let i = 0; i < 6 && (await story.getAttribute('data-done')) !== 'yes'; i++) {
       const doIt = page.getByTestId('story-do');
       const label = await doIt.innerText();
       await doIt.click();
+      // The account entry opens as a sheet: choosing how it was paid is what records it.
+      if (act === 'hisaab') await page.getByTestId('pay-cash').click();
       // Each move is one visible thing. Wait until the app has acted on it: the act is
       // done, or the next move is a different one.
       await expect
@@ -28,11 +33,15 @@ test('the guided story runs all eight acts on the real app, and every act is tic
         .toBe(true);
     }
     await expect(story).toHaveAttribute('data-done', 'yes', { timeout: 8000 });
+    // A sheet the act opened is closed before going on.
+    if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByTestId('story-next').click();
   }
   await expect(story).toHaveAttribute('data-act', 'finale');
   // What the story did is in the records: the answer Imran got, and Rohan's finished job.
   await page.getByTestId('nav-records').click();
+  await page.getByTestId('tab-jobs').click();
   await page.getByTestId('records-search').fill('shah');
   await expect(page.getByTestId('job-row').first()).toContainText('HV diode');
   // Every line the story sent was a labelled sample, never shown as speech.

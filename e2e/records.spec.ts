@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { answer, expectReply, JOB, open, openMenu, say, throughGuide } from './helpers';
+import { answer, expectReply, JOB, open, openMenu, say, throughGuide, login } from './helpers';
 
 /** Records, the four job outputs, and that they all come from one job record. */
 
@@ -163,6 +163,7 @@ test('records: fixes, questions, skill log and the shop word list', async ({ pag
   await page.getByTestId('word-add').click();
   await expect(page.getByTestId('word-row')).toContainText('tharmas matlab thermostat');
   await page.reload();
+  await login(page, 'u_rohan');
   await page.getByTestId('nav-records').click();
   await page.getByTestId('tab-dictionary').click();
   await expect(page.getByTestId('word-row')).toHaveCount(1);
@@ -198,9 +199,10 @@ test('people: switch without a password; a profile is set once', async ({ page }
 test('two tabs stay in step: an approval in one shows up in the other', async ({ context }) => {
   const rohan = await context.newPage();
   await open(rohan);
-  // The second tab shares the device, so it is already logged in.
+  // The second tab shares the device's records; the demo opens on its landing page, so it logs in too.
   const ramesh = await context.newPage();
   await ramesh.goto('./');
+  await login(ramesh, 'u_rohan');
   await expect(ramesh.getByTestId('screen-technician')).toBeVisible();
   await ramesh.getByTestId('nav-ustaad').click();
   await answer(ramesh, 'Yes');
