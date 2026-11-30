@@ -10,7 +10,10 @@ import { answer, captureSpeech, expectReply, open, replies, say, spokenLines, lo
 // Let the scripted replies below be seen by the page rather than by the offline cache.
 test.use({ serviceWorkers: 'block' });
 
-const MICA = 'Sparking aksar jali hui mica sheet se hoti hai. Pehle andar jama khana saaf karo, phir mica sheet par jalne ka nishaan dekho';
+// A fault the guide has no entry for, so the internet is the guidance on its own (a fault the guide
+// covers gets its checks first, with the internet searched beside them: see the last test here).
+const SHOCK = 'IFB microwave mein current lag raha hai';
+const MICA = 'Current aksar earthing na hone se lagta hai. Pehle socket ki earthing check karo, phir power cord dekho';
 const SOURCES = [
   { title: 'Why a microwave arcs', url: 'https://repair.example.org/microwave/arcing' },
   { title: 'IFB support: sparking inside the oven', url: 'https://www.ifbappliances.com/support/sparking' },
@@ -42,11 +45,11 @@ test('no record in the shop: it searches the internet, says so, and shows where 
   await captureSpeech(page);
   const sent = await internet(page, [{ text: MICA, sources: SOURCES }]);
   await open(page);
-  await say(page, 'IFB microwave mein sparking');
+  await say(page, SHOCK);
   await expectReply(page, SEARCHING);
   await expectReply(
     page,
-    `IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. ${MICA}. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.`,
+    `IFB microwave, current lag raha hai. Plug nikaalo, capacitor discharge karo. ${MICA}. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.`,
   );
 
   // The card is plainly not a shop answer: no counts, no "verified", the pages, and a note.
@@ -54,7 +57,7 @@ test('no record in the shop: it searches the internet, says so, and shows where 
   await expect(card).toContainText('Internet se');
   // The source is a small silent tag on the card, not words; the note only says whom to ask.
   await expect(card).not.toContainText('internet');
-  await expect(card.getByTestId('provenance')).toHaveText('Internet se');
+  await expect(card.getByTestId('provenance')).toHaveText('Internet se · shop ka pakka record nahi');
   await expect(card).toContainText('Shak ho toh Rameshbhai se poochho.');
   await expect(card).toContainText('High voltage');
   await expect(page.getByTestId('diagnosis-card')).toHaveCount(0);
@@ -66,12 +69,12 @@ test('no record in the shop: it searches the internet, says so, and shows where 
   await expect(page.getByTestId('answers').getByRole('button')).toHaveText(['Kaam ban gaya', 'Nahi bana', 'Rameshbhai ko bhejo', 'Rehne do']);
 
   // Only the solution is spoken: never "from the internet".
-  await expect.poll(async () => (await spokenLines(page)).map((line) => line.text).join(' | ')).toMatch(/माइका|mica/i);
+  await expect.poll(async () => (await spokenLines(page)).map((line) => line.text).join(' | ')).toMatch(/अर्थिंग|earthing/i);
   expect((await spokenLines(page)).map((line) => line.text).join(' | ')).not.toMatch(/इंटरनेट|internet/i);
 
   // What left the device: the machine and the fault, in English, and nothing about the customer.
   expect(sent).toHaveLength(1);
-  expect(sent[0]).toMatchObject({ lang: 'hinglish', machine: 'microwave', brand: 'IFB', fault: 'sparking', statement: 'IFB microwave mein sparking', turns: [] });
+  expect(sent[0]).toMatchObject({ lang: 'hinglish', machine: 'microwave', brand: 'IFB', fault: 'giving an electric shock', statement: SHOCK, turns: [] });
   expect(JSON.stringify(sent[0])).not.toMatch(/Shah|Rohan/);
 });
 
@@ -82,10 +85,10 @@ test('a back-and-forth, and then the standard line when it still does not work',
     { text: 'Toh stirrer motor dekho' },
   ]);
   await open(page);
-  await say(page, 'IFB microwave mein sparking');
+  await say(page, SHOCK);
   await expect(page.getByTestId('web-card')).toHaveCount(1);
 
-  await say(page, 'mica sheet theek hai, ab kya dekhun');
+  await say(page, 'wire theek hai, ab kya dekhun');
   await expectReply(page, 'Aur dekh raha hoon.');
   await expectReply(
     page,
@@ -93,9 +96,9 @@ test('a back-and-forth, and then the standard line when it still does not work',
   );
   expect(sent[1].turns).toEqual([
     { role: 'assistant', text: MICA },
-    { role: 'technician', text: 'mica sheet theek hai, ab kya dekhun' },
+    { role: 'technician', text: 'wire theek hai, ab kya dekhun' },
   ]);
-  expect(sent[1].ruledOut).toEqual(['mica sheet']);
+  expect(sent[1].ruledOut).toEqual(['wire']);
 
   // Not fixed: one more search (the app keeps its count to itself), then the brief's own line.
   await answer(page, 'Nahi bana');
@@ -110,19 +113,19 @@ test('a back-and-forth, and then the standard line when it still does not work',
   // Rameshbhai hears the usual question, with what was checked, and sees what the internet had suggested.
   await page.getByTestId('nav-ustaad').click();
   await answer(page, 'No');
-  await expectReply(page, 'Rohan ka sawaal: IFB microwave mein sparking. mica sheet check ho chuka hai.');
+  await expectReply(page, /^Rohan ka sawaal: IFB microwave mein current lag raha hai\. wire check ho chuka hai\.$/);
   await expect(page.getByTestId('question-web').last()).toContainText('Toh stirrer motor dekho');
 });
 
 test('it worked: the job is saved by itself; its fix is a trial, not sent to the Ustaad', async ({ page }) => {
   await internet(page, [{ text: MICA, sources: SOURCES }]);
   await open(page);
-  await say(page, 'IFB microwave mein sparking');
+  await say(page, SHOCK);
   await expect(page.getByTestId('web-card')).toHaveCount(1);
   await answer(page, 'Kaam ban gaya');
   // "It worked" is the confirmation: it asks what fixed it, then saves the job by itself.
   await expectReply(page, 'Badhiya! Kis cheez se kaam bana? Record mein wahi likhunga.');
-  await say(page, 'mica sheet badli, 250 rupaye');
+  await say(page, 'wire badli, 250 rupaye');
   await expectReply(page, 'Record mein daal diya, ₹250 ke saath. Bill tayyar hai.');
   // Worked on one job: trusted after one more, and nothing waits for the Ustaad.
   await expect(page.getByTestId('job-done-card')).toContainText('Ek job par kaam kiya');
@@ -132,27 +135,28 @@ test('it worked: the job is saved by itself; its fix is a trial, not sent to the
 test('nothing found, or the search fails: it says so and goes to the standard line', async ({ page }) => {
   await internet(page, [{ status: 'not_found', text: 'Kuch pakka nahi mila' }, 'fail']);
   await open(page);
-  await say(page, 'IFB microwave mein sparking');
+  await say(page, SHOCK);
   await expectReply(page, NO_RECORD);
   await expect(replies(page).nth(-2)).toHaveText('Iska pakka jawab nahi mila.');
   await expect(page.getByTestId('web-card')).toHaveCount(0);
   await answer(page, 'No');
 
-  await say(page, 'Samsung fridge se awaaz aa rahi hai');
+  await say(page, 'Samsung fridge mein current lag raha hai');
   await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Mukeshbhai ko bhej doon?');
-  await expect(replies(page).nth(-2)).toHaveText('Abhi jawab nahi aa paya.');
+  // Why it failed, in plain words.
+  await expect(replies(page).nth(-2)).toHaveText('Internet search nahi ho paya: server se search sites tak pahunch nahi hui.');
 });
 
 test('"theek hai" while it searches does not cancel the search', async ({ page }) => {
   const sent = await internet(page, [{ text: MICA, sources: SOURCES }]);
   await open(page);
-  await say(page, 'IFB microwave mein sparking');
+  await say(page, SHOCK);
   await expectReply(page, SEARCHING);
   await say(page, 'theek hai');
   await expect(replies(page).filter({ hasText: 'Abhi dekh raha hoon. Ek pal ruko.' })).toHaveCount(1);
   // The answer still arrives, and only one search was made.
   await expect(page.getByTestId('web-card')).toBeVisible();
-  await expectReply(page, /Sparking aksar jali hui mica sheet se hoti hai\./);
+  await expectReply(page, /Current aksar earthing na hone se lagta hai\./);
   expect(sent).toHaveLength(1);
 });
 
@@ -160,13 +164,13 @@ test('a reload while it searches: the search is asked again by itself', async ({
   // The first request is never answered in time: the page is reloaded while it is out.
   const sent = await internet(page, [{ text: 'never seen' }, { text: MICA, sources: SOURCES }]);
   await open(page);
-  await say(page, 'IFB microwave mein sparking');
+  await say(page, SHOCK);
   await expectReply(page, SEARCHING);
   // The demo starts again from the landing page; back in, the search is asked again by itself.
   await page.reload();
   await login(page, 'u_rohan');
   await expect(page.getByTestId('web-card')).toBeVisible();
-  await expectReply(page, /Sparking aksar jali hui mica sheet se hoti hai\./);
+  await expectReply(page, /Current aksar earthing na hone se lagta hai\./);
   expect(sent).toHaveLength(2);
 });
 
@@ -174,18 +178,18 @@ test('an answer that comes back while he is on Records is spoken when he returns
   await captureSpeech(page);
   await internet(page, [{ text: MICA, sources: SOURCES }]);
   await open(page);
-  await say(page, 'IFB microwave mein sparking');
+  await say(page, SHOCK);
   await expectReply(page, SEARCHING);
   await page.getByTestId('nav-records').click();
   // Long enough for the answer to have come back while he is elsewhere.
   await page.waitForTimeout(900);
   // (Replies are spoken in Devanagari to the Hindi voice.)
-  expect((await spokenLines(page)).map((line) => line.text).join(' ')).not.toMatch(/माइका शीट|mica sheet/i);
+  expect((await spokenLines(page)).map((line) => line.text).join(' ')).not.toMatch(/अर्थिंग|earthing/i);
   await page.getByTestId('nav-technician').click();
   await expect(page.getByTestId('web-card')).toBeVisible();
   await expect
     .poll(async () => (await spokenLines(page)).map((line) => line.text).join(' '))
-    .toMatch(/प्लग निकालो, कैपेसिटर डिस्चार्ज करो। .*(माइका|mica)/i);
+    .toMatch(/प्लग निकालो, कैपेसिटर डिस्चार्ज करो। .*(अर्थिंग|earthing)/i);
 });
 
 test('a fault the shop knows never goes to the internet', async ({ page }) => {
@@ -203,7 +207,7 @@ test('with no key on the server the app behaves as before, and says the feature 
     if (request.url().includes('/api/assist')) asked += 1;
   });
   await open(page);
-  await say(page, 'IFB microwave mein sparking');
+  await say(page, SHOCK);
   await expectReply(page, NO_RECORD);
   expect(asked).toBe(0);
   await page.getByTestId('menu-button').click();
@@ -216,7 +220,7 @@ test('offline: no search is attempted', async ({ page, context }) => {
   await open(page);
   await context.setOffline(true);
   await page.getByTestId('tap-panel').waitFor();
-  await say(page, 'IFB microwave mein sparking');
+  await say(page, SHOCK);
   await expectReply(page, NO_RECORD);
   expect(sent).toHaveLength(0);
 });
@@ -245,4 +249,21 @@ test('machine said, fault not clear: a guess first, then the internet, then the 
   await expectReply(page, /door switch ka wire dekho/);
   await answer(page, 'Nahi bana');
   await expectReply(page, NO_RECORD);
+});
+
+test('a fault the guide covers: its checks at once, and the internet answer added below them with its sources', async ({ page }) => {
+  const sent = await internet(page, [{ text: 'Sparking aksar jali hui mica sheet se hoti hai', sources: SOURCES }]);
+  await open(page);
+  await say(page, 'IFB microwave mein sparking');
+  await expect(page.getByTestId('guide-card').last()).toBeVisible();
+  await expect(replies(page).filter({ hasText: 'Internet par bhi dhoondh raha hoon; jo milega, neeche source ke saath aayega.' })).toHaveCount(1);
+  await expectReply(page, 'Sparking aksar jali hui mica sheet se hoti hai. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.');
+  const card = page.getByTestId('web-card').last();
+  await expect(card).toContainText('shop ka pakka record nahi');
+  await expect(card.getByTestId('web-source')).toHaveCount(2);
+  expect(sent).toHaveLength(1);
+  // The guide carries on: "Nahi bana" moves to its question, not another search.
+  await answer(page, 'Nahi bana');
+  await expect(replies(page).last()).toContainText('?');
+  expect(sent).toHaveLength(1);
 });

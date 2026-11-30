@@ -528,7 +528,7 @@ export function onConfirmSend(ctx: Ctx, pending: Extract<TechPending, { kind: 'c
   if (job && pending.send.toNumber) {
     const request = billRequest(ctx, job, pending.send.toNumber);
     const shown = prettyNumber(pending.send.toNumber);
-    ctx.convo.pending = { kind: 'sending', id: newId(ctx.db, 'send', 'S'), send: { ...pending.send, jobId: job.id }, request };
+    ctx.convo.pending = { kind: 'sending', id: newId(ctx.db, 'send', 'S'), key: `${job.id}-${ctx.now.toString(36)}`, send: { ...pending.send, jobId: job.id }, request };
     reply(ctx, S.sending, { who: shown }, { tone: 'info', card: { type: 'send', jobId: job.id, to: '', toNumber: shown, status: 'sending', text: request.text } });
     return 'sending';
   }
@@ -539,7 +539,7 @@ export function onConfirmSend(ctx: Ctx, pending: Extract<TechPending, { kind: 'c
     return 'cancelled';
   }
   const request = sendRequestFor(ctx.db, job, ctx.user, recipient, to);
-  ctx.convo.pending = { kind: 'sending', id: newId(ctx.db, 'send', 'S'), send: { ...pending.send, jobId: job.id }, request };
+  ctx.convo.pending = { kind: 'sending', id: newId(ctx.db, 'send', 'S'), key: `${job.id}-${ctx.now.toString(36)}`, send: { ...pending.send, jobId: job.id }, request };
   reply(ctx, S.sending, { who: recipient.name }, { tone: 'info', card: { type: 'send', jobId: job.id, to: recipient.id, status: 'sending', text: request.text } });
   return 'sending';
 }

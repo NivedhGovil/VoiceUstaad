@@ -18,8 +18,11 @@ test.use({ baseURL: `${KEYED}/` });
 test.describe.configure({ mode: 'serial' });
 
 const SEARCHING = 'Ek pal, dekh raha hoon.';
+// A fault the guide has no entry for, so the internet is asked on its own and talked through. (The
+// stand-in API's answers are fixed text; what matters here is the chain, not what they say.)
+const FAULT = 'IFB microwave mein current lag raha hai';
 const FIRST =
-  'IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Sparking aksar jali hui mica sheet se hoti hai. Pehle andar jama khana saaf karo, phir mica sheet par jalne ka nishaan dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.';
+  'IFB microwave, current lag raha hai. Plug nikaalo, capacitor discharge karo. Sparking aksar jali hui mica sheet se hoti hai. Pehle andar jama khana saaf karo, phir mica sheet par jalne ka nishaan dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.';
 
 type Sent = { hasKey: boolean; beta: string; body: { model: string; system: string; messages: Array<{ role: string; content: unknown }>; tools: Array<Record<string, unknown>>; fallbacks?: string } };
 const seen = async (): Promise<Sent[]> => (await (await fetch(`${API}/__seen`)).json()) as Sent[];
@@ -38,7 +41,7 @@ test('a real lookup: the page asks its own server, the server asks the API, and 
   await expect(page.getByTestId('web-status')).toContainText('Chalu hai');
   await page.keyboard.press('Escape');
 
-  await say(page, 'IFB microwave mein sparking');
+  await say(page, FAULT);
   await expect(replies(page).filter({ hasText: SEARCHING })).toHaveCount(1);
   await expectReply(page, FIRST);
   const card = page.getByTestId('web-card').last();
@@ -59,7 +62,7 @@ test('a real lookup: the page asks its own server, the server asks the API, and 
       { type: 'web_search_20260209', name: 'web_search', max_uses: 3 },
       { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 2, citations: { enabled: true } },
     ],
-    messages: [{ role: 'user', content: 'Machine: IFB microwave\nFault: sparking\nIn his words: "IFB microwave mein sparking"' }],
+    messages: [{ role: 'user', content: 'Machine: IFB microwave\nFault: giving an electric shock\nIn his words: "IFB microwave mein current raha hai"' }],
   });
   // The model is told which warning the app has already spoken, in English like the rest of what it is asked.
   expect(first.body.system).toContain('The app speaks this warning before your reply: "Unplug it and discharge the capacitor."');
@@ -96,7 +99,7 @@ test('nothing about the customer or the shop goes with a lookup', async ({ page 
   await answer(page, 'Yes');
   await expectReply(page, 'Ho gaya. Bill tayyar hai.');
 
-  await say(page, 'Whirlpool fridge se smell aa rahi hai');
+  await say(page, 'Whirlpool fridge mein current lag raha hai');
   // The stand-in finds nothing for this one, so the standard line follows, naming the fridge Ustaad.
   await expect(replies(page).filter({ hasText: 'Iska pakka jawab nahi mila.' })).toHaveCount(1);
   await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Mukeshbhai ko bhej doon?');
@@ -109,7 +112,7 @@ test('nothing about the customer or the shop goes with a lookup', async ({ page 
 test('a name and a phone number said in the question itself are taken out before it leaves', async ({ page }) => {
   await page.goto('./');
   await login(page, 'u_rohan');
-  await say(page, 'Sharma ji ke IFB microwave mein sparking ho rahi hai, unka number 9825012345 hai');
+  await say(page, 'Sharma ji ke IFB microwave mein current lag raha hai, unka number 9825012345 hai');
   await expect(page.getByTestId('web-card').first()).toBeVisible();
   await say(page, 'mica sheet theek hai, Sharma ji bol rahe hain 9825012345 par call karo');
   await expect(page.getByTestId('web-card')).toHaveCount(2);
@@ -117,7 +120,7 @@ test('a name and a phone number said in the question itself are taken out before
   const requests = await seen();
   expect(requests).toHaveLength(2);
   const sent = JSON.stringify(requests.map((request) => request.body));
-  expect(sent).toContain('IFB microwave mein sparking');
+  expect(sent).toContain('IFB microwave mein current lag raha hai');
   expect(sent).toContain('mica sheet theek hai');
   for (const secret of ['Sharma', '9825012345']) expect(sent, secret).not.toContain(secret);
 });

@@ -5443,7 +5443,16 @@ textarea[data-review='unsure'] {
   min-height: 48px;
 }
 
-/* ---------- Landing: shops this phone has opened ---------- */
+/* ---------- Landing: shops this phone has opened (in the hero, under the demo link) ---------- */
+.lp__shops--hero {
+  display: grid;
+  gap: 10px;
+}
+.lp__shops--hero .lp__shops-title {
+  margin: 4px 0 0;
+  font-size: var(--fs-lg);
+  color: #fff;
+}
 .lp__shoplist {
   display: grid;
   gap: 10px;
@@ -5458,6 +5467,7 @@ textarea[data-review='unsure'] {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+  color: var(--text);
 }
 .lp__shopicon {
   display: grid;

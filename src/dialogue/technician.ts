@@ -652,15 +652,12 @@ function answerPast(ctx: Ctx, parsed: Parsed, pending: TechPending | null): bool
   const past = pastCases(ctx.db, machine, symptoms, brand);
   // Too few of this brand: say what the shop has on this machine instead.
   const wide = past.total || !brand ? past : pastCases(ctx.db, machine, symptoms);
-  reply(ctx, wide.total ? PAST_MSG.summary : PAST_MSG.none, { machine, brand: wide === past ? brand : undefined, symptoms, past: wide }, { tone: 'info' }).about = 'past_cases';
-  if (newCase || !inPlay) return false;
-  // The case carries on where it was: its buttons stay.
+  // When the case carries on where it was, its buttons stay.
   const open = ctx.convo.pending as TechPending | null;
-  if (open?.kind === 'guide' || open?.kind === 'diag_check' || open?.kind === 'web_followup') {
-    const ustaad = ustaadFor(ctx.db, ctx.user, machine);
-    ctx.convo.messages[ctx.convo.messages.length - 1].choices = open.kind === 'diag_check' ? workedChoices(ctx) : webChoices(ctx, ustaad?.name);
-  }
-  return true;
+  const keeps = !newCase && !!inPlay && (open?.kind === 'guide' || open?.kind === 'diag_check' || open?.kind === 'web_followup');
+  const choices = keeps ? (open?.kind === 'diag_check' ? workedChoices(ctx) : webChoices(ctx, ustaadFor(ctx.db, ctx.user, machine)?.name)) : undefined;
+  reply(ctx, wide.total ? PAST_MSG.summary : PAST_MSG.none, { machine, brand: wide === past ? brand : undefined, symptoms, past: wide }, { tone: 'info', ...(choices ? { choices } : {}) }).about = 'past_cases';
+  return !newCase && !!inPlay;
 }
 
 /**
@@ -976,7 +973,8 @@ function researchResult(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' 
       webTurns: [...turns], webSources: [...result.sources],
     };
     logAnswer(ctx, machine, query.symptoms, 'internet');
-    reply(ctx, GUIDE_MSG.research, { text: answer }, {
+    // The answer and the usual closing line ("na bane toh bolo, Rameshbhai ko bhej dunga").
+    reply(ctx, M.webAnswer, { machine, brand: query.brand, symptoms: query.symptoms, text: answer, first: false, ustaad: ustaad?.name }, {
       tone: 'web',
       card: { type: 'web_answer', machine, brand: query.brand, symptoms: [...query.symptoms], sources: [...result.sources] },
       choices: webChoices(ctx, ustaad?.name),
@@ -1773,6 +1771,22 @@ function onConfirmJob(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_j
     ctx.convo.pending = { kind: 'fix_what', draft: pending.draft };
     say(ctx, M.whatIsWrong, { tone: 'question', choices: fieldChoices(ctx) });
     return;
+  }
+  // "Display nahi, backlight badli", "not the display, the backlight": what comes after the "not"
+  // replaces what was read back. Read against everything the app knows, so any trade's part counts.
+  const swap = ctx.turn.text.match(/^(.*?)(?:^|\s)(nahi|nahin|not|नहीं|नाही|નહીં|ಅಲ್ಲ)(?=[\s,.]|$)[\s,.]+(.+)$/i);
+  const wideLex = buildLexicon(catalogueTradeId(), ctx.db.words);
+  if (swap && swap[3].trim()) {
+    const rest = parse(swap[3], wideLex, { allowBareAmount: true, skipUnsure: true, machineHint: pending.draft.machine });
+    if (applyCorrection(pending.draft, rest)) {
+      heard(ctx);
+      return continueJob(ctx, pending.draft);
+    }
+  }
+  // "5500 tha", "backlight badli thi": a new amount or repair said on its own.
+  if (!parsed.negated && (parsed.fix || parsed.amount !== undefined) && applyCorrection(pending.draft, parsed)) {
+    heard(ctx);
+    return continueJob(ctx, pending.draft);
   }
   say(ctx, M.yesOrNo, { tone: 'question', choices: yesNoChoices() });
 }
