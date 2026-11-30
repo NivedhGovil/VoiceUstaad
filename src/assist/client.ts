@@ -14,7 +14,7 @@ import { langFor } from '../store/prefs';
  * When the shop has no record of a fault, the app may ask its own server to
  * look on the web (see server/assist.mjs). The key for that lives on the
  * server; nothing here holds one. If the server has no key, or the device is
- * offline, the app goes straight to "Iska pakka record nahi hai…".
+ * offline, the app goes on to offer sending it to the Ustaad.
  */
 
 /** Internet answers are switched on at the server and this device is online. */
