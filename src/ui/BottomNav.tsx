@@ -3,22 +3,24 @@ import { goScreen } from '../app/actions';
 import { activeUstaads, canSetUp, ustaadQueue } from '../kb/kb';
 import type { Prefs } from '../store/prefs';
 import { useApp } from './context';
-import { ClipboardIcon, HardHatIcon, StoreIcon, ToolboxIcon } from './icons';
+import { ClipboardIcon, HardHatIcon, HomeIcon, StoreIcon, ToolboxIcon } from './icons';
 
 /**
- * One tap per screen. The Technician and Ustaad tabs also switch to that
- * person; the owner gets a fourth tab for the shop's setup.
+ * One tap per screen: Home, Technician, Ustaad, Records. The Technician and
+ * Ustaad tabs also switch to that person; the owner gets a fifth tab for the
+ * shop's setup.
  */
 export function BottomNav({ screen }: { screen: Prefs['screen'] }) {
   const { db, user, t } = useApp();
   // An Ustaad sees what is waiting for him; everyone else sees what is waiting for any Ustaad.
   const waiting = (user.role === 'ustaad' ? [user] : activeUstaads(db)).reduce((sum, u) => sum + ustaadQueue(db, u.id).length, 0);
   const tabs: Array<{ id: Prefs['screen']; icon: ReactNode; label: string; badge: number }> = [
-    { id: 'technician', icon: <ToolboxIcon size={22} />, label: t('nav.home'), badge: 0 },
+    { id: 'home', icon: <HomeIcon size={22} />, label: t('nav.homeTab'), badge: 0 },
+    { id: 'technician', icon: <ToolboxIcon size={22} />, label: t('nav.tech'), badge: 0 },
     { id: 'ustaad', icon: <HardHatIcon size={22} />, label: t('nav.ustaad'), badge: waiting },
     { id: 'records', icon: <ClipboardIcon size={22} />, label: t('nav.records'), badge: 0 },
   ];
-  if (canSetUp(db, user)) tabs.push({ id: 'setup', icon: <StoreIcon size={22} />, label: t('nav.settings'), badge: 0 });
+  if (canSetUp(db, user)) tabs.push({ id: 'setup', icon: <StoreIcon size={22} />, label: t('nav.shop'), badge: 0 });
   return (
     <nav className="tabs" aria-label="Screens">
       {tabs.map((tab) => (

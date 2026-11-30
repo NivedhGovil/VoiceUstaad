@@ -540,7 +540,11 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases,
             ? 'countdown'
             : 'idle';
 
+  /** Words put in the box from elsewhere (a machine tapped on Home), to finish and send. */
+  const draft = useCallback((value: string) => setText(value, 'typed'), [setText]);
+
   return {
+    draft,
     text, source, phase, listening, processing, thinking, countdownKey, countdownMs, micError,
     level, elapsedMs, maxMs, heard, hold, sendInMs,
     onChange, onCompositionStart, onCompositionEnd, pauseReview, sendNow, clear, toggleMic, retry, runSample, tap,

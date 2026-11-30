@@ -94,9 +94,9 @@ docker compose up
 Open **http://localhost:8080** (a phone-sized window, or full desktop: on a wide screen the dashboard sits beside the conversation).
 
 1. **Explore the demo shop** (marked *Sample data*). Every person, job and record in it is sample data, and a banner says so on every screen.
-2. Tap **Guided story** in the banner. It resets the demo (never a real shop) and walks fifteen acts. Each act has one button that does one visible thing in the real app: switch person, open Records, or send a sample line, which the conversation labels **Sample** (never shown as heard speech). Speak or type the line yourself instead if you like. An act is ticked only when the records show it happened.
-3. **Act 3** is the core idea: the green box says *"Shop ke 11 milte-julte verified job mein se 9 mein yahi nikla"*, who approved the fix, and **Kyun? 11 job dekho** lists the jobs.
-4. **Act 4**: the IFB microwave sparking has no record, so the app does not send it straight to the Ustaad: it shows the two common causes, asks one question, and offers Rameshbhai only after two rounds that did not find it (the story's button answers "Nahi bana" for you). **Act 5**: Rameshbhai approves Rohan's proposed fix and answers the sparking question. **Act 7**: Imran asks the same thing later and gets Rameshbhai's answer at once. *One technician's experience becomes knowledge the whole shop can use.*
+2. Tap **Guided story** in the banner. It resets the demo (never a real shop) and walks eleven acts. Each act has one button that does one visible thing in the real app: switch person, open Records, or send a sample line, which the conversation labels **Sample** (never shown as heard speech). Speak or type the line yourself instead if you like. An act is ticked only when the records show it happened.
+3. **Act 1** is the core idea: Rohan asks by voice and the green box says *"Shop ke 11 milte-julte verified job mein se 9 mein yahi nikla"*, who approved the fix, and **Kyun? 11 job dekho** lists the jobs.
+4. **Act 2**: the IFB microwave sparking is not in the shop's records, so the app does not send it straight to the Ustaad: it gives causes two at a time (up to three rounds, with one question after the first), and offers Rameshbhai only when they are used up (the story's button answers "Nahi bana" for you). **Act 3**: Rameshbhai approves Rohan's proposed fix and answers the sparking question. **Act 4**: Imran asks the same thing later and gets Rameshbhai's answer at once; it is in Records too. *One technician's experience becomes knowledge the whole shop can use.*
 5. Then try: **Records → Gyaan ka naksha** (the Knowledge Map); log in as **Owner** (Hasmukhbhai) for the impact panel; say *"is hafte kitne job poore hue"*; on the Ustaad screen tap **Aur jaankari maango**.
 6. **Demo band karo** leaves the demo; **Set up my shop** starts a real, empty shop.
 
@@ -563,7 +563,7 @@ Chosen by the project owner ("Workshop safety"): the dark panels and safety-yell
 
 - **Every machine has its own coloured tile** (`src/ui/machineIcons.tsx`): AC blue, fridge teal, microwave orange, TV purple, RO cyan, washing machine indigo, and so on; other equipment uses its family's tile (screens, power, cooling, vehicles, plumbing). The tile is on the machine chip under what he said, on each answer card, and on the machine buttons.
 - **Safety lines look like safety signs:** black on yellow with a hazard stripe, and a red high-voltage strip when the machine needs a trained technician. Green, amber and red chips mean done, check and danger.
-- **Workshop icons** in the bottom bar: a toolbox for Home, a hard hat for the Ustaad, a clipboard for Records.
+- **Workshop icons** in the bottom bar: a house for Home, a toolbox for the Technician, a hard hat for the Ustaad, a clipboard for Records.
 - **A slim panel while speaking.** When he presses Bolo, the answer buttons and sample lines step aside and the panel shrinks to the recording line and the text box (about 150 px on a phone instead of about 340), so the conversation stays in view. The demo banner is one line.
 
 ## The landing page: proof, not promises
@@ -654,7 +654,7 @@ docker build --secret id=npm_ca,src=/path/to/ca.crt -t voice-ustaad .
 
 ## Environment variables
 
-**None are required.** `docker compose up` works with no `.env` file. Four variables are secrets, all optional: the key for [internet answers](#internet-answers-optional) (which also reads photos), the key for [Sarvam speech to text](#setting-up-sarvam), the [WhatsApp](#sending-records-by-whatsapp-optional) token and the [stories review key](#the-landing-page-proof-not-promises). Every variable is listed in [`.env.example`](.env.example) with an empty placeholder; no real key is in this repository.
+**None are required.** `docker compose up` works on a fresh clone with no `.env` file. Four variables are secrets, all optional: the key for [internet answers](#internet-answers-optional) (which also reads photos), the key for [Sarvam speech to text](#setting-up-sarvam), the [WhatsApp](#sending-records-by-whatsapp-optional) token and the [stories review key](#the-landing-page-proof-not-promises). Every variable is listed in [`.env.example`](.env.example) with an empty placeholder; no real key is in this repository.
 
 | Variable | Default | What it does |
 |----------|---------|--------------|
@@ -679,6 +679,8 @@ docker build --secret id=npm_ca,src=/path/to/ca.crt -t voice-ustaad .
 | `SHOP_STORAGE` | *(empty: on)* | `off` keeps real shops only in each browser. On, each real shop is also saved on this server, reached only with its shop key. |
 | `SHOP_DATA_DIR` | `./data/shops` (Docker: `/data/shops`, the `shop-data` volume) | Where the server keeps real shops, one JSON file each. Back it up like business data. |
 | `STORIES_REVIEW_KEY` | *(empty: stories off)* | **Secret.** 16+ characters. Switches on **Share your experience** on the landing page; stories wait in `SHOP_DATA_DIR` until approved with this key ([how](#the-landing-page-proof-not-promises)). Needs server storage. |
+| `HOST` | `0.0.0.0` | Address the server listens on inside its container or machine. Only change it to keep the server to one address (for example `127.0.0.1`). |
+| `STATIC_DIR` | `dist/` next to the server | Folder of the built web app the server hands out. Only for running the server against a build kept elsewhere. |
 
 The three shop settings can also be set per device in **Menu → Shop settings**; those win over the server's.
 
@@ -890,7 +892,7 @@ Added for the hackathon build (Prompt 4):
 
 | What | Verified by |
 |------|-------------|
-| Technician → Ustaad → verified knowledge → another technician | Guided-story browser test (fifteen acts, each ticked from the records); unit tests for the question, approval and answer reuse |
+| Technician → Ustaad → verified knowledge → another technician | Guided-story browser test (eleven acts, each ticked from the records); unit tests for the question, approval and answer reuse |
 | Spoken commands, role rules, read-back before changes | `src/dialogue/commands.test.ts` (18 tests) and browser tests |
 | Statistics consistent with the records, and following filters | `src/kb/stats.test.ts` (12 tests) |
 | Answer provenance, evidence line, lifecycle, "no record" card | Unit and browser tests |
@@ -918,6 +920,16 @@ Added for the hackathon build (Prompt 4):
 - **Sends 1 second after the person stops talking**, not 3. The words still land on the send button with its own short wait, so they can be read and changed before they go; that is why the extra seconds were not needed. The countdown ring and its "Sending in 1 s" line count the new second. One trade-off to know: a pause longer than a second inside a sentence now sends what came before it, and the person taps the mic again to go on. The voice tests were changed to match: a 0.6 s breath keeps recording, a 1.5 s pause sends the first sentence.
 - **The internet act (Act 13) says less.** It now reads: a smell from the fridge, nothing in the guide, so the app searches the web and says what to check; **if three answers do not fix it, the Ustaad**. It no longer explains how the answer is marked or where it came from, and the other acts (the two common causes, the IFB sparking act) no longer speak of a missing record. The app itself already tries three internet answers before offering the Ustaad, without saying how many it has tried.
 - **"Later" on the amount question says "Later".** The button that leaves the amount for afterwards was showing as "Don't know", because it shared its signal with the "skip" answer. It now has its own, so it keeps its label in every language and still saves the job with the amount "not given".
+
+## Prompt 16: Home, instant language, six fixes, photos
+
+- **Why the app exists, said plainly.** The landing page now opens its case with *"Every call to the Ustaad fixes one job. Then the answer is gone."* (in each language), a side-by-side of a phone call and Voice Ustaad, and what it means for the technician (fixes it himself and learns), the customer (a quicker fix, fewer repeat visits) and the shop (the Ustaad's time goes to the hard jobs, so it can take more customers). No figures are claimed. In the app, Home repeats it as *"Ek baar poochho, poori team ke kaam aaye"* with three counts from the shop's own records: questions answered from the records, the Ustaad's answers used again, and verified fixes kept. They start at zero in a fresh demo and rise as it is used.
+- **A Home tab, and a four-tab bar.** Home, Technician, Ustaad, Records (the owner also keeps a Shop tab). Home is the shop at a glance, like the front page of a service app: a greeting with the person's face and a big "say the problem" bar (it opens the conversation with the microphone on), short moving clips of the shop's machines that slide past on their own (a swipe takes over; a real clip in `src/assets/clips/<machine>.mp4` replaces the drawn one), what is waiting (questions with the Ustaad, open jobs, jobs done today), the machines as coloured tiles (a tap opens the conversation with the machine already typed), the team's faces, and a banner.
+- **Faces.** The demo's Rohan, Rameshbhai and Hasmukhbhai have portraits (AI-generated images of fictional people, made with OpenArt and captioned as such) in the header, on Home, in the people lists and in the landing page's demo stories; everyone else, and every real shop, gets a round initial in their role's colour. The founders, Nivedh Govil and Jivesh Govil, are shown with their own photos as close-ups.
+- **A language change shows at once, everywhere.** Every reply is kept in all six languages: each step of the conversation is run once more per language on a private copy of the data, and the replies it produces are kept beside the original (text, spoken form, card and buttons). Changing the language in the ⋯ menu, in the middle of a job or of the demo, changes the whole conversation on screen at once, without asking again. A person who chose their own answer language keeps it. Internet answers stay in the language they were fetched in.
+- **Six fixes before the Ustaad: three rounds of two.** Guided troubleshooting gives two causes, then (if they did not fix it) one question, then two more, then two more, and only then offers the Ustaad. The built-in guide now lists up to six causes per fault (general repair practice, expert work marked "only with the Ustaad"; two faults kept their three because there are no more real causes). Internet answers give exactly two new checks each time, three times, and never say how many there have been.
+- **Eleven story acts.** Acts 1–3 (the problem, he asks, the shop answers) are one act; the plate act is now only "it worked saves the job by itself", which already shows the causes first; "the knowledge is kept" is part of "the whole team benefits". The WhatsApp bill and the account entry stay separate.
+- **One type scale, small by default.** Every font size in the app is one of seven steps (11, 12.5, 14, 15.5, 18, 21, 26 px), so text no longer jumps between sizes; *Small* is the default text size.
 
 ## Decisions where the brief pulled two ways
 
