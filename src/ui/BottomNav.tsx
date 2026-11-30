@@ -3,24 +3,26 @@ import { goScreen } from '../app/actions';
 import { activeUstaads, canSetUp, ustaadQueue } from '../kb/kb';
 import type { Prefs } from '../store/prefs';
 import { useApp } from './context';
-import { ClipboardIcon, HardHatIcon, HomeIcon, StoreIcon, ToolboxIcon } from './icons';
+import { ClipboardIcon, HardHatIcon, HomeIcon, RupeeIcon, StoreIcon, ToolboxIcon } from './icons';
 
 /**
  * One tap per screen: Home, Technician, Ustaad, Records. The Technician and
- * Ustaad tabs also switch to that person; the owner gets a fifth tab for the
- * shop's setup.
+ * Ustaad tabs also switch to that person. For the owner, the first tab is
+ * their portal (in place of Home) and a fifth tab holds the shop's setup.
  */
 export function BottomNav({ screen }: { screen: Prefs['screen'] }) {
   const { db, user, t } = useApp();
   // An Ustaad sees what is waiting for him; everyone else sees what is waiting for any Ustaad.
   const waiting = (user.role === 'ustaad' ? [user] : activeUstaads(db)).reduce((sum, u) => sum + ustaadQueue(db, u.id).length, 0);
+  const owner = canSetUp(db, user);
   const tabs: Array<{ id: Prefs['screen']; icon: ReactNode; label: string; badge: number }> = [
-    { id: 'home', icon: <HomeIcon size={22} />, label: t('nav.homeTab'), badge: 0 },
+    // The owner's first tab is their portal; the shop's Home is one tap away from it.
+    owner ? { id: 'owner', icon: <RupeeIcon size={22} />, label: t('nav.owner'), badge: 0 } : { id: 'home', icon: <HomeIcon size={22} />, label: t('nav.homeTab'), badge: 0 },
     { id: 'technician', icon: <ToolboxIcon size={22} />, label: t('nav.tech'), badge: 0 },
     { id: 'ustaad', icon: <HardHatIcon size={22} />, label: t('nav.ustaad'), badge: waiting },
     { id: 'records', icon: <ClipboardIcon size={22} />, label: t('nav.records'), badge: 0 },
   ];
-  if (canSetUp(db, user)) tabs.push({ id: 'setup', icon: <StoreIcon size={22} />, label: t('nav.shop'), badge: 0 });
+  if (owner) tabs.push({ id: 'setup', icon: <StoreIcon size={22} />, label: t('nav.shop'), badge: 0 });
   return (
     <nav className="tabs" aria-label="Screens">
       {tabs.map((tab) => (

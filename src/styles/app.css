@@ -7558,14 +7558,18 @@ html[data-font='system'] {
   width: 100%;
 }
 .phonein__code {
+  /* A fixed "+91" in front of the number: not a box to fill or a list to pick from. */
   flex: none;
-  width: auto;
-  min-width: 74px;
-  border-top-right-radius: 0 !important;
-  border-bottom-right-radius: 0 !important;
-  border-right: 0 !important;
-  background: var(--paper);
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1.5px solid var(--line);
+  border-right: 0;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  background: #ebe5d7;
+  color: var(--text);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .phonein__number {
   flex: 1;
@@ -7863,4 +7867,193 @@ details.websources summary::-webkit-details-marker {
   inset: -2px;
   width: 52px;
   height: 52px;
+}
+
+/* --------------------------------------------------------------------------
+   The owner's portal: the shop at a glance (money, work, what needs the
+   owner, the team, the latest jobs). Cards on paper, ink tiles like Impact.
+   -------------------------------------------------------------------------- */
+.owner {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 24px;
+  overflow-y: auto;
+  background: var(--paper);
+}
+.owner__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.owner__head h1 {
+  margin: 0;
+  font-size: var(--fs-xl);
+  line-height: 1.15;
+}
+.owner__head p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-base);
+}
+.owner__face {
+  flex: none;
+}
+.owner__periods button {
+  min-height: 40px;
+  font-size: var(--fs-base);
+}
+.owner__card {
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.owner__card h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-size: var(--fs-md);
+}
+.owner__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.owner__tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: #f1ece0;
+}
+.owner__tile strong {
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.owner__tile span {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  line-height: 1.25;
+}
+.owner__tile--big {
+  background: var(--ink);
+  color: #fff;
+}
+.owner__tile--big strong {
+  color: var(--brand);
+  font-size: var(--fs-xl);
+}
+.owner__tile--big span {
+  color: #d9d5cc;
+}
+.owner__tile--good strong {
+  color: var(--ok);
+}
+.owner__tile--warn {
+  background: var(--warn-bg);
+}
+.owner__tile--warn strong {
+  color: var(--warn);
+}
+.owner__needs,
+.owner__team,
+.owner__jobs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.owner__need,
+.owner__job {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--card);
+  text-align: start;
+  font-size: var(--fs-base);
+  color: var(--text);
+}
+.owner__need > span:nth-child(2) {
+  flex: 1 1 auto;
+}
+.owner__need--warn {
+  background: var(--warn-bg);
+  border-color: #f1d58a;
+}
+.owner__need--info {
+  background: var(--info-bg);
+  border-color: #c9d7f5;
+}
+.owner__needicon {
+  display: inline-flex;
+  flex: none;
+}
+.owner__team li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+.owner__who {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.owner__who strong {
+  font-size: var(--fs-base);
+}
+.owner__who small {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.owner__amount {
+  flex: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.owner__none {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-base);
+}
+.owner__go {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.owner__go button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: #fff;
+  font-size: var(--fs-base);
+  font-weight: 650;
+  text-align: start;
+}
+.owner__honest {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  text-align: center;
 }

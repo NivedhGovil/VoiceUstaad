@@ -127,7 +127,7 @@ for (const lang of LANGS) {
       return on;
     };
     expect(await chosen()).toBe(`lang-${lang}`);
-    for (const screen of ['technician', 'records', 'setup', 'ustaad'] as const) {
+    for (const screen of ['owner', 'technician', 'records', 'setup', 'ustaad'] as const) {
       await page.getByTestId(`nav-${screen}`).click();
       await page.waitForTimeout(200);
       await check(screen);

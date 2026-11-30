@@ -191,7 +191,15 @@ test.describe('in the app', () => {
   test('phone numbers start with +91 (12:54 IST)', async ({ page }) => {
     await page.goto('./');
     await page.getByTestId('welcome-setup').click();
-    await expect(page.getByTestId('ob-phone-code')).toHaveValue('+91');
+    await expect(page.getByTestId('ob-phone-code')).toHaveText('+91');
+  });
+
+  test('no country code to pick: +91 is fixed, only the 10-digit number is typed (15:55 IST)', async ({ page }) => {
+    await page.goto('./');
+    await page.getByTestId('welcome-setup').click();
+    await expect(page.locator('select.phonein__code')).toHaveCount(0);
+    await page.getByTestId('ob-phone').fill('+91 98765 432109');
+    await expect(page.getByTestId('ob-phone')).toHaveValue('9876543210');
   });
 
   test('a first-time "how to use" card on Home (13:38 IST)', async ({ page }) => {
