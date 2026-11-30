@@ -224,8 +224,10 @@ export function reply<P>(ctx: Ctx, tpl: Tpl<P>, params: P, extra: ReplyExtra = {
     const forms = safetyForms(machine, own);
     const inText = forms.some((form) => rendered.text.includes(form));
     const said = (ctx.convo.safetySaid ??= {});
-    const last = said[machine];
-    if (last !== undefined && ctx.now - last < SAFETY_WINDOW_MS) {
+    // Once is enough: technicians know their trade. After the first warning in this conversation,
+    // for any machine, no reply or card gives it again.
+    const given = Object.keys(said).length > 0;
+    if (given) {
       strip = inText;
       if (inText) rendered = withoutSafety(rendered, forms);
       noSafety = inText || !!cardMachine;
@@ -310,9 +312,6 @@ export function conversationIn(convo: Conversation, lang: Lang): Conversation {
   convoCache.set(convo, views);
   return view;
 }
-
-/** A safety warning given in a conversation covers that machine for this long. */
-const SAFETY_WINDOW_MS = 12 * 60 * 60_000;
 
 /** The machine's safety line, as it appears shown and spoken in each voice. */
 function safetyForms(machine: string, lang: Lang): string[] {

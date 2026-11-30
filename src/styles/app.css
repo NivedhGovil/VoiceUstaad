@@ -2,13 +2,14 @@
   color-scheme: only light;
   /* One type scale for the whole app: every size is one of these seven. */
   /* Raised about 7% (one step) on request: slightly bigger everywhere, same proportions. */
-  --fs-xs: 12px;
-  --fs-sm: 13.5px;
-  --fs-base: 15px;
-  --fs-md: 16.5px;
-  --fs-lg: 19px;
-  --fs-xl: 22.5px;
-  --fs-2xl: 28px;
+  /* 10% bigger than before (30 Nov). */
+  --fs-xs: 13.2px;
+  --fs-sm: 14.85px;
+  --fs-base: 16.5px;
+  --fs-md: 18.15px;
+  --fs-lg: 20.9px;
+  --fs-xl: 24.75px;
+  --fs-2xl: 30.8px;
 }
 
 /* ==========================================================================
