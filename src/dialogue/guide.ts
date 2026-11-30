@@ -128,6 +128,7 @@ export const GUIDE_MSG = {
       join(
         `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${p.meaning ? `error code ${p.code} ka matlab: ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`,
         p.safety,
+        p.code && !p.meaning && 'Is code ka matlab abhi app ke chart mein nahi hai: model ka manual ya machine par laga sticker dekho. Tab tak aam jaanch:',
         'Pehle ye do cheezein dekho:',
         list(p.steps),
         p.expert && 'High voltage ya gas wala kaam Ustaad ke saath hi karo.',
@@ -137,6 +138,7 @@ export const GUIDE_MSG = {
       join(
         `${machinePhrase(f, p.machine, p.brand)}, ${p.meaning ? `एरर कोड ${p.code} का मतलब: ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}।`,
         p.safety,
+        p.code && !p.meaning && 'इस कोड का मतलब अभी ऐप के चार्ट में नहीं है: मॉडल का मैनुअल या मशीन पर लगा स्टिकर देखो। तब तक आम जाँच:',
         'पहले ये दो चीज़ें देखो:',
         list(p.steps),
         p.expert && 'हाई वोल्टेज या गैस वाला काम उस्ताद के साथ ही करो।',
@@ -146,6 +148,7 @@ export const GUIDE_MSG = {
       join(
         `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${p.meaning ? `error code ${p.code} means ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`,
         p.safety,
+        p.code && !p.meaning && 'This code is not in the app\'s chart yet: check the model\'s manual or the sticker on the machine for its meaning. Meanwhile, the usual checks:',
         'Check these two first:',
         list(p.steps),
         p.expert && 'Do any high-voltage or gas work only with the Ustaad.',
@@ -155,6 +158,7 @@ export const GUIDE_MSG = {
       join(
         `${machinePhrase(f, p.machine, p.brand)}, ${p.meaning ? `એરર કોડ ${p.code} નો અર્થ: ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`,
         p.safety,
+        p.code && !p.meaning && 'આ કોડનો અર્થ હજી એપના ચાર્ટમાં નથી: મોડેલનું મેન્યુઅલ કે મશીન પરનું સ્ટીકર જુઓ. ત્યાં સુધી સામાન્ય તપાસ:',
         'પહેલાં આ બે વસ્તુ જુઓ:',
         list(p.steps),
         p.expert && 'હાઇ વોલ્ટેજ કે ગેસનું કામ ઉસ્તાદ સાથે જ કરો.',
@@ -164,6 +168,7 @@ export const GUIDE_MSG = {
       join(
         `${machinePhrase(f, p.machine, p.brand)}, ${p.meaning ? `एरर कोड ${p.code} चा अर्थ: ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`,
         p.safety,
+        p.code && !p.meaning && 'या कोडचा अर्थ अजून अ‍ॅपच्या चार्टमध्ये नाही: मॉडेलचे मॅन्युअल किंवा मशीनवरचे स्टिकर पाहा. तोपर्यंत नेहमीची तपासणी:',
         'आधी या दोन गोष्टी पाहा:',
         list(p.steps),
         p.expert && 'हाय व्होल्टेज किंवा गॅसचे काम उस्तादांसोबतच करा.',
@@ -173,6 +178,7 @@ export const GUIDE_MSG = {
       join(
         `${machinePhrase(f, p.machine, p.brand)}, ${p.meaning ? `ಎರರ್ ಕೋಡ್ ${p.code} ಅರ್ಥ: ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`,
         p.safety,
+        p.code && !p.meaning && 'ಈ ಕೋಡ್‌ನ ಅರ್ಥ ಇನ್ನೂ ಆ್ಯಪ್ ಚಾರ್ಟ್‌ನಲ್ಲಿ ಇಲ್ಲ: ಮಾದರಿಯ ಮ್ಯಾನುಯಲ್ ಅಥವಾ ಯಂತ್ರದ ಮೇಲಿನ ಸ್ಟಿಕರ್ ನೋಡಿ. ಅಲ್ಲಿಯವರೆಗೆ ಸಾಮಾನ್ಯ ಪರಿಶೀಲನೆ:',
         'ಮೊದಲು ಈ ಎರಡನ್ನು ನೋಡಿ:',
         list(p.steps),
         p.expert && 'ಹೈ ವೋಲ್ಟೇಜ್ ಅಥವಾ ಗ್ಯಾಸ್ ಕೆಲಸವನ್ನು ಉಸ್ತಾದ್ ಜೊತೆಗೇ ಮಾಡಿ.',
@@ -258,7 +264,8 @@ export function errorCodeIn(text: string): string | undefined {
     for (const j of [i - 1, i + 1, i + 2]) {
       const tok = tokens[j];
       if (!tok || ERROR_WORD.test(tok)) continue;
-      if (/^\d{1,3}$/.test(tok) && j > i) return tok;
+      // A number: after "error code" ("code 2"), or two or three digits just before it ("22 error").
+      if (/^\d{1,3}$/.test(tok) && (j > i || tok.length >= 2)) return tok;
       // Letters only: as typed when it has a capital ("dE", "AF"); in small letters (as speech
       // engines often write) when it is not an everyday word, and then in capitals ("ach" is ACH).
       if (/^[A-Za-z]{1,3}$/.test(tok) && !NOT_A_CODE.has(tok.toUpperCase())) {
