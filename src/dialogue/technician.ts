@@ -978,7 +978,6 @@ function researchResult(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' 
     logAnswer(ctx, machine, query.symptoms, 'internet');
     reply(ctx, GUIDE_MSG.research, { text: answer }, {
       tone: 'web',
-      noSafety: true,
       card: { type: 'web_answer', machine, brand: query.brand, symptoms: [...query.symptoms], sources: [...result.sources] },
       choices: webChoices(ctx, ustaad?.name),
     });
@@ -1080,7 +1079,7 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
     const skip = tapped === 'skip' || parsed.still || /\b(pata nahi|patha nahi|maloom nahi|malum nahi|don't know|dont know|not sure)\b/i.test(ctx.turn.text);
     if (!parsed.yes && !parsed.no && !skip) {
       if (parsed.machine && parsed.machine !== machine) return fresh(ctx, parsed);
-      const probeChoices = [...yesNoChoices(), { label: per((lang) => word('skip', lang)), payload: { kind: 'skip' }, tone: 'plain' as const }];
+      const probeChoices: Choice[] = [...yesNoChoices(), { label: per((lang) => word('skip', lang)), payload: { kind: 'skip' }, tone: 'plain' }];
       // "The customer says it worked yesterday": kept with the case, and the question asked again.
       if (!parsed.soft && !parsed.bare && !parsed.empty && ctx.turn.text.trim().split(/\s+/).length >= 3 && entry) {
         heard(ctx);
