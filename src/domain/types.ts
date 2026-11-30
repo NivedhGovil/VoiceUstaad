@@ -365,6 +365,8 @@ export interface QuerySlots {
   machine?: MachineId;
   brand?: BrandId;
   symptoms: SymptomId[];
+  /** Parts already checked or tried without luck ("magnetron, HV diode… still not working"), kept while a question is asked. */
+  checked?: string[];
 }
 
 export interface RankedFix {

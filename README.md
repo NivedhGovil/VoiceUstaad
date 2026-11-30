@@ -43,7 +43,7 @@ Three optional features are off until you switch them on, each with your own key
 17. [Wispr Flow](#wispr-flow)
 18. [Known limitations](#known-limitations)
 19. [Future improvements](#future-improvements)
-20. Latest changes, newest first: [Owner reports; trusted after two jobs](#latest-owner-reports-a-fix-is-trusted-after-it-works-on-two-jobs-the-voice-says-what-to-do-first) · [The voice gets to the point; every step says exactly what to check](#latest-the-voice-gets-to-the-point-every-step-says-exactly-what-to-check) · [Corrections and new details change the advice](#latest-corrections-and-new-details-change-the-advice) · [The owner's portal, "not fixed yet", +91 only, bigger text](#latest-the-owners-portal-not-fixed-yet-understood-91-only-bigger-text) · [A machine or part from outside the shop's trade](#latest-a-machine-or-part-from-outside-the-shops-trade-is-understood) · [3 seconds to pause, Bolo inside the box](#latest-3-seconds-to-pause-bolo-inside-the-box) · [English first, no AI captions](#latest-english-first-no-ai-captions) · [Full check against the day's requests](#full-check-against-the-days-requests). The *Prompt N* sections further down are the build's log, oldest first; where a later change replaced an earlier one, the later section says so and wins.
+20. Latest changes, newest first: [Submission check, the bill to a number, help requests, the heading](#latest-submission-check-keys-envexample-docker-the-bill-to-a-number-help-requests-the-heading) · [Owner reports; trusted after two jobs](#latest-owner-reports-a-fix-is-trusted-after-it-works-on-two-jobs-the-voice-says-what-to-do-first) · [The voice gets to the point; every step says exactly what to check](#latest-the-voice-gets-to-the-point-every-step-says-exactly-what-to-check) · [Corrections and new details change the advice](#latest-corrections-and-new-details-change-the-advice) · [The owner's portal, "not fixed yet", +91 only, bigger text](#latest-the-owners-portal-not-fixed-yet-understood-91-only-bigger-text) · [A machine or part from outside the shop's trade](#latest-a-machine-or-part-from-outside-the-shops-trade-is-understood) · [3 seconds to pause, Bolo inside the box](#latest-3-seconds-to-pause-bolo-inside-the-box) · [English first, no AI captions](#latest-english-first-no-ai-captions) · [Full check against the day's requests](#full-check-against-the-days-requests). The *Prompt N* sections further down are the build's log, oldest first; where a later change replaced an earlier one, the later section says so and wins.
 
 ---
 
@@ -994,6 +994,38 @@ Written for 40 to 50-year-old shop owners, technicians, judges and investors see
 - **Time to read.** Carousels never move on by themselves faster than one card in seven seconds, and after a tap or a swipe they wait twenty seconds before moving again.
 - **Customers from across Gujarat.** The four customer stories are now from Ahmedabad (Hema Shah), Rajkot (Harish Makwana), Vadodara (Meena Barot) and Surat (Sunita Vaghela), still marked as fictional examples with AI-generated portraits.
 - **In the app: how to use it, once.** The first time a technician opens Home, a card shows three steps with big icons: press the yellow Bolo button and say the machine and the problem; listen to and read the answer; when it is done, say one line ("diode badla, 350 rupaye") and the app does the rest. Closed once, it stays closed.
+
+## Latest: submission check (keys, .env.example, Docker), the bill to a number, help requests, the heading
+
+**Submission check, done and tested on 30 Nov:**
+1. **No real keys are committed.** The working tree and the whole git history were scanned for key patterns (Anthropic, OpenAI-style, Google, Meta, GitHub, private keys) and for any `.env` file. Nothing was found. The only env file ever tracked is `.env.example`. `.gitignore` and `.dockerignore` both exclude `.env` and `.env.*` (except `.env.example`).
+2. **`.env.example` lists every variable the code reads** (39 entries), each with its default explained. The five secrets have clear placeholders, such as `INTERNET_ANSWERS_API_KEY=your-anthropic-api-key-here`. The server treats a placeholder exactly like an empty value (`server/env.mjs`), so copying `.env.example` to `.env` unchanged is safe. It also lists `BUILD_COMMIT` (the version shown in the app), the ignored `ANTHROPIC_API_KEY`, and the browser-test settings.
+3. **`docker compose up` with no `.env` and no settings.** `docker-compose.yml` has no `env_file:` and reads every setting as `${NAME:-}`, so a missing `.env` cannot stop it. Tested for real in a fresh clone with an empty environment:
+   - the image built;
+   - `docker compose up` started the container, and Docker reported it **healthy**;
+   - `/healthz` and the main page returned 200;
+   - a real browser loaded the main screen with **no console errors** and answered a question.
+
+   The same test with `.env.example` copied to `.env` gave the same result. (In this test machine the build reached npm through a proxy; on a normal network `docker compose up` needs nothing extra.)
+4. **A missing key shows "Key not set", never an error.** With no key:
+   - every key feature answers `{"message": "Key not set: INTERNET_ANSWERS_API_KEY"}` (or `SARVAM_API_KEY`, `WHATSAPP_TOKEN`, `STORIES_REVIEW_KEY`) instead of throwing;
+   - the screens say "Key not set (NAME)" in all six languages, for internet search, WhatsApp sending and Sarvam speech;
+   - the server's start-up log lists each optional feature as "Key not set".
+
+   Tested on all six endpoints in the running container.
+
+**The bill to a phone number.** After a job, saying "send to 9902359757", "bill 98765 43210 par bhejo" or "+91 99023 59757 pe bhejo" sends that job's bill to the number. With the WhatsApp key it asks yes or no first. Without it, it says "Key not set (WHATSAPP_TOKEN)" and gives a WhatsApp link already addressed to that number, with the bill filled in. The number is kept on the job as the customer's. A number is never taken as the amount, and "Shah ji ka phone aaya tha 98…" is not a send. Right after a job, a line the app cannot place now says what can be done next: send the bill by saying the number, or say the machine and fault for a new problem. It no longer replies "machine aur dikkat bolo".
+
+**A request for help is understood as one.** For example: *"the microwave is broken, magnetron, the HV diode, the inductor, restarted, but it is still not working, what should I do"*. It used to loop on "What did you replace or repair?". Now:
+- a line that says it is still not working, or asks "what should I do / ab kya karun", is never saved as a finished job;
+- every part it names (magnetron, HV diode) counts as already checked, and stays so through any question asked first ("Is the display off, or…?");
+- the next suggestions are other parts (the HV capacitor, the HV fuse);
+- "HD diode", a common mishearing of HV diode, is understood;
+- at "what fixed it?", "HV fuse bhi check karna" is something still to do, not the fix.
+
+**"Voice Ustaad" is the main heading** of the landing page, in each language's own script, never translated. The promise ("Your shop's most senior Ustaad, in every technician's pocket.") sits under it.
+
+Tests: `server/env.test.ts`, `src/dialogue/sendNumber.test.ts`, `src/dialogue/helpAsk.test.ts`.
 
 ## Latest: owner reports; a fix is trusted after it works on two jobs; the voice says what to do first
 
