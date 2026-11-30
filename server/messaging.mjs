@@ -13,10 +13,16 @@
  *   3. send the receipt document with a caption (same endpoint).
  * The result says exactly which of them WhatsApp accepted, with its message
  * ids. "Accepted" means WhatsApp took the message for delivery; delivery and
- * reading are reported by WhatsApp later, by webhook, which this app does not
- * receive. WhatsApp only delivers free-form messages inside the 24 hours after
- * the recipient last wrote to the business number; outside that window it
- * answers with an error, which is passed on as it is.
+ * reading are reported by WhatsApp later, by webhook (whatsappStatus.mjs, on
+ * when WHATSAPP_VERIFY_TOKEN and WHATSAPP_APP_SECRET are set).
+ *
+ * WhatsApp only delivers free-form messages inside the 24 hours after the
+ * recipient last wrote to the business number; outside that window it answers
+ * with error 131047. A customer who has never written to the shop's number is
+ * outside it. For them, set WHATSAPP_RECEIPT_TEMPLATE to an approved message
+ * template with a DOCUMENT header and three body variables ({{1}} the job,
+ * {{2}} the amount, {{3}} the bill number): the receipt then goes as one
+ * template message, which WhatsApp delivers at any time.
  */
 
 /**
@@ -26,12 +32,15 @@
  * @property {string} version
  * @property {string} phoneNumberId
  * @property {number} timeoutMs
+ * @property {string} [template] An approved template's name, for receipts outside the 24-hour window.
+ * @property {string} [templateLang] Its language code, such as "en" or "hi".
  */
 /**
  * @typedef {object} SendRequest
  * @property {string} to Digits only, with the country code.
  * @property {string} text The record, as a message.
  * @property {{ filename: string, body: string, caption: string }} receipt
+ * @property {{ summary: string, amount: string, billNo: string }} [fields] The bill's parts, for the template.
  */
 
 export const DEFAULT_BASE_URL = 'https://graph.facebook.com';
@@ -81,6 +90,9 @@ export function messagingSettings(env) {
     version: /^v\d+\.\d+$/.test(version) ? version : DEFAULT_VERSION,
     phoneNumberId,
     timeoutMs: 20_000,
+    ...(/^[a-z0-9_]{1,512}$/.test((env.WHATSAPP_RECEIPT_TEMPLATE ?? '').trim())
+      ? { template: (env.WHATSAPP_RECEIPT_TEMPLATE ?? '').trim(), templateLang: /^[a-z]{2,3}(_[A-Z]{2})?$/.test((env.WHATSAPP_TEMPLATE_LANG ?? '').trim()) ? (env.WHATSAPP_TEMPLATE_LANG ?? '').trim() : 'en' }
+      : {}),
   };
 }
 
@@ -98,7 +110,10 @@ export function validateSend(body) {
   const receiptBody = typeof r?.body === 'string' ? r.body : '';
   if (!receiptBody || Buffer.byteLength(receiptBody, 'utf8') > MAX_RECEIPT) throw new SendError('bad_request', 400, 'The receipt is empty or too large.');
   const caption = typeof r?.caption === 'string' ? r.caption.slice(0, 900) : '';
-  return { to, text, receipt: { filename, body: receiptBody, caption } };
+  const f = body?.fields;
+  const clean = (/** @type {unknown} */ v) => (typeof v === 'string' ? v.replace(/[\n\t]+/g, ' ').replace(/ {4,}/g, '   ').trim().slice(0, 200) : '');
+  const fields = f && clean(f.summary) && clean(f.amount) && clean(f.billNo) ? { summary: clean(f.summary), amount: clean(f.amount), billNo: clean(f.billNo) } : undefined;
+  return { to, text, receipt: { filename, body: receiptBody, caption }, ...(fields ? { fields } : {}) };
 }
 
 /**
@@ -111,7 +126,8 @@ function failureOf(status, body, sent) {
   const code = Number(body?.error?.code ?? 0);
   const message = String(body?.error?.message ?? '').slice(0, 300);
   if (status === 401 || code === 190) return new SendError('key_rejected', 502, `WhatsApp refused the token (${code}). Check WHATSAPP_TOKEN.`, sent);
-  if (code === 131047 || code === 131051) return new SendError('window_closed', 502, `WhatsApp: outside the 24-hour window or unsupported (${code}): ${message}`, sent);
+  if (code === 131047 || code === 131051) return new SendError('window_closed', 502, `WhatsApp: outside the 24-hour window or unsupported (${code}): ${message}. Set WHATSAPP_RECEIPT_TEMPLATE to an approved template to reach customers who have not written first.`, sent);
+  if (code === 132000 || code === 132001 || code === 132005 || code === 132007 || code === 132012) return new SendError('template_rejected', 502, `WhatsApp refused the template (${code}): ${message}. Check WHATSAPP_RECEIPT_TEMPLATE, its language and its variables.`, sent);
   if (code === 131026 || code === 131009 || code === 100) return new SendError('bad_recipient', 502, `WhatsApp could not deliver to that number (${code}): ${message}`, sent);
   if (status === 429 || code === 4 || code === 80007 || code === 130429) return new SendError('busy', 429, `WhatsApp rate limit (${code}).`, sent);
   return new SendError('unavailable', 503, `WhatsApp error ${status} ${code}: ${message}`, sent);
@@ -171,6 +187,25 @@ export function createSender({ token, settings, fetchImpl = fetch, log = () => {
     const media = await call(`${root}/media`, { method: 'POST', body: form }, sent);
     const mediaId = media?.id;
     if (typeof mediaId !== 'string') throw new SendError('bad_reply', 502, 'WhatsApp did not return a media id.', sent);
+    // With an approved template: one message, the receipt as its document header. It reaches a
+    // customer who has never written to the shop's number.
+    if (settings.template && request.fields) {
+      sent.push(
+        await message(request.to, {
+          type: 'template',
+          template: {
+            name: settings.template,
+            language: { code: settings.templateLang ?? 'en' },
+            components: [
+              { type: 'header', parameters: [{ type: 'document', document: { id: mediaId, filename: request.receipt.filename } }] },
+              { type: 'body', parameters: [request.fields.summary, request.fields.amount, request.fields.billNo].map((text) => ({ type: 'text', text })) },
+            ],
+          },
+        }, sent),
+      );
+      log('WhatsApp: receipt template accepted for delivery (1 message).');
+      return { status: 'ok', messageIds: sent };
+    }
     // 2. The record. 3. The receipt.
     sent.push(await message(request.to, { type: 'text', text: { preview_url: false, body: request.text } }, sent));
     sent.push(

@@ -1,5 +1,5 @@
 import type { DB, Job, Lang, SendDraft, SendRequest, SendResult, TechPending, User } from '../domain/types';
-import { customerName, machinePhrase, makeFmt, type Fmt } from '../i18n/format';
+import { customerName, fixDone, machinePhrase, makeFmt, rupees, type Fmt } from '../i18n/format';
 import type { Tpl } from '../i18n/messages';
 import { buildBill } from '../jobs/outputs';
 import { canSetUp } from '../kb/kb';
@@ -220,6 +220,15 @@ const S = {
     mr: (f, p) => `${p.who} यांना WhatsApp वर पाठवू: ${p.what}${p.amount !== undefined ? `, ${f.rs(p.amount)}` : ''}, बिल ${p.bill}, पावतीसह? ${f.yes} की ${f.no}?`,
     kn: (f, p) => `${p.who} ಅವರಿಗೆ WhatsApp ನಲ್ಲಿ ಕಳುಹಿಸಲೇ: ${p.what}${p.amount !== undefined ? `, ${f.rs(p.amount)}` : ''}, ಬಿಲ್ ${p.bill}, ರಸೀದಿ ಜೊತೆ? ${f.yes} ಅಥವಾ ${f.no}?`,
   } as Tpl<{ who: string; what: string; amount?: number; bill: string }>,
+  /** The same bill already went to this number: sending again only on a fresh "yes". */
+  sentBefore: {
+    hinglish: (_f, p) => `Ye bill (${p.bill}) ${p.who} ko pehle hi bheja ja chuka hai, ${p.time} baje. Dobara bhejun? Yes ya no?`,
+    hi: (_f, p) => `यह बिल (${p.bill}) ${p.who} को पहले ही भेजा जा चुका है, ${p.time} बजे। दोबारा भेजूँ? हाँ या ना?`,
+    en: (_f, p) => `This bill (${p.bill}) already went to ${p.who} at ${p.time}. Send it again? Yes or no?`,
+    gu: (f, p) => `આ બિલ (${p.bill}) ${p.who} ને ${p.time} વાગ્યે મોકલાઈ ગયું છે. ફરી મોકલું? ${f.yes} કે ${f.no}?`,
+    mr: (f, p) => `हे बिल (${p.bill}) ${p.who} यांना ${p.time} वाजता आधीच पाठवले आहे. पुन्हा पाठवू? ${f.yes} की ${f.no}?`,
+    kn: (f, p) => `ಈ ಬಿಲ್ (${p.bill}) ಈಗಾಗಲೇ ${p.time} ಕ್ಕೆ ${p.who} ಅವರಿಗೆ ಹೋಗಿದೆ. ಮತ್ತೆ ಕಳುಹಿಸಲೇ? ${f.yes} ಅಥವಾ ${f.no}?`,
+  } as Tpl<{ who: string; bill: string; time: string }>,
   notSetUp: {
     hinglish: (_f, p) => `${p.what} ka record mil gaya. Lekin WhatsApp bhejne ki key set nahi hai (WHATSAPP_TOKEN), isliye maine kuch nahi bheja. Neeche WhatsApp kholkar aap khud ${p.who} ko bhej sakte ho.`,
     hi: (_f, p) => `${p.what} का रिकॉर्ड मिल गया। लेकिन WhatsApp भेजने की key सेट नहीं है (WHATSAPP_TOKEN), इसलिए मैंने कुछ नहीं भेजा। नीचे WhatsApp खोलकर आप ख़ुद ${p.who} को भेज सकते हैं।`,
@@ -302,6 +311,14 @@ const WHY: Record<Reason, Record<Lang, (who: string) => string>> = {
     gu: () => 'WhatsApp એ શોપનું ટોકન નકાર્યું. સર્વરનું WHATSAPP_TOKEN તપાસાવો.',
     mr: () => 'WhatsApp ने दुकानाचा टोकन नाकारला. सर्व्हरचा WHATSAPP_TOKEN तपासा.',
     kn: () => 'WhatsApp ಅಂಗಡಿಯ ಟೋಕನ್ ನಿರಾಕರಿಸಿದೆ. ಸರ್ವರ್‌ನ WHATSAPP_TOKEN ಪರಿಶೀಲಿಸಿ.',
+  },
+  template_rejected: {
+    hinglish: () => 'WhatsApp ne bill ka template mana kar diya. Server ka WHATSAPP_RECEIPT_TEMPLATE (naam, bhasha, 3 variable) check karwao.',
+    hi: () => 'WhatsApp ने बिल का टेम्पलेट मना कर दिया। सर्वर का WHATSAPP_RECEIPT_TEMPLATE (नाम, भाषा, 3 वेरिएबल) जाँचें।',
+    en: () => 'WhatsApp refused the bill template. Have the server WHATSAPP_RECEIPT_TEMPLATE checked (its name, language and 3 variables).',
+    gu: () => 'WhatsApp એ બિલનું ટેમ્પલેટ નકાર્યું. સર્વરનું WHATSAPP_RECEIPT_TEMPLATE (નામ, ભાષા, 3 વેરિએબલ) તપાસાવો.',
+    mr: () => 'WhatsApp ने बिलाचा टेम्पलेट नाकारला. सर्व्हरचा WHATSAPP_RECEIPT_TEMPLATE (नाव, भाषा, 3 व्हेरिएबल) तपासा.',
+    kn: () => 'WhatsApp ಬಿಲ್ ಟೆಂಪ್ಲೇಟ್ ನಿರಾಕರಿಸಿದೆ. ಸರ್ವರ್‌ನ WHATSAPP_RECEIPT_TEMPLATE (ಹೆಸರು, ಭಾಷೆ, 3 ವೇರಿಯಬಲ್) ಪರಿಶೀಲಿಸಿ.',
   },
   window_closed: {
     hinglish: (who) => `WhatsApp aise message tabhi deta hai jab ${who} ne pichhle 24 ghante mein shop ke WhatsApp number par message kiya ho. ${who} ek message bhejein, phir dobara bolo.`,
@@ -431,17 +448,20 @@ export function detectSendToNumber(ctx: Ctx, parsed: Parsed): string | undefined
 /** The customer's bill, as WhatsApp text, with the receipt. */
 function billRequest(ctx: Ctx, job: Job, to: string): SendRequest {
   const bill = buildBill(ctx.db, job, ctx.lang, shopOf(ctx.db));
+  const f = fmtOf(ctx);
   return {
     to,
     text: bill.text,
     receipt: { filename: `receipt-${bill.billNo.replace(/[^\w.-]/g, '_')}.txt`, body: bill.text.replace(/\*/g, ''), caption: `${CAPTION[ctx.lang]} ${bill.billNo}` },
+    // For a customer who never wrote to the shop's number: the approved template's three variables.
+    fields: { summary: [jobLabel(ctx.lang, f, job), job.fix ? fixDone(makeFmt(ctx.lang, 'show'), job.fix) : ''].filter(Boolean).join(', '), amount: rupees(job.amount ?? 0), billNo: bill.billNo },
   };
 }
 
-export function startSendToNumber(ctx: Ctx, number: string): void {
-  // The job just saved here, or else this person's latest finished job.
+export function startSendToNumber(ctx: Ctx, number: string, forJob?: Job): void {
+  // The job named (just saved from this same line), or the job just saved here, or else this person's latest finished job.
   const saved = ctx.convo.lastSave ? ctx.db.jobs.find((j) => j.id === ctx.convo.lastSave?.jobId && isDone(j)) : undefined;
-  const job = saved ?? jobsInScope(ctx)[0];
+  const job = forJob ?? saved ?? jobsInScope(ctx)[0];
   if (!job) {
     ctx.convo.pending = null;
     reply(ctx, S.noBillYet, undefined, { tone: 'info' });
@@ -463,6 +483,13 @@ export function startSendToNumber(ctx: Ctx, number: string): void {
     return;
   }
   ctx.convo.pending = { kind: 'confirm_send', send: { toNumber: to, jobId: job.id, receipt: true } };
+  // Said again (a retry, a repeat): it already went, so it is sent again only if asked again.
+  const before = (job.sent ?? []).filter((s) => s.to === to && s.status !== 'failed').at(-1);
+  if (before) {
+    const time = new Date(before.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+    reply(ctx, S.sentBefore, { who: shown, bill: job.billNo ?? job.id, time }, { tone: 'question', choices: yesNoChoices(), card: { type: 'send', jobId: job.id, to: '', toNumber: shown, status: 'confirm', text: request.text } });
+    return;
+  }
   reply(ctx, S.confirm, { who: shown, what, amount: job.amount, bill: job.billNo ?? job.id }, {
     tone: 'question',
     choices: yesNoChoices(),
@@ -528,7 +555,9 @@ export function technicianSendResult(source: DB, userId: string, sendId: string,
   const toNumber = pending.send.toNumber ? prettyNumber(pending.send.toNumber) : undefined;
   const who = recipient?.name ?? toNumber ?? '';
   if (result.status === 'ok' && job) {
-    job.sent = [...(job.sent ?? []), { to: (pending.send.to ?? pending.send.toNumber) as string, by: ctx.user.id, at: now, channel: 'whatsapp', messages: result.messageIds.length }];
+    // "Accepted": WhatsApp took it for delivery. Delivered and read come later, only by webhook.
+    job.sent = [...(job.sent ?? []), { to: (pending.send.to ?? pending.send.toNumber) as string, by: ctx.user.id, at: now, channel: 'whatsapp', messages: result.messageIds.length, ids: [...result.messageIds], status: 'accepted', statusAt: now }];
+    delete job.sendFailed;
     reply(ctx, S.sent, { who, count: result.messageIds.length }, {
       tone: 'success',
       card: { type: 'send', jobId: job.id, to: pending.send.to ?? '', toNumber, status: 'sent', text: pending.request.text },
@@ -537,6 +566,8 @@ export function technicianSendResult(source: DB, userId: string, sendId: string,
   }
   const reason = result.status === 'error' ? result.reason : 'error';
   const partial = result.status === 'error' && result.sent > 0;
+  // Kept on the job: its records show that the bill did not go, and why.
+  if (job) job.sendFailed = { to: (pending.send.to ?? pending.send.toNumber) as string, at: now, reason };
   const tpl = reason === 'interrupted' ? S.unknown : S.failed;
   reply(ctx, tpl, { why: per((lang) => WHY[reason][lang](who)), partial }, {
     tone: 'warning',

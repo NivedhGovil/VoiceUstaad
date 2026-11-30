@@ -9,6 +9,7 @@ import { buildBill, buildDiagnostic, buildHisaab, buildSkill, formatDate, warran
 import { verificationOf } from '../kb/kb';
 import { JobLine, SafetyBox, Slots, VerifyChip } from './cards';
 import { SourceBadge } from './Conversation';
+import { ReceiptStatus } from './ReceiptStatus';
 import { useApp } from './context';
 import { AlertIcon, BadgeIcon, CardIcon, ChatIcon, CopyIcon, MailIcon, RupeeIcon, ShareIcon } from './icons';
 import { Button, Field, Row, Sheet, StatusChip } from './kit';
@@ -351,6 +352,7 @@ export function JobSheet({ jobId }: { jobId: string }) {
         <Row label={t('job.warranty')} value={warrantyText(job.warrantyMonths, lang)} missing={t('hisaab.notRecorded')} />
         <Row label={t('job.technician')} value={tech} missing={missing} />
       </div>
+      <ReceiptStatus job={job} />
       {job.statement && (
         <p className="quote">
           <span className="quote__by">{t('job.statement')}</span>“{job.statement}”

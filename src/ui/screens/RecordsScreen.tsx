@@ -15,6 +15,7 @@ import { foldKey } from '../../nlu/normalize';
 import { SourceBadge } from '../Conversation';
 import { JobLine, Slots, SolvedChip, VerifyChip } from '../cards';
 import { useApp } from '../context';
+import { ReceiptStatus } from '../ReceiptStatus';
 import { BookIcon, ChevronRight, ClipboardIcon, MapIcon, PlusIcon, RupeeIcon, SearchIcon, ShieldIcon, StampIcon, TrashIcon, UserIcon, UsersIcon } from '../icons';
 import { Button, Field, Row, StatusChip } from '../kit';
 
@@ -476,6 +477,7 @@ function JobDetail({ jobId, open }: { jobId: string; open: Open }) {
         <Row label={t('job.warranty')} value={buildHisaab(db, job, lang).warranty} missing={missing} />
         <Row label={t('jd.payment')} value={job.payment ? t(`hisaab.${job.payment}`) : ''} missing={missing} />
       </div>
+      <ReceiptStatus job={job} />
       {job.statement && (
         <p className="quote">
           <span className="quote__by">{t('job.statement')}</span>“{job.statement}”
