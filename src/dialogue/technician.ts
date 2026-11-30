@@ -1670,33 +1670,36 @@ function saveJob(ctx: Ctx, draft: JobDraft, quiet = false): Job {
   if (!record) {
     // An Ustaad's own work on a machine he covers needs nobody else's yes.
     const byUstaad = user.role === 'ustaad' && ustaadIdFor(db, user.id, machine) === user.id;
-    // A fix that worked on the job is trusted at once: it does not wait in the Ustaad's queue.
-    // His time is for what was not solved. He can still reject it or send it back from Records.
+    // A fix that worked on a job with its fault named is a trial: suggested, and not in the
+    // Ustaad's queue. It is trusted when it works on a second job for the same fault (below).
     // Without a fault it vouches for nothing yet: the Ustaad says what it fixed.
-    const trust = byUstaad || draft.symptoms.some(isFault);
+    const named = draft.symptoms.some(isFault);
     const created: FixRecord = {
       id: newId(db, 'fix', 'F', 3),
       machine,
       brand: draft.brand,
       symptoms: [...draft.symptoms],
       fix,
-      status: trust ? 'approved' : 'pending',
+      status: byUstaad ? 'approved' : 'pending',
       origin: 'job',
       submittedBy: user.id,
       submittedAt: now,
       statement: draft.statement,
-      ...(byUstaad ? { decidedBy: user.id, decidedAt: now } : trust ? { trusted: 'worked' as const, decidedAt: now } : {}),
+      ...(byUstaad ? { decidedBy: user.id, decidedAt: now } : named ? { trial: true as const } : {}),
     };
     db.fixes.push(created);
     record = created;
     createdFixRecordId = created.id;
   }
-  // A fix still waiting for the Ustaad that has now worked on a job is trusted too, unless it
-  // was sent back (customers came back) or he asked for more detail: those stay with him.
+  // The same fix working on a second job for this fault makes it the shop's trusted knowledge,
+  // with no approval needed. One sent back (customers came back) or that the Ustaad asked
+  // about stays with him.
   let fixBefore: FixRecord | undefined;
-  if (record.status === 'pending' && !record.recheck && !record.infoRequest && draft.symptoms.some(isFault)) {
+  const earlierJobs = db.jobs.filter((j) => j.status === 'done' && j.fixRecordId === record.id && j.id !== draft.openJobId).length;
+  if (record.status === 'pending' && !record.recheck && !record.infoRequest && draft.symptoms.some(isFault) && earlierJobs >= 1) {
     fixBefore = structuredClone(record);
     Object.assign(record, { status: 'approved', trusted: 'worked', decidedAt: now });
+    delete record.trial;
   }
 
   const open = draft.openJobId ? db.jobs.find((j) => j.id === draft.openJobId && j.status === 'open') : undefined;
@@ -1830,6 +1833,7 @@ function recordSolved(ctx: Ctx, info: SolvedInfo, fix?: FixKey, amount?: number)
     ctx.convo.lastSave = { jobId: job.id, previous, at: now };
   }
   job.solvedWith = info.with;
+  if (info.questionId) job.questionId = info.questionId;
   if (amount !== undefined) {
     ctx.convo.pending = null;
     reply(ctx, SOLVED.savedAll, { how: per((lang) => SOLVED_HOW[info.with][lang]), amount: rupees(amount) }, { tone: 'success', card: { type: 'job_done', jobId: job.id } });

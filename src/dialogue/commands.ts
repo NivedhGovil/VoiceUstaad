@@ -2,7 +2,7 @@ import type { Command, CommandPeriod, Job, Lang, ResultRow, User } from '../doma
 import { customerName, fixDone, machinePhrase, makeFmt, type Fmt } from '../i18n/format';
 import type { Tpl } from '../i18n/messages';
 import { formatDate } from '../jobs/outputs';
-import { canSetUp, reviewerOfFix, ustaadQueue, verificationOf } from '../kb/kb';
+import { canSetUp, isTrial, reviewerOfFix, ustaadQueue, verificationOf } from '../kb/kb';
 import {
   isDone, jobStats, jobTime, leaderboard, pendingPayments, periodStart, technicianStats, topFaults, type Period,
 } from '../kb/stats';
@@ -267,35 +267,41 @@ const M = {
   fixStatus: {
     hinglish: (_f, p) =>
       p.state === 'none' ? 'Aapka koi fix manzoori ke liye nahi gaya.'
+      : p.state === 'trial' ? `Aapka fix, ${p.what}, ek job par kaam kiya. Ek aur job par kaam kare toh pakka ho jayega.`
       : p.state === 'pending' ? `Aapka fix, ${p.what}, abhi ${p.ustaad} ke paas hai. Manzoori baaki.`
       : p.state === 'verified' ? `Aapka fix, ${p.what}, pakka hai.`
       : `Aapka fix, ${p.what}, ${p.ustaad} ne reject kiya. Ye record mein nahi gaya.`,
     hi: (_f, p) =>
       p.state === 'none' ? 'आपका कोई फ़िक्स मंज़ूरी के लिए नहीं गया।'
+      : p.state === 'trial' ? `आपका फ़िक्स, ${p.what}, एक जॉब पर काम किया। एक और जॉब पर काम करे तो पक्का हो जाएगा।`
       : p.state === 'pending' ? `आपका फ़िक्स, ${p.what}, अभी ${p.ustaad} के पास है। मंज़ूरी बाक़ी।`
       : p.state === 'verified' ? `आपका फ़िक्स, ${p.what}, पक्का है।`
       : `आपका फ़िक्स, ${p.what}, ${p.ustaad} ने रिजेक्ट किया। यह रिकॉर्ड में नहीं गया।`,
     en: (_f, p) =>
       p.state === 'none' ? 'None of your fixes is waiting for approval.'
+      : p.state === 'trial' ? `Your fix, ${p.what}, has worked on one job. One more and it is trusted.`
       : p.state === 'pending' ? `Your fix, ${p.what}, is with ${p.ustaad}, waiting for approval.`
       : p.state === 'verified' ? `Your fix, ${p.what}, is approved.`
       : `Your fix, ${p.what}, was rejected by ${p.ustaad}. It is not in the record.`,
     gu: (_f, p) =>
       p.state === 'none' ? 'તમારો કોઈ ફિક્સ મંજૂરી માટે ગયો નથી.'
+      : p.state === 'trial' ? `તમારો ફિક્સ, ${p.what}, એક જોબ પર કામ કર્યો. એક વધુ જોબ પર કામ કરે તો પાકો થશે.`
       : p.state === 'pending' ? `તમારો ફિક્સ, ${p.what}, હમણાં ${p.ustaad} પાસે છે. મંજૂરી બાકી.`
       : p.state === 'verified' ? `તમારો ફિક્સ, ${p.what}, પાકો છે.`
       : `તમારો ફિક્સ, ${p.what}, ${p.ustaad} એ રિજેક્ટ કર્યો. તે રેકોર્ડમાં ગયો નથી.`,
     mr: (_f, p) =>
       p.state === 'none' ? 'तुमचा कोणताही फिक्स मंजुरीसाठी गेलेला नाही.'
+      : p.state === 'trial' ? `तुमचा फिक्स, ${p.what}, एका कामावर चालला. आणखी एकावर चालला तर पक्का होईल.`
       : p.state === 'pending' ? `तुमचा फिक्स, ${p.what}, सध्या ${p.ustaad} यांच्याकडे आहे. मंजुरी बाकी.`
       : p.state === 'verified' ? `तुमचा फिक्स, ${p.what}, पक्का आहे.`
       : `तुमचा फिक्स, ${p.what}, ${p.ustaad} यांनी नाकारला. तो रेकॉर्डमध्ये गेला नाही.`,
     kn: (_f, p) =>
       p.state === 'none' ? 'ನಿಮ್ಮ ಯಾವ ಫಿಕ್ಸ್ ಕೂಡ ಅನುಮೋದನೆಗೆ ಹೋಗಿಲ್ಲ.'
+      : p.state === 'trial' ? `ನಿಮ್ಮ ಫಿಕ್ಸ್, ${p.what}, ಒಂದು ಕೆಲಸದಲ್ಲಿ ಫಲಿಸಿದೆ. ಇನ್ನೊಂದರಲ್ಲಿ ಫಲಿಸಿದರೆ ಖಚಿತವಾಗುತ್ತದೆ.`
       : p.state === 'pending' ? `ನಿಮ್ಮ ಫಿಕ್ಸ್, ${p.what}, ಈಗ ${p.ustaad} ಅವರ ಬಳಿ ಇದೆ. ಅನುಮೋದನೆ ಬಾಕಿ.`
       : p.state === 'verified' ? `ನಿಮ್ಮ ಫಿಕ್ಸ್, ${p.what}, ಖಚಿತವಾಗಿದೆ.`
       : `ನಿಮ್ಮ ಫಿಕ್ಸ್, ${p.what}, ಅನ್ನು ${p.ustaad} ತಿರಸ್ಕರಿಸಿದ್ದಾರೆ. ಇದು ದಾಖಲೆಗೆ ಸೇರಿಲ್ಲ.`,
-  } as T<{ state: 'none' | 'pending' | 'verified' | 'rejected'; what: string; ustaad: string }>,
+  } as T<{ state: 'none' | 'trial' | 'pending' | 'verified' | 'rejected'; what: string; ustaad: string }>,
   confirmComplete: {
     hinglish: (_f, p) => `${p.what} ka kaam poora mark karun? Yes ya no?`,
     hi: (_f, p) => `${p.what} का काम पूरा मार्क करूँ? हाँ या ना?`,
@@ -452,7 +458,7 @@ export function answerCommand(ctx: Ctx, command: Command): void {
       reply(
         ctx,
         M.fixStatus,
-        { state: state === 'none' || !job ? 'none' : state, what: job ? [machinePhrase(f, job.machine, job.brand), job.fix ? fixDone(f, job.fix) : ''].join(', ') : '', ustaad },
+        { state: state === 'none' || !job ? 'none' : state === 'pending' && record && isTrial(record) ? 'trial' : state, what: job ? [machinePhrase(f, job.machine, job.brand), job.fix ? fixDone(f, job.fix) : ''].join(', ') : '', ustaad },
         { tone: 'info', card: job ? { type: 'results', rows: [{ kind: 'job', jobId: job.id }], open: { section: 'approvals' } } : undefined },
       );
       return;

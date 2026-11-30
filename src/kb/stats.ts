@@ -301,3 +301,157 @@ export const pendingPayments = (db: DB): Job[] =>
   db.jobs.filter((job) => isDone(job) && job.payment === 'due').sort((a, b) => jobTime(b) - jobTime(a));
 
 export const DAY_MS = DAY;
+
+/* ------------------------------------------------------------------ */
+/* Reports for the owner: help from the Ustaad, speed, trend, money     */
+/* ------------------------------------------------------------------ */
+
+/** The middle value (the median), or undefined for none. */
+export function middle(values: number[]): number | undefined {
+  if (!values.length) return undefined;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+}
+
+/** Rounds of back and forth a question took: the question itself, plus each time it came back. */
+export const roundsOf = (q: DB['questions'][number]): number => 1 + (q.followUps?.length ?? 0);
+
+/** One person's work in a period, and the help they needed. Counted from the records only. */
+export interface TechReport {
+  user: User;
+  /** Jobs completed. */
+  done: number;
+  /** Sum of the amounts on those jobs. */
+  billed: number;
+  /** Problems sent to the Ustaad (questions asked). */
+  asked: number;
+  /** Of those, answered. */
+  answered: number;
+  /** Jobs completed with the Ustaad's answer. */
+  solvedByUstaad: number;
+  /** Jobs solved from the shop's records, the guide or the internet (no Ustaad needed). */
+  solvedWithoutUstaad: number;
+  /** Share of this person's problems that went to the Ustaad: asked ÷ (done + still waiting). */
+  share?: number;
+  /** Middle time from asking to the Ustaad's answer. */
+  waitMs?: number;
+  /** Middle time from asking to the job being done (jobs linked to their question). */
+  resolveMs?: number;
+  /** Average rounds of back and forth per answered question. */
+  rounds?: number;
+}
+
+const inPeriod = (at: number | undefined, since: number, until: number) => at !== undefined && at >= since && at < until;
+
+export function techReport(db: DB, user: User, since = 0, until = Infinity): TechReport {
+  const jobs = db.jobs.filter((j) => isDone(j) && j.technicianId === user.id && inPeriod(j.doneAt, since, until));
+  const questions = db.questions.filter((q) => q.askedBy === user.id && inPeriod(q.askedAt, since, until));
+  const answered = questions.filter((q) => q.answer);
+  const waiting = questions.filter((q) => q.status === 'pending').length;
+  const solvedByUstaad = jobs.filter((j) => j.solvedWith === 'ustaad').length;
+  const resolve = jobs
+    .map((j) => {
+      const q = j.questionId ? db.questions.find((x) => x.id === j.questionId) : undefined;
+      return q && j.doneAt !== undefined ? j.doneAt - q.askedAt : undefined;
+    })
+    .filter((ms): ms is number => ms !== undefined && ms >= 0);
+  const problems = jobs.length + waiting;
+  return {
+    user,
+    done: jobs.length,
+    billed: jobs.reduce((sum, j) => sum + (j.amount ?? 0), 0),
+    asked: questions.length,
+    answered: answered.length,
+    solvedByUstaad,
+    solvedWithoutUstaad: jobs.filter((j) => j.solvedWith && j.solvedWith !== 'ustaad').length,
+    share: problems ? Math.min(1, questions.length / problems) : undefined,
+    waitMs: middle(answered.map((q) => (q.answer as { at: number }).at - q.askedAt).filter((ms) => ms >= 0)),
+    resolveMs: middle(resolve),
+    rounds: answered.length ? answered.reduce((sum, q) => sum + roundsOf(q), 0) / answered.length : undefined,
+  };
+}
+
+/** Everyone who did jobs or asked in the period, most jobs first. */
+export function teamReport(db: DB, since = 0, until = Infinity): TechReport[] {
+  return db.users
+    .filter((u) => u.role !== 'ustaad' || db.jobs.some((j) => j.technicianId === u.id))
+    .map((u) => techReport(db, u, since, until))
+    .filter((r) => r.done > 0 || r.asked > 0 || (r.user.role === 'technician' && r.user.active !== false))
+    .sort((a, b) => b.done - a.done || b.billed - a.billed || a.user.name.localeCompare(b.user.name));
+}
+
+/** How the Ustaad is helping: answers, speed, what is waiting. */
+export interface UstaadReport {
+  user: User;
+  answered: number;
+  /** Middle time from a question arriving to his answer. */
+  responseMs?: number;
+  /** The slowest answer in the period. */
+  slowestMs?: number;
+  /** Waiting for him now, and since when the oldest has waited. */
+  waiting: number;
+  oldestWaitingAt?: number;
+}
+
+export function ustaadReport(db: DB, since = 0, until = Infinity, now = Date.now()): UstaadReport[] {
+  return db.users
+    .filter((u) => u.role === 'ustaad' && u.active !== false)
+    .map((u) => {
+      const answered = db.questions.filter((q) => q.answer?.by === u.id && inPeriod(q.answer.at, since, until));
+      const times = answered.map((q) => (q.answer as { at: number }).at - q.askedAt).filter((ms) => ms >= 0);
+      const waiting = db.questions.filter((q) => q.status === 'pending' && q.ustaadId === u.id);
+      const oldest = waiting.length ? Math.min(...waiting.map((q) => q.askedAt)) : undefined;
+      return {
+        user: u,
+        answered: answered.length,
+        responseMs: middle(times),
+        slowestMs: times.length ? Math.max(...times) : undefined,
+        waiting: waiting.length,
+        oldestWaitingAt: oldest !== undefined && oldest <= now ? oldest : undefined,
+      };
+    });
+}
+
+/** Week by week: problems, how many went to the Ustaad, and the share. Oldest week first. */
+export interface HelpWeek {
+  start: number;
+  /** Jobs done that week. */
+  done: number;
+  /** Questions sent to the Ustaad that week. */
+  asked: number;
+  share?: number;
+}
+
+export function helpTrend(db: DB, weeks = 8, now = Date.now()): HelpWeek[] {
+  const thisWeek = periodStart('week', now);
+  const out: HelpWeek[] = [];
+  for (let i = weeks - 1; i >= 0; i--) {
+    const start = thisWeek - i * 7 * DAY;
+    const end = start + 7 * DAY;
+    const done = db.jobs.filter((j) => isDone(j) && inPeriod(j.doneAt, start, end)).length;
+    const asked = db.questions.filter((q) => inPeriod(q.askedAt, start, end)).length;
+    const problems = done + asked;
+    out.push({ start, done, asked, share: problems ? asked / problems : undefined });
+  }
+  return out;
+}
+
+/**
+ * Is the help needed going down? The share in the last half of the weeks against the
+ * first half. Says nothing ("unknown") until both halves have at least five problems,
+ * so a handful of jobs never reads as a trend.
+ */
+export function helpDirection(weeks: HelpWeek[]): 'down' | 'up' | 'flat' | 'unknown' {
+  const half = Math.floor(weeks.length / 2);
+  const sum = (list: HelpWeek[]) => list.reduce((acc, w) => ({ done: acc.done + w.done, asked: acc.asked + w.asked }), { done: 0, asked: 0 });
+  const early = sum(weeks.slice(0, half));
+  const late = sum(weeks.slice(half));
+  const n1 = early.done + early.asked;
+  const n2 = late.done + late.asked;
+  if (n1 < 5 || n2 < 5) return 'unknown';
+  const s1 = early.asked / n1;
+  const s2 = late.asked / n2;
+  if (Math.abs(s2 - s1) < 0.05) return 'flat';
+  return s2 < s1 ? 'down' : 'up';
+}

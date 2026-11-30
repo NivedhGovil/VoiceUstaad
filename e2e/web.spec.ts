@@ -114,7 +114,7 @@ test('a back-and-forth, and then the standard line when it still does not work',
   await expect(page.getByTestId('question-web').last()).toContainText('Toh stirrer motor dekho');
 });
 
-test('it worked: the job is saved by itself, and its fix still waits for the Ustaad', async ({ page }) => {
+test('it worked: the job is saved by itself; its fix is a trial, not sent to the Ustaad', async ({ page }) => {
   await internet(page, [{ text: MICA, sources: SOURCES }]);
   await open(page);
   await say(page, 'IFB microwave mein sparking');
@@ -124,8 +124,9 @@ test('it worked: the job is saved by itself, and its fix still waits for the Ust
   await expectReply(page, 'Badhiya! Kis cheez se kaam bana? Record mein wahi likhunga.');
   await say(page, 'mica sheet badli, 250 rupaye');
   await expectReply(page, 'Record mein daal diya, ₹250 ke saath. Bill tayyar hai.');
-  // An internet suggestion does not make a fix verified.
-  await expect(page.getByTestId('job-done-card')).toContainText('Approval baaki');
+  // Worked on one job: trusted after one more, and nothing waits for the Ustaad.
+  await expect(page.getByTestId('job-done-card')).toContainText('Ek job par kaam kiya');
+  await expect(page.getByTestId('job-done-card')).not.toContainText('Approval baaki');
 });
 
 test('nothing found, or the search fails: it says so and goes to the standard line', async ({ page }) => {

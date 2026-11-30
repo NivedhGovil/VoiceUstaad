@@ -7,9 +7,9 @@ export const S2 = {
   // --- welcome ---
   'welcome.title': ['Voice Ustaad, aapki dukaan ke liye', 'वॉइस उस्ताद, आपकी दुकान के लिए', 'Voice Ustaad for your repair shop'],
   'welcome.sub': [
-    'Technician bolkar poochhte hain. Jawab aapki dukaan ke apne kaam se aata hai; jo fix kaam kar gaya wo turant sabke liye, aur jo hal nahi hua wahi Ustaad ke paas.',
-    'टेक्नीशियन बोलकर पूछते हैं। जवाब आपकी दुकान के अपने काम से आता है; जो फ़िक्स काम कर गया वह तुरंत सबके लिए, और जो हल नहीं हुआ वही उस्ताद के पास।',
-    "Technicians ask out loud. Answers come from your shop's own jobs; a fix that works is shared at once, and only what is not solved goes to your Ustaad.",
+    'Technician bolkar poochhte hain. Jawab aapki dukaan ke apne kaam se aata hai; jo fix do job par kaam kar gaya wo sabke liye pakka, aur jo hal nahi hua wahi Ustaad ke paas.',
+    'टेक्नीशियन बोलकर पूछते हैं। जवाब आपकी दुकान के अपने काम से आता है; जो फ़िक्स दो जॉब पर काम कर गया वह सबके लिए पक्का, और जो हल नहीं हुआ वही उस्ताद के पास।',
+    "Technicians ask out loud. Answers come from your shop's own jobs; a fix that works on two jobs is trusted for everyone, and only what is not solved goes to your Ustaad.",
   ],
   'welcome.setup': ['Apni dukaan set up karo', 'अपनी दुकान सेट अप करें', 'Set up my shop'],
   'welcome.setup.hint': ['4 chhote kadam, lagbhag 3 minute. Koi API key nahi chahiye.', '4 छोटे कदम, लगभग 3 मिनट। कोई API key नहीं चाहिए।', 'Four short steps, about three minutes. No API keys needed.'],

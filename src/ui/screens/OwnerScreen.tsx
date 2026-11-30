@@ -4,7 +4,8 @@ import { openSheet, requestRecords } from '../../app/uiState';
 import { capitalize, customerName, fixDone, machinePhrase, makeFmt } from '../../i18n/format';
 import type { UiKey } from '../../i18n/ui';
 import { formatDate } from '../../jobs/outputs';
-import { customersOf, isDone, jobStats, jobsSince, jobTime, leaderboard, periodStart, type Period } from '../../kb/stats';
+import { customersOf, helpDirection, helpTrend, isDone, jobStats, jobsSince, jobTime, periodStart, teamReport, ustaadReport, type Period } from '../../kb/stats';
+import { awaitsUstaad } from '../../kb/kb';
 import { useApp } from '../context';
 import { Face } from '../faces';
 import { AlertIcon, BadgeIcon, ChevronRight, ClipboardIcon, ClockIcon, HomeIcon, RupeeIcon, StampIcon, StoreIcon, UsersIcon, WrenchIcon } from '../icons';
@@ -34,11 +35,10 @@ export function OwnerScreen() {
   const st = jobStats(db, jobs);
   const openNow = db.jobs.filter((j) => !isDone(j)).length;
   const customers = customersOf(db, jobs.filter(isDone)).length;
-  const team = leaderboard(db, since).filter((row) => row.user.role !== 'owner' || row.done > 0);
 
   // What needs the owner: counted over the whole shop, not the period, because it is still waiting.
   const all = jobStats(db);
-  const fixesWaiting = db.fixes.filter((r) => r.status === 'pending' || r.recheck).length;
+  const fixesWaiting = db.fixes.filter(awaitsUstaad).length;
   const questionsWaiting = db.questions.filter((q) => q.status === 'pending').length;
   const needs: Array<{ id: string; icon: ReactNode; text: string; go: () => void; tone: 'warn' | 'info' }> = [];
   if (all.due > 0) needs.push({ id: 'due', icon: <RupeeIcon size={18} />, text: t('own.need.due', { n: db.jobs.filter((j) => isDone(j) && j.payment === 'due').length, amount: f.rs(all.due) }), go: () => records('finance'), tone: 'warn' });
@@ -46,6 +46,16 @@ export function OwnerScreen() {
   if (fixesWaiting > 0) needs.push({ id: 'fixes', icon: <StampIcon size={18} />, text: t('own.need.fixes', { n: fixesWaiting }), go: () => records('approvals'), tone: 'info' });
   if (questionsWaiting > 0) needs.push({ id: 'questions', icon: <AlertIcon size={18} />, text: t('own.need.questions', { n: questionsWaiting }), go: () => records('approvals'), tone: 'info' });
   if (openNow > 0) needs.push({ id: 'open', icon: <ClockIcon size={18} />, text: t('own.need.open', { n: openNow }), go: () => records('jobs'), tone: 'info' });
+
+  // Reports: each person's work and the help they needed, the Ustaad's speed, and the trend.
+  const now = Date.now();
+  const report = teamReport(db, since);
+  const ustaads = ustaadReport(db, since, Infinity, now);
+  const trend = helpTrend(db, 8, now);
+  const direction = helpDirection(trend);
+  const pct = (share?: number) => (share === undefined ? '—' : `${Math.round(share * 100)}%`);
+  const dur = (ms?: number) => durationText(ms, (key) => t(key));
+  const shortDate = (at: number) => new Date(at).toLocaleDateString(lang === 'en' ? 'en-IN' : 'hi-IN', { day: 'numeric', month: 'short' });
 
   const latest = jobs.filter(isDone).sort((a, b) => jobTime(b) - jobTime(a)).slice(0, 5);
   const nameOf = (id: string) => db.users.find((u) => u.id === id)?.name ?? '';
@@ -121,23 +131,78 @@ export function OwnerScreen() {
 
       <section className="owner__card" data-testid="owner-team">
         <h2>
-          <UsersIcon size={18} /> {t('own.team')}
+          <UsersIcon size={18} /> {t('own.rep.title')}
         </h2>
-        {team.length ? (
+        {report.length ? (
           <ul className="owner__team">
-            {team.map((row) => (
-              <li key={row.user.id} data-testid="owner-team-row">
-                <Face person={row.user} size={34} />
-                <span className="owner__who">
+            {report.map((row) => (
+              <li key={row.user.id} className="owner__rep" data-testid="owner-team-row">
+                <div className="owner__repwho">
+                  <Face person={row.user} size={34} />
                   <strong>{row.user.name}</strong>
-                  <small>{t('own.person', { done: row.done, open: row.open, billed: f.rs(row.billed) })}</small>
-                </span>
+                </div>
+                <dl className="owner__stats">
+                  <Stat label={t('own.done')} value={row.done} testId="rep-done" />
+                  <Stat label={t('own.billed')} value={f.rs(row.billed)} testId="rep-billed" />
+                  <Stat label={t('own.rep.asked')} value={row.asked} testId="rep-asked" />
+                  <Stat label={t('own.rep.share')} value={pct(row.share)} testId="rep-share" />
+                  <Stat label={t('own.rep.byUstaad')} value={row.solvedByUstaad} testId="rep-by-ustaad" />
+                  <Stat label={t('own.rep.self')} value={row.solvedWithoutUstaad} testId="rep-self" />
+                  <Stat label={t('own.rep.wait')} value={dur(row.waitMs)} testId="rep-wait" />
+                  <Stat label={t('own.rep.resolve')} value={dur(row.resolveMs)} testId="rep-resolve" />
+                  <Stat label={t('own.rep.rounds')} value={row.rounds === undefined ? '—' : row.rounds.toFixed(1)} testId="rep-rounds" />
+                </dl>
               </li>
             ))}
           </ul>
         ) : (
           <p className="owner__none">{t('own.noTeam')}</p>
         )}
+        <p className="owner__note">{t('own.rep.note')}</p>
+      </section>
+
+      <section className="owner__card" data-testid="owner-ustaad">
+        <h2>
+          <StampIcon size={18} /> {t('own.ustaad.title')}
+        </h2>
+        <ul className="owner__team">
+          {ustaads.map((u) => (
+            <li key={u.user.id} className="owner__rep" data-testid="owner-ustaad-row">
+              <div className="owner__repwho">
+                <Face person={u.user} size={34} />
+                <strong>{u.user.name}</strong>
+              </div>
+              <dl className="owner__stats">
+                <Stat label={t('own.ustaad.answered')} value={u.answered} testId="ust-answered" />
+                <Stat label={t('own.ustaad.speed')} value={dur(u.responseMs)} testId="ust-speed" />
+                <Stat label={t('own.ustaad.slowest')} value={dur(u.slowestMs)} testId="ust-slowest" />
+                <Stat label={t('own.ustaad.waiting')} value={u.waiting} testId="ust-waiting" />
+              </dl>
+              {u.oldestWaitingAt !== undefined && <p className="owner__note owner__note--warn">{t('own.ustaad.oldest', { time: dur(now - u.oldestWaitingAt) })}</p>}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="owner__card" data-testid="owner-trend">
+        <h2>
+          <ClockIcon size={18} /> {t('own.trend.title')}
+        </h2>
+        <p className="owner__note">{t('own.trend.sub')}</p>
+        <div className="owner__bars" role="img" aria-label={t('own.trend.title')}>
+          {trend.map((w) => (
+            <div key={w.start} className="owner__bar" data-testid="trend-week">
+              <span className="owner__barval">{w.done + w.asked ? `${w.asked}/${w.done + w.asked}` : '—'}</span>
+              <span className="owner__bartrack">
+                <i style={{ height: `${Math.round((w.share ?? 0) * 100)}%` }} />
+              </span>
+              <span className="owner__barlabel">{shortDate(w.start)}</span>
+            </div>
+          ))}
+        </div>
+        <p className={`owner__trend owner__trend--${direction}`} data-testid="trend-direction">
+          {t(`own.trend.${direction}` as UiKey)}
+        </p>
       </section>
 
       <section className="owner__card" data-testid="owner-latest">
@@ -209,4 +274,23 @@ function Tile({ n, label, testId, big, tone }: { n: number | string; label: stri
       <span>{label}</span>
     </div>
   );
+}
+
+function Stat({ label, value, testId }: { label: string; value: number | string; testId: string }) {
+  return (
+    <div className="owner__stat" data-testid={testId}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}
+
+/** "45 min", "3 ghante", "2 din": a duration in the largest whole unit that fits. */
+export function durationText(ms: number | undefined, t: (key: UiKey) => string): string {
+  if (ms === undefined) return '—';
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  if (minutes < 60) return `${minutes} ${t('own.unit.min')}`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${hours} ${t('own.unit.hour')}`;
+  return `${Math.round(hours / 24)} ${t('own.unit.day')}`;
 }
