@@ -175,6 +175,8 @@ export function DiagnosisCard({ d, noSafety }: { d: Diagnosis; noSafety?: boolea
               : t('prov.scope.machine', { machine: f.machine(d.group.id) })}{' '}
             {approverLine(db, d, top.fix, t)}
           </small>
+          {/* Counted from the jobs themselves: how many, and how many came back for the same fault. */}
+          <small data-testid="diag-history">{t('diag.history', { total: jobs.length, back: jobs.filter((j) => (j.repeatVisits ?? 0) > 0).length })}</small>
         </div>
       )}
 
@@ -645,7 +647,7 @@ export function WebAnswerCard({ machine, brand, symptoms, sources, noSafety }: {
       </header>
       {!noSafety && <SafetyBox machine={machine} />}
       {sources.length > 0 && (
-        <details className="websources">
+        <details className="websources" open>
           <summary className="websources__label">{t('web.sources')}</summary>
           <ul>
             {sources.map((source) => (

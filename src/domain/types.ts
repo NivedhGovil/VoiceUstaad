@@ -447,6 +447,8 @@ export interface WebResult {
   status: 'found' | 'not_found' | 'ask_ustaad' | 'declined' | 'error';
   text: string;
   sources: WebSource[];
+  /** Why a search failed, when known: said to the technician in plain words. */
+  reason?: 'offline' | 'timeout' | 'unreachable' | 'busy' | 'not_set_up' | 'error';
 }
 
 export interface JobDraft {
@@ -643,7 +645,18 @@ export type TechPending =
    * question (stage "probe"), then round 2, then round 3: two fixes at a time, six at most.
    * `shown` are the guide's causes already given.
    */
-  | { kind: 'guide'; query: QuerySlots; statement: string; ruledOut: FixKey[]; round: 1 | 2 | 3; stage: 'result' | 'probe'; shown: number[]; current?: FixKey[] }
+  | {
+      kind: 'guide';
+      query: QuerySlots;
+      statement: string;
+      ruledOut: FixKey[];
+      round: 1 | 2 | 3;
+      stage: 'result' | 'probe';
+      shown: number[];
+      current?: FixKey[];
+      /** The internet searched beside the guide's checks: its answer is added, never taken as the shop's record. */
+      research?: { id: string; state: 'searching' | 'found' | 'failed'; turns: WebTurn[]; sources: WebSource[] };
+    }
   /** The Ustaad's answer has arrived: did it fix it? `needPhotos` once photos have been asked for. */
   | { kind: 'after_answer'; questionId: string; needPhotos?: boolean }
   /** A shop answer was given: did it fix it? `fix` is the fix it named. */

@@ -236,7 +236,7 @@ export const UI: UiTable = {
   'ustaad.answerText': 'उत्तर',
   'ustaad.checked': 'आधीच तपासले',
   'ustaad.webTried': 'इंटरनेटने हे सुचवले होते',
-  'web.chip': 'इंटरनेटवरून',
+  'web.chip': 'इंटरनेटवरून · दुकानाची पक्की नोंद नाही',
   'web.sources': 'हे कुठून आले',
   'web.note': 'शंका असेल तर {name} यांना विचारा.',
   'web.searching': 'बघतो आहे…',

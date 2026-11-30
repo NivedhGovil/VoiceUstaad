@@ -23,7 +23,7 @@ import { onAfterAnswer, PHOTO, workedChoices } from './photos';
 import { SOLVED, SOLVED_HOW, SOLVED_LABEL } from './solved';
 import { CHAT, detectChat, type ChatIntent } from './chat';
 import { findCode } from '../kb/errorCodes';
-import { errorCodeIn, firstRound, GUIDE_MSG, guideFor, guideSteps, machineSafety, probeText, shopLeads } from './guide';
+import { errorCodeIn, firstRound, GUIDE_MSG, guideFor, guideSteps, machineSafety, probeText, SEARCH_WHY, shopLeads } from './guide';
 import { detectSend, detectSendToNumber, onConfirmSend, onSendWhichJob, sayStillSending, sayWhatNext, startSend, startSendToNumber, whatsappNumber } from './send';
 import { answerCommand, askToConfirm, commandCancelled, detectCommand, paymentSaved, refuseCommand } from './commands';
 
@@ -712,7 +712,9 @@ function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statem
   // An error code the app's chart knows is answered from the chart even with the internet on: it is
   // instant, works offline and names its source. Any other code goes to the internet when it is on.
   const knownCode = !!query.machine && query.symptoms.includes('error_code') && !!findCode(query.machine, query.brand, errorCodeIn(statement) ?? '');
-  if (!web && !guided && !already && (!ctx.turn.web || knownCode) && startGuide(ctx, query, ruledOut, statement)) return;
+  // The guide's checks come at once; with the internet on, it is searched at the same time and its
+  // answer is added below them, with its sources (a known error code needs no search).
+  if (!web && !guided && !already && startGuide(ctx, query, ruledOut, statement, !!ctx.turn.web && !knownCode)) return;
   if (ctx.turn.web && !web && !already) {
     startWebLookup(ctx, query, ruledOut, statement, [], []);
     return;
@@ -822,6 +824,7 @@ function webChoices(_ctx: Ctx, ustaadName: string | undefined): Choice[] {
 export function technicianWebResult(source: DB, userId: string, lookupId: string, result: WebResult, now: number): DB {
   const ctx = openCtx(source, { userId, text: '', source: 'tap', now });
   const pending = ctx?.convo.pending as TechPending | null | undefined;
+  if (ctx && pending?.kind === 'guide' && pending.research?.id === lookupId && pending.research.state === 'searching') return researchResult(ctx, pending, result, now);
   if (!ctx || pending?.kind !== 'web_lookup' || pending.id !== lookupId) return source;
   const { query, statement, ruledOut, turns } = pending;
   const machine = query.machine ?? '';
@@ -852,8 +855,47 @@ export function technicianWebResult(source: DB, userId: string, lookupId: string
   }
 
   // Nothing usable: say so in one line, then the standard offer to send it to the Ustaad.
-  say(ctx, result.status === 'ask_ustaad' ? M.webNeedsUstaad : result.status === 'error' ? M.webFailed : M.webNothing, { tone: 'info' });
+  if (result.status === 'error') {
+    // Why it failed, in plain words (offline, the search sites not reached, too many searches).
+    const why = result.reason && result.reason !== 'error' ? result.reason : undefined;
+    if (why) reply(ctx, GUIDE_MSG.searchFailed, { why: per((lang) => SEARCH_WHY[why][lang]) }, { tone: 'info' });
+    else say(ctx, M.webFailed, { tone: 'info' });
+  } else say(ctx, result.status === 'ask_ustaad' ? M.webNeedsUstaad : M.webNothing, { tone: 'info' });
   offerEscalation(ctx, query, ruledOut, statement, { text: lastWebAnswer(turns) });
+  return ctx.db;
+}
+
+/**
+ * The internet's answer to a search made beside the guide's checks. It is added below them,
+ * marked as the internet's and with its sources; the guide's questions carry on as they were.
+ * A failed search says why, in one line, and leaves the checks and the Ustaad.
+ */
+function researchResult(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, result: WebResult, now: number): DB {
+  const research = pending.research as NonNullable<typeof pending.research>;
+  const { query, statement, ruledOut } = pending;
+  const machine = query.machine ?? '';
+  const ustaad = ustaadFor(ctx.db, ctx.user, machine);
+  if (result.status === 'found' && result.text.trim()) {
+    const answer = result.text.trim();
+    const turns: WebTurn[] = [{ role: 'assistant', text: answer }];
+    ctx.convo.pending = { ...pending, research: { ...research, state: 'found', turns, sources: [...result.sources] } };
+    // Kept for what comes next ("aur batao", a job logged next) as the guide's case.
+    ctx.convo.lastDiagnosis = {
+      machine, brand: query.brand, symptoms: [...query.symptoms], group: null, total: 0, fixes: [], ruledOut: [...ruledOut], statement, at: now, fromGuide: true,
+      webTurns: [...turns], webSources: [...result.sources],
+    };
+    logAnswer(ctx, machine, query.symptoms, 'internet');
+    reply(ctx, GUIDE_MSG.research, { text: answer }, {
+      tone: 'web',
+      noSafety: true,
+      card: { type: 'web_answer', machine, brand: query.brand, symptoms: [...query.symptoms], sources: [...result.sources] },
+      choices: webChoices(ctx, ustaad?.name),
+    });
+    return ctx.db;
+  }
+  ctx.convo.pending = { ...pending, research: { ...research, state: 'failed' } };
+  const reason = result.status === 'not_found' || result.status === 'declined' ? 'not_found' : result.reason ?? 'error';
+  reply(ctx, GUIDE_MSG.researchFailed, { why: per((lang) => SEARCH_WHY[reason]?.[lang] ?? SEARCH_WHY.error[lang]), ustaad: ustaad?.name ?? per((lang) => USTAAD_WORD[lang]) }, { tone: 'info', choices: webChoices(ctx, ustaad?.name) });
   return ctx.db;
 }
 
@@ -887,7 +929,7 @@ function onWebWaiting(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_looku
 /* ------------------------------------------------------------------ */
 
 /** Round one: the shop's own unconfirmed records, then the guide's two commonest causes. False when there is nothing to offer. */
-function startGuide(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: string): boolean {
+function startGuide(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: string, research = false): boolean {
   const machine = query.machine;
   if (!machine || !query.symptoms.length) return false;
   // An error code said with the fault ("U4") is read back; a known one brings its meaning and its own checks.
@@ -903,7 +945,10 @@ function startGuide(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: 
   // Every cause in the guide already checked, and nothing in the shop's records: nothing left to suggest.
   if (!steps.length) return false;
   heard(ctx);
-  ctx.convo.pending = { kind: 'guide', query, statement, ruledOut, round: 1, stage: 'result', shown, current: stepFixes(steps) };
+  ctx.convo.pending = {
+    kind: 'guide', query, statement, ruledOut, round: 1, stage: 'result', shown, current: stepFixes(steps),
+    ...(research ? { research: { id: `web-${ctx.now.toString(36)}-${nextSeq(ctx.db, 'web')}`, state: 'searching' as const, turns: [], sources: [] } } : {}),
+  };
   ctx.convo.lastDiagnosis = { machine, brand: query.brand, symptoms: [...query.symptoms], group: null, total: 0, fixes: [], ruledOut: [...ruledOut], statement, at: ctx.now, fromGuide: true };
   logAnswer(ctx, machine, query.symptoms, 'none');
   const ustaad = ustaadFor(ctx.db, ctx.user, machine);
@@ -917,6 +962,7 @@ function startGuide(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: 
       choices: webChoices(ctx, ustaad?.name),
     },
   );
+  if (research) say(ctx, GUIDE_MSG.researching, { tone: 'info' });
   return true;
 }
 
@@ -929,7 +975,9 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
   const ustaad = ustaadFor(ctx.db, ctx.user, machine);
   // What the guide suggested goes to the Ustaad as already checked.
   const tried = unique([...pending.ruledOut, ...(entry ? pending.shown.map((i) => entry.causes[i]?.part).filter(Boolean).map((part) => `replace:${part}`) : [])]) as FixKey[];
-  const toUstaad = () => offerEscalation(ctx, query, tried, statement, undefined, true);
+  // What the internet said beside the guide goes to the Ustaad with the question; it is not searched again.
+  const researched = pending.research && pending.research.state !== 'searching' ? { text: lastWebAnswer(pending.research.turns) } : undefined;
+  const toUstaad = () => offerEscalation(ctx, query, tried, statement, researched, true);
 
   if (tapped === 'escalate' || parsed.toUstaad) {
     heard(ctx);

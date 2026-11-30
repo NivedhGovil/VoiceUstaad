@@ -127,7 +127,8 @@ describe('an error code on the display', () => {
     const known = technicianTurn(createSeed(NOW), { userId: IDS.rohan, text: 'Daikin AC U4 error', source: 'typed', now: NOW + 1000, web: true });
     expect(last(known).card).toMatchObject({ type: 'guide', code: 'U4' });
     const unknown = technicianTurn(createSeed(NOW), { userId: IDS.rohan, text: 'Daikin AC ZZ9 error', source: 'typed', now: NOW + 1000, web: true });
-    expect(unknown.convos[IDS.rohan].pending).toMatchObject({ kind: 'web_lookup' });
+    // Not in the chart: the usual checks at once, and the internet searched for the code beside them.
+    expect(unknown.convos[IDS.rohan].pending).toMatchObject({ kind: 'guide', research: { state: 'searching' } });
   });
 
   it('reads codes, not model numbers', () => {
