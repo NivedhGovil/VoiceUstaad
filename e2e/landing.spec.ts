@@ -32,7 +32,7 @@ test('the page follows the chosen language, the example reply included', async (
 test('"Watch the demo" opens the demo shop and starts the guided story', async ({ page }) => {
   await page.goto('./');
   await page.getByTestId('welcome-watch').click();
-  await expect(page.getByTestId('story')).toHaveAttribute('data-act', 'problem');
+  await expect(page.getByTestId('story')).toHaveAttribute('data-act', 'ask');
   await expect(page.getByTestId('screen-technician')).toBeVisible();
 });
 

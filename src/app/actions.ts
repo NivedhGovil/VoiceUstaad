@@ -1,11 +1,22 @@
 import { askInternet, assistRequest, webAvailable, webOff } from '../assist/client';
 import { messagingAvailable, sendRecord } from '../assist/send';
 import { checkPhotos, photoRequest, photosAvailable } from '../assist/photos';
-import { technicianPhotoResult } from '../dialogue/photos';
-import { technicianSendResult } from '../dialogue/send';
-import { technicianEnter, technicianTurn, technicianWebResult, undoLastJob } from '../dialogue/technician';
-import { ustaadEnter, ustaadOpen, ustaadTurn } from '../dialogue/ustaad';
-import { newId, ustaadFor } from '../dialogue/core';
+import * as photos from '../dialogue/photos';
+import * as send from '../dialogue/send';
+import * as tech from '../dialogue/technician';
+import * as ustaad from '../dialogue/ustaad';
+import { allLangs, newId, ustaadFor } from '../dialogue/core';
+
+// Every reply is kept in all six languages, so a language change shows on screen at once.
+const technicianPhotoResult = allLangs(photos.technicianPhotoResult);
+const technicianSendResult = allLangs(send.technicianSendResult);
+const technicianEnter = allLangs(tech.technicianEnter);
+const technicianTurn = allLangs(tech.technicianTurn);
+const technicianWebResult = allLangs(tech.technicianWebResult);
+const undoLastJob = allLangs(tech.undoLastJob);
+const ustaadEnter = allLangs(ustaad.ustaadEnter);
+const ustaadOpen = allLangs(ustaad.ustaadOpen);
+const ustaadTurn = allLangs(ustaad.ustaadTurn);
 import type {
   CatalogItem, DB, Heard, InputSource, Job, Lang, LearnedWord, Payload, Role, Shop, ShopCatalog, TechPending, User, WebResult, WordTargetKind,
 } from '../domain/types';

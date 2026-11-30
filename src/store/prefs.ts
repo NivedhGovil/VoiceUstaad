@@ -42,7 +42,7 @@ export type FontChoice = 'anek' | 'mukta' | 'system';
 export const TEXT_SCALE: Record<TextSize, number> = { small: 0.86, normal: 0.93, large: 1.04, xl: 1.15 };
 
 const KEY = 'voice-ustaad:prefs:v1';
-const DEFAULTS: Prefs = { loggedIn: false, screen: 'technician', muted: false, samplesOpen: false, noiseFilter: false };
+const DEFAULTS: Prefs = { loggedIn: false, screen: 'technician', muted: false, samplesOpen: false, noiseFilter: false, textSize: 'small' };
 
 let prefs: Prefs | null = null;
 const listeners = new Set<() => void>();

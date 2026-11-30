@@ -60,7 +60,7 @@ describe('cavity light on, turntable not turning: troubleshooting before the Ust
     expect(db.jobs.find((j) => j.fix === 'replace:coupler')).toMatchObject({ amount: 150, status: 'done' });
   });
 
-  it('not fixed: one targeted question, then round 2 from the answer, then the Ustaad', () => {
+  it('not fixed: one targeted question, round 2 from the answer, round 3 with two more, then the Ustaad', () => {
     let db = tech(tech(createSeed(NOW), PLATE), 'Nahi bana', FAILED);
     expect(said(db)).toBe('Theek hai, ek sawaal se wajah chhoti karte hain: Chalu karne par coupler ghoomta hai?');
     db = tech(db, 'No');
@@ -69,12 +69,18 @@ describe('cavity light on, turntable not turning: troubleshooting before the Ust
     );
     expect(pending(db)).toMatchObject({ kind: 'guide', round: 2 });
     db = tech(db, 'Nahi bana', FAILED);
+    // Round three: the next two causes. Two at a time, six at most.
+    expect(said(db)).toMatch(/^Do aur cheezein dekho: 1\) Andar ki body \(cavity\).*2\) Wire/);
+    expect(last(db).card).toMatchObject({ type: 'guide', round: 3 });
+    expect(pending(db)).toMatchObject({ kind: 'guide', round: 3 });
+    db = tech(db, 'Nahi bana', FAILED);
     // No "record nahi", no count of rounds: just the question, once the options are used up.
     expect(said(db)).toBe('Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
     expect(db.convos[IDS.rohan].messages.some((m) => /record nahi|do round/i.test(m.text))).toBe(false);
     db = tech(db, 'yes');
     // The Ustaad sees what was already checked.
-    expect(db.questions[0].ruledOut).toEqual(['replace:coupler', 'replace:turntable_motor', 'replace:roller_ring']);
+    expect((db.questions[0].ruledOut ?? []).slice(0, 3)).toEqual(['replace:coupler', 'replace:turntable_motor', 'replace:roller_ring']);
+    expect(db.questions[0].ruledOut).toHaveLength(5);
   });
 
   it('"yes" points at the other cause: a coupler that turns means the plate or its ring', () => {

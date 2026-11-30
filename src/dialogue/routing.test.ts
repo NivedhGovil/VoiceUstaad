@@ -42,7 +42,7 @@ describe('the Ustaad varies by product', () => {
     expect(waiting(db, IDS.ramesh)).toEqual(['fix:microwave:replace:hv_capacitor']);
 
     db = ustaadEnter(db, IDS.mukesh, tick());
-    expect(said(db, IDS.mukesh)).toBe('Rohan ka sawaal: Samsung fridge mein awaaz aa rahi hai. fan motor, mounting aur screw, drip tray check ho chuka hai.');
+    expect(said(db, IDS.mukesh)).toBe('Rohan ka sawaal: Samsung fridge mein awaaz aa rahi hai. fan motor, mounting aur screw, drip tray, stand aur paaye, defrost heater check ho chuka hai.');
     db = as(db, IDS.mukesh, 'Condenser fan check karo, blade ghis gayi hogi');
     db = as(db, IDS.mukesh, 'yes');
     db = technicianEnter(db, IDS.rohan, tick());

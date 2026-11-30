@@ -14,7 +14,7 @@ import { tokenize, words } from '../nlu/normalize';
 import { parse, type Parsed } from '../nlu/parse';
 import {
   clarifyChoices, isStaleTap, learnWord, M, machineChoices, nameOf, newId, nextSeq, openCtx, parsedFromPayload,
-  logAnswer, pushUser, repeat, reply, say, sayUnclear, symptomChoices, ustaadFor, word, yesNoChoices, type Ctx,
+  logAnswer, per, pushUser, repeat, reply, say, sayUnclear, symptomChoices, ustaadFor, word, yesNoChoices, type Ctx,
 } from './core';
 import { askDrumFault, askDrumPart, readDrum, readDrumVague } from './drum';
 import { GUESS, guessFault, guessMachine } from './guess';
@@ -347,7 +347,7 @@ const USTAAD_WORD = { hinglish: 'Ustaad', hi: 'उस्ताद', en: 'Ustaad'
 
 function chatReply(ctx: Ctx, intent: ChatIntent): void {
   heard(ctx);
-  const ustaad = ustaadFor(ctx.db, ctx.user, ctx.convo.lastDiagnosis?.machine)?.name ?? USTAAD_WORD[ctx.lang];
+  const ustaad = ustaadFor(ctx.db, ctx.user, ctx.convo.lastDiagnosis?.machine)?.name ?? per((lang) => USTAAD_WORD[lang]);
   const after = !!ctx.convo.lastDiagnosis && ctx.now - ctx.convo.lastDiagnosis.at < 6 * 60 * 60_000;
   reply(ctx, CHAT[intent], { name: ctx.user.name, ustaad, after }, { tone: 'info' });
 }
@@ -507,7 +507,7 @@ function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statem
   const ustaad = ustaadFor(db, user, query.machine);
   const already = waitingQuestion(db, query);
   // Without the internet, the shop's unconfirmed records and the guide's common causes come
-  // first: two rounds of troubleshooting before the Ustaad is asked.
+  // first: up to three rounds of two before the Ustaad is asked.
   if (!web && !guided && !already && !ctx.turn.web && startGuide(ctx, query, ruledOut, statement)) return;
   if (ctx.turn.web && !web && !already) {
     startWebLookup(ctx, query, ruledOut, statement, [], []);
@@ -591,7 +591,7 @@ function startWebLookup(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], stateme
 const webAnswers = (turns: WebTurn[]): number => turns.filter((turn) => turn.role === 'assistant').length;
 const lastWebAnswer = (turns: WebTurn[]): string => [...turns].reverse().find((turn) => turn.role === 'assistant')?.text ?? '';
 
-function webChoices(ctx: Ctx, ustaadName: string | undefined): Choice[] {
+function webChoices(_ctx: Ctx, ustaadName: string | undefined): Choice[] {
   const label = {
     worked: { hinglish: 'Kaam ban gaya', hi: 'काम बन गया', en: 'It worked', gu: 'કામ થઈ ગયું', mr: 'काम झाले', kn: 'ಕೆಲಸ ಆಯಿತು' },
     failed: { hinglish: 'Nahi bana', hi: 'नहीं बना', en: 'It did not work', gu: 'ન થયું', mr: 'झाले नाही', kn: 'ಆಗಲಿಲ್ಲ' },
@@ -601,10 +601,10 @@ function webChoices(ctx: Ctx, ustaadName: string | undefined): Choice[] {
     },
   };
   const choices: Choice[] = [
-    { label: label.worked[ctx.lang], payload: { kind: 'web_worked' }, tone: 'yes' },
-    { label: label.failed[ctx.lang], payload: { kind: 'web_failed' }, tone: 'no' },
+    { label: per((lang) => label.worked[lang]), payload: { kind: 'web_worked' }, tone: 'yes' },
+    { label: per((lang) => label.failed[lang]), payload: { kind: 'web_failed' }, tone: 'no' },
   ];
-  if (ustaadName) choices.push({ label: label.send[ctx.lang], payload: { kind: 'escalate' }, tone: 'plain' });
+  if (ustaadName) choices.push({ label: per((lang) => label.send[lang]), payload: { kind: 'escalate' }, tone: 'plain' });
   return choices;
 }
 
@@ -728,7 +728,7 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
     const skip = tapped === 'skip' || /\b(pata nahi|patha nahi|maloom nahi|malum nahi|don't know|dont know|not sure)\b/i.test(ctx.turn.text);
     if (!parsed.yes && !parsed.no && !skip) {
       if (parsed.machine && parsed.machine !== machine) return fresh(ctx, parsed);
-      say(ctx, M.yesOrNo, { tone: 'question', choices: [...yesNoChoices(), { label: word('skip', ctx.lang), payload: { kind: 'skip' }, tone: 'plain' }] });
+      say(ctx, M.yesOrNo, { tone: 'question', choices: [...yesNoChoices(), { label: per((lang) => word('skip', lang)), payload: { kind: 'skip' }, tone: 'plain' }] });
       return;
     }
     // The answer points at one cause; it comes first, then any cause not yet shown.
@@ -763,9 +763,24 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
       ctx.convo.pending = { ...pending, stage: 'probe' };
       reply(ctx, GUIDE_MSG.probe, { question: probeText(entry, ctx.lang) }, {
         tone: 'question',
-        choices: [...yesNoChoices(), { label: word('skip', ctx.lang), payload: { kind: 'skip' }, tone: 'plain' }],
+        choices: [...yesNoChoices(), { label: per((lang) => word('skip', lang)), payload: { kind: 'skip' }, tone: 'plain' }],
       });
       return;
+    }
+    // Round three: the next two causes not yet tried. Three rounds of two, then the Ustaad.
+    if (pending.round === 2 && entry) {
+      const checked = pending.ruledOut.map((key) => splitFix(key).part);
+      const next = entry.causes.map((_, i) => i).filter((i) => !pending.shown.includes(i) && !checked.includes(entry.causes[i].part)).slice(0, 2);
+      if (next.length) {
+        const steps = guideSteps(entry, [], ctx.lang, next);
+        ctx.convo.pending = { ...pending, round: 3, stage: 'result', shown: unique([...pending.shown, ...next]), current: stepFixes(steps) };
+        reply(ctx, GUIDE_MSG.third, { steps, expert: steps.some((s) => s.expert) }, {
+          tone: 'answer',
+          card: { type: 'guide', machine, symptoms: [...query.symptoms], round: 3, steps },
+          choices: webChoices(ctx, ustaad?.name),
+        });
+        return;
+      }
     }
     return toUstaad();
   }
@@ -1020,7 +1035,7 @@ function ustaadChoice(ctx: Ctx, query: QuerySlots): Choice[] {
   const ustaad = ustaadFor(ctx.db, ctx.user, query.machine);
   if (!ustaad) return [];
   const label = { hinglish: `${ustaad.name} ko bhejo`, hi: `${ustaad.name} को भेजो`, en: `Send to ${ustaad.name}`, gu: `${ustaad.name} ને મોકલો`, mr: `${ustaad.name} यांना पाठवा`, kn: `${ustaad.name} ಅವರಿಗೆ ಕಳುಹಿಸಿ` };
-  return [{ label: label[ctx.lang], payload: { kind: 'escalate' }, tone: 'plain' }];
+  return [{ label: per((lang) => label[lang]), payload: { kind: 'escalate' }, tone: 'plain' }];
 }
 
 function onAskMachine(ctx: Ctx, pending: Extract<TechPending, { kind: 'ask_machine' }>, parsed: Parsed): void {
@@ -1180,7 +1195,6 @@ function attachOpenJob(ctx: Ctx, draft: JobDraft): void {
 }
 
 function fixChoices(ctx: Ctx, draft: JobDraft): Choice[] {
-  const f = makeFmt(ctx.lang, 'show');
   const counts = new Map<FixKey, number>();
   for (const job of verifiedJobs(ctx.db)) {
     if (job.machine === draft.machine && job.fix) counts.set(job.fix, (counts.get(job.fix) ?? 0) + 1);
@@ -1188,7 +1202,7 @@ function fixChoices(ctx: Ctx, draft: JobDraft): Choice[] {
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6)
-    .map(([key]) => ({ label: capitalize(fixDone(f, key)), payload: { kind: 'fix', key } as Payload, tone: 'plain' }));
+    .map(([key]) => ({ label: per((lang) => capitalize(fixDone(makeFmt(lang, 'show'), key))), payload: { kind: 'fix', key } as Payload, tone: 'plain' }));
 }
 
 function amountChoices(ctx: Ctx, draft: JobDraft): Choice[] {
@@ -1281,9 +1295,9 @@ function continueJob(ctx: Ctx, draft: JobDraft): void {
   );
 }
 
-function fieldChoices(ctx: Ctx): Choice[] {
+function fieldChoices(_ctx: Ctx): Choice[] {
   return (['machine', 'part', 'amount'] as const).map((field) => ({
-    label: word(field, ctx.lang),
+    label: per((lang) => word(field, lang)),
     payload: { kind: 'field', field },
     tone: 'plain',
   }));
@@ -1519,16 +1533,15 @@ function solved(ctx: Ctx, info: SolvedInfo): void {
 }
 
 function askWhichFix(ctx: Ctx, info: SolvedInfo): void {
-  const f = makeFmt(ctx.lang, 'show');
   // Nothing was named (an internet answer): the shop's usual fixes for this machine.
   const offered = info.fixes.length ? info.fixes : fixChoices(ctx, { technicianId: ctx.user.id, machine: info.machine, symptoms: info.symptoms, source: ctx.turn.source, statement: '' }).map((c) => (c.payload as { key: FixKey }).key).slice(0, 4);
   ctx.convo.pending = { kind: 'solved_which', solved: info };
   say(ctx, SOLVED.which, {
     tone: 'question',
     choices: [
-      ...offered.map((key): Choice => ({ label: capitalize(fixDone(f, key)), payload: { kind: 'fix', key }, tone: 'plain' })),
-      { label: SOLVED_LABEL.other[ctx.lang], payload: { kind: 'solved_other' }, tone: 'plain' },
-      { label: SOLVED_LABEL.noFix[ctx.lang], payload: { kind: 'solved_nofix' }, tone: 'plain' },
+      ...offered.map((key): Choice => ({ label: per((lang) => capitalize(fixDone(makeFmt(lang, 'show'), key))), payload: { kind: 'fix', key }, tone: 'plain' })),
+      { label: per((lang) => SOLVED_LABEL.other[lang]), payload: { kind: 'solved_other' }, tone: 'plain' },
+      { label: per((lang) => SOLVED_LABEL.noFix[lang]), payload: { kind: 'solved_nofix' }, tone: 'plain' },
     ],
   });
 }
@@ -1605,14 +1618,14 @@ function recordSolved(ctx: Ctx, info: SolvedInfo, fix?: FixKey, amount?: number)
   job.solvedWith = info.with;
   if (amount !== undefined) {
     ctx.convo.pending = null;
-    reply(ctx, SOLVED.savedAll, { how: SOLVED_HOW[info.with][ctx.lang], amount: rupees(amount) }, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
+    reply(ctx, SOLVED.savedAll, { how: per((lang) => SOLVED_HOW[info.with][lang]), amount: rupees(amount) }, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
     return;
   }
   ctx.convo.pending = { kind: 'solved_amount', jobId: job.id };
-  reply(ctx, SOLVED.saved, { how: SOLVED_HOW[info.with][ctx.lang] }, {
+  reply(ctx, SOLVED.saved, { how: per((lang) => SOLVED_HOW[info.with][lang]) }, {
     tone: 'success',
     card: { type: 'job_done', jobId: job.id },
-    choices: [...amountChoices(ctx, draft), { label: SOLVED_LABEL.later[ctx.lang], payload: { kind: 'later' }, tone: 'plain' }],
+    choices: [...amountChoices(ctx, draft), { label: per((lang) => SOLVED_LABEL.later[lang]), payload: { kind: 'later' }, tone: 'plain' }],
   });
 }
 

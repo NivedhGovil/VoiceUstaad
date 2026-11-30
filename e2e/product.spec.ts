@@ -7,29 +7,34 @@ import { answer, expectReply, login, open, replies, say, switchTo, throughGuide 
  * the owner's impact panel, customers, and the wide layout.
  */
 
-test('the guided story runs all fifteen acts on the real app, and every act is ticked from the records', async ({ page }) => {
+test('the guided story runs all eleven acts on the real app, and every act is ticked from the records', async ({ page }) => {
   test.setTimeout(150_000);
   await page.goto('./');
   await page.getByTestId('welcome-demo').click();
   await page.getByTestId('story-start').click();
   const story = page.getByTestId('story');
-  await expect(story).toHaveAttribute('data-act', 'problem');
-  const acts = [
-    'problem', 'ask', 'answer', 'gap', 'review', 'preserved', 'reuse', 'complete',
-    'bill', 'hisaab', 'guided', 'solved', 'internet', 'team', 'settings',
-  ];
+  await expect(story).toHaveAttribute('data-act', 'ask');
+  const acts = ['ask', 'gap', 'review', 'reuse', 'complete', 'bill', 'hisaab', 'solved', 'internet', 'team', 'settings'];
   for (const act of acts) {
     await expect(story).toHaveAttribute('data-act', act);
-    for (let i = 0; i < 6 && (await story.getAttribute('data-done')) !== 'yes'; i++) {
+    for (let i = 0; i < 9 && (await story.getAttribute('data-done')) !== 'yes'; i++) {
       const doIt = page.getByTestId('story-do');
       const label = await doIt.innerText();
+      const heard = await replies(page).count();
       await doIt.click();
       // The account entry opens as a sheet: choosing how it was paid is what records it.
       if (act === 'hisaab') await page.getByTestId('pay-cash').click();
       // Each move is one visible thing. Wait until the app has acted on it: the act is
-      // done, or the next move is a different one.
+      // done, the next move is a different one, or a new reply came (the same move can
+      // come twice in a row, like "Nahi bana" after the second and the third round).
       await expect
-        .poll(async () => (await story.getAttribute('data-done')) === 'yes' || ((await doIt.count()) > 0 && (await doIt.innerText()) !== label), { timeout: 8000 })
+        .poll(
+          async () =>
+            (await story.getAttribute('data-done')) === 'yes' ||
+            (await replies(page).count()) > heard ||
+            ((await doIt.count()) > 0 && (await doIt.innerText()) !== label),
+          { timeout: 8000 },
+        )
         .toBe(true);
     }
     await expect(story).toHaveAttribute('data-done', 'yes', { timeout: 8000 });

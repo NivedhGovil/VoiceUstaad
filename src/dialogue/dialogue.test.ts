@@ -398,7 +398,7 @@ describe('when Rameshbhai is free', () => {
     db = ust(db, 'yes'); // the pending Samsung fix comes first
     db = ust(db, 'next');
     // What the guide had him check comes with the question.
-    expect(said(db, IDS.ramesh)).toBe('Rohan ka sawaal: IFB microwave mein sparking. mica sheet, andar ki body (cavity) check ho chuka hai.');
+    expect(said(db, IDS.ramesh)).toBe('Rohan ka sawaal: IFB microwave mein sparking. mica sheet, andar ki body (cavity), magnetron check ho chuka hai.');
 
     db = ust(db, 'Mica sheet jal gayi hogi, badal do');
     expect(said(db, IDS.ramesh)).toBe('Jawab: Mica sheet jal gayi hogi, badal do. Yes ya no?');

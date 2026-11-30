@@ -1,8 +1,8 @@
-import type { JobDraft, PartId } from '../domain/types';
+import type { JobDraft, Lang, PartId } from '../domain/types';
 import type { Tpl } from '../i18n/messages';
 import { fold, words } from '../nlu/normalize';
 import type { Parsed } from '../nlu/parse';
-import { reply, symptomChoices, type Ctx } from './core';
+import { per, reply, symptomChoices, type Ctx } from './core';
 import { labelText } from '../i18n/format';
 import { getPart } from '../lexicon';
 
@@ -86,11 +86,12 @@ export function readDrum(parsed: Parsed): DrumReading {
 /** Ask which part was replaced, keeping everything else that was said. */
 export function askDrumPart(ctx: Ctx, said: string, draft: JobDraft): void {
   ctx.convo.pending = { kind: 'job_missing', draft, field: 'fix' };
-  const names = DRUM_PARTS.map((id) => {
+  const nameIn = (id: string, lang: Lang) => {
     const part = getPart(id);
-    return part ? labelText(part.label, ctx.lang) : id;
-  });
-  reply(ctx, T.whichPart, { said, parts: names.join(', ') }, {
+    return part ? labelText(part.label, lang) : id;
+  };
+  const names = DRUM_PARTS.map((id) => per((lang) => nameIn(id, lang)));
+  reply(ctx, T.whichPart, { said, parts: per((lang) => DRUM_PARTS.map((id) => nameIn(id, lang)).join(', ')) }, {
     tone: 'question',
     choices: DRUM_PARTS.map((id, i) => ({ label: names[i], payload: { kind: 'part', id } })),
   });

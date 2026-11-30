@@ -529,7 +529,7 @@ const FONT_FAMILY: Record<FontChoice, string> = {
 export function DisplaySheet() {
   const { t } = useApp();
   const prefs = usePrefs();
-  const size = prefs.textSize ?? 'normal';
+  const size = prefs.textSize ?? 'small';
   const font = prefs.font ?? 'anek';
   return (
     <Sheet title={t('menu.display')} closeLabel={t('close')} onClose={closeSheet} testId="display-sheet">
