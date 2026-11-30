@@ -631,7 +631,7 @@ export const UI: UiTable = {
   'voice.fallbackTag': 'બેકઅપ',
   'voice.inUse': 'વપરાશમાં',
   'voice.sarvam.on': 'ચાલુ (સર્વર પર Sarvam key સેટ છે)',
-  'voice.sarvam.off': 'બંધ: સર્વર પર SARVAM_API_KEY સેટ નથી',
+  'voice.sarvam.off': 'Key સેટ નથી (SARVAM_API_KEY): ફોનની પોતાની સ્પીચ ઓળખ ચાલે છે',
   'voice.sarvam.body': 'હિન્દી, ગુજરાતી, મરાઠી, કન્નડ, અંગ્રેજી અને મિશ્ર બોલી માટે. અવાજ સર્વરથી Sarvam ને જાય છે; એક કલાકના અવાજના લગભગ ₹30.',
   'voice.browser.body': 'કોઈ key વગર ચાલે છે. એક રેકોર્ડિંગમાં એક જ ભાષા સાંભળે છે અને મિશ્ર બોલીમાં ઓછું સચોટ છે.',
   'voice.noiseFilter': 'ઘોંઘાટ ફિલ્ટર',

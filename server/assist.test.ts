@@ -622,7 +622,8 @@ describe('POST /api/assist on the app server', () => {
       expect(await (await fetch(`${plain.url}/config.js`)).text()).toMatch(/^window\.__VU_CONFIG__ = \{("storage":true)?\};\n$/);
       const response = await fetch(`${plain.url}/api/assist`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(REQUEST) });
       expect(response.status).toBe(404);
-      expect(await response.json()).toEqual({ status: 'error', reason: 'disabled' });
+      // No error thrown: the page is told the key is not set.
+      expect(await response.json()).toEqual({ status: 'error', reason: 'disabled', message: 'Key not set: INTERNET_ANSWERS_API_KEY', key: 'INTERNET_ANSWERS_API_KEY' });
     } finally {
       plain.child.kill();
     }

@@ -10,7 +10,11 @@
 # never from this file. Without them the app runs on the browser's engines.
 services:
   voice-ustaad:
-    build: .
+    build:
+      context: .
+      args:
+        # Optional: the commit shown as the app's version. Empty is fine.
+        BUILD_COMMIT: ${BUILD_COMMIT:-}
     image: voice-ustaad:latest
     # Always build from the code in this folder, so "docker compose up" after a
     # "git pull" runs the new version, never an older image left from before.
