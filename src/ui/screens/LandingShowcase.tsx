@@ -111,7 +111,10 @@ export function InsideTheApp({ t, lang }: { t: T; lang: Lang }) {
             </span>
             <strong>{t('lp.inside.bill')}</strong>
           </header>
-          <pre className="insidecard__wa">{view.bill.text}</pre>
+          {/* A long bill scrolls inside the bubble; it can be reached and scrolled with the keyboard too. */}
+          <pre className="insidecard__wa" tabIndex={0} aria-label={t('lp.inside.bill')}>
+            {view.bill.text}
+          </pre>
           <small>{t('lp.inside.waNote')}</small>
         </figure>
         <figure className="insidecard" data-testid="lp-inside-hisaab">
