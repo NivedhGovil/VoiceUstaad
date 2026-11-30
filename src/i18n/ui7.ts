@@ -213,6 +213,8 @@ export const S7 = {
   'guide.round3': ['Round 3: do aur wajah', 'राउंड 3: दो और वजहें', 'Round 3: two more causes', 'રાઉન્ડ 3: બે વધુ કારણો', 'फेरी 3: आणखी दोन कारणे', 'ಸುತ್ತು 3: ಇನ್ನೂ ಎರಡು ಕಾರಣಗಳು'],
   'guide.src.shop': ['Shop record (pakka nahi)', 'दुकान का रिकॉर्ड (पक्का नहीं)', 'Shop record (not confirmed)', 'દુકાનનો રેકોર્ડ (પાકો નહીં)', 'दुकानाची नोंद (पक्की नाही)', 'ಅಂಗಡಿ ದಾಖಲೆ (ಖಚಿತವಿಲ್ಲ)'],
   'guide.src.history': ['Customer ki history', 'ग्राहक की हिस्ट्री', "Customer's history", 'ગ્રાહકની હિસ્ટરી', 'ग्राहकाचा इतिहास', 'ಗ್ರಾಹಕರ ಇತಿಹಾಸ'],
+  'guide.src.code': ['Error code ka matlab', 'एरर कोड का मतलब', 'For this error code', 'એરર કોડ માટે', 'या एरर कोडसाठी', 'ಈ ಎರರ್ ಕೋಡ್‌ಗೆ'],
+  'guide.code.source': ['Source: {source}', 'स्रोत: {source}', 'Source: {source}', 'સ્રોત: {source}', 'स्रोत: {source}', 'ಮೂಲ: {source}'],
   'guide.src.guide': ['Aam wajah', 'आम वजह', 'Common cause', 'સામાન્ય કારણ', 'सामान्य कारण', 'ಸಾಮಾನ್ಯ ಕಾರಣ'],
   'guide.expert': ['High voltage / gas: Ustaad ke saath hi karo', 'हाई वोल्टेज / गैस: उस्ताद के साथ ही करो', 'High voltage / gas: only with the Ustaad', 'હાઇ વોલ્ટેજ / ગેસ: ઉસ્તાદ સાથે જ કરો', 'हाय व्होल्टेज / गॅस: उस्तादांसोबतच करा', 'ಹೈ ವೋಲ್ಟೇಜ್ / ಗ್ಯಾಸ್: ಉಸ್ತಾದ್ ಜೊತೆಗೇ ಮಾಡಿ'],
   'photo.add': ['Photo jodo', 'फ़ोटो जोड़ो', 'Add photo', 'ફોટો ઉમેરો', 'फोटो जोडा', 'ಫೋಟೋ ಸೇರಿಸಿ'],

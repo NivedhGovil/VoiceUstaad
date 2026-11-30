@@ -7034,3 +7034,27 @@ html[data-font='system'] {
   font-size: var(--fs-sm);
   font-weight: 650;
 }
+/* A known error code's meaning, said first on the guide card. */
+.guide__meaning {
+  margin: 6px 0 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--ok-bg);
+  border: 1px solid #b8e2c8;
+  font-size: var(--fs-base);
+  line-height: 1.45;
+}
+.guide__meaning b {
+  margin-right: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--brand);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+.guide__meaning small {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}

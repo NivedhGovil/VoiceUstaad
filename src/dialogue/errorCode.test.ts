@@ -17,20 +17,43 @@ describe('an error code on the display', () => {
     setDeviceLang('en');
     const db = tech(createSeed(NOW), 'Daikin Inverter Window AC, U4 error code');
     const m = last(db);
-    expect(m.text).toMatch(/^Daikin AC, showing an error code \(U4\)\./);
+    // A known code: its meaning first (the root cause), then its own checks.
+    expect(m.text).toMatch(/^Daikin AC, error code U4 means a communication \(transmission\) failure between the indoor and outdoor units\./);
     expect(m.card).toMatchObject({ type: 'guide', machine: 'ac', code: 'U4', round: 1 });
+    expect(m.text).toContain('1) Reset: switch it off at the MCB');
     expect(m.choices?.map((c) => c.label)).toEqual(['It worked', 'It did not work', 'Send to Rameshbhai']);
   });
 
   it('said in Hinglish, the same', () => {
     setDeviceLang('hinglish');
     const db = tech(createSeed(NOW), 'Daikin inverter window AC mein U4 error aa raha hai');
-    expect(last(db).text).toMatch(/^Daikin AC, error code dikha raha hai \(U4\)\./);
+    expect(last(db).text).toMatch(/^Daikin AC, error code U4 ka matlab: indoor aur outdoor unit ke beech communication/);
   });
 
-  it('six checks in three rounds of two, then the Ustaad', () => {
+  it('IFB ACH: a high voltage alert, said first; with no brand said, the code tells it is IFB', () => {
     setDeviceLang('en');
-    let db = tech(createSeed(NOW), 'Daikin window AC U4 error');
+    for (const text of ['IFB washing machine ACH error', 'ACH error in washing machine']) {
+      const m = last(tech(createSeed(NOW), text));
+      expect(m.text, text).toMatch(/^IFB washing machine, error code ACH means a high voltage alert: the supply voltage is too high/);
+      expect(m.card).toMatchObject({ type: 'guide', code: 'ACH', source: expect.stringContaining('IFB') });
+    }
+  });
+
+  it('a known code goes through its own checks two at a time, with no question in between, then the Ustaad', () => {
+    setDeviceLang('en');
+    let db = tech(createSeed(NOW), 'Daikin AC U4 error');
+    db = tech(db, 'It did not work', { kind: 'web_failed' });
+    expect(last(db).card).toMatchObject({ type: 'guide', round: 2 });
+    expect(last(db).text).toContain('connecting wires between indoor and outdoor units');
+    db = tech(db, 'It did not work', { kind: 'web_failed' });
+    expect(last(db).card).toMatchObject({ type: 'guide', round: 3 });
+    db = tech(db, 'It did not work', { kind: 'web_failed' });
+    expect(last(db).text).toMatch(/Rameshbhai/);
+  });
+
+  it('an unknown code: six general checks in three rounds of two, then the Ustaad', () => {
+    setDeviceLang('en');
+    let db = tech(createSeed(NOW), 'Daikin window AC Z9 error');
     db = tech(db, 'It did not work', { kind: 'web_failed' });
     db = tech(db, 'No', { kind: 'no' });
     expect(last(db).card).toMatchObject({ type: 'guide', round: 2 });
@@ -65,7 +88,7 @@ describe('an error code on the display', () => {
       (seed.shop as { trade?: string }).trade = trade;
       const m = last(tech(seed, text));
       expect(m.card, text).toMatchObject({ type: 'guide', code });
-      expect(m.text, text).toContain(`showing an error code (${code})`);
+      expect(m.text, text).toMatch(new RegExp(`showing an error code \\(${code}\\)|error code ${code} means`));
       expect(m.choices?.map((c) => c.payload.kind), text).toEqual(['web_worked', 'web_failed', 'escalate']);
     }
   });

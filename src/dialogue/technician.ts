@@ -686,10 +686,14 @@ function onWebWaiting(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_looku
 function startGuide(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: string): boolean {
   const machine = query.machine;
   if (!machine || !query.symptoms.length) return false;
-  const found = guideFor(machine, query.symptoms);
+  // An error code said with the fault ("U4") is read back; a known one brings its meaning and its own checks.
+  const code = query.symptoms.includes('error_code') ? errorCodeIn(statement) : undefined;
+  const found = guideFor(machine, query.symptoms, { brand: query.brand, code });
   const leads = shopLeads(ctx.db, ctx.user, machine, query.symptoms, ruledOut, ctx.lang);
   if (!found && !leads.length) return false;
   const entry = found?.entry;
+  // A known code's meaning, in each language, said first.
+  const meaning = entry?.meaning ? per((lang) => entry.meaning?.[lang] ?? entry.meaning?.en ?? '') : undefined;
   const checked = ruledOut.map((key) => splitFix(key).part);
   const { steps, shown } = firstRound(entry, leads, ctx.lang, checked);
   // Every cause in the guide already checked, and nothing in the shop's records: nothing left to suggest.
@@ -699,13 +703,15 @@ function startGuide(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: 
   ctx.convo.lastDiagnosis = { machine, brand: query.brand, symptoms: [...query.symptoms], group: null, total: 0, fixes: [], ruledOut: [...ruledOut], statement, at: ctx.now, fromGuide: true };
   logAnswer(ctx, machine, query.symptoms, 'none');
   const ustaad = ustaadFor(ctx.db, ctx.user, machine);
-  // An error code said with the fault ("U4") is repeated back, so it is on the card and goes to the Ustaad.
-  const code = query.symptoms.includes('error_code') ? errorCodeIn(statement) : undefined;
   reply(
     ctx,
     GUIDE_MSG.first,
-    { machine, brand: query.brand, symptoms: query.symptoms, safety: machineSafety(machine, ctx.lang), steps, expert: steps.some((s) => s.expert), code },
-    { tone: 'answer', card: { type: 'guide', machine, symptoms: [...query.symptoms], round: 1, steps, ...(code ? { code } : {}) }, choices: webChoices(ctx, ustaad?.name) },
+    { machine, brand: query.brand ?? (meaning ? entry?.brand : undefined), symptoms: query.symptoms, safety: machineSafety(machine, ctx.lang), steps, expert: steps.some((s) => s.expert), code, meaning },
+    {
+      tone: 'answer',
+      card: { type: 'guide', machine, symptoms: [...query.symptoms], round: 1, steps, ...(code ? { code } : {}), ...(meaning ? { meaning, source: entry?.source } : {}) },
+      choices: webChoices(ctx, ustaad?.name),
+    },
   );
   return true;
 }
@@ -714,11 +720,11 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
   const { query, statement } = pending;
   const machine = query.machine as string;
   const tapped = ctx.turn.payload?.kind;
-  const found = guideFor(machine, query.symptoms);
+  const found = guideFor(machine, query.symptoms, { brand: query.brand, code: query.symptoms.includes('error_code') ? errorCodeIn(statement) : undefined });
   const entry = found?.entry;
   const ustaad = ustaadFor(ctx.db, ctx.user, machine);
   // What the guide suggested goes to the Ustaad as already checked.
-  const tried = unique([...pending.ruledOut, ...(entry ? pending.shown.map((i) => `replace:${entry.causes[i].part}`) : [])]) as FixKey[];
+  const tried = unique([...pending.ruledOut, ...(entry ? pending.shown.map((i) => entry.causes[i].part).filter(Boolean).map((part) => `replace:${part}`) : [])]) as FixKey[];
   const toUstaad = () => offerEscalation(ctx, query, tried, statement, undefined, true);
 
   if (tapped === 'escalate' || parsed.toUstaad) {
@@ -735,8 +741,8 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
     }
     // The answer points at one cause; it comes first, then any cause not yet shown.
     const checked = pending.ruledOut.map((key) => splitFix(key).part);
-    const all = entry ? entry.causes.map((_, i) => i).filter((i) => !checked.includes(entry.causes[i].part)) : [];
-    const pick = entry && !skip ? (parsed.yes ? entry.probe.yes : entry.probe.no) : undefined;
+    const all = entry ? entry.causes.map((_, i) => i).filter((i) => !checked.includes(entry.causes[i].part ?? '')) : [];
+    const pick = entry?.probe && !skip ? (parsed.yes ? entry.probe.yes : entry.probe.no) : undefined;
     const order = unique([...(pick !== undefined ? [pick] : []), ...all.filter((i) => !pending.shown.includes(i))]).slice(0, 2);
     if (!order.length) {
       return toUstaad();
@@ -761,7 +767,7 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
   const failed = tapped === 'web_failed' || parsed.no || parsed.still || (parsed.negated && (parsed.bare || !parsed.symptoms.length)) || parsed.partStatus.length > 0;
   if (failed) {
     heard(ctx);
-    if (pending.round === 1 && entry) {
+    if (pending.round === 1 && entry?.probe) {
       ctx.convo.pending = { ...pending, stage: 'probe' };
       reply(ctx, GUIDE_MSG.probe, { question: probeText(entry, ctx.lang) }, {
         tone: 'question',
@@ -769,16 +775,18 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
       });
       return;
     }
-    // Round three: the next two causes not yet tried. Three rounds of two, then the Ustaad.
-    if (pending.round === 2 && entry) {
+    // The next two causes not yet tried: round three, or round two for an error code (its
+    // meaning already narrows it down, so there is no question). Three rounds of two, then the Ustaad.
+    if ((pending.round === 2 || (pending.round === 1 && !entry?.probe)) && entry) {
+      const round = (pending.round + 1) as 2 | 3;
       const checked = pending.ruledOut.map((key) => splitFix(key).part);
-      const next = entry.causes.map((_, i) => i).filter((i) => !pending.shown.includes(i) && !checked.includes(entry.causes[i].part)).slice(0, 2);
+      const next = entry.causes.map((_, i) => i).filter((i) => !pending.shown.includes(i) && !checked.includes(entry.causes[i].part ?? '')).slice(0, 2);
       if (next.length) {
         const steps = guideSteps(entry, [], ctx.lang, next);
-        ctx.convo.pending = { ...pending, round: 3, stage: 'result', shown: unique([...pending.shown, ...next]), current: stepFixes(steps) };
+        ctx.convo.pending = { ...pending, round, stage: 'result', shown: unique([...pending.shown, ...next]), current: stepFixes(steps) };
         reply(ctx, GUIDE_MSG.third, { steps, expert: steps.some((s) => s.expert) }, {
           tone: 'answer',
-          card: { type: 'guide', machine, symptoms: [...query.symptoms], round: 3, steps },
+          card: { type: 'guide', machine, symptoms: [...query.symptoms], round, steps },
           choices: webChoices(ctx, ustaad?.name),
         });
         return;
