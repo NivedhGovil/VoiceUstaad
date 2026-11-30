@@ -1,6 +1,6 @@
 import type { Customer, FixKey } from '../../../domain/types';
 import { getMachine, getPart } from '../../../lexicon';
-import { capitalize, faultPhrase, machinePhrase, quietTip, sayOnly, screenOnly, splitFix, type Fmt } from '../../format';
+import { capitalize, checkLines, faultPhrase, machinePhrase, quietTip, sayOnly, screenOnly, splitFix, type Fmt } from '../../format';
 import type { RecheckNote, WordParams } from '../../messages';
 import type { MessageTable } from '../types';
 
@@ -33,6 +33,7 @@ const femPart = (partId: string): boolean => getPart(partId)?.gender === 'f';
 const done = (f: Fmt, key: FixKey): string => {
   const { action, part } = splitFix(key);
   if (part === 'service') return 'सर्व्हिसिंग केली';
+  if (part === 'reset') return 'रीसेट केले';
   const fem = femPart(part);
   const p = f.part(part);
   if (action === 'clean') return `${p} साफ ${fem ? 'केली' : 'केला'}`;
@@ -47,6 +48,7 @@ const finding = (f: Fmt, key: FixKey): string => {
   const { action, part } = splitFix(key);
   const p = f.part(part);
   if (part === 'service') return 'सर्व्हिसिंग केल्यावर ठीक झाले';
+  if (part === 'reset') return 'रीसेट केल्यावर ठीक झाले';
   if (action === 'clean') return `${p} साफ केल्यावर ठीक झाले`;
   if (action === 'repair') return `${p} दुरुस्त केल्यावर ठीक झाले`;
   if (action === 'refill') return `${p} भरल्यावर ठीक झाले`;
@@ -291,10 +293,10 @@ export const MESSAGES: MessageTable = {
     join(
       p.first && `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       p.first && safetyOf(f, p.machine),
-      sentence(f.free(p.text)),
-      p.ustaad
+      checkLines(f, p.text),
+      screenOnly(p.ustaad
         ? `काम झाले तर सांगा. नाही झाले तर तसे सांगा, मी ${f.name(p.ustaad)} यांच्याकडे पाठवतो.`
-        : 'काम झाले तर सांगा.',
+        : 'काम झाले तर सांगा.'),
     ),
 
   webNothing: () => 'याचे पक्के उत्तर मिळाले नाही.',

@@ -197,6 +197,15 @@ const S = {
     mr: (_f, p) => `${p.what} चे बिल तयार आहे. Key सेट नाही (WHATSAPP_TOKEN), म्हणून अ‍ॅप स्वतः पाठवू शकत नाही. खाली WhatsApp उघडा: ${p.number} आणि बिल आधीच भरलेले आहे, फक्त Send दाबा.`,
     kn: (_f, p) => `${p.what} ಬಿಲ್ ಸಿದ್ಧವಾಗಿದೆ. Key ಸೆಟ್ ಆಗಿಲ್ಲ (WHATSAPP_TOKEN), ಆದ್ದರಿಂದ ಆ್ಯಪ್ ತಾನೇ ಕಳುಹಿಸಲಾಗದು. ಕೆಳಗೆ WhatsApp ತೆರೆಯಿರಿ: ${p.number} ಮತ್ತು ಬಿಲ್ ಈಗಾಗಲೇ ತುಂಬಿದೆ, Send ಒತ್ತಿ.`,
   } as Tpl<{ number: string; what: string }>,
+  /** "Make the receipt": the bill of the job just done, and how to send it. */
+  billReady: {
+    hinglish: (f, p) => `${p.what} ka bill ${p.bill} tayyar hai${p.amount !== undefined ? `, ${f.rs(p.amount)}` : ''}. WhatsApp par bhejna ho toh number bolo, jaise "98765 43210 par bhejo".`,
+    hi: (f, p) => `${p.what} का बिल ${p.bill} तैयार है${p.amount !== undefined ? `, ${f.rs(p.amount)}` : ''}। WhatsApp पर भेजना हो तो नंबर बोलो, जैसे "98765 43210 पर भेजो"।`,
+    en: (f, p) => `The bill ${p.bill} for ${p.what} is ready${p.amount !== undefined ? `, ${f.rs(p.amount)}` : ''}. To send it on WhatsApp, say the number, like "send it to 98765 43210".`,
+    gu: (f, p) => `${p.what} નું બિલ ${p.bill} તૈયાર છે${p.amount !== undefined ? `, ${f.rs(p.amount)}` : ''}. WhatsApp પર મોકલવું હોય તો નંબર બોલો, જેમ કે "98765 43210 પર મોકલો".`,
+    mr: (f, p) => `${p.what} चे बिल ${p.bill} तयार आहे${p.amount !== undefined ? `, ${f.rs(p.amount)}` : ''}. WhatsApp वर पाठवायचे असेल तर नंबर सांगा, जसे "98765 43210 वर पाठवा".`,
+    kn: (f, p) => `${p.what} ಬಿಲ್ ${p.bill} ಸಿದ್ಧವಾಗಿದೆ${p.amount !== undefined ? `, ${f.rs(p.amount)}` : ''}. WhatsApp ನಲ್ಲಿ ಕಳುಹಿಸಲು ನಂಬರ್ ಹೇಳಿ, ಉದಾ "98765 43210 ಗೆ ಕಳುಹಿಸಿ".`,
+  } as Tpl<{ what: string; bill: string; amount?: number }>,
   noBillYet: {
     hinglish: () => 'Abhi koi bill nahi bana. Pehle kaam bolo, jaise "LG microwave, HV diode badla, 350 rupaye", phir number bolo.',
     hi: () => 'अभी कोई बिल नहीं बना। पहले काम बोलो, जैसे "LG microwave, HV diode बदला, 350 रुपये", फिर नंबर बोलो।',
@@ -578,4 +587,22 @@ export function technicianSendResult(source: DB, userId: string, sendId: string,
     card: job ? { type: 'send', jobId: job.id, to: pending.send.to ?? '', toNumber, status: 'failed', text: pending.request.text } : undefined,
   });
   return ctx.db;
+}
+
+/** "Make the receipt", "bill bana do", "show the invoice": a bill asked for, with no number to send it to. */
+const BILL_ASK = /\b(make|create|generate|prepare|show|give|print|get|need|want|bana|banao|bana do|banado|nikalo|nikal do|dikhao|de do)\b[^.?!]*\b(receipt|reciept|bill|invoice|rasid|raseed|parchi|pavti)\b|\b(receipt|reciept|bill|invoice|rasid|raseed|parchi|pavti)\b[^.?!]*\b(make|create|generate|prepare|show|give|print|bana|banao|bana do|banado|nikalo|dikhao|de do|chahiye)\b|रसीद|बिल बना|બિલ બનાવ|पावती|ರಸೀದಿ|ಬಿಲ್ ಮಾಡ/i;
+/** A send to someone ("…to the owner", "मालकांना पाठवा") is the send flow's, not a bill to show. */
+const SEND_WORD = /\b(send|bhejo|bhej|bhejna|forward|whatsapp|owner|malik|maalik)\b|भेज|पाठव|मालक|મોકલ|માલિક|ಕಳುಹಿಸ|ಮಾಲೀಕ/i;
+export const asksForBill = (text: string): boolean => BILL_ASK.test(text) && !SEND_WORD.test(text);
+
+/** The bill of the job just done (or this person's latest finished job), shown with how to send it. */
+export function showLastBill(ctx: Ctx): void {
+  const saved = ctx.convo.lastSave ? ctx.db.jobs.find((j) => j.id === ctx.convo.lastSave?.jobId && isDone(j)) : undefined;
+  const job = saved ?? jobsInScope(ctx)[0];
+  ctx.convo.pending = null;
+  if (!job) {
+    reply(ctx, S.noBillYet, undefined, { tone: 'info' });
+    return;
+  }
+  reply(ctx, S.billReady, { what: jobLabel(ctx.lang, fmtOf(ctx), job), bill: job.billNo ?? job.id, amount: job.amount }, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
 }

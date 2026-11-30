@@ -27,6 +27,7 @@ export const S7 = {
   'login.add.save': ['Jodo aur chuno', 'जोड़ें और चुनें', 'Add and choose', 'ઉમેરો અને પસંદ કરો', 'जोडा आणि निवडा', 'ಸೇರಿಸಿ ಮತ್ತು ಆಯ್ಕೆಮಾಡಿ'],
   'solved.shop': ['Shop record se hal', 'दुकान के रिकॉर्ड से हल', "Solved from the shop's record", 'દુકાનના રેકોર્ડથી ઉકેલ', 'दुकानाच्या नोंदीतून सुटले', 'ಅಂಗಡಿ ದಾಖಲೆಯಿಂದ ಪರಿಹಾರ'],
   'solved.guide': ['Guide se hal', 'गाइड से हल', 'Solved with the guide', 'ગાઇડથી ઉકેલ', 'गाइडने सुटले', 'ಮಾರ್ಗದರ್ಶಿಯಿಂದ ಪರಿಹಾರ'],
+  'solved.self': ['Khud dhoondh kar hal', 'ख़ुद ढूँढकर हल', 'Solved by the technician', 'જાતે શોધીને ઉકેલ', 'स्वतः शोधून सुटले', 'ತಾವೇ ಕಂಡುಹಿಡಿದು ಪರಿಹಾರ'],
   'solved.web': ['Internet ki salah se hal', 'इंटरनेट की सलाह से हल', 'Solved with the internet answer', 'ઇન્ટરનેટ સલાહથી ઉકેલ', 'इंटरनेट सल्ल्याने सुटले', 'ಇಂಟರ್ನೆಟ್ ಸಲಹೆಯಿಂದ ಪರಿಹಾರ'],
   'solved.ustaad': ['Ustaad ke jawab se hal', 'उस्ताद के जवाब से हल', "Solved with the Ustaad's answer", 'ઉસ્તાદના જવાબથી ઉકેલ', 'उस्तादांच्या उत्तराने सुटले', 'ಉಸ್ತಾದ್ ಉತ್ತರದಿಂದ ಪರಿಹಾರ'],
   'menu.lang': ['Bhasha', 'भाषा', 'Language', 'ભાષા', 'भाषा', 'ಭಾಷೆ'],

@@ -25,7 +25,7 @@ describe('a job and its bill in one line', () => {
     const before = createSeed(NOW);
     let db = tech(before, LINE);
     expect(last(db).text).not.toMatch(/microwave/i);
-    db = tech(db, 'not working'); // the fault, asked once
+    // A bill to send is not held up by the optional "what was the fault?" question.
     expect(last(db).text).toMatch(/^TV, replaced display panel, bill ₹5,000\. Yes or no\?$/);
     db = tech(db, 'yes');
     const job = db.jobs.at(-1);

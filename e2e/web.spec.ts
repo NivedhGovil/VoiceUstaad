@@ -61,11 +61,8 @@ test('no record in the shop: it searches the internet, says so, and shows where 
   await expect(card).toContainText('Shak ho toh Rameshbhai se poochho.');
   await expect(card).toContainText('High voltage');
   await expect(page.getByTestId('diagnosis-card')).toHaveCount(0);
-  const links = card.getByTestId('web-source');
-  await expect(links).toHaveCount(2);
-  await expect(links.first()).toHaveAttribute('href', 'https://repair.example.org/microwave/arcing');
-  await expect(links.first()).toHaveAttribute('target', '_blank');
-  await expect(links.first()).toHaveAttribute('rel', /noopener/);
+  // No site named and no page listed: only what to do (the owner's instruction).
+  await expect(card.getByTestId('web-source')).toHaveCount(0);
   await expect(page.getByTestId('answers').getByRole('button')).toHaveText(['Kaam ban gaya', 'Nahi bana', 'Rameshbhai ko bhejo', 'Rehne do']);
 
   // Only the solution is spoken: never "from the internet".
@@ -244,7 +241,7 @@ test('machine said, fault not clear: a guess first, then the internet, then the 
   // Asked twice: it looks it up with what it has, and answers with its sources.
   await expect(page.getByTestId('web-card')).toHaveCount(1);
   expect(sent[0]).toMatchObject({ machine: 'microwave', fault: 'not clear (see his words)' });
-  await expect(page.getByTestId('web-card').getByTestId('web-source').first()).toHaveAttribute('href', /^https:\/\//);
+  await expect(page.getByTestId('web-card').getByTestId('web-source')).toHaveCount(0);
   // Answers that do not help: the internet again, and after the third, the Ustaad, without any count said.
   await answer(page, 'Nahi bana');
   await expectReply(page, /HV fuse dekho/);

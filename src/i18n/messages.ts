@@ -1,7 +1,7 @@
 import { isExtraLang, type BaseLang, type Customer, type ExtraLang, type FixKey, type Lang, type LocalText } from '../domain/types';
 import { getMachine } from '../lexicon';
 import {
-  asSaid, asShown, capitalize, customerPossessive, faultPhrase, fixCheck, fixDone, fixFinding, fixTally, machinePhrase,
+  asSaid, asShown, capitalize, checkLines, customerPossessive, faultPhrase, fixCheck, fixDone, fixFinding, fixTally, machinePhrase,
   makeFmt, quietTip, sayOnly, screenOnly, splitFix, type Fmt,
 } from './format';
 
@@ -646,22 +646,22 @@ export const webAnswer: Tpl<{ machine: string; brand?: string; symptoms: string[
     join(
       p.first && `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       p.first && safetyOf(f, p.machine),
-      sentence(f, f.free(p.text)),
-      p.ustaad ? `Kaam bane toh batao. Na bane toh bolo, ${p.ustaad} ko bhej dunga.` : 'Kaam bane toh batao.',
+      checkLines(f, p.text),
+      screenOnly(p.ustaad ? `Kaam bane toh batao. Na bane toh bolo, ${p.ustaad} ko bhej dunga.` : 'Kaam bane toh batao.'),
     ),
   hi: (f, p) =>
     join(
       p.first && `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}।`,
       p.first && safetyOf(f, p.machine),
-      sentence(f, f.free(p.text)),
-      p.ustaad ? `काम बने तो बताओ। न बने तो बोलो, ${f.name(p.ustaad)} को भेज दूँगा।` : 'काम बने तो बताओ।',
+      checkLines(f, p.text),
+      screenOnly(p.ustaad ? `काम बने तो बताओ। न बने तो बोलो, ${f.name(p.ustaad)} को भेज दूँगा।` : 'काम बने तो बताओ।'),
     ),
   en: (f, p) =>
     join(
       p.first && `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       p.first && safetyOf(f, p.machine),
-      sentence(f, f.free(p.text)),
-      p.ustaad ? `Tell me if it works. If it does not, say so and I will send it to ${p.ustaad}.` : 'Tell me if it works.',
+      checkLines(f, p.text),
+      screenOnly(p.ustaad ? `Tell me if it works. If it does not, say so and I will send it to ${p.ustaad}.` : 'Tell me if it works.'),
     ),
 };
 

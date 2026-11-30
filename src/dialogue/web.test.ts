@@ -48,7 +48,7 @@ const SOURCES = [
   { title: 'IFB support', url: 'https://www.ifbappliances.com/support/sparking' },
 ];
 const WEB_ANSWER =
-  `IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. ${MICA}. ` +
+  `IFB microwave, sparking. Plug nikaalo, capacitor discharge karo.\n${MICA}.\n` +
   'Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.';
 
 const asked = () => tech(seed(), SPARK);
@@ -83,18 +83,10 @@ describe('no record in the shop: the internet is tried first', () => {
     expect(said(tech(db, SPARK, IDS.imran), IDS.imran)).toBe(SEARCHING);
   });
 
-  it('with a shop record, it is searched beside the shop\'s answer, which comes first; with the Ustaad\'s answer, not at all', () => {
+  it('with a shop record, the shop\'s answer alone (the internet only once the records have nothing left); with the Ustaad\'s answer, not at all', () => {
     const fromJobs = tech(seed(), 'LG microwave garam nahi ho raha');
-    expect(replies(fromJobs)[0]).toContain('LG ke aise 11 mein se 9 mein HV diode kharab nikla.');
-    expect(said(fromJobs)).toBe('Internet par bhi dhoondh raha hoon; jo milega, neeche source ke saath aayega.');
-    // "Did it work?" stays open; the internet's answer is added below the shop's.
-    const open = fromJobs.convos[IDS.rohan].pending as Extract<TechPending, { kind: 'diag_check' }>;
-    expect(open).toMatchObject({ kind: 'diag_check', with: 'shop', research: { state: 'searching' } });
-    const added = technicianWebResult(fromJobs, IDS.rohan, open.research?.id as string, { status: 'found', text: 'Diode ko multimeter se dono taraf check karo', sources: SOURCES }, tick());
-    expect(said(added)).toBe('Diode ko multimeter se dono taraf check karo. Kaam bane toh batao.');
-    expect(last(added)).toMatchObject({ tone: 'web', card: { type: 'web_answer', sources: SOURCES } });
-    expect(added.convos[IDS.rohan].pending).toMatchObject({ kind: 'diag_check', research: { state: 'found' } });
-    expect(added.fixes).toEqual(fromJobs.fixes);
+    expect(said(fromJobs)).toContain('LG ke aise 11 mein se 9 mein HV diode kharab nikla.');
+    expect(fromJobs.convos[IDS.rohan].pending).toEqual({ kind: 'diag_check', fix: 'replace:hv_diode', with: 'shop' });
 
     let db = tech(tech(seed(), SPARK, IDS.rohan, undefined, false), 'yes', IDS.rohan, undefined, false);
     db = ustaadEnter(db, IDS.ramesh, tick());
@@ -174,7 +166,7 @@ describe('talking it through', () => {
     // A second answer is shorter: no need to repeat the machine and the warning.
     const second = last(db);
     expect(second.text).toBe(
-      'Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
+      'Toh waveguide ke aas-paas jala hua paint dekho.\nKaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
     );
     // The pages from the first answer are still shown when the second brings none.
     expect(second.card).toMatchObject({ type: 'web_answer', sources: SOURCES });
@@ -298,7 +290,7 @@ describe('when it does not help: the internet again, then the standard line and 
     let db = tech(seed(), 'Samsung fridge se awaaz aa rahi hai');
     db = internet(db, { text: 'Condenser fan ki blade dekho', sources: SOURCES });
     expect(said(db)).toBe(
-      'Samsung fridge, awaaz aa rahi hai. Plug nikaalo. Condenser fan ki blade dekho. Kaam bane toh batao. Na bane toh bolo, Mukeshbhai ko bhej dunga.',
+      'Samsung fridge, awaaz aa rahi hai. Plug nikaalo.\nCondenser fan ki blade dekho.\nKaam bane toh batao. Na bane toh bolo, Mukeshbhai ko bhej dunga.',
     );
     expect(last(db).choices?.at(-1)?.label).toBe('Mukeshbhai ko bhejo');
     // "Nahi bana" gets the internet again; after the third answer, the fridge Ustaad.
@@ -461,7 +453,7 @@ describe('replies stay in the person’s language', () => {
     expect(said(db)).toBe('एक पल, देख रहा हूँ।');
     db = internet(db, { text: 'माइका शीट देखो', sources: SOURCES });
     expect(said(db)).toBe(
-      'IFB माइक्रोवेव, स्पार्किंग। प्लग निकालो, कैपेसिटर डिस्चार्ज करो। माइका शीट देखो। काम बने तो बताओ। न बने तो बोलो, Rameshbhai को भेज दूँगा।',
+      'IFB माइक्रोवेव, स्पार्किंग। प्लग निकालो, कैपेसिटर डिस्चार्ज करो।\nमाइका शीट देखो।\nकाम बने तो बताओ। न बने तो बोलो, Rameshbhai को भेज दूँगा।',
     );
     expect(last(db).choices?.map((choice) => choice.label)).toEqual(['काम बन गया', 'नहीं बना', 'Rameshbhai को भेजो']);
     expect(lookup(tech(seed(), SPARK)).kind).toBe('web_lookup');
@@ -471,7 +463,7 @@ describe('replies stay in the person’s language', () => {
     expect(said(db)).toBe('One moment, looking it up.');
     db = internet(db, { text: 'Check the mica sheet for burn marks.', sources: SOURCES });
     expect(said(db)).toBe(
-      "IFB microwave, sparking. Unplug it and discharge the capacitor. Check the mica sheet for burn marks. Tell me if it works. If it does not, say so and I will send it to Rameshbhai.",
+      "IFB microwave, sparking. Unplug it and discharge the capacitor.\nCheck the mica sheet for burn marks.\nTell me if it works. If it does not, say so and I will send it to Rameshbhai.",
     );
     // The first "it did not work" gets the internet once more; after the second answer, the Ustaad.
     expect(said(tech(db, 'it did not work'))).toBe('Looking a little further.');

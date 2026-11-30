@@ -2,6 +2,10 @@ import type { LabelTable } from '../types';
 
 /** Machine, part, fault and safety labels in Kannada, keyed by their English text. */
 export const LABELS: LabelTable = {
+  'induction cooktop': 'ಇಂಡಕ್ಷನ್',
+  'IGBT': 'IGBT',
+  'induction coil': 'ಇಂಡಕ್ಷನ್ ಕಾಯಿಲ್',
+  'reset': 'ರೀಸೆಟ್',
   'microwave': 'ಮೈಕ್ರೋವೇವ್',
   'Unplug it and discharge the capacitor.': 'ಪ್ಲಗ್ ತೆಗೆಯಿರಿ, ಕೆಪಾಸಿಟರ್ ಡಿಸ್ಚಾರ್ಜ್ ಮಾಡಿ.',
   'Is the display off, or is the light on but it\'s not heating?': 'ಡಿಸ್‌ಪ್ಲೇ ಬರುತ್ತಿಲ್ಲವೇ, ಅಥವಾ ಲೈಟ್ ಆನ್ ಆಗಿದೆ ಆದರೆ ಬಿಸಿ ಆಗುತ್ತಿಲ್ಲವೇ?',
@@ -219,6 +223,8 @@ export const LABELS: LabelTable = {
   'not turning': 'ತಿರುಗುತ್ತಿಲ್ಲ',
   'burning smell': 'ಸುಟ್ಟ ವಾಸನೆ ಬರುತ್ತಿದೆ',
   'Burning smell': 'ಸುಟ್ಟ ವಾಸನೆ',
+  'door problem': 'ಬಾಗಿಲಿನ ಸಮಸ್ಯೆ',
+  'Door problem': 'ಬಾಗಿಲಿನ ಸಮಸ್ಯೆ',
   'ice build-up': 'ಐಸ್ ಕಟ್ಟುತ್ತಿದೆ',
   'Ice build-up': 'ಐಸ್ ಕಟ್ಟಿದೆ',
   'vibrating': 'ತುಂಬಾ ಅಲುಗಾಡುತ್ತಿದೆ',

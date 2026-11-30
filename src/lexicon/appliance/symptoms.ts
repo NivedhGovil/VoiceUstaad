@@ -196,6 +196,19 @@ export const symptoms: SymptomDef[] = [
     rules: [{ all: ['SMELL'] }],
   },
   {
+    id: 'door_fault',
+    kind: 'fault',
+    label: { hinglish: 'door ki dikkat', hi: 'दरवाज़े की दिक्कत', en: 'door problem' },
+    short: { hinglish: 'Door ki dikkat', hi: 'दरवाज़े की दिक्कत', en: 'Door problem' },
+    rules: [
+      { all: ['DOOR', 'CLOSE'], neg: true },
+      { all: ['DOOR', 'OFF'], neg: true },
+      { all: ['DOOR', 'FAULTY'] },
+      { all: ['DOOR', 'PROBLEM'] },
+      { all: ['DOOR', 'STUCK'] },
+    ],
+  },
+  {
     id: 'ice_forming',
     kind: 'fault',
     label: { hinglish: 'baraf jam rahi hai', hi: 'बर्फ़ जम रही है', en: 'ice build-up' },

@@ -115,24 +115,25 @@ test.describe('the shop app as it ships (no keys, internet search off)', () => {
 
 test.describe('3. no shop record: the internet only (stand-in web)', () => {
   test.use({ baseURL: `${KEYLESS}/` });
-  test('the internet answer with its sources, marked as not shop-verified, and no guide checks', async ({ page }) => {
+  test('the internet answer, marked as not shop-verified, with no site named, and no guide checks', async ({ page }) => {
     await rohan(page);
     await say(page, TV_FAULT);
     const card = page.getByTestId('web-card').last();
     await expect(card).toBeVisible({ timeout: 20_000 });
     await expect(replies(page).last()).toContainText(/torch|backlight|T-con/i);
     await expect(card).toContainText('shop ka pakka record nahi');
-    await expect(card.locator('a[href="https://tv.example.org/no-picture"]')).toBeVisible();
+    await expect(card.locator('a[href]')).toHaveCount(0);
     await expect(page.getByTestId('guide-card')).toHaveCount(0);
   });
 
-  test('with shop records: the shop\'s answer first, the internet\'s answer below it', async ({ page }) => {
+  test('with shop records: the shop\'s answer alone; the internet only once the records have nothing left', async ({ page }) => {
     await rohan(page);
     await say(page, 'LG solo microwave mein light chalu hai, plate ghoom rahi hai, lekin garam nahi ho raha.');
     await expect(page.getByTestId('diagnosis-card').last()).toBeVisible();
     await expect(replies(page).filter({ hasText: 'LG ke aise 11 mein se 9 mein HV diode kharab nikla' })).toHaveCount(1);
-    await expect(page.getByTestId('web-card').last()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('answers').getByRole('button', { name: 'Kaam ban gaya' })).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(page.getByTestId('web-card')).toHaveCount(0);
   });
 });
 

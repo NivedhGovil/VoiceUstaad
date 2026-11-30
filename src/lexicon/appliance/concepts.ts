@@ -347,6 +347,22 @@ export const concepts: ConceptDef[] = [
     ],
   },
   {
+    id: 'DOOR',
+    words: [
+      'door', 'doors', 'darwaza', 'darwaja', 'darvaja', 'darvaza', 'dhakkan', 'lid', 'door handle', 'door latch', 'door lock',
+      'door hinge', 'hinge', 'latch', 'दरवाज़ा', 'दरवाजा', 'ढक्कन', 'डोर', 'ડોર', 'દરવાજો', 'ઢાંકણ',
+      'दार', 'झाकण', 'ಬಾಗಿಲು', 'ಡೋರ್', 'ಮುಚ್ಚಳ', 'bagilu',
+    ],
+  },
+  {
+    id: 'CLOSE',
+    words: [
+      'close', 'closing', 'closes', 'closed', 'shut', 'shutting', 'lock', 'locking', 'locks', 'open', 'opening', 'opens',
+      'khul', 'khulta', 'khulti', 'khul raha', 'khul rahi', 'lagta', 'lag raha', 'lag rahi', 'खुल', 'खुलता', 'खुलती', 'लॉक',
+      'ખૂલ', 'ખૂલતો', 'બંધ થતો', 'उघड', 'उघडत', 'लागत', 'ಮುಚ್ಚ', 'ತೆರೆ', 'ಲಾಕ್',
+    ],
+  },
+  {
     id: 'TASTE',
     words: [
       'taste', 'test kharab', 'swad', 'swaad', 'khara', 'khaara', 'kadwa', 'स्वाद', 'खारा', 'कड़वा', 'સ્વાદ', 'ખારું',

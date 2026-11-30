@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { openSheet, requestRecords, showToast } from '../app/uiState';
 import { addQuestionPhoto, goScreen, removeQuestionPhoto, undoJob } from '../app/actions';
 import { shrinkPhoto } from '../assist/photos';
-import type { Card, Diagnosis, FixKey, Job, JobDraft, Lang, Message, ResultRow, WebSource } from '../domain/types';
+import type { Card, Diagnosis, FixKey, Job, JobDraft, Lang, Message, ResultRow } from '../domain/types';
 import {
   capitalize, customerName, evidenceLine, faultPhrase, fixDone, machinePhrase, makeFmt, pickLocal, rupees, splitFix, labelText } from '../i18n/format';
 import { formatDate, warrantyText } from '../jobs/outputs';
@@ -623,19 +623,13 @@ export function WordCard({ wordId }: { wordId: string }) {
 
 /**
  * An answer from the internet. It looks different from a shop answer on
- * purpose: no counts, no "verified", the pages it came from, and a plain
- * note that it is not the shop's record.
+ * purpose: no counts, no "verified", and a plain note that it is not the
+ * shop's record. The pages it came from are kept with the case, not shown:
+ * the technician gets only what to do (the owner's instruction).
  */
-export function WebAnswerCard({ machine, brand, symptoms, sources, noSafety }: { machine: string; brand?: string; symptoms: string[]; sources: WebSource[]; noSafety?: boolean }) {
+export function WebAnswerCard({ machine, brand, symptoms, noSafety }: { machine: string; brand?: string; symptoms: string[]; noSafety?: boolean }) {
   const { lang, t, ustaadNameFor } = useApp();
   const f = makeFmt(lang, 'show');
-  const host = (url: string): string => {
-    try {
-      return new URL(url).hostname.replace(/^www\./, '');
-    } catch {
-      return url;
-    }
-  };
   return (
     <section className="card card--web" data-testid="web-card">
       <header className="card__head">
@@ -646,21 +640,6 @@ export function WebAnswerCard({ machine, brand, symptoms, sources, noSafety }: {
         </span>
       </header>
       {!noSafety && <SafetyBox machine={machine} />}
-      {sources.length > 0 && (
-        <details className="websources" open>
-          <summary className="websources__label">{t('web.sources')}</summary>
-          <ul>
-            {sources.map((source) => (
-              <li key={source.url}>
-                <a href={source.url} target="_blank" rel="noopener noreferrer nofollow" data-testid="web-source">
-                  <strong>{source.title}</strong>
-                  <span>{host(source.url)}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
       <p className="card__note card__note--warn">{t('web.note', { name: ustaadNameFor(machine) })}</p>
     </section>
   );
@@ -735,7 +714,7 @@ function SendCard({ card }: { card: Extract<Card, { type: 'send' }> }) {
 export function MessageCard({ card, message, forUstaad }: { card: Card; message: Message; forUstaad?: boolean }) {
   switch (card.type) {
     case 'web_answer':
-      return <WebAnswerCard machine={card.machine} brand={card.brand} symptoms={card.symptoms} sources={card.sources} noSafety={message.noSafety} />;
+      return <WebAnswerCard machine={card.machine} brand={card.brand} symptoms={card.symptoms} noSafety={message.noSafety} />;
     case 'diagnosis':
       return <DiagnosisCard d={card.diagnosis} noSafety={message.noSafety} />;
     case 'job_draft':

@@ -233,6 +233,8 @@ export function fixDone(f: Fmt, key: FixKey): string {
   const { action, part } = splitFix(key);
   const fem = genderOf(part) === 'f';
   const p = f.part(part);
+  // A reset (power off, wait, on again) is a repair with no part changed.
+  if (part === 'reset') return f.lang === 'hi' ? 'रीसेट किया' : f.lang === 'en' ? 'reset it (power off, then on)' : 'reset kiya';
   if (part === 'service') {
     return f.lang === 'hi' ? 'सर्विस की' : f.lang === 'en' ? 'serviced it' : 'service ki';
   }
@@ -262,6 +264,7 @@ export function fixFinding(f: Fmt, key: FixKey): string {
   const p = f.part(part);
   if (f.lang === 'hi') {
     if (part === 'service') return 'सर्विस करने से ठीक हुआ';
+    if (part === 'reset') return 'रीसेट करने से ठीक हुआ';
     if (action === 'clean') return `${p} साफ़ करने से ठीक हुआ`;
     if (action === 'repair') return `${p} रिपेयर करने से ठीक हुआ`;
     if (action === 'refill') return `${p} भरने से ठीक हुआ`;
@@ -269,12 +272,14 @@ export function fixFinding(f: Fmt, key: FixKey): string {
   }
   if (f.lang === 'en') {
     if (part === 'service') return 'a service fixed it';
+    if (part === 'reset') return 'a reset fixed it';
     if (action === 'clean') return `cleaning the ${p} fixed it`;
     if (action === 'repair') return `repairing the ${p} fixed it`;
     if (action === 'refill') return `refilling the ${p} fixed it`;
     return `the ${p} was faulty`;
   }
   if (part === 'service') return 'service karne se theek hua';
+  if (part === 'reset') return 'reset karne se theek hua';
   if (action === 'clean') return `${p} saaf karne se theek hua`;
   if (action === 'repair') return `${p} repair karne se theek hua`;
   if (action === 'refill') return `${p} bharne se theek hua`;
@@ -354,18 +359,34 @@ export function screenOnly<T extends string | false | undefined | null>(text: T)
 export function sayOnly<T extends string | false | undefined | null>(text: T): T {
   return (text ? `\uE002${text}\uE003` : text) as T;
 }
-/** The text as shown: the said-only words removed, the other marks removed, the words kept. */
+/**
+ * Checks shown one per line, each with a bullet, and said one after another. `text` is an
+ * answer whose lines are its checks ("• Check the inlet filter for dirt"); each line ends
+ * as a sentence so it is said as one. An answer written on one line stays one line.
+ */
+export function checkLines(f: Fmt, text: string): string {
+  const stop = f.lang === 'hi' ? '।' : '.';
+  const lines = text
+    .split('\n')
+    .map((line) => f.free(line.trim()))
+    .filter((line) => /[\p{L}\p{N}]/u.test(line))
+    .map((line) => (/[.!?।)]$/u.test(line) ? line : `${line}${stop}`));
+  return `\n${lines.join('\n')}\n`;
+}
+/** The text as shown: the said-only words removed, the other marks removed, the words kept, and its lines. */
 export const asShown = (text: string): string =>
   text
     .replace(/\uE002[^\uE003]*\uE003/g, ' ')
     .replace(/[\uE000-\uE003]/g, '')
-    .replace(/\s+([,.।:;])/gu, '$1')
-    .replace(/\s{2,}/g, ' ')
+    .replace(/[ \t]*\n\s*/g, '\n')
+    .replace(/[ \t]+([,.।:;])/gu, '$1')
+    .replace(/[ \t]{2,}/g, ' ')
     .trim();
-/** The text as said: the marked words left out. */
+/** The text as said: the marked words left out, bullets and lines said as sentences. */
 export const asSaid = (text: string): string =>
   text
     .replace(/\uE000[^\uE001]*\uE001/g, ' ')
+    .replace(/•/g, ' ')
     .replace(/[\uE000-\uE003]/g, '')
     .replace(/\s+([,.।:;])/gu, '$1')
     .replace(/^[\s,.।:;]+/u, '')

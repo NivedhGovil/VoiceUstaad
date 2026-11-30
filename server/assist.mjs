@@ -189,15 +189,15 @@ export function systemPrompt(request) {
     '',
     'How to reply',
     `- Reply in ${LANGUAGE[request.lang]}`,
-    '- It is spoken, so keep it short: three or four sentences, about 80 words at most. Plain sentences only: no lists, headings, links or markdown.',
-    '- If he names an error code (for example "U4", "E1", "ACH" or "dE"), your first sentence must say what that code means on that brand and machine, as the brand\'s own documentation or service information states it (the root cause, such as "a communication failure between the indoor and outdoor units"). Search for the brand, machine and code together. If the meaning depends on the model, or sources disagree, say so in that sentence. Then give the checks for that cause.',
-    '- Give exactly two checks each time, in the order a technician would do them, cheapest and most likely first. For each, say what to look at or test and what finding would point to it being the cause. When he says the last two did not fix it, give the next two that were not suggested before: never repeat one. Do not say how many checks or replies there have been.',
+    '- It is read aloud and shown as a list, so write only short lines, one per line, no headings, links or bold. Each check is one bullet line starting with "- ": an instruction of at most 10 words that says what to check, test or clean (for example "- Check the inlet valve filter for dirt" or "- Test the inlet valve coils with a meter"). No explanation of what a finding would mean, no "if this then that", no filler words.',
+    '- If he names an error code (for example "U4", "E1", "ACH" or "dE"), your first line (no bullet, at most 15 words) must say what that code means on that brand and machine, as the brand\'s own documentation or service information states it (the root cause, such as "a communication failure between the indoor and outdoor units"). Search for the brand, machine and code together. If the meaning depends on the model, or sources disagree, say so in that sentence. Then give the checks for that cause.',
+    '- Give exactly two checks each time, in the order a technician would do them, cheapest and most likely first. When he says the last two did not fix it, give the next two that were not suggested before: never repeat one. Do not say how many checks or replies there have been.',
     '- Search the web before every reply, follow-ups included. You are not shown the pages from earlier turns, and the app discards any answer that does not come with pages found in the same turn.',
     '- Only say what the pages you found support. Give no price, part number or measurement unless a page you found gives it.',
     '- Numbers about how often something happens (percentages, success rates, failure or repair frequencies): give one only if a page you found publishes it from real data, and then say whose figure it is and how many cases it counts. Otherwise give no number and say "often" or "sometimes" only if a page says so. Never estimate one yourself.',
-    '- If a suggestion is your own reading and not stated by a page, say plainly that it is not confirmed.',
-    '- End with one short clause on what is uncertain or what the pages do not cover (for example that it depends on the model, or that the sources are forum reports).',
-    '- If what he said is unclear (a word that may be a part name, or a fault that could be two different things), say which readings are possible and ask him which one he means instead of guessing.',
+    '- If a check is your own reading and not stated by a page, end that bullet with "(not confirmed)".',
+    '- Nothing else: no closing sentence, no summary, and never name a website, company, manual, forum or any other source (no "X says", no "according to"). Say only what to do.',
+    '- If what he said is unclear (a word that may be a part name, or a fault that could be two different things), write one short question line (no bullet) asking which he means instead of guessing.',
     '- If he tells you what he checked or that something did not work, move on to the next two things worth checking. Do not repeat what he has ruled out or what was already suggested.',
     '',
     'Safety',
@@ -289,12 +289,50 @@ const plain = (reply) =>
     .replace(/(\*\*|__)(?=\S)([^\n]*?\S)\1/g, '$2')
     .replace(/(^|[\s(])([*_])(?=\S)([^*_\n]*?\S)\2(?=[\s).,;:!?]|$)/gm, '$1$3')
     .replace(/`([^`\n]+)`/g, '$1')
-    // Headings, quotes and list marks at the start of a line.
+    // Headings and quotes at the start of a line go; list marks become one "•" per check.
     .replace(/^[ \t]{0,3}(#{1,6}|>)[ \t]+/gm, '')
-    .replace(/^[ \t]*[-•*][ \t]+/gm, '')
-    .replace(/\s+/g, ' ')
-    .trim()
+    .replace(/^[ \t]*(?:[-•*]|\d{1,2}[.)])[ \t]+/gm, '• ')
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter((line) => /[\p{L}\p{N}]/u.test(line))
+    .join('\n')
     .slice(0, 900);
+
+/**
+ * The technician is told what to do, not where it was read (the owner's instruction): a site's
+ * name in the answer ("AppliancePartsPros says a faulty motor…", "according to IFB support,")
+ * is taken out, and the line kept. The pages stay with the answer as its sources.
+ * @param {string} text
+ * @param {Source[]} pages
+ * @returns {string}
+ */
+export function withoutSourceNames(text, pages) {
+  /** @type {Set<string>} */
+  const names = new Set();
+  for (const page of pages) {
+    const base = hostOf(page.url).split('.').slice(0, -1).filter((part) => part.length >= 4 && !/^(www|support|help|en|in|m|blog|forum|forums|community)$/.test(part));
+    for (const name of base) names.add(name.toLowerCase());
+  }
+  // "AppliancePartsPros", "Appliance Parts Pros", "appliancepartspros.com": one pattern each.
+  const said = [...names].map((name) => [...name].map((ch) => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s.-]?') + '(?:\\.(?:com|org|net|in|co\\.in|co\\.uk))?');
+  const site = `(?:the\\s+)?(?:${[...said, '[A-Z][\\w-]*\\.(?:com|org|net|in)'].join('|')})(?:'s)?(?:\\s+(?:site|website|guide|page|support|forum|manual))?`;
+  const verbs = '(?:says|said|reports|notes|states|explains|recommends|suggests|lists|advises|mentions)';
+  return text
+    .split('\n')
+    .map((line) => {
+      const kept = line
+        .replace(new RegExp(`,?\\s*\\b(?:according to|as per|per|from|on|via)\\s+${site}\\s*,\\s*`, 'gi'), ' ')
+        .replace(new RegExp(`\\b${site}\\s+${verbs}\\s+(?:that\\s+)?`, 'gi'), '')
+        .replace(new RegExp(`\\s*\\((?:${site})\\)`, 'gi'), '')
+        .replace(new RegExp(`,?\\s+(?:according to|as per|per|from|on|via)\\s+${site}(?=[.,;]|$)`, 'gi'), '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+      // A line that began with the site's name begins with a capital again.
+      return kept === line.trim() ? kept : kept.replace(/^(•\s*)?([a-z])/u, (_m, bullet, first) => `${bullet ?? ''}${first.toUpperCase()}`);
+    })
+    .filter(Boolean)
+    .join('\n');
+}
 
 /**
  * Turn Claude's message into what the app shows. Only the text written after
@@ -367,7 +405,7 @@ export function readReply(message) {
   }
 
   const { word, rest } = statusOf(answer);
-  const body = plain(rest);
+  const body = withoutSourceNames(plain(rest), [...returned, ...read, ...cited]);
 
   // Cited pages first; they must be pages the search returned.
   const known = new Set(returned.map((source) => source.url));

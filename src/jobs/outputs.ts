@@ -133,7 +133,7 @@ export function buildBill(db: DB, job: Job, lang: Lang, shop: EffectiveShop): Bi
   const machine = machinePhrase(f, job.machine, job.brand);
   const fault = job.symptoms.length ? faultPhrase(f, job.symptoms) : undefined;
   const work = job.fix ? fixDone(f, job.fix) : undefined;
-  const part = job.part && job.part !== 'service' ? f.part(job.part) : undefined;
+  const part = job.part && job.part !== 'service' && job.part !== 'reset' ? f.part(job.part) : undefined;
   const warranty = warrantyText(job.warrantyMonths, lang);
   const technician = db.users.find((u) => u.id === job.technicianId)?.name ?? '';
   const upi = upiLink(shop, job);
@@ -198,7 +198,7 @@ export function buildHisaab(db: DB, job: Job, lang: Lang): HisaabView {
     item: [machinePhrase(f, job.machine, job.brand), job.fix ? fixDone(f, job.fix) : ''].filter(Boolean).join(' · '),
     amount: job.amount,
     payment: job.payment,
-    part: job.part && job.part !== 'service' ? f.part(job.part) : undefined,
+    part: job.part && job.part !== 'service' && job.part !== 'reset' ? f.part(job.part) : undefined,
     warranty: warrantyText(job.warrantyMonths, lang),
     warrantyUntil: until ? formatDate(until, lang) : undefined,
     technician: db.users.find((u) => u.id === job.technicianId)?.name ?? '',
@@ -226,7 +226,7 @@ export function buildSkill(db: DB, job: Job, lang: Lang): SkillView {
   const machine = machinePhrase(f, job.machine, job.brand);
   const fault = job.symptoms.length ? faultPhrase(f, job.symptoms) : undefined;
   const action = job.fix ? fixDone(f, job.fix) : undefined;
-  const part = job.part && job.part !== 'service' ? f.part(job.part) : undefined;
+  const part = job.part && job.part !== 'service' && job.part !== 'reset' ? f.part(job.part) : undefined;
   const technician = db.users.find((u) => u.id === job.technicianId)?.name ?? '';
   const date = formatDate(job.doneAt, lang);
   const line = [date, technician, machine, [fault, action].filter(Boolean).join(' → ')].filter(Boolean).join(' · ');

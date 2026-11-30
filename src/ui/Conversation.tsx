@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { readable } from './readable';
 import type { InputSource, Message } from '../domain/types';
 import type { UiKey } from '../i18n/ui';
 import type { Speaker } from '../voice/useSpeaker';
@@ -91,7 +92,7 @@ function AppBubble({ message, speaker, forUstaad }: { message: Message; speaker:
     <div className={`msg msg--app msg--${message.tone ?? 'info'}`} data-testid="msg-app">
       <div className="bubble bubble--app">
         <p className="bubble__text" data-testid="reply-text">
-          {message.text}
+          {readable(message.text)}
         </p>
         {speaker.status.supported && (
           <button

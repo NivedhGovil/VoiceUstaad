@@ -2,6 +2,10 @@ import type { LabelTable } from '../types';
 
 /** Machine, part, fault, safety and trade labels in Marathi, keyed by their English text. See ui.ts for the glossary. */
 export const LABELS: LabelTable = {
+  'induction cooktop': 'इंडक्शन',
+  'IGBT': 'IGBT',
+  'induction coil': 'इंडक्शन कॉइल',
+  'reset': 'रीसेट',
   'microwave': 'मायक्रोवेव्ह',
   'Unplug it and discharge the capacitor.': 'प्लग काढा, कॅपॅसिटर डिस्चार्ज करा.',
   'Is the display off, or is the light on but it\'s not heating?': 'डिस्प्ले बंद आहे, की लाइट चालू आहे पण गरम होत नाही?',
@@ -219,6 +223,8 @@ export const LABELS: LabelTable = {
   'not turning': 'फिरत नाही',
   'burning smell': 'जळल्याचा वास येत आहे',
   'Burning smell': 'जळल्याचा वास',
+  'door problem': 'दाराचा त्रास',
+  'Door problem': 'दाराचा त्रास',
   'ice build-up': 'बर्फ जमत आहे',
   'Ice build-up': 'बर्फ जमतो',
   'vibrating': 'खूप हलत आहे',

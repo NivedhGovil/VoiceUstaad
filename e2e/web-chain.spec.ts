@@ -46,9 +46,8 @@ test('a real lookup: the page asks its own server, the server asks the API, and 
   await expectReply(page, FIRST);
   const card = page.getByTestId('web-card').last();
   await expect(card).toContainText('Internet se');
-  // The cited page first, then the other page the search returned.
-  await expect(card.getByTestId('web-source')).toHaveText([/Why a microwave arcs/, /IFB support: sparking inside the oven/]);
-  await expect(card.getByTestId('web-source').first()).toHaveAttribute('href', 'https://repair.example.org/microwave/arcing');
+  // Only what to do: no site is named and no page is listed (the owner's instruction).
+  await expect(card.getByTestId('web-source')).toHaveCount(0);
 
   // What went over the wire for it.
   const [first] = await seen();
@@ -73,8 +72,7 @@ test('a real lookup: the page asks its own server, the server asks the API, and 
     page,
     'Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
   );
-  // The second answer comes with the page it was found on in that turn.
-  await expect(page.getByTestId('web-card').last().getByTestId('web-source')).toHaveText([/Waveguide damage in a microwave oven/]);
+  await expect(page.getByTestId('web-card').last().getByTestId('web-source')).toHaveCount(0);
   const second = (await seen())[1];
   expect(second.body.messages.map((message) => message.role)).toEqual(['user', 'assistant', 'user']);
   expect(second.body.messages[0].content).toContain('Already checked and found fine: mica sheet');

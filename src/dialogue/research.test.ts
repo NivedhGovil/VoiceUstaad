@@ -5,9 +5,9 @@ import { setDeviceLang } from './core';
 import { technicianTurn, technicianWebResult } from './technician';
 
 /*
- * The order of help (the owner's choice):
- *  - the shop has records: its answer first, with its counts, and the internet searched beside it,
- *    its answer added below (tagged as the internet's, with its sources);
+ * The order of help (the owner's instruction):
+ *  - the shop has records: its answer, with its counts, and nothing from the internet beside it;
+ *    only when its recorded fixes have all been tried is the internet asked;
  *  - no record: the internet only; the guide's checks are the backup when the search fails or
  *    finds nothing, or the internet is off or the phone offline;
  *  - then the Ustaad.
@@ -36,7 +36,7 @@ describe('no shop record: the internet only, the guide as the backup', () => {
     expect(pending(db)).toMatchObject({ kind: 'web_lookup', query: { machine: 'tv', symptoms: ['no_picture'] } });
     expect(messages(db).some((m) => m.card?.type === 'guide')).toBe(false);
     db = answer(db, { text: 'If there is sound but no picture, shine a torch on the screen: a faint picture means the backlight.', sources: SOURCES });
-    expect(last(db).text).toMatch(/^TV, no picture\. .*shine a torch on the screen/);
+    expect(last(db).text).toMatch(/^TV, no picture\. [^\n]*\n.*shine a torch on the screen/);
     expect(last(db)).toMatchObject({ tone: 'web', card: { type: 'web_answer', machine: 'tv', sources: SOURCES } });
     expect(db.fixes).toEqual(before.fixes);
   });
@@ -70,31 +70,33 @@ describe('no shop record: the internet only, the guide as the backup', () => {
   });
 });
 
-describe('with shop records: the shop\'s answer first, the internet beside it', () => {
+describe('with shop records: the shop\'s records first, the internet only once they have nothing left', () => {
   afterEach(() => setDeviceLang(undefined));
 
-  it('the counts from the shop\'s jobs, then the internet\'s answer below them, never as the shop\'s', () => {
+  it('the counts from the shop\'s jobs, and no internet search beside them', () => {
     setDeviceLang('hinglish');
     const before = createSeed(NOW);
-    let db = tech(before, 'LG solo microwave mein light chalu hai, plate ghoom rahi hai, lekin garam nahi ho raha.');
-    const shop = messages(db).at(-2) as Message;
-    expect(shop.text).toMatch(/LG ke aise 11 mein se 9 mein HV diode kharab nikla/);
-    expect(shop.card).toMatchObject({ type: 'diagnosis' });
-    expect(last(db).text).toBe('Internet par bhi dhoondh raha hoon; jo milega, neeche source ke saath aayega.');
-    db = answer(db, { text: 'HV diode ko multimeter se dono taraf check karo', sources: SOURCES });
-    expect(last(db)).toMatchObject({ tone: 'web', card: { type: 'web_answer', machine: 'microwave' } });
-    expect(last(db).text).toBe('HV diode ko multimeter se dono taraf check karo. Kaam bane toh batao.');
-    // "Kaam ban gaya" still saves the shop's fix.
-    expect(pending(db)).toMatchObject({ kind: 'diag_check', fix: 'replace:hv_diode', research: { state: 'found' } });
+    const db = tech(before, 'LG solo microwave mein light chalu hai, plate ghoom rahi hai, lekin garam nahi ho raha.');
+    expect(last(db).text).toMatch(/LG ke aise 11 mein se 9 mein HV diode kharab nikla/);
+    expect(last(db).card).toMatchObject({ type: 'diagnosis' });
+    expect(messages(db).some((m) => /Internet par bhi/.test(m.text))).toBe(false);
+    expect(pending(db)).toEqual({ kind: 'diag_check', fix: 'replace:hv_diode', with: 'shop' });
     expect(db.fixes).toEqual(before.fixes);
   });
 
-  it('a search that fails beside the shop\'s answer: one line says why; the shop\'s answer stands', () => {
+  it('every recorded fix tried and none worked: then the internet, two checks a time, then the Ustaad', () => {
     setDeviceLang('en');
     let db = tech(createSeed(NOW), 'LG microwave not heating');
-    db = answer(db, { status: 'error', reason: 'timeout' });
-    expect(last(db).text).toBe('The internet search did not work: the search sites took too long.');
-    expect(pending(db)).toMatchObject({ kind: 'diag_check', fix: 'replace:hv_diode' });
+    for (let i = 0; i < 8 && pending(db)?.kind !== 'web_lookup'; i++) db = tech(db, 'it did not work');
+    expect(pending(db)?.kind).toBe('web_lookup');
+    // What the shop's records suggested goes with the search as already tried.
+    expect((pending(db) as Extract<TechPending, { kind: 'web_lookup' }>).ruledOut).toEqual(expect.arrayContaining(['replace:hv_diode']));
+    for (let round = 1; round <= 3; round++) {
+      db = answer(db, { text: `• Check part ${round}a\n• Check part ${round}b`, sources: SOURCES });
+      expect(last(db).text).toContain(`• Check part ${round}a.\n• Check part ${round}b.`);
+      db = tech(db, 'it did not work');
+    }
+    expect(pending(db)?.kind).toBe('confirm_escalate');
   });
 
   it('with the internet off: the shop\'s answer alone, as before', () => {

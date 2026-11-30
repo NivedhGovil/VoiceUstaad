@@ -62,11 +62,11 @@ describe('picking the steps', () => {
 describe('the lookup, end to end with saved pages', () => {
   const settings = webSearchSettings({});
 
-  it('search page, then the result page: numbered steps quoted from the page, with the page as the source', async () => {
+  it('search page, then the result page: one quoted step per bulleted line, with the page as the source', async () => {
     const fetchImpl = async (url: string) => (String(url).includes('duckduckgo') ? page(DDG) : page(PAGE));
     const result = await createWebSearch({ settings, fetchImpl: fetchImpl as typeof fetch })(REQUEST);
     expect(result.status).toBe('found');
-    expect(result.text).toMatch(/^1\) /);
+    expect(result.text).toMatch(/^• /);
     expect(result.text).toMatch(/mica sheet/);
     expect(result.sources).toEqual([{ title: 'Microwave sparking: causes', url: 'https://repair.example.org/sparking' }]);
   });

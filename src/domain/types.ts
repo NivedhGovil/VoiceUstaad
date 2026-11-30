@@ -200,7 +200,8 @@ export interface SolvedInfo {
   symptoms: SymptomId[];
   /** The fixes that were suggested; one of them is what worked. */
   fixes: FixKey[];
-  with: 'shop' | 'guide' | 'web' | 'ustaad';
+  /** `self`: he found it himself (after asking the Ustaad, or with nothing on screen). */
+  with: 'shop' | 'guide' | 'web' | 'ustaad' | 'self';
   statement?: string;
   questionId?: string;
 }
@@ -254,7 +255,7 @@ export interface Job {
   /** Times the customer came back within 30 days for the same fault. */
   repeatVisits?: number;
   /** Saved by itself when the technician said it worked: where the answer that fixed it came from. */
-  solvedWith?: 'shop' | 'guide' | 'web' | 'ustaad';
+  solvedWith?: 'shop' | 'guide' | 'web' | 'ustaad' | 'self';
   /** The question to the Ustaad whose answer solved it, for the time from asking to done. */
   questionId?: string;
 }
@@ -647,7 +648,8 @@ export interface Message {
 
 export type TechPending =
   | { kind: 'clarify_symptom'; query: QuerySlots; statement: string; full?: boolean; tries?: number }
-  | { kind: 'ask_machine'; query: QuerySlots; statement: string; tries?: number }
+  /** `then`: what he asked for, done once the machine is known (send to the Ustaad, or record that it worked). */
+  | { kind: 'ask_machine'; query: QuerySlots; statement: string; tries?: number; then?: 'ustaad' | 'solved' }
   /** Not sure what was meant: a guess (a machine, or a fault for the machine) read back for a "yes". */
   | { kind: 'confirm_guess'; query: QuerySlots; guess: { machine?: MachineId; symptoms: SymptomId[] }; statement: string; tries: number }
   | {
@@ -696,7 +698,8 @@ export type TechPending =
   /** It worked: which of the suggested fixes was it? `saying` once "something else" was tapped. */
   | { kind: 'solved_which'; solved: SolvedInfo; saying?: boolean }
   /** The solved job is saved: how much was charged? */
-  | { kind: 'solved_amount'; jobId: string }
+  /** `solved`: what was saved, so a correction of the part ('no, I replaced the coil') can save it again. */
+  | { kind: 'solved_amount'; jobId: string; solved?: SolvedInfo }
   /** The photos are being looked at (/api/photos). `id` ties the answer to this check. */
   | { kind: 'photo_check'; id: string; questionId: string }
   /** "Send that record to the owner": which job is it? */

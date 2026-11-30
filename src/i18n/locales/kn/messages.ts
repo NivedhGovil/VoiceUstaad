@@ -1,6 +1,6 @@
 import type { Customer, FixKey } from '../../../domain/types';
 import { getMachine } from '../../../lexicon';
-import { capitalize, faultPhrase, machinePhrase, quietTip, sayOnly, screenOnly, splitFix, type Fmt } from '../../format';
+import { capitalize, checkLines, faultPhrase, machinePhrase, quietTip, sayOnly, screenOnly, splitFix, type Fmt } from '../../format';
 import type { RecheckNote } from '../../messages';
 import type { MessageTable } from '../types';
 
@@ -43,6 +43,7 @@ const yesNo = (f: Fmt): string => `${f.yes} ಅಥವಾ ${f.no}?`;
 const done = (f: Fmt, key: FixKey): string => {
   const { action, part } = splitFix(key);
   if (part === 'service') return 'ಸರ್ವೀಸ್ ಮಾಡಿದೆ';
+  if (part === 'reset') return 'ರೀಸೆಟ್ ಮಾಡಿದೆ';
   const p = f.part(part);
   if (action === 'clean') return `${p} ಕ್ಲೀನ್ ಮಾಡಿದೆ`;
   if (action === 'repair') return `${p} ರಿಪೇರಿ ಮಾಡಿದೆ`;
@@ -55,6 +56,7 @@ const done = (f: Fmt, key: FixKey): string => {
 const finding = (f: Fmt, key: FixKey): string => {
   const { action, part } = splitFix(key);
   if (part === 'service') return 'ಸರ್ವೀಸ್ ಮಾಡಿದಾಗ ಸರಿಯಾಯಿತು';
+  if (part === 'reset') return 'ರೀಸೆಟ್ ಮಾಡಿದಾಗ ಸರಿಯಾಯಿತು';
   const p = f.part(part);
   if (action === 'clean') return `${p} ಕ್ಲೀನ್ ಮಾಡಿದಾಗ ಸರಿಯಾಯಿತು`;
   if (action === 'repair') return `${p} ರಿಪೇರಿ ಮಾಡಿದಾಗ ಸರಿಯಾಯಿತು`;
@@ -292,10 +294,10 @@ export const MESSAGES: MessageTable = {
     join(
       p.first && `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
       p.first && safetyOf(f, p.machine),
-      sentence(f.free(p.text)),
-      p.ustaad
+      checkLines(f, p.text),
+      screenOnly(p.ustaad
         ? `ಕೆಲಸ ಆದರೆ ತಿಳಿಸಿ. ಆಗದಿದ್ದರೆ ಹೇಳಿ, ${f.name(p.ustaad)} ಅವರಿಗೆ ಕಳಿಸುತ್ತೇನೆ.`
-        : 'ಕೆಲಸ ಆದರೆ ತಿಳಿಸಿ.',
+        : 'ಕೆಲಸ ಆದರೆ ತಿಳಿಸಿ.'),
     ),
 
   webNothing: () => 'ಇದಕ್ಕೆ ಖಚಿತ ಉತ್ತರ ಸಿಗಲಿಲ್ಲ.',

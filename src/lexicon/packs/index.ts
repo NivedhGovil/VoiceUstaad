@@ -33,21 +33,17 @@ const APPLIANCE_BRANDS = ids(applianceTrade.brands);
 const ELECTRONIC_PARTS = [
   'display_panel', 'battery', 'charging_port', 'motherboard', 'power_board', 'tcon_board', 'speaker', 'microphone', 'keyboard',
   'hard_disk', 'ram', 'charger', 'hinge', 'camera_module', 'touch_glass', 'ic_chip', 'flex_cable', 'cooling_fan', 'backlight',
-  'capacitor', 'fuse', 'switch', 'wire', 'service',
-];
+  'capacitor', 'fuse', 'switch', 'wire', 'service', 'reset', 'igbt', 'induction_coil'];
 const VEHICLE_PARTS = [
   'battery', 'spark_plug', 'clutch_plate', 'clutch_cable', 'brake_pad', 'brake_oil', 'chain_sprocket', 'tyre', 'engine_oil',
   'air_filter', 'carburettor', 'self_motor', 'clutch_bearing', 'radiator', 'fan_belt', 'headlight', 'horn_part', 'shock_absorber',
-  'cdi', 'rectifier', 'silencer', 'gearbox', 'injector', 'fuel_pump', 'fuse', 'wire', 'switch', 'service',
-];
+  'cdi', 'rectifier', 'silencer', 'gearbox', 'injector', 'fuel_pump', 'fuse', 'wire', 'switch', 'service', 'reset'];
 const ELECTRICAL_PARTS = [
   'capacitor', 'winding', 'bearing', 'switch', 'wire', 'fuse', 'regulator', 'mcb', 'socket_part', 'choke', 'led_driver', 'contactor',
-  'earthing', 'relay', 'carbon_brush', 'pcb', 'battery', 'service',
-];
+  'earthing', 'relay', 'carbon_brush', 'pcb', 'battery', 'service', 'reset', 'igbt', 'induction_coil'];
 const PLUMBING_PARTS = [
   'washer', 'valve', 'cartridge', 'flush_valve', 'float_valve', 'foot_valve', 'impeller', 'pipe_fitting', 'trap', 'health_faucet',
-  'heating_element', 'thermostat', 'membrane', 'filter', 'capacitor', 'winding', 'bearing', 'service',
-];
+  'heating_element', 'thermostat', 'membrane', 'filter', 'capacitor', 'winding', 'bearing', 'service', 'reset'];
 const ELECTRICAL_BRANDS = [
   'havells', 'crompton', 'bajaj', 'usha', 'orient', 'anchor', 'legrand', 'polycab', 'finolex', 'philips', 'syska', 'schneider',
   'kirloskar', 'microtek', 'luminous', 'exide',
@@ -125,7 +121,7 @@ export const PACKS: Pack[] = [
     id: 'electrical',
     label: { hinglish: 'Electrical repair', hi: 'इलेक्ट्रिकल रिपेयर', en: 'Electrical repair' },
     hint: { hinglish: 'Fan, switchboard, wiring, motor, light…', hi: 'पंखा, स्विचबोर्ड, वायरिंग, मोटर, लाइट…', en: 'Fans, switchboards, wiring, motors, lighting…' },
-    machines: ['fan', 'switchboard', 'wiring', 'distribution_board', 'electric_motor', 'lighting', 'stabilizer', 'inverter_ups', 'cooler', 'geyser'],
+    machines: ['fan', 'switchboard', 'wiring', 'distribution_board', 'electric_motor', 'lighting', 'stabilizer', 'inverter_ups', 'cooler', 'geyser', 'induction'],
     parts: ELECTRICAL_PARTS,
     brands: ELECTRICAL_BRANDS,
     words: 'shared',
@@ -147,7 +143,7 @@ export const PACKS: Pack[] = [
     id: 'general',
     label: { hinglish: 'General maintenance', hi: 'जनरल मेंटेनेंस', en: 'General maintenance' },
     hint: { hinglish: 'Ghar aur dukaan: appliance, bijli, plumbing…', hi: 'घर और दुकान: अप्लायंस, बिजली, प्लंबिंग…', en: 'Homes and shops: appliances, electrical, plumbing…' },
-    machines: [...APPLIANCE_MACHINES, 'switchboard', 'wiring', 'lighting', 'electric_motor', 'tap', 'pipeline', 'water_tank', 'water_pump', 'toilet', 'wash_basin', 'drainage'],
+    machines: [...APPLIANCE_MACHINES, 'induction', 'switchboard', 'wiring', 'lighting', 'electric_motor', 'tap', 'pipeline', 'water_tank', 'water_pump', 'toilet', 'wash_basin', 'drainage'],
     parts: [...APPLIANCE_PARTS, ...ELECTRICAL_PARTS, ...PLUMBING_PARTS],
     brands: [...APPLIANCE_BRANDS, ...ELECTRICAL_BRANDS, ...PLUMBING_BRANDS],
     words: 'shared',
@@ -159,7 +155,7 @@ export const PACKS: Pack[] = [
     label: { hinglish: 'Kuch aur', hi: 'कुछ और', en: 'Other' },
     hint: { hinglish: 'Apna kaam khud likho, aur apni machines jodo', hi: 'अपना काम ख़ुद लिखो, और अपनी मशीनें जोड़ो', en: 'Name your own trade and add the equipment you repair' },
     machines: [],
-    parts: ['capacitor', 'fuse', 'switch', 'wire', 'pcb', 'bearing', 'motor', 'battery', 'valve', 'washer', 'belt', 'filter', 'sensor', 'service'],
+    parts: ['capacitor', 'fuse', 'switch', 'wire', 'pcb', 'bearing', 'motor', 'battery', 'valve', 'washer', 'belt', 'filter', 'sensor', 'service', 'reset'],
     brands: [],
     words: 'shared',
     defaultSafety: SAFETY.general,

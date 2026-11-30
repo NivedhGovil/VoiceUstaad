@@ -2,6 +2,10 @@ import type { LabelTable } from '../types';
 
 /** Machine, part, fault and safety labels in Gujarati, keyed by their English text. */
 export const LABELS: LabelTable = {
+  'induction cooktop': 'ઇન્ડક્શન',
+  'IGBT': 'IGBT',
+  'induction coil': 'ઇન્ડક્શન કોઇલ',
+  'reset': 'રીસેટ',
   'microwave': 'માઇક્રોવેવ',
   'Unplug it and discharge the capacitor.': 'પ્લગ કાઢો, કેપેસિટર ડિસ્ચાર્જ કરો.',
   'Is the display off, or is the light on but it\'s not heating?': 'ડિસ્પ્લે બંધ છે, કે લાઇટ ચાલુ છે પણ ગરમ નથી થતું?',
@@ -219,6 +223,8 @@ export const LABELS: LabelTable = {
   'not turning': 'નથી ફરતું',
   'burning smell': 'બળવાની વાસ આવે છે',
   'Burning smell': 'બળવાની વાસ',
+  'door problem': 'દરવાજાની તકલીફ',
+  'Door problem': 'દરવાજાની તકલીફ',
   'ice build-up': 'બરફ જામે છે',
   'Ice build-up': 'બરફ જામે છે',
   'vibrating': 'બહુ ધ્રૂજે છે',

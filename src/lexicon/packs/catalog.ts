@@ -9,6 +9,10 @@ import { L } from './shared';
 const p = (id: string, label: Label, gender: Gender, words: string[]): PartDef => ({ id, label, gender, words });
 
 export const extraParts: PartDef[] = [
+  /* induction cooktops; and a reset (power off, wait, on), which is a repair with no part changed */
+  p('igbt', L('IGBT', 'आईजीबीटी', 'IGBT', { sayHi: 'आई जी बी टी', sayEn: 'I G B T' }), 'm', ['igbt', 'i g b t', 'igbt transistor', 'आईजीबीटी', 'આઇજીબીટી', 'ಐಜಿಬಿಟಿ']),
+  p('induction_coil', L('induction coil', 'इंडक्शन कॉइल', 'induction coil'), 'f', ['induction coil', 'inductor coil', 'work coil', 'heating coil', 'coil', 'इंडक्शन कॉइल', 'कॉइल', 'કોઇલ', 'ಕಾಯಿಲ್']),
+  p('reset', L('reset', 'रीसेट', 'reset'), 'm', ['reset', 'resetting', 'reset kiya', 'restart', 'restarted', 'power reset', 'hard reset', 'रीसेट', 'रिसेट', 'રીસેટ', 'ರೀಸೆಟ್']),
   /* parts the troubleshooting guide names (kb/guide.ts); no words of their own, so they never change what is understood */
   p('roller_ring', L('roller ring', 'रोलर रिंग', 'turntable roller ring'), 'm', []),
   p('bulb', L('bulb', 'बल्ब', 'lamp (bulb)'), 'm', []),

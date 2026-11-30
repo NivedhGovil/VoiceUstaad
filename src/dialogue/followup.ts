@@ -120,6 +120,23 @@ export const PAST_MSG = {
     mr: (f, p) => `${f.part(p.part)} बदलण्यापूर्वी हे तपासा: ${p.steps}`,
     kn: (f, p) => `${f.part(p.part)} ಬದಲಿಸುವ ಮೊದಲು ಇವುಗಳನ್ನು ನೋಡಿ: ${p.steps}`,
   } as Tpl<{ part: string; steps: string }>,
+  /** He asked for something that needs the machine first. */
+  machineForUstaad: {
+    hinglish: (_f, p) => `Theek, ${p.ustaad} ko bhejta hoon. Kaunsi machine hai?`,
+    hi: (_f, p) => `ठीक, ${p.ustaad} को भेजता हूँ। कौन सी मशीन है?`,
+    en: (_f, p) => `All right, I will send it to ${p.ustaad}. Which machine is it?`,
+    gu: (_f, p) => `બરાબર, ${p.ustaad} ને મોકલું છું. કયું મશીન છે?`,
+    mr: (_f, p) => `ठीक, ${p.ustaad} यांना पाठवतो. कोणते मशीन आहे?`,
+    kn: (_f, p) => `ಸರಿ, ${p.ustaad} ಅವರಿಗೆ ಕಳುಹಿಸುತ್ತೇನೆ. ಯಾವ ಯಂತ್ರ?`,
+  } as Tpl<{ ustaad: string }>,
+  machineForRecord: {
+    hinglish: () => 'Badhiya! Record ke liye: kaunsi machine thi?',
+    hi: () => 'बढ़िया! रिकॉर्ड के लिए: कौन सी मशीन थी?',
+    en: () => 'Good. For the record: which machine was it?',
+    gu: () => 'સરસ! રેકોર્ડ માટે: કયું મશીન હતું?',
+    mr: () => 'छान! नोंदीसाठी: कोणते मशीन होते?',
+    kn: () => 'ಒಳ್ಳೆಯದು! ದಾಖಲೆಗಾಗಿ: ಯಾವ ಯಂತ್ರ?',
+  } as Tpl<void>,
   /** A detail about the case, kept with it: then what to check next. */
   noted: {
     hinglish: (_f, p) => `Theek, ye is job ke saath likh liya.${p.next ? ` Ab ye dekho: ${p.next}` : ''}`,

@@ -26,8 +26,9 @@ import { findCode } from '../kb/errorCodes';
 import { GUIDE, machinesWithPart } from '../kb/guide';
 import { errorCodeIn, firstRound, GUIDE_MSG, guideFor, guideSteps, machineSafety, probeText, SEARCH_WHY, shopLeads, type Step } from './guide';
 import { announceJob, withdrawJob } from './jobFeed';
+import { partFromAnswer } from './learnPart';
 import { asksBeforeReplacing, asksPast, checkedFixes, PAST_MSG, pastCases, saysChecked, stepLine, stepRef } from './followup';
-import { detectSend, detectSendToNumber, onConfirmSend, onSendWhichJob, sayStillSending, sayWhatNext, startSend, startSendToNumber, whatsappNumber, withoutPhone } from './send';
+import { detectSend, detectSendToNumber, onConfirmSend, onSendWhichJob, sayStillSending, sayWhatNext, startSend, startSendToNumber, whatsappNumber, withoutPhone, asksForBill, showLastBill } from './send';
 import { answerCommand, askToConfirm, commandCancelled, detectCommand, paymentSaved, refuseCommand } from './commands';
 
 /**
@@ -68,6 +69,8 @@ export function technicianTurn(source: DB, turn: Turn): DB {
         expect: expects(pending),
       });
   if (!turn.payload && !(pending && CONFIRM_KINDS.has(pending.kind))) widenReading(ctx, turn.text, parsed, pending);
+  // "Ask Henry Ford", "Rameshbhai ko bhejo": the shop's Ustaad by name is "send it to the Ustaad".
+  if (!turn.payload && !parsed.toUstaad && namesUstaad(ctx, turn.text)) parsed.toUstaad = true;
   pushUser(ctx, parsed);
 
   // "Rehne do" by voice or by tap: leave the open question. Nothing is saved.
@@ -95,6 +98,12 @@ export function technicianTurn(source: DB, turn: Turn): DB {
       startSendToNumber(ctx, number);
       return ctx.db;
     }
+    // "Make the receipt", "bill bana do": the bill of the job just done, never "what did you repair?".
+    if (asksForBill(turn.text) && !isJobLine(parsed) && !parsed.machine && !parsed.symptoms.length) {
+      heard(ctx);
+      showLastBill(ctx);
+      return ctx.db;
+    }
   }
   // "Have we seen this before?": what the shop's own jobs say, with real counts. A line that
   // also names a new case goes on to be answered as usual.
@@ -106,6 +115,47 @@ export function technicianTurn(source: DB, turn: Turn): DB {
   if (!turn.payload && refineCase(ctx, parsed, pending)) return ctx.db;
   route(ctx, parsed);
   return ctx.db;
+}
+
+const ASK_VERB = /\b(ask|send|tell|call|forward|refer|pass|poochh?o?|puchh?o?|pucho|bhejo|bhej|batao|bulao)\w*|पूछ|भेज|બતાવ|પૂછ|मोकल|विचार|ಕೇಳ|ಕಳುಹಿಸ/i;
+
+/** "Ask Henry Ford", "Rameshbhai se poochho": an Ustaad of this shop named with a word for asking or sending. */
+function namesUstaad(ctx: Ctx, text: string): boolean {
+  if (!ASK_VERB.test(text)) return false;
+  const said = ` ${text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ')} `;
+  return ctx.db.users.some((u) => {
+    if (u.role !== 'ustaad' || u.active === false) return false;
+    const full = u.name.toLowerCase().trim();
+    const first = full.split(/\s+/)[0];
+    return said.includes(` ${full} `) || (first.length >= 3 && said.includes(` ${first} `));
+  });
+}
+
+/**
+ * The case he is on, for "it worked" or "send it to the Ustaad" said with nothing on screen: the
+ * answer last given (shop, guide or internet), or else the question he last sent the Ustaad.
+ */
+function recentCase(ctx: Ctx): { query: QuerySlots; statement: string; ruledOut: FixKey[]; with: SolvedInfo['with']; questionId?: string } | undefined {
+  const last = ctx.convo.lastDiagnosis;
+  if (last && ctx.now - last.at <= WEB_CARRY_MS) {
+    return { query: { machine: last.machine, brand: last.brand, symptoms: [...last.symptoms] }, statement: last.statement ?? '', ruledOut: [...last.ruledOut], with: last.fromWeb ? 'web' : last.fromGuide ? 'guide' : 'shop' };
+  }
+  const asked = ctx.db.questions
+    .filter((q) => q.askedBy === ctx.user.id && ctx.now - q.askedAt <= 12 * 60 * 60_000)
+    .sort((a, b) => b.askedAt - a.askedAt)[0];
+  if (!asked) return undefined;
+  return { query: { machine: asked.machine, brand: asked.brand, symptoms: [...asked.symptoms] }, statement: asked.statement ?? '', ruledOut: [...(asked.ruledOut ?? [])], with: asked.answer ? 'ustaad' : 'self', questionId: asked.answer ? asked.id : undefined };
+}
+
+/** Ask only for the machine, remembering what he asked for, done as soon as it is known. */
+function askMachineThen(ctx: Ctx, then: 'ustaad' | 'solved', parsed: Parsed): void {
+  heard(ctx);
+  ctx.convo.pending = { kind: 'ask_machine', query: { symptoms: [...parsed.symptoms] }, statement: ctx.turn.text.trim(), then };
+  const choices = machineChoices(ctx, openJobOf(ctx)?.machine);
+  if (then === 'ustaad') {
+    const ustaad = ustaadFor(ctx.db, ctx.user, undefined);
+    reply(ctx, PAST_MSG.machineForUstaad, { ustaad: ustaad?.name ?? per((lang) => USTAAD_WORD[lang]) }, { tone: 'question', choices });
+  } else say(ctx, PAST_MSG.machineForRecord, { tone: 'question', choices });
 }
 
 /**
@@ -124,7 +174,8 @@ function widenReading(ctx: Ctx, text: string, parsed: Parsed, pending: TechPendi
   const asked = expects(pending);
   const jobLine = !pending && (!!parsed.doneAction || parsed.amount !== undefined);
   // A repair question is plainly about a machine too: "the washing machine is still broken, what do I do?"
-  const helpLine = !pending && (parsed.still || ASKS_HELP.test(text) || parsed.symptoms.some(isFault));
+  // "The inductor is not working": a word the shop's list does not know, said to be broken, may be a machine it does.
+  const helpLine = !pending && (parsed.still || ASKS_HELP.test(text) || parsed.symptoms.some(isFault) || (parsed.negWord && parsed.unknown.length > 0));
   const needsMachine = !parsed.machine && (asked === 'machine' || jobLine || helpLine);
   const needsPart = !parsed.fix && !parsed.parts.length && (asked === 'part' || jobLine);
   if (!needsMachine && !needsPart) return;
@@ -539,6 +590,23 @@ function fresh(ctx: Ctx, parsed: Parsed): void {
   if (drum?.kind === 'fault') return askDrumFault(ctx, ctx.turn.text.trim());
   const command = detectCommand(ctx, parsed);
   if (command) return runCommand(ctx, command);
+  // "Send it to the Ustaad" / "ask Henry Ford" / "it worked", with nothing open: the case in hand,
+  // or, with none, the machine is asked once and what he asked for is then done.
+  if (!parsed.machine && !isJobLine(parsed) && ((parsed.toUstaad && !parsed.negated) || parsed.worked)) {
+    const inHand = recentCase(ctx);
+    if (parsed.toUstaad && !parsed.negated) {
+      if (inHand?.query.machine) {
+        heard(ctx);
+        return offerEscalation(ctx, inHand.query, inHand.ruledOut, inHand.statement, undefined, true);
+      }
+      return askMachineThen(ctx, 'ustaad', parsed);
+    }
+    if (inHand?.query.machine) {
+      heard(ctx);
+      return solved(ctx, { machine: inHand.query.machine, brand: inHand.query.brand, symptoms: [...inHand.query.symptoms], fixes: [], with: inHand.with, statement: inHand.statement, ...(inHand.questionId ? { questionId: inHand.questionId } : {}) });
+    }
+    return askMachineThen(ctx, 'solved', parsed);
+  }
   if (isJobLine(parsed)) return startJob(ctx, parsed);
 
   const tried = triedInVain(parsed);
@@ -768,10 +836,10 @@ function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
 
   if (d.group && fix) {
     convo.lastDiagnosis = d;
-    // "Kaam ban gaya" saves the job; "Nahi bana" moves on to the next recorded fix.
-    // With the internet on, it is searched beside the shop's answer, and its answer is added below.
-    const research = mode === 'first' && ctx.turn.web ? { id: `web-${ctx.now.toString(36)}-${nextSeq(db, 'web')}`, state: 'searching' as const } : undefined;
-    convo.pending = { kind: 'diag_check', fix: fix.fix, with: 'shop', ...(research ? { research } : {}) };
+    // "Kaam ban gaya" saves the job; "Nahi bana" moves on to the next recorded fix. The shop's own
+    // records come first, alone: the internet is asked only once they have nothing left (the
+    // owner's instruction), in offerEscalation.
+    convo.pending = { kind: 'diag_check', fix: fix.fix, with: 'shop' };
     const card = { type: 'diagnosis', diagnosis: d } as const;
     const choices = workedChoices(ctx);
     const recheck = recheckNote(db, fix.jobIds);
@@ -796,7 +864,6 @@ function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
         },
         { tone: 'answer', card, choices },
       );
-      if (research) say(ctx, GUIDE_MSG.researching, { tone: 'info', choices });
     }
     return;
   }
@@ -1141,6 +1208,9 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
     heard(ctx);
     return toUstaad();
   }
+  // "I fixed the door handle": a part the guide does not list, said as done. The job is saved for
+  // this machine; it is not taken as one more check.
+  if (!tapped && !parsed.worked && !parsed.fix && !parsed.parts.length && DONE_VERB.test(ctx.turn.text) && doneWhileAsking(ctx, query, statement, parsed)) return;
   if (pending.stage === 'probe') {
     // "Pata nahi", tapped or said: no answer to go on.
     // "Abhi bhi kaam nahi kar raha, solution kya hai?" answers nothing either: move on to the next causes.
@@ -1335,6 +1405,8 @@ function onWebFollowup(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_foll
 
 function onConfirmEscalate(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_escalate' }>, parsed: Parsed): void {
   const { db, convo, user } = ctx;
+  // "It worked", "fixed the door handle": nothing to send; the job is saved instead.
+  if (!parsed.yes && !parsed.no && doneWhileAsking(ctx, pending.query, pending.statement, parsed)) return;
   if (parsed.yes) {
     const ustaad = ustaadFor(db, user, pending.query.machine);
     if (!ustaad) {
@@ -1393,6 +1465,9 @@ function onClarify(ctx: Ctx, pending: Extract<TechPending, { kind: 'clarify_symp
     return;
   }
   if (parsed.newWord) return startNewWord(ctx, parsed.newWord);
+  if (doneWhileAsking(ctx, pending.query, pending.statement, parsed)) return;
+  // A job line about this machine ("fixed the door handle, 300") is this machine's job: never "which machine?".
+  if (isJobLine(parsed) && !parsed.machine) parsed.machine = machine;
   if (isJobLine(parsed)) return startJob(ctx, parsed);
   // "Send it to the Ustaad", tapped or said: the offer, with nothing looked up first.
   if (ctx.turn.payload?.kind === 'escalate' || (parsed.toUstaad && !parsed.negated)) {
@@ -1460,6 +1535,7 @@ function notUnderstood(ctx: Ctx, parsed: Parsed): void {
 /** A guess read back: "yes" takes it, a fault or machine said instead is taken, "no" counts as not understood. */
 function onConfirmGuess(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_guess' }>, parsed: Parsed): void {
   const query: QuerySlots = { ...pending.query, symptoms: [...pending.query.symptoms] };
+  if (doneWhileAsking(ctx, query, pending.statement, parsed)) return;
   // "Pata nahi", "don't know": go by the likeliest fault rather than ask again.
   if (parsed.yes || (DONT_KNOW.test(ctx.turn.text) && pending.guess.symptoms.length)) {
     ctx.convo.noiseTries = 0;
@@ -1521,6 +1597,24 @@ function onAskMachine(ctx: Ctx, pending: Extract<TechPending, { kind: 'ask_machi
   if (parsed.newWord) return startNewWord(ctx, parsed.newWord);
   if (isJobLine(parsed)) return startJob(ctx, parsed);
   const symptoms = unique([...pending.query.symptoms, ...parsed.symptoms]);
+  // While the machine is asked: "send it to the Ustaad" or "it worked" is remembered, and done
+  // once the machine is known; the question is not simply repeated as if nothing was said.
+  if (!parsed.machine && ((ctx.turn.payload?.kind === 'escalate' || (parsed.toUstaad && !parsed.negated)) || parsed.worked)) {
+    const then = parsed.worked ? 'solved' : 'ustaad';
+    ctx.convo.pending = { ...pending, query: { ...pending.query, symptoms }, then };
+    heard(ctx);
+    const choices = machineChoices(ctx, openJobOf(ctx)?.machine);
+    if (then === 'ustaad') reply(ctx, PAST_MSG.machineForUstaad, { ustaad: ustaadFor(ctx.db, ctx.user, undefined)?.name ?? per((lang) => USTAAD_WORD[lang]) }, { tone: 'question', choices });
+    else say(ctx, PAST_MSG.machineForRecord, { tone: 'question', choices });
+    return;
+  }
+  if (parsed.machine && pending.then) {
+    heard(ctx);
+    const statement = [pending.statement, ctx.turn.payload ? '' : ctx.turn.text.trim()].filter(Boolean).join(' — ');
+    const query: QuerySlots = { machine: parsed.machine, brand: parsed.brand ?? pending.query.brand, symptoms };
+    if (pending.then === 'ustaad') return offerEscalation(ctx, query, [], statement, undefined, true);
+    return solved(ctx, { machine: parsed.machine, brand: query.brand, symptoms, fixes: [], with: 'self', statement });
+  }
   if (parsed.machine) {
     const statement = [pending.statement, ctx.turn.payload ? '' : ctx.turn.text.trim()].filter(Boolean).join(' — ');
     ask(ctx, { machine: parsed.machine, brand: parsed.brand ?? pending.query.brand, symptoms, ...(pending.query.confirmedMachine ? { confirmedMachine: true } : {}) }, pending.query.checked ?? [], statement);
@@ -1727,7 +1821,8 @@ function continueJob(ctx: Ctx, draft: JobDraft): void {
   }
   attachOpenJob(ctx, draft);
   // A part sold over the counter has no fault to name.
-  if (!draft.symptoms.length && !draft.symptomAsked && !isSale(draft.fix)) return askField(ctx, draft, 'symptom', false);
+  // A part sold over the counter has no fault to name; a bill he asked to send is not held up by the optional question.
+  if (!draft.symptoms.length && !draft.symptomAsked && !isSale(draft.fix) && !draft.sendAfter) return askField(ctx, draft, 'symptom', false);
 
   // An amount over three times the usual bill gets a "this or that?" question.
   const usual = usualBill(db, draft.machine, draft.fix);
@@ -1894,7 +1989,12 @@ function onJobField(ctx: Ctx, draft: JobDraft, field: JobField, parsed: Parsed, 
       draft.part = parsed.parts[0];
       draft.fix = `${action}:${draft.part}`;
     } else {
-      return askField(ctx, draft, field, correcting);
+      // Any part, known in another trade or not known at all ("IGBT", "inductor coil"): taken as
+      // said, never asked for again. A "not this one" line is not an answer.
+      const learned = parsed.negated || parsed.still || parsed.empty || parsed.parts.length ? undefined : partFromAnswer(ctx, ctx.turn.text, parsed);
+      if (!learned) return askField(ctx, draft, field, correcting);
+      draft.part = learned.part;
+      draft.fix = `${learned.action}:${learned.part}`;
     }
     draft.amountChecked = false;
   } else if (field === 'amount') {
@@ -2107,7 +2207,17 @@ function onSolvedWhich(ctx: Ctx, pending: Extract<TechPending, { kind: 'solved_w
     ctx.convo.pending = null;
     return fresh(ctx, parsed);
   }
-  const fix = parsed.fix?.key ?? (parsed.parts.length ? `${parsed.doneAction ?? 'replace'}:${parsed.parts[0]}` : undefined);
+  let fix = parsed.fix?.key ?? (parsed.parts.length ? `${parsed.doneAction ?? 'replace'}:${parsed.parts[0]}` : undefined);
+  // "The IGBT fixed it", "the resetting actually worked": the part or the action, known in any
+  // trade or kept as said. A line about a new machine or fault is not an answer here.
+  if (!fix && !fullLine && !parsed.machine && !parsed.symptoms.some(isFault)) {
+    const learned = partFromAnswer(ctx, ctx.turn.text, parsed);
+    if (learned) fix = `${learned.action}:${learned.part}`;
+  }
+  if (fix && splitFix(fix).part === 'reset') fix = 'repair:reset';
+  // A bare "magnetron" for an RO: a part of another machine, said with no "replaced" or "fixed",
+  // is not taken as what fixed this one. Said plainly ("I replaced the inductor coil"), it is.
+  if (fix && !fullLine && !parsed.doneAction && !DONE_VERB.test(ctx.turn.text) && !partFitsMachine(ctx, splitFix(fix).part, pending.solved.machine)) fix = undefined;
   const amount = parsed.amount !== undefined && parsed.amount > 0 && parsed.amount <= MAX_AMOUNT ? parsed.amount : undefined;
   if (fix && !fullLine) return recordSolved(ctx, pending.solved, fix, amount);
   if (pending.saying && !parsed.machine && !parsed.symptoms.length) {
@@ -2166,7 +2276,7 @@ function recordSolved(ctx: Ctx, info: SolvedInfo, fix?: FixKey, amount?: number)
     reply(ctx, SOLVED.savedAll, { how: per((lang) => SOLVED_HOW[info.with][lang]), amount: rupees(amount) }, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
     return;
   }
-  ctx.convo.pending = { kind: 'solved_amount', jobId: job.id };
+  ctx.convo.pending = { kind: 'solved_amount', jobId: job.id, solved: { ...info, fixes: fix ? [fix] : [] } };
   reply(ctx, SOLVED.saved, { how: per((lang) => SOLVED_HOW[info.with][lang]) }, {
     tone: 'success',
     card: { type: 'job_done', jobId: job.id },
@@ -2190,8 +2300,79 @@ function onSolvedAmount(ctx: Ctx, pending: Extract<TechPending, { kind: 'solved_
     say(ctx, SOLVED.amountLater, { tone: 'info' });
     return;
   }
+  // "I replaced the inductor coil", "IGBT badla tha, 1200": the part that really fixed the job
+  // just saved. The same job is saved again with it, never taken as a new job with no machine.
+  const saysDone = !!parsed.fix || !!parsed.doneAction || DONE_VERB.test(ctx.turn.text);
+  const fix = !ctx.turn.payload && job && pending.solved && saysDone ? correctedFix(ctx, parsed, job.machine) : undefined;
+  const billNo = job?.billNo;
+  if (fix && pending.solved && takeBackSave(ctx)) {
+    const amount = parsed.amount !== undefined && parsed.amount > 0 && parsed.amount <= MAX_AMOUNT ? parsed.amount : undefined;
+    heard(ctx);
+    recordSolved(ctx, { ...pending.solved, fixes: [fix] }, fix, amount);
+    // The same job keeps its bill number; the number just taken for it is given back.
+    const again = ctx.db.jobs.find((j) => j.id === ctx.convo.lastSave?.jobId);
+    if (again && billNo && again.billNo && again.billNo !== billNo && ctx.db.seq.bill === Number(again.billNo.replace(/\D/g, ''))) {
+      again.billNo = billNo;
+      ctx.db.seq.bill -= 1;
+    }
+    return;
+  }
   ctx.convo.pending = null;
   return fresh(ctx, parsed);
+}
+
+/**
+ * Whether a part can belong to this machine: a part the guide knows only on other machines (a
+ * magnetron on an RO) does not, unless this shop has already done that job on this machine.
+ * Parts the guide does not place, and machines it has no checks for, always fit.
+ */
+function partFitsMachine(ctx: Ctx, part: string, machine: string): boolean {
+  const on = machinesWithPart(part);
+  if (!on.length || on.includes(machine) || !Object.keys(GUIDE).some((key) => key.startsWith(`${machine}:`))) return true;
+  return ctx.db.jobs.some((j) => j.machine === machine && (j.part === part || (j.fix && splitFix(j.fix).part === part)));
+}
+
+/** Words that say a job was done: "fixed", "replaced", "badla", "theek kiya". A bare "fix" may be a question, so it is not one. */
+const DONE_VERB = /\b(fixed|repaired|replaced|changed|swapped|tightened|adjusted|reset|badla|badli|badle|badal diya|theek kiya|theek kar diya|sahi kiya|lagaya|lagayi)\b|बदल|ठीक किया|ठीक कर दिया|बदलला|ಬದಲಾಯಿಸ/i;
+
+/**
+ * "It worked", "I fixed the door handle", said while the app is still asking what the fault is:
+ * the job is done. It is saved for this machine (then the amount is asked), never taken as a
+ * fault to guess at, and the same question is not asked again.
+ */
+function doneWhileAsking(ctx: Ctx, query: QuerySlots, statement: string, parsed: Parsed): boolean {
+  const machine = query.machine;
+  if (ctx.turn.payload || !machine || (parsed.machine && parsed.machine !== machine) || parsed.symptoms.some(isFault)) return false;
+  if (parsed.negated || parsed.still || parsed.toUstaad || parsed.yes || parsed.no) return false;
+  const info: SolvedInfo = { machine, brand: parsed.brand ?? query.brand, symptoms: [...query.symptoms], fixes: [], with: 'self', statement: statement || ctx.turn.text.trim() };
+  if (parsed.worked && !parsed.fix && !parsed.parts.length) {
+    heard(ctx);
+    solved(ctx, info);
+    return true;
+  }
+  // A job line with a part the app knows ("fuse badla, 250") is read back for a "yes" as usual.
+  if (parsed.fix || parsed.parts.length || (!parsed.doneAction && !DONE_VERB.test(ctx.turn.text))) return false;
+  const fix = correctedFix(ctx, parsed, machine);
+  if (!fix) return false;
+  const amount = parsed.amount !== undefined && parsed.amount > 0 && parsed.amount <= MAX_AMOUNT ? parsed.amount : undefined;
+  heard(ctx);
+  recordSolved(ctx, { ...info, fixes: [fix] }, fix, amount);
+  return true;
+}
+
+/** The part or action said as what fixed a job on `machine`; nothing for a new machine, a fault or a check still to do. */
+function correctedFix(ctx: Ctx, parsed: Parsed, machine: string | undefined): FixKey | undefined {
+  if ((parsed.machine && parsed.machine !== machine) || parsed.symptoms.some(isFault)) return undefined;
+  if (parsed.partStatus.length || parsed.still || parsed.negated || parsed.yes || parsed.no) return undefined;
+  if (!parsed.fix && !parsed.doneAction && TO_DO.test(ctx.turn.text)) return undefined;
+  let fix: FixKey | undefined = parsed.fix?.key ?? (parsed.parts.length ? `${parsed.doneAction ?? 'replace'}:${parsed.parts[0]}` : undefined);
+  // A word the app does not know is taken as a part only when it is said as done ("I replaced the
+  // inductor coil"), never a bare word ("next") said where an amount was asked.
+  if (!fix && !parsed.machine && (parsed.doneAction || DONE_VERB.test(ctx.turn.text))) {
+    const learned = partFromAnswer(ctx, ctx.turn.text, parsed);
+    if (learned) fix = `${learned.action}:${learned.part}`;
+  }
+  return fix && splitFix(fix).part === 'reset' ? 'repair:reset' : fix;
 }
 
 /** After a shop answer: it worked, it did not, or something else was said. */
@@ -2223,8 +2404,16 @@ function solvedByAnswer(ctx: Ctx, questionId: string): void {
 /** Undo the last save in one step. */
 export function undoLastJob(source: DB, userId: string, now: number): DB {
   const ctx = openCtx(source, { userId, text: '', source: 'tap', now });
-  const save = ctx?.convo.lastSave;
-  if (!ctx || !save) return source;
+  if (!ctx || !takeBackSave(ctx)) return source;
+  ctx.convo.pending = null;
+  say(ctx, M.undone, { tone: 'info' });
+  return ctx.db;
+}
+
+/** Take back the last save: the job, the fix record it made, and its news. False when there is none. */
+function takeBackSave(ctx: Ctx): boolean {
+  const save = ctx.convo.lastSave;
+  if (!save) return false;
   const { db, convo } = ctx;
   const index = db.jobs.findIndex((j) => j.id === save.jobId);
   if (index >= 0) {
@@ -2244,9 +2433,7 @@ export function undoLastJob(source: DB, userId: string, now: number): DB {
   // Taken back: so is its news to the owner and the Ustaad, and any WhatsApp not yet sent.
   if (!save.previous || save.previous.status !== 'done') withdrawJob(db, save.jobId);
   convo.lastSave = null;
-  convo.pending = null;
-  say(ctx, M.undone, { tone: 'info' });
-  return db;
+  return true;
 }
 
 /**

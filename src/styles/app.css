@@ -643,6 +643,8 @@ button:disabled {
   width: fit-content;
 }
 .bubble__text {
+  /* An internet answer's checks are one per line. */
+  white-space: pre-line;
   font-size: var(--fs-lg);
   line-height: 1.38;
   font-weight: 500;

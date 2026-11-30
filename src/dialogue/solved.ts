@@ -14,7 +14,7 @@ import type { FixKind } from '../kb/guideText';
  */
 
 /** Where the answer that fixed it came from. */
-export type SolvedWith = 'shop' | 'guide' | 'web' | 'ustaad';
+export type SolvedWith = 'shop' | 'guide' | 'web' | 'ustaad' | 'self';
 
 /** A guide step's kind of fix, as the action a job records. */
 const ACTION: Record<FixKind, FixAction> = {
@@ -87,6 +87,7 @@ export const SOLVED_HOW: Record<SolvedWith, Record<Lang, string>> = {
   guide: { hinglish: 'troubleshooting guide se', hi: 'ट्रबलशूटिंग गाइड से', en: 'with the troubleshooting guide', gu: 'ટ્રબલશૂટિંગ ગાઇડથી', mr: 'ट्रबलशूटिंग गाइडने', kn: 'ಟ್ರಬಲ್‌ಶೂಟಿಂಗ್ ಮಾರ್ಗದರ್ಶಿಯಿಂದ' },
   web: { hinglish: 'internet ki salah se', hi: 'इंटरनेट की सलाह से', en: 'with the internet answer', gu: 'ઇન્ટરનેટની સલાહથી', mr: 'इंटरनेटच्या सल्ल्याने', kn: 'ಇಂಟರ್ನೆಟ್ ಸಲಹೆಯಿಂದ' },
   ustaad: { hinglish: 'Ustaad ke jawab se', hi: 'उस्ताद के जवाब से', en: "with the Ustaad's answer", gu: 'ઉસ્તાદના જવાબથી', mr: 'उस्तादांच्या उत्तराने', kn: 'ಉಸ್ತಾದ್ ಉತ್ತರದಿಂದ' },
+  self: { hinglish: 'khud dhoondh kar', hi: 'ख़ुद ढूँढकर', en: 'found by the technician', gu: 'જાતે શોધીને', mr: 'स्वतः शोधून', kn: 'ತಾವೇ ಕಂಡುಹಿಡಿದು' },
 };
 
 export const SOLVED_LABEL = {

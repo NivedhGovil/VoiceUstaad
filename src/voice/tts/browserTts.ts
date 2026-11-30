@@ -236,9 +236,13 @@ function speakWithBrowser(text: SpeakText, lang: Lang, callbacks: { onStart?(): 
   return { fallback };
 }
 
-/** The most a reply says aloud. The whole reply is always on screen. */
-export const MAX_SPOKEN_SENTENCES = 5;
-const MAX_SPOKEN_CHARS = 420;
+/**
+ * The most a reply says aloud. Replies are written short (an answer is its checks, one per
+ * line), so this is a guard against a runaway text, never a cut in a normal answer: every
+ * check shown is also said.
+ */
+export const MAX_SPOKEN_SENTENCES = 10;
+const MAX_SPOKEN_CHARS = 900;
 /** With the opener and the close around it (voice/talk.ts), a spoken reply is at most this long. */
 const SAID = { sentences: MAX_SPOKEN_SENTENCES + 2, chars: MAX_SPOKEN_CHARS + 120 };
 
@@ -249,6 +253,9 @@ const SAID = { sentences: MAX_SPOKEN_SENTENCES + 2, chars: MAX_SPOKEN_CHARS + 12
  */
 export function speakableSentences(text: string, limits: { sentences: number; chars: number } = { sentences: MAX_SPOKEN_SENTENCES, chars: MAX_SPOKEN_CHARS }): string[] {
   const clean = text
+    // A line (a check in a list) is said as a sentence of its own.
+    .replace(/([^\s.?!।:])[ \t]*\n/gu, '$1.\n')
+    .replace(/•/g, ' ')
     .replace(/https?:\/\/\S+/g, ' ')
     .replace(/`{1,3}[^`]*`{1,3}/g, ' ')
     .replace(/[{}[\]<>|*_#~^\\]/g, ' ')

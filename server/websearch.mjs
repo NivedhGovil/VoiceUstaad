@@ -280,7 +280,7 @@ export function createWebSearch({ settings, fetchImpl = fetch, log = () => {}, n
     if (!steps.length) return remember(key, { status: 'not_found', text: '', sources: [] });
     const used = opened.filter((o) => steps.some((s) => o.text.includes(s.replace(/\.$/, '').slice(0, 40))));
     const sources = (used.length ? used.map((o) => o.result) : results).slice(0, 3).map((r) => ({ title: r.title.slice(0, 120), url: r.url }));
-    const text = steps.map((s, i) => `${i + 1}) ${s}`).join(' ');
+    const text = steps.map((s) => `• ${s}`).join('\n');
     return remember(key, { status: 'found', text, sources, keyless: true });
   };
 
