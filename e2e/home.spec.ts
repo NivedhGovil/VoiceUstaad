@@ -71,7 +71,8 @@ test('an error code is understood: "Daikin Inverter Window AC, U4 error code" sh
 test('"Daikin AC AF error code": a letters-only code is read back too, with the options', async ({ page }) => {
   await open(page);
   await say(page, 'Daikin AC AF error code');
-  await expect(replies(page).last()).toContainText('Daikin AC, error code dikha raha hai (AF).');
+  // AF is in the chart, so its meaning comes first, as the brand gives it.
+  await expect(replies(page).last()).toContainText('Daikin AC, error code AF ka matlab:');
   await expect(page.getByTestId('guide-card').last().getByTestId('guide-code')).toHaveText('AF');
 });
 
