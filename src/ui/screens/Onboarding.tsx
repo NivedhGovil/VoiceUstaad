@@ -47,10 +47,11 @@ const shopDate = (at: number, lang: Lang) => {
   }
 };
 
+/** The landing page opens in English, or in Hindi on a phone set to Hindi; any language is one tap away in the header. */
 const firstLang = (): Lang => {
-  if (typeof navigator === 'undefined') return 'hinglish';
+  if (typeof navigator === 'undefined') return 'en';
   const lang = navigator.language?.toLowerCase() ?? '';
-  return lang.startsWith('hi') ? 'hi' : 'hinglish';
+  return lang.startsWith('hi') ? 'hi' : 'en';
 };
 
 function LangPicker({ value, onChange, lang, testPrefix }: { value: Lang; onChange(lang: Lang): void; lang: Lang; testPrefix: string }) {

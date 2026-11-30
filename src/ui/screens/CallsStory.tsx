@@ -122,7 +122,6 @@ export function CallsStory({ t }: { t: T }) {
         <PhotoCard photo={personaPhoto('makwana-scene')} icon={<ShieldIcon size={18} />} title={t('lp.calls.trust.t')} body={t('lp.calls.trust.b')} tone="cust" />
         <PhotoCard photo={personaPhoto('hasmukh-scene')} icon={<StoreIcon size={18} />} title={t('lp.calls.shop.t')} body={t('lp.calls.shop.b')} tone="shop" />
       </Carousel>
-      {reel.length > 0 && <p className="calls__ai">{t('home.ai')}</p>}
     </section>
   );
 }

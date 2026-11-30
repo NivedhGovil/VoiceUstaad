@@ -91,50 +91,55 @@ test('an Ustaad logs in and sees the machines he covers and what is waiting for 
   await expectReply(page, 'Rohan ka naya fix: Samsung microwave, garam nahi ho raha, HV capacitor badla. Yes ya no?');
 });
 
-test('Hasmukhbhai adds a new technician and a new Ustaad on the Setup page', async ({ page }) => {
-  await page.goto('./');
-  await login(page, 'u_owner', 'owner');
-  await expect(page.getByTestId('user-chip')).toContainText('Hasmukhbhai');
-  await page.getByTestId('nav-setup').click();
-  const setup = page.getByTestId('screen-setup');
-  await expect(setup.getByTestId('setup-technicians').locator('.list__item')).toHaveCount(4);
-  await expect(setup.getByTestId('setup-ustaads')).toContainText('Mukeshbhai');
-  await expect(setup.getByTestId('setup-person-u_mukesh')).toContainText('Fridge');
+// No app language chosen on this phone: each person sees their own language (Farhan: English).
+test.describe('with no language chosen on the phone', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
 
-  // A newly empanelled technician.
-  await page.getByTestId('setup-add-technician').click();
-  await page.getByTestId('person-save').click();
-  await expect(page.getByTestId('person-sheet')).toContainText('Naam likho.');
-  await page.getByTestId('person-name').fill('Farhan');
-  await page.getByTestId('person-lang-en').click();
-  await page.getByTestId('person-save').click();
-  await expect(page.locator('.toast')).toContainText('Farhan jud gaye');
-  await expect(setup.getByTestId('setup-technicians').locator('.list__item')).toHaveCount(5);
+  test('Hasmukhbhai adds a new technician and a new Ustaad on the Setup page', async ({ page }) => {
+    await page.goto('./');
+    await login(page, 'u_owner', 'owner');
+    await expect(page.getByTestId('user-chip')).toContainText('Hasmukhbhai');
+    await page.getByTestId('nav-setup').click();
+    const setup = page.getByTestId('screen-setup');
+    await expect(setup.getByTestId('setup-technicians').locator('.list__item')).toHaveCount(4);
+    await expect(setup.getByTestId('setup-ustaads')).toContainText('Mukeshbhai');
+    await expect(setup.getByTestId('setup-person-u_mukesh')).toContainText('Fridge');
 
-  // A new Ustaad who takes over ACs and coolers.
-  await page.getByTestId('setup-add-ustaad').click();
-  await page.getByTestId('person-name').fill('Sureshbhai');
-  await page.getByTestId('person-machine-ac').click();
-  await page.getByTestId('person-machine-cooler').click();
-  await page.getByTestId('person-save').click();
-  const suresh = setup.getByTestId('setup-ustaads').locator('.list__item', { hasText: 'Sureshbhai' });
-  await expect(suresh).toContainText('AC, Cooler');
-  // The shop's list can also be changed one machine at a time.
-  const sureshId = await page.getByTestId('setup-ustaad-ac').inputValue();
-  await page.getByTestId('setup-ustaad-tv').selectOption(sureshId);
-  await expect(suresh).toContainText('AC, TV, Cooler');
+    // A newly empanelled technician.
+    await page.getByTestId('setup-add-technician').click();
+    await page.getByTestId('person-save').click();
+    await expect(page.getByTestId('person-sheet')).toContainText('Naam likho.');
+    await page.getByTestId('person-name').fill('Farhan');
+    await page.getByTestId('person-lang-en').click();
+    await page.getByTestId('person-save').click();
+    await expect(page.locator('.toast')).toContainText('Farhan jud gaye');
+    await expect(setup.getByTestId('setup-technicians').locator('.list__item')).toHaveCount(5);
 
-  // Farhan now appears at login, and his AC questions go to Sureshbhai.
-  await page.getByTestId('user-chip').click();
-  await page.getByTestId('logout').click();
-  await page.getByTestId('login-role-technician').click();
-  await page.getByTestId('login-name').selectOption({ label: 'Farhan' });
-  await expect(page.getByTestId('login-ustaad-ac').locator('option:checked')).toHaveText('Sureshbhai');
-  await expect(page.getByTestId('login-ustaad-microwave').locator('option:checked')).toHaveText('Rameshbhai');
-  await page.getByTestId('login-start').click();
-  await expect(page.getByTestId('bolo')).toContainText('Speak');
-  await say(page, 'Voltas AC is making noise');
-  await expectReply(page, 'We have tried what we could. Shall I send it to Sureshbhai now?');
+    // A new Ustaad who takes over ACs and coolers.
+    await page.getByTestId('setup-add-ustaad').click();
+    await page.getByTestId('person-name').fill('Sureshbhai');
+    await page.getByTestId('person-machine-ac').click();
+    await page.getByTestId('person-machine-cooler').click();
+    await page.getByTestId('person-save').click();
+    const suresh = setup.getByTestId('setup-ustaads').locator('.list__item', { hasText: 'Sureshbhai' });
+    await expect(suresh).toContainText('AC, Cooler');
+    // The shop's list can also be changed one machine at a time.
+    const sureshId = await page.getByTestId('setup-ustaad-ac').inputValue();
+    await page.getByTestId('setup-ustaad-tv').selectOption(sureshId);
+    await expect(suresh).toContainText('AC, TV, Cooler');
+
+    // Farhan now appears at login, and his AC questions go to Sureshbhai.
+    await page.getByTestId('user-chip').click();
+    await page.getByTestId('logout').click();
+    await page.getByTestId('login-role-technician').click();
+    await page.getByTestId('login-name').selectOption({ label: 'Farhan' });
+    await expect(page.getByTestId('login-ustaad-ac').locator('option:checked')).toHaveText('Sureshbhai');
+    await expect(page.getByTestId('login-ustaad-microwave').locator('option:checked')).toHaveText('Rameshbhai');
+    await page.getByTestId('login-start').click();
+    await expect(page.getByTestId('bolo')).toContainText('Speak');
+    await say(page, 'Voltas AC is making noise');
+    await expectReply(page, 'We have tried what we could. Shall I send it to Sureshbhai now?');
+  });
 });
 
 test('someone who leaves is no longer offered at login, and the shop always keeps an Ustaad', async ({ page }) => {
