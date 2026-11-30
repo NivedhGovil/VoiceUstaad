@@ -77,7 +77,8 @@ test('the demo shop stories are labelled as examples, drawn not photographed, an
   await expect(page.getByTestId('lp-team').locator('.carousel__slide')).toHaveCount(3);
   await expect(stories).toContainText('demo shop ke kaalpanik log hain, asli log nahi');
   // A portrait, when there is one, is captioned as an AI image of a fictional person.
-  await expect(stories.getByTestId('lp-story-ai')).toHaveCount(await stories.getByTestId('lp-story-photo').count());
+  // No "AI-generated image" captions on the pictures.
+  await expect(stories.getByTestId('lp-story-ai')).toHaveCount(0);
   await expect(page.getByTestId('lp-story-ramesh')).toContainText('Rameshbhai');
   await page.getByTestId('welcome-lang').selectOption('gu');
   await expect(page.getByTestId('lp-story-rohan').locator('blockquote')).toContainText('મશીન પાસે ઊભા ઊભા બોલી દઉં છું');

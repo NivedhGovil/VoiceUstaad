@@ -279,7 +279,6 @@ function Banner({ demo }: { demo: boolean }) {
         <StampIcon size={18} />
         <strong>{t('home.banner.t')}</strong>
         <p>{t('home.banner.b')}</p>
-        {people.length > 0 && <small>{t('home.ai')}</small>}
       </div>
     </section>
   );

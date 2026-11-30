@@ -70,7 +70,6 @@ export function LoginScreen() {
         <div className="login__reel" data-testid="login-reel">
           <PhotoReel ids={['rohan-scene', 'ramesh-scene', 'imran-scene', 'hasmukh-scene', 'jignesh-scene', 'mukesh-scene', 'sunil-scene']} />
           <span className="login__reelShade" aria-hidden="true" />
-          <small>{t('home.ai')}</small>
         </div>
       )}
 

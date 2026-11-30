@@ -156,12 +156,11 @@ const CUSTOMERS: Person[] = [
 /** One person's story as a photo card: their picture, the quote, who they are. */
 function StoryCard({ p, t }: { p: Person; t: T }) {
   const scene = portraitFor(`${p.id}-scene`) ?? portraitFor(p.id);
-  const face = portraitFor(p.id);
   return (
     <figure className={`lp__story tcard${scene ? ' tcard--photo' : ''}`} data-testid={`lp-story-${p.id}`}>
       <div className="tcard__pic">
         {scene ? (
-          <img src={scene} alt={t('lp.stories.aiAlt', { name: p.name })} loading="lazy" decoding="async" data-testid="lp-story-photo" />
+          <img src={scene} alt={p.name} loading="lazy" decoding="async" data-testid="lp-story-photo" />
         ) : p.drawn ? (
           <Avatar kind={p.drawn} />
         ) : (
@@ -180,11 +179,6 @@ function StoryCard({ p, t }: { p: Person; t: T }) {
           <small>
             {t(p.role)} · {t(p.city ?? 'lp.city.vadodara')}
           </small>
-          {face && (
-            <small className="lp__ai" data-testid="lp-story-ai">
-              {t('lp.stories.ai')}
-            </small>
-          )}
         </span>
       </figcaption>
     </figure>

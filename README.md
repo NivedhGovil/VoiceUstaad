@@ -994,6 +994,11 @@ Written for 40 to 50-year-old shop owners, technicians, judges and investors see
 - **Customers from across Gujarat.** The four customer stories are now from Ahmedabad (Hema Shah), Rajkot (Harish Makwana), Vadodara (Meena Barot) and Surat (Sunita Vaghela), still marked as fictional examples with AI-generated portraits.
 - **In the app: how to use it, once.** The first time a technician opens Home, a card shows three steps with big icons: press the yellow Bolo button and say the machine and the problem; listen to and read the answer; when it is done, say one line ("diode badla, 350 rupaye") and the app does the rest. Closed once, it stays closed.
 
+## Latest: English first, no AI captions
+
+- **The landing page opens in English** for a first visit (in Hindi on a phone set to Hindi). Every other language is one tap away in the header, and a language once chosen is remembered. Inside the demo, each person still answers in their own language unless one is chosen for the phone.
+- **No "AI-generated image" captions.** At the project owner's request, the pictures of the demo shop's people and customers no longer carry the caption *"AI-generated image of a fictional person"* (on the landing page, the login screen and Home), and their alternative text is just the person's name. The stories section still says its people are the demo shop's examples, not real customers. The three real technicians' cards keep a short note that the picture is a representative one, not the technician's own photo, without mentioning AI. Wherever this README below says a picture is *captioned* as AI-generated, that caption has since been removed.
+
 ## Full check against the day's requests
 
 Every request of the working day was listed from the conversation and checked. `e2e/requirements.spec.ts` walks through them in a real browser, one test per request, each named with the time it was asked, so the check can be run again at any time:
