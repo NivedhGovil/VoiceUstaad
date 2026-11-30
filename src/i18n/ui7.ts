@@ -258,4 +258,13 @@ export const S7 = {
   'rcpt.why.bad_recipient': ['number WhatsApp par nahi', 'नंबर WhatsApp पर नहीं', 'number not on WhatsApp', 'નંબર WhatsApp પર નથી', 'नंबर WhatsApp वर नाही', 'ಸಂಖ್ಯೆ WhatsApp ನಲ್ಲಿ ಇಲ್ಲ'],
   'rcpt.why.key': ['WhatsApp key ki dikkat', 'WhatsApp key की दिक़्क़त', 'WhatsApp key problem', 'WhatsApp key ની તકલીફ', 'WhatsApp key ची अडचण', 'WhatsApp key ಸಮಸ್ಯೆ'],
   'rcpt.why.other': ['WhatsApp tak nahi pahuncha', 'WhatsApp तक नहीं पहुँचा', 'could not reach WhatsApp', 'WhatsApp સુધી ન પહોંચ્યું', 'WhatsApp पर्यंत पोहोचले नाही', 'WhatsApp ತಲುಪಲಿಲ್ಲ'],
+  'feed.title': ['Naye job', 'नए जॉब', 'New jobs', 'નવા જોબ', 'नवीन कामे', 'ಹೊಸ ಕೆಲಸಗಳು'],
+  'feed.none': ['Abhi koi naya job nahi', 'अभी कोई नया जॉब नहीं', 'No new jobs yet', 'હજી કોઈ નવો જોબ નથી', 'अजून नवीन काम नाही', 'ಇನ್ನೂ ಹೊಸ ಕೆಲಸ ಇಲ್ಲ'],
+  'feed.seen': ['Sab dekh liye', 'सब देख लिए', 'Mark all seen', 'બધા જોઈ લીધા', 'सर्व पाहिले', 'ಎಲ್ಲಾ ನೋಡಿದೆ'],
+  'feed.new': ['Naya', 'नया', 'New', 'નવો', 'नवीन', 'ಹೊಸ'],
+  'feed.wa.accepted': ['WhatsApp par aapko bheja gaya', 'WhatsApp पर आपको भेजा गया', 'Sent to you on WhatsApp', 'WhatsApp પર તમને મોકલ્યું', 'WhatsApp वर तुम्हाला पाठवले', 'WhatsApp ನಲ್ಲಿ ನಿಮಗೆ ಕಳುಹಿಸಲಾಗಿದೆ'],
+  'feed.wa.queued': ['WhatsApp par ja raha hai…', 'WhatsApp पर जा रहा है…', 'Going to you on WhatsApp…', 'WhatsApp પર જાય છે…', 'WhatsApp वर जात आहे…', 'WhatsApp ಗೆ ಹೋಗುತ್ತಿದೆ…'],
+  'feed.wa.not_set_up': ['WhatsApp: Key set nahi (WHATSAPP_TOKEN)', 'WhatsApp: Key सेट नहीं (WHATSAPP_TOKEN)', 'WhatsApp: Key not set (WHATSAPP_TOKEN)', 'WhatsApp: Key સેટ નથી (WHATSAPP_TOKEN)', 'WhatsApp: Key सेट नाही (WHATSAPP_TOKEN)', 'WhatsApp: Key ಸೆಟ್ ಆಗಿಲ್ಲ (WHATSAPP_TOKEN)'],
+  'feed.wa.no_phone': ['WhatsApp: Settings mein aapka number nahi', 'WhatsApp: सेटिंग्स में आपका नंबर नहीं', 'WhatsApp: no number for you in Settings', 'WhatsApp: સેટિંગ્સમાં તમારો નંબર નથી', 'WhatsApp: सेटिंग्जमध्ये तुमचा नंबर नाही', 'WhatsApp: ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಸಂಖ್ಯೆ ಇಲ್ಲ'],
+  'feed.wa.failed': ['WhatsApp: nahi gaya ({why})', 'WhatsApp: नहीं गया ({why})', 'WhatsApp: not sent ({why})', 'WhatsApp: ન ગયું ({why})', 'WhatsApp: गेले नाही ({why})', 'WhatsApp: ಹೋಗಲಿಲ್ಲ ({why})'],
 } as const satisfies Record<string, Six>;

@@ -14,6 +14,7 @@ import { Conversation } from '../Conversation';
 import { UstaadDashboard } from '../UstaadDashboard';
 import { useWide } from '../useWide';
 import { useApp } from '../context';
+import { JobFeed } from '../JobFeed';
 import { ChatIcon, CheckIcon, HelpIcon, WrenchIcon } from '../icons';
 import { StatusChip } from '../kit';
 
@@ -50,6 +51,8 @@ export function UstaadScreen({ speaker }: { speaker: Speaker }) {
   return (
     <>
       <main className="screen" data-testid="screen-ustaad">
+        {/* Every finished job on his machines, as news: nothing here needs his approval. */}
+        <JobFeed max={5} />
         <p className="ustaad-inbox" data-testid="ustaad-inbox">
           {queue.length ? t('ustaad.inbox', { name: user.name, n: queue.length }) : t('ustaad.inboxNone', { name: user.name })}
         </p>
