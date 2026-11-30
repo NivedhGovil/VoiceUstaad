@@ -26,11 +26,12 @@ test('the landing page remembers the shop and who was last in, and carries on in
   await page.reload();
   const carryOn = page.getByTestId('lp-shops').getByRole('button', { name: 'Gitaben ban kar kholo' });
   await carryOn.click();
-  await expect(page.getByTestId('dashboard')).toBeVisible();
+  // Gitaben is the owner: she carries on in her portal.
+  await expect(page.getByTestId('owner-portal')).toBeVisible();
   await expect(page.getByTestId('login-screen')).toHaveCount(0);
   // A real shop opens where it was left after a refresh (only the demo starts again on the landing page).
   await page.reload();
-  await expect(page.getByTestId('dashboard')).toBeVisible();
+  await expect(page.getByTestId('owner-portal')).toBeVisible();
 
   // "Someone else" opens the login portal with the last person chosen already.
   await page.getByTestId('menu-button').click();

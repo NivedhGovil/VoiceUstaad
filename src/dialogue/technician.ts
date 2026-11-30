@@ -74,6 +74,9 @@ export function technicianTurn(source: DB, turn: Turn): DB {
     say(ctx, wasJob ? M.jobNotSaved : M.cancelled, { tone: 'info' });
     return ctx.db;
   }
+  // A correction or a new detail about the case being worked on ("LG nahi, Samsung hai",
+  // "aur sparking bhi ho rahi hai", "RO nahi, geyser"): the whole case is looked up again.
+  if (!turn.payload && refineCase(ctx, parsed, pending)) return ctx.db;
   route(ctx, parsed);
   return ctx.db;
 }
@@ -122,6 +125,118 @@ function widenReading(ctx: Ctx, text: string, parsed: Parsed, pending: TechPendi
   // Words the shop's list did not know but the wider reading did are no longer unknown.
   if ((needsMachine && wide.machine) || (needsPart && (wide.fix || wide.parts.length))) parsed.unknown = [...wide.unknown];
   if (parsed.amount === undefined && wide.amount !== undefined) parsed.amount = wide.amount;
+}
+
+/*
+ * The case in hand, kept up to date (retrieval on the whole case, not the first line).
+ *
+ * After an answer, people correct what was heard or add to it: "LG nahi, Samsung hai",
+ * "maine fridge bola tha", "aur sparking bhi ho rahi hai", "actually paani aa raha hai par
+ * khara hai", "compressor chal raha hai". Each such line is merged into the case (a
+ * correction replaces, an addition adds, a part said to be working is ruled out) and the
+ * answer is retrieved again from the shop's records, the guide and the error-code chart
+ * for the whole case. The internet, when it is asked, gets the whole case too.
+ */
+interface Case {
+  query: QuerySlots;
+  statement: string;
+  ruledOut: FixKey[];
+}
+
+/** Where an answer is being worked on, and so where a correction can arrive. */
+const CASE_KINDS = new Set(['guide', 'web_followup', 'confirm_escalate', 'diag_check']);
+
+function caseInPlay(ctx: Ctx, pending: TechPending | null): Case | null {
+  if (pending && CASE_KINDS.has(pending.kind) && 'query' in pending && pending.query.machine) {
+    return { query: pending.query, statement: pending.statement, ruledOut: 'ruledOut' in pending ? [...pending.ruledOut] : [] };
+  }
+  const last = ctx.convo.lastDiagnosis;
+  if ((!pending || pending.kind === 'diag_check') && last) {
+    return { query: { machine: last.machine, brand: last.brand, symptoms: [...last.symptoms] }, statement: last.statement ?? '', ruledOut: [...last.ruledOut] };
+  }
+  return null;
+}
+
+/** "Bhi", "aur", "also": something more, on top of what was said. */
+const ADDS = /(^|\s)(bhi|bi|aur|or bhi|also|too|plus|saath mein|sath mein|भी|और|પણ|ಕೂಡ|ಸಹ)(?=\s|$|[,.!?])/i;
+/** "Actually", "galat", "maine … bola tha": what was said before was wrong. */
+const CORRECTS = /(^|\s)(galat|actually|asal mein|darasal|correction|sorry|maine|mene|i said|i meant|गलत|ग़लत|असल में|दरअसल|मैंने)(?=\s|$|[,.!?])/i;
+/** "Compressor chal raha hai": the part runs, so it is not the cause. */
+const RUNS = /(chal raha|chal rahi|chal rahe|chalu hai|chaalu hai|working|is running|runs fine|kaam kar raha|kaam kar rahi|चल रहा|चल रही|चालू है|ಓಡುತ್ತಿದೆ)/i;
+/** Machines whose name is also a part of a bigger machine: "fan chal raha hai" in a fridge. */
+const MACHINE_AS_PART: Record<string, string> = { fan: 'fan_motor' };
+
+/** The line in pieces, each read on its own: "RO nahi | geyser mein paani garam nahi". */
+function clausesOf(text: string): string[] {
+  return text
+    .split(/[,;.!?|।]+|\s+(?:par|pr|lekin|magar|but|balki|instead|actually|पर|लेकिन|मगर|बल्कि)\s+/i)
+    .flatMap((piece) => piece.split(/(?<=(?:^|\s)(?:nahi|nahin|nai|नहीं|नही))\s+/i))
+    .map((piece) => piece.trim())
+    .filter(Boolean);
+}
+
+function refineCase(ctx: Ctx, parsed: Parsed, pending: TechPending | null): boolean {
+  const c = caseInPlay(ctx, pending);
+  if (!c?.query.machine) return false;
+  if (isJobLine(parsed) || parsed.worked || parsed.toUstaad || parsed.cancel || parsed.newWord || parsed.empty) return false;
+  const text = ctx.turn.text.trim();
+  const was = c.query;
+
+  // Names said and names taken back, clause by clause.
+  const deniedMachines = new Set<string>();
+  const deniedBrands = new Set<string>();
+  let machine: string | undefined;
+  let brand: string | undefined;
+  const okParts: string[] = [];
+  for (const clause of clausesOf(text)) {
+    const p = parse(clause, ctx.lex, { skipUnsure: true, machineHint: was.machine });
+    const named = !!p.machine || !!p.brand;
+    const runs = RUNS.test(clause) && !p.symptoms.some(isFault);
+    // "Compressor chal raha hai", "fan bhi chal raha hai" (the fridge's fan): ruled out.
+    if (runs) {
+      const asPart = p.machine && p.machine !== was.machine ? MACHINE_AS_PART[p.machine] : undefined;
+      okParts.push(...p.parts, ...(asPart ? [asPart] : []));
+      if (asPart || p.parts.length) continue;
+    }
+    if (p.negated && named && !p.symptoms.length) {
+      if (p.machine) deniedMachines.add(p.machine);
+      if (p.brand) deniedBrands.add(p.brand);
+      continue;
+    }
+    if (p.machine && !deniedMachines.has(p.machine)) machine ??= p.machine;
+    if (p.brand && !deniedBrands.has(p.brand)) brand ??= p.brand;
+  }
+  // Nothing new in the line: the step in hand reads it as usual.
+  const newMachine = !!machine && machine !== was.machine;
+  const nextMachine = machine ?? (deniedMachines.has(was.machine as string) ? undefined : was.machine);
+  // The faults, read with the machine now in hand.
+  const lineFaults = parse(text, ctx.lex, { skipUnsure: true, machineHint: nextMachine }).symptoms;
+  const newFaults = lineFaults.filter((s) => isFault(s) && !was.symptoms.includes(s));
+  const newBrand = !!brand && brand !== was.brand;
+  const brandDenied = !!was.brand && deniedBrands.has(was.brand);
+  const freshOk = okParts.filter((part) => !c.ruledOut.some((key) => splitFix(key).part === part));
+  if (!newMachine && !newBrand && !brandDenied && !newFaults.length && !freshOk.length && !deniedMachines.size) return false;
+  // "Chalu nahi hua", "phir bhi garam nahi ho raha": about what was just tried, not a new fault.
+  const onlyFaults = !newMachine && !newBrand && !brandDenied && !freshOk.length && !deniedMachines.size;
+  if (onlyFaults && (parsed.bare || parsed.still || parsed.no)) return false;
+  if (!nextMachine) {
+    // "RO nahi hai": the machine was wrong and no other was said. Ask which, keeping the faults.
+    ctx.convo.pending = null;
+    ask(ctx, { machine: undefined, brand: brand, symptoms: lineFaults.length ? lineFaults : [...was.symptoms] }, [], text);
+    return true;
+  }
+  const sameMachine = nextMachine === was.machine;
+  const adds = ADDS.test(text) && !CORRECTS.test(text);
+  const symptoms = !lineFaults.length ? [...was.symptoms] : sameMachine && adds ? unique([...was.symptoms, ...lineFaults]) : [...lineFaults];
+  const query: QuerySlots = {
+    machine: nextMachine,
+    brand: brand ?? (sameMachine && !brandDenied ? was.brand : undefined),
+    symptoms,
+  };
+  const ruled = sameMachine ? unique([...c.ruledOut.map((key) => splitFix(key).part), ...okParts]) : okParts;
+  ctx.convo.pending = null;
+  ask(ctx, query, ruled, sameMachine && c.statement ? `${c.statement}. ${text}` : text);
+  return true;
 }
 
 /** The machine a slot-filling question is about, so its answer is read in that light. */

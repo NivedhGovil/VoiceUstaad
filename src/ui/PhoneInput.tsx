@@ -87,7 +87,6 @@ export function PhoneInput({
         onBlur={onBlur}
         type="tel"
         inputMode="numeric"
-        maxLength={14}
         autoComplete={autoComplete}
         placeholder="98765 43210"
         data-testid={testId}
