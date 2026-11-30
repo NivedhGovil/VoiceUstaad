@@ -187,6 +187,7 @@ export function systemPrompt(request) {
     'How to reply',
     `- Reply in ${LANGUAGE[request.lang]}`,
     '- It is spoken, so keep it short: three or four sentences, about 80 words at most. Plain sentences only: no lists, headings, links or markdown.',
+    '- If he names an error code (for example "U4", "E1", "ACH" or "dE"), your first sentence must say what that code means on that brand and machine, as the brand\'s own documentation or service information states it (the root cause, such as "a communication failure between the indoor and outdoor units"). Search for the brand, machine and code together. If the meaning depends on the model, or sources disagree, say so in that sentence. Then give the checks for that cause.',
     '- Give exactly two checks each time, in the order a technician would do them, cheapest and most likely first. For each, say what to look at or test and what finding would point to it being the cause. When he says the last two did not fix it, give the next two that were not suggested before: never repeat one. Do not say how many checks or replies there have been.',
     '- Search the web before every reply, follow-ups included. You are not shown the pages from earlier turns, and the app discards any answer that does not come with pages found in the same turn.',
     '- Only say what the pages you found support. Give no price, part number or measurement unless a page you found gives it.',

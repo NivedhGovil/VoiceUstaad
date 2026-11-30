@@ -21,6 +21,7 @@ import { GUESS, guessFault, guessMachine } from './guess';
 import { onAfterAnswer, PHOTO, workedChoices } from './photos';
 import { SOLVED, SOLVED_HOW, SOLVED_LABEL } from './solved';
 import { CHAT, detectChat, type ChatIntent } from './chat';
+import { findCode } from '../kb/errorCodes';
 import { errorCodeIn, firstRound, GUIDE_MSG, guideFor, guideSteps, machineSafety, probeText, shopLeads } from './guide';
 import { detectSend, onConfirmSend, onSendWhichJob, sayStillSending, startSend } from './send';
 import { answerCommand, askToConfirm, commandCancelled, detectCommand, paymentSaved, refuseCommand } from './commands';
@@ -508,7 +509,10 @@ function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statem
   const already = waitingQuestion(db, query);
   // Without the internet, the shop's unconfirmed records and the guide's common causes come
   // first: up to three rounds of two before the Ustaad is asked.
-  if (!web && !guided && !already && !ctx.turn.web && startGuide(ctx, query, ruledOut, statement)) return;
+  // An error code the app's chart knows is answered from the chart even with the internet on: it is
+  // instant, works offline and names its source. Any other code goes to the internet when it is on.
+  const knownCode = !!query.machine && query.symptoms.includes('error_code') && !!findCode(query.machine, query.brand, errorCodeIn(statement) ?? '');
+  if (!web && !guided && !already && (!ctx.turn.web || knownCode) && startGuide(ctx, query, ruledOut, statement)) return;
   if (ctx.turn.web && !web && !already) {
     startWebLookup(ctx, query, ruledOut, statement, [], []);
     return;

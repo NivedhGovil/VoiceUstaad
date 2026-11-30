@@ -104,7 +104,24 @@ describe('an error code on the display', () => {
     }
   });
 
+  it('a code not in the chart says so plainly, points to the manual, and gives the usual checks', () => {
+    setDeviceLang('en');
+    const m = last(tech(createSeed(NOW), 'Daikin AC AF error code'));
+    expect(m.text).toMatch(/^Daikin AC, showing an error code \(AF\)\./);
+    expect(m.text).toContain("This code is not in the app's chart yet: check the model's manual or the sticker on the machine for its meaning.");
+    expect(m.card).toMatchObject({ type: 'guide', code: 'AF' });
+  });
+
+  it('with the internet on: a code in the chart is answered from it; any other code is searched', () => {
+    setDeviceLang('en');
+    const known = technicianTurn(createSeed(NOW), { userId: IDS.rohan, text: 'Daikin AC U4 error', source: 'typed', now: NOW + 1000, web: true });
+    expect(last(known).card).toMatchObject({ type: 'guide', code: 'U4' });
+    const unknown = technicianTurn(createSeed(NOW), { userId: IDS.rohan, text: 'Daikin AC AF error', source: 'typed', now: NOW + 1000, web: true });
+    expect(unknown.convos[IDS.rohan].pending).toMatchObject({ kind: 'web_lookup' });
+  });
+
   it('reads codes, not model numbers', () => {
+    expect(errorCodeIn('LG fridge 22 error')).toBe('22');
     expect(errorCodeIn('U4 error code')).toBe('U4');
     expect(errorCodeIn('error E1 aa raha')).toBe('E1');
     expect(errorCodeIn('display par F-07')).toBe('F-07');
