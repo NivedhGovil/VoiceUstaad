@@ -3,12 +3,14 @@
  * six languages at once: Hinglish, Hindi, English, Gujarati, Marathi, Kannada.
  * Merged into `ui.ts`.
  */
+import { HOME } from './home';
 import { LP } from './landing';
 
 type Six = readonly [string, string, string, string, string, string];
 
 export const S7 = {
   ...LP,
+  ...HOME,
   'login.add.save': ['Jodo aur chuno', 'जोड़ें और चुनें', 'Add and choose', 'ઉમેરો અને પસંદ કરો', 'जोडा आणि निवडा', 'ಸೇರಿಸಿ ಮತ್ತು ಆಯ್ಕೆಮಾಡಿ'],
   'solved.shop': ['Shop record se hal', 'दुकान के रिकॉर्ड से हल', "Solved from the shop's record", 'દુકાનના રેકોર્ડથી ઉકેલ', 'दुकानाच्या नोंदीतून सुटले', 'ಅಂಗಡಿ ದಾಖಲೆಯಿಂದ ಪರಿಹಾರ'],
   'solved.guide': ['Guide se hal', 'गाइड से हल', 'Solved with the guide', 'ગાઇડથી ઉકેલ', 'गाइडने सुटले', 'ಮಾರ್ಗದರ್ಶಿಯಿಂದ ಪರಿಹಾರ'],

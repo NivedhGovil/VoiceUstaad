@@ -24,6 +24,7 @@ import { AlertIcon, WifiOffIcon } from './ui/icons';
 import { Toast } from './ui/kit';
 import { LoginScreen } from './ui/screens/LoginScreen';
 import { Welcome } from './ui/screens/Onboarding';
+import { HomeScreen } from './ui/screens/HomeScreen';
 import { RecordsScreen } from './ui/screens/RecordsScreen';
 import { SetupScreen } from './ui/screens/SetupScreen';
 import { TechnicianScreen } from './ui/screens/TechnicianScreen';
@@ -189,6 +190,7 @@ function ShopApp({ db: stored }: { db: DB }) {
 
         <div className="workspace">
           <div className="workspace__main">
+            {screen === 'home' && <HomeScreen />}
             {screen === 'technician' && <TechnicianScreen key={`technician-${user.id}`} speaker={speaker} />}
             {screen === 'ustaad' && <UstaadScreen key={`ustaad-${user.id}`} speaker={speaker} />}
             {screen === 'records' && <RecordsScreen />}

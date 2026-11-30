@@ -30,9 +30,9 @@ import {
   createTranscriber, MAX_AUDIO_BYTES, toTranscribeError, TranscribeError, transcribeSettings, validateRequest as validateSpeech,
 } from './transcribe.mjs';
 
-const ROOT = resolve(process.env.STATIC_DIR ?? fileURLToPath(new URL('../dist', import.meta.url)));
-const PORT = Number(process.env.PORT ?? 8080);
-const HOST = process.env.HOST ?? '0.0.0.0';
+const ROOT = resolve(process.env.STATIC_DIR?.trim() || fileURLToPath(new URL('../dist', import.meta.url)));
+const PORT = Number(process.env.PORT?.trim() || 8080);
+const HOST = process.env.HOST?.trim() || '0.0.0.0';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',

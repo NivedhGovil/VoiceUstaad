@@ -1,4 +1,5 @@
 import { goScreen } from '../app/actions';
+import { Face } from './faces';
 import { openSheet } from '../app/uiState';
 import type { DB, Lang, User } from '../domain/types';
 import { capitalize, makeFmt, labelText } from '../i18n/format';
@@ -125,7 +126,7 @@ export function Dashboard({ compact, onToggle }: { compact: boolean; onToggle?()
           <div className="dash__people">
             {team.map((person: User) => (
               <span key={person.id} className={`person-chip${person.id === user.id ? ' person-chip--me' : ''}`}>
-                <span className={`avatar avatar--${person.role}`}>{person.name.charAt(0).toUpperCase()}</span>
+                <Face person={person} />
                 {person.name}
               </span>
             ))}

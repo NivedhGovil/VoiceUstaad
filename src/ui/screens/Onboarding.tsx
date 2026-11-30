@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { founderPhoto } from '../faces';
 import { continueShop, enterDemo, setUpShop, switchShop } from '../../app/actions';
 import type { CurrencyCode, Lang } from '../../domain/types';
 import { capitalize, CURRENCIES, makeFmt, labelText } from '../../i18n/format';
@@ -259,6 +260,42 @@ export function Welcome() {
       {storageOn() && <OpenWithKey t={t} />}
 
 
+      {/* 1b. Why: a phone call to the Ustaad helps one job, then the answer is lost. */}
+      <section className="lp__section lp__calls" data-testid="lp-calls">
+        <h2>{t('lp.calls.t')}</h2>
+        <p className="lp__lead">{t('lp.calls.b')}</p>
+        <div className="lp__vs">
+          <div className="lp__vsCol lp__vsCol--phone">
+            <h3>{t('lp.calls.phone')}</h3>
+            <ul>
+              {(['lp.calls.phone.1', 'lp.calls.phone.2', 'lp.calls.phone.3'] as const).map((k) => (
+                <li key={k}>
+                  <CrossIcon size={14} /> {t(k)}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="lp__vsCol lp__vsCol--app">
+            <h3>{t('lp.calls.app')}</h3>
+            <ul>
+              {(['lp.calls.app.1', 'lp.calls.app.2', 'lp.calls.app.3'] as const).map((k) => (
+                <li key={k}>
+                  <CheckIcon size={14} /> {t(k)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+        <div className="lp__gains">
+          {(['tech', 'cust', 'shop'] as const).map((k) => (
+            <article key={k} className={`lp__gain lp__gain--${k}`}>
+              <strong>{t(`lp.calls.${k}.t`)}</strong>
+              <p>{t(`lp.calls.${k}.b`)}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
       {/* 2. What it does, with a real example. */}
       <section className="lp__section" data-testid="lp-what">
         <h2>{t('lp.what.title')}</h2>
@@ -379,7 +416,7 @@ export function Welcome() {
         <h2>{t('lp.founders.title')}</h2>
         <div className="lp__founders">
           <article className="lp__founder" data-testid="founder-nivedh">
-            <span className="lp__avatar" aria-hidden="true">NG</span>
+            {founderPhoto('nivedh') ? <img className="lp__founderPhoto" src={founderPhoto('nivedh')} alt="Nivedh Govil" width="96" height="96" loading="lazy" decoding="async" data-testid="founder-nivedh-photo" /> : <span className="lp__avatar" aria-hidden="true">NG</span>}
             <div>
               <h3>Nivedh Govil</h3>
               <p className="lp__role">{t('lp.founder.role')}</p>
@@ -395,7 +432,7 @@ export function Welcome() {
             </div>
           </article>
           <article className="lp__founder" data-testid="founder-jivesh">
-            <span className="lp__avatar" aria-hidden="true">JG</span>
+            {founderPhoto('jivesh') ? <img className="lp__founderPhoto" src={founderPhoto('jivesh')} alt="Jivesh Govil" width="96" height="96" loading="lazy" decoding="async" data-testid="founder-jivesh-photo" /> : <span className="lp__avatar" aria-hidden="true">JG</span>}
             <div>
               <h3>Jivesh Govil</h3>
               <p className="lp__role">{t('lp.founder.role')}</p>

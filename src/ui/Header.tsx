@@ -1,4 +1,5 @@
 import { isVoiceBusy, openSheet } from '../app/uiState';
+import { Face } from './faces';
 import { leaveShop } from '../app/actions';
 import { stopStory } from '../app/story';
 import type { Lang } from '../domain/types';
@@ -81,7 +82,7 @@ export function Header() {
           {prefs.muted ? <MuteIcon size={20} /> : <SpeakerIcon size={20} />}
         </IconButton>
         <button type="button" className="userchip" onClick={() => openSheet({ type: 'users' })} aria-label={t('switch.user')} data-testid="user-chip">
-          <span className={`avatar avatar--${user.role}`}>{user.name.charAt(0).toUpperCase()}</span>
+          <Face person={user} />
           <span className="userchip__text">
             <strong>{user.name}</strong>
             <span>{t(`role.${user.role}`)}</span>

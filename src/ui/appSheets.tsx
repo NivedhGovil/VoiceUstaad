@@ -1,4 +1,5 @@
 import { Fragment, useState, type ReactNode } from 'react';
+import { Face } from './faces';
 import { currentUser, goScreen, leaveShop, logout, resetDemoData, savePerson, saveProfile, saveShop, switchUser } from '../app/actions';
 import { stopStory } from '../app/story';
 import { closeSheet, openSheet, requestSample, showToast } from '../app/uiState';
@@ -103,7 +104,7 @@ export function UsersSheet() {
                 }}
                 data-testid={`user-${person.id}`}
               >
-                <span className={`avatar avatar--${person.role}`}>{person.name.charAt(0).toUpperCase()}</span>
+                <Face person={person} />
                 <span className="person__text">
                   <strong>{person.name}</strong>
                   <span>

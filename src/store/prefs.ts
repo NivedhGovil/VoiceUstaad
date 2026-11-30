@@ -5,7 +5,7 @@ import type { Lang } from '../domain/types';
 export interface Prefs {
   /** Someone has chosen who they are on this device. Until then the login portal is shown. */
   loggedIn: boolean;
-  screen: 'technician' | 'ustaad' | 'records' | 'setup';
+  screen: 'home' | 'technician' | 'ustaad' | 'records' | 'setup';
   /** Spoken replies off. */
   muted: boolean;
   /** The sample row above the text box is open. */

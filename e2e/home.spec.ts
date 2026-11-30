@@ -1,0 +1,61 @@
+import { expect, test } from '@playwright/test';
+import { expectReply, open, replies, say } from './helpers';
+
+/**
+ * Prompt 16: the Home tab, the four-tab bar, and a language change that
+ * changes the whole conversation at once.
+ */
+
+test('the bar has Home, Technician, Ustaad and Records; Home shows the shop at a glance', async ({ page }) => {
+  await open(page);
+  const tabs = page.getByRole('navigation', { name: 'Screens' }).getByRole('button');
+  await expect(tabs).toHaveCount(4);
+  await page.getByTestId('nav-home').click();
+  const home = page.getByTestId('screen-home');
+  await expect(home).toBeVisible();
+  await expect(home).toContainText('Namaste, Rohan');
+  // The demo's people have their portraits; the rest their initials.
+  await expect(page.getByTestId('home-person-u_rohan').locator('[data-face="rohan"] img')).toHaveCount(1);
+  await expect(page.getByTestId('home-person-u_imran').locator('[data-face="initial"]')).toHaveCount(1);
+  // Moving machine clips, and the phone-call message with the shop's own counts.
+  await expect(page.getByTestId('home-clips').getByRole('button')).not.toHaveCount(0);
+  await expect(page.getByTestId('home-calls')).toContainText('Ek baar poochho, poori team ke kaam aaye.');
+  await expect(page.getByTestId('count-kept')).toContainText(/\d+/);
+  // A machine tile opens the conversation with the machine already in the box.
+  await page.getByTestId('home-machine-microwave').click();
+  await expect(page.getByTestId('screen-technician')).toBeVisible();
+  await expect(page.getByTestId('composer-input')).toHaveValue(/^Microwave /);
+});
+
+test('an answer from the records counts on Home', async ({ page }) => {
+  await open(page);
+  await say(page, 'LG microwave garam nahi ho raha');
+  await expect(replies(page).last()).toContainText('HV diode');
+  await page.getByTestId('nav-home').click();
+  await expect(page.getByTestId('count-records')).toContainText('1');
+});
+
+test('changing the language in the middle of a job changes the whole conversation at once', async ({ page }) => {
+  await open(page);
+  await say(page, 'LG microwave garam nahi ho raha');
+  await expectReply(page, /^LG microwave, garam nahi ho raha\./);
+  await page.getByTestId('menu-button').click();
+  await page.getByTestId('menu-lang').click();
+  await page.getByTestId('lang-en').click();
+  if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape');
+  // The reply already on screen is now in English, without asking again.
+  await expect(replies(page).last()).toHaveText(/^LG microwave, not heating\./);
+  // And back: Gujarati.
+  await page.getByTestId('menu-button').click();
+  await page.getByTestId('menu-lang').click();
+  await page.getByTestId('lang-gu').click();
+  if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape');
+  await expect(replies(page).last()).toHaveText(/[઀-૿]/);
+});
+
+test('the founders are shown with their photos', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByTestId('founder-nivedh-photo')).toBeVisible();
+  await expect(page.getByTestId('founder-jivesh-photo')).toBeVisible();
+  await expect(page.getByTestId('lp-calls')).toContainText('Ustaad ko har phone ek job theek karta hai. Phir jawab kho jaata hai.');
+});

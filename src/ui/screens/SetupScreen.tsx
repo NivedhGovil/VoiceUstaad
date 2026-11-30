@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Face } from '../faces';
 import {
   addCatalogItem, deleteShop, enterDemo, goScreen, leaveShop, removeCatalogItem, removePerson, resetDemoData, saveShop, setEquipment,
   setMachineUstaad, switchShop, type CatalogKind, type RemoveResult,
@@ -299,7 +300,7 @@ function Team() {
   const row = (person: User, detail: string, removable = true) => (
     <div key={person.id} className="list__item list__item--stack" data-testid={`setup-person-${person.id}`}>
       <div className="setup__person">
-        <span className={`avatar avatar--${person.role}`}>{person.name.charAt(0).toUpperCase()}</span>
+        <Face person={person} />
         <span className="person__text">
           <strong>{person.name}</strong>
           <span>{detail}</span>
