@@ -75,5 +75,5 @@ test('it answers conversation like a person', async ({ page }) => {
   await say(page, 'namaste');
   await expectReply(page, 'Namaste Rohan! Machine aur dikkat bolo, jaise "LG microwave garam nahi ho raha". Main shop ke record se jawab dunga.');
   await say(page, 'tum kya kar sakte ho');
-  await expect(replies(page).last()).toHaveText(/^Main ye karta hoon: 1\)/);
+  await expect(replies(page).last()).toHaveText(/^Main is shop ka repair madadgaar hoon\. Aap ye kar sakte ho: 1\)/);
 });
