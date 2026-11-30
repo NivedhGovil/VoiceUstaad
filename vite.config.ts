@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 
 /**
  * Which version this is: the commit (when git is there; a Docker build has no
- * .git) and when it was built. Shown small at the foot of the landing page and
+ * .git) and when it was built, in IST. Shown small at the foot of the landing page and
  * in the menu, so anyone can tell at a glance whether a page is up to date.
  */
 function buildStamp(): string {
@@ -17,8 +17,9 @@ function buildStamp(): string {
       commit = '';
     }
   }
-  const when = new Date().toISOString().slice(0, 16).replace('T', ' ');
-  return commit ? `${commit} · ${when} UTC` : `${when} UTC`;
+  // India Standard Time (UTC + 5:30), whatever the build machine's own time zone.
+  const ist = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 16).replace('T', ' ');
+  return commit ? `${commit} · ${ist} IST` : `${ist} IST`;
 }
 
 // https://vite.dev/config/
