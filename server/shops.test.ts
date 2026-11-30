@@ -57,3 +57,21 @@ describe('real shops kept on the server', () => {
     expect(readdirSync(own).filter((f) => f.endsWith('.tmp'))).toEqual([]);
   });
 });
+
+describe('deleting a shop for good', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vu-shops-del-'));
+  const store = createShopStore({ dir, now: () => 2000 });
+  const KEY2 = `s_del456.${'b'.repeat(43)}`;
+
+  it('only with its own key; then it is gone, and a new save starts a new shop', () => {
+    store.save(KEY2, shop('s_del456'));
+    expect(() => store.remove(`s_del456.${'c'.repeat(43)}`)).toThrow(ShopError);
+    expect(store.exists('s_del456')).toBe(true);
+    expect(store.remove(KEY2)).toEqual({ removed: true });
+    expect(store.exists('s_del456')).toBe(false);
+    expect(() => store.load(KEY2)).toThrow(ShopError);
+    // Already gone: nothing to do.
+    expect(store.remove(KEY2)).toEqual({ removed: false });
+    expect(readdirSync(dir).filter((f) => f.startsWith('s_del456'))).toHaveLength(0);
+  });
+});

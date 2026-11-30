@@ -190,3 +190,30 @@ export function useSyncState(): { state: SyncState; savedAt: number | null } {
   const [s, at] = value.split('|');
   return { state: s as SyncState, savedAt: at ? Number(at) : null };
 }
+
+/**
+ * Delete a shop's copy on the server, for good (the owner deleted the shop). Only with the key this
+ * phone already holds; a shop never saved here has nothing there. The phone's key is dropped too.
+ */
+export async function deleteShopOnServer(shopId: string): Promise<'deleted' | 'none' | 'failed'> {
+  const keys = { ...memoryKeys, ...readKeys() };
+  const key = keys[shopId];
+  const drop = () => {
+    delete memoryKeys[shopId];
+    const stored = readKeys();
+    delete stored[shopId];
+    writeKeys(stored);
+  };
+  if (!storageOn() || !key) {
+    drop();
+    return 'none';
+  }
+  try {
+    const response = await fetch('./api/shop', { method: 'DELETE', headers: { 'X-Shop-Key': key } });
+    if (!response.ok) return 'failed';
+    drop();
+    return 'deleted';
+  } catch {
+    return 'failed';
+  }
+}

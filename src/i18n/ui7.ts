@@ -267,4 +267,21 @@ export const S7 = {
   'feed.wa.not_set_up': ['WhatsApp: Key set nahi (WHATSAPP_TOKEN)', 'WhatsApp: Key सेट नहीं (WHATSAPP_TOKEN)', 'WhatsApp: Key not set (WHATSAPP_TOKEN)', 'WhatsApp: Key સેટ નથી (WHATSAPP_TOKEN)', 'WhatsApp: Key सेट नाही (WHATSAPP_TOKEN)', 'WhatsApp: Key ಸೆಟ್ ಆಗಿಲ್ಲ (WHATSAPP_TOKEN)'],
   'feed.wa.no_phone': ['WhatsApp: Settings mein aapka number nahi', 'WhatsApp: सेटिंग्स में आपका नंबर नहीं', 'WhatsApp: no number for you in Settings', 'WhatsApp: સેટિંગ્સમાં તમારો નંબર નથી', 'WhatsApp: सेटिंग्जमध्ये तुमचा नंबर नाही', 'WhatsApp: ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಸಂಖ್ಯೆ ಇಲ್ಲ'],
   'feed.wa.failed': ['WhatsApp: nahi gaya ({why})', 'WhatsApp: नहीं गया ({why})', 'WhatsApp: not sent ({why})', 'WhatsApp: ન ગયું ({why})', 'WhatsApp: गेले नाही ({why})', 'WhatsApp: ಹೋಗಲಿಲ್ಲ ({why})'],
+  'shop.delete': ['Dukaan delete karo', 'दुकान डिलीट करो', 'Delete shop', 'દુકાન ડિલીટ કરો', 'दुकान डिलीट करा', 'ಅಂಗಡಿ ಅಳಿಸಿ'],
+  'shop.delete.confirm': [
+    'Pakka? Dukaan aur uske saare record hamesha ke liye mit jaayenge. Phir se dabao.',
+    'पक्का? दुकान और उसके सारे रिकॉर्ड हमेशा के लिए मिट जाएँगे। फिर से दबाओ।',
+    'Sure? The shop and all its records will be deleted for good. Tap again.',
+    'ખરેખર? દુકાન અને તેના બધા રેકોર્ડ હંમેશ માટે ભૂંસાઈ જશે. ફરી દબાવો.',
+    'नक्की? दुकान आणि तिचे सर्व रेकॉर्ड कायमचे पुसले जातील. पुन्हा दाबा.',
+    'ಖಚಿತವೇ? ಅಂಗಡಿ ಮತ್ತು ಅದರ ಎಲ್ಲಾ ದಾಖಲೆಗಳು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಿಹೋಗುತ್ತವೆ. ಮತ್ತೆ ಒತ್ತಿ.',
+  ],
+  'shop.delete.failed': [
+    'Server tak nahi pahunch paye, isliye kuch delete nahi hua. Internet chalu karke phir koshish karo.',
+    'सर्वर तक नहीं पहुँच पाए, इसलिए कुछ डिलीट नहीं हुआ। इंटरनेट चालू करके फिर कोशिश करो।',
+    'Could not reach the server, so nothing was deleted. Try again when online.',
+    'સર્વર સુધી પહોંચાયું નહીં, એટલે કંઈ ડિલીટ થયું નથી. ઇન્ટરનેટ ચાલુ કરીને ફરી પ્રયાસ કરો.',
+    'सर्व्हरपर्यंत पोहोचता आले नाही, म्हणून काहीही डिलीट झाले नाही. इंटरनेट सुरू करून पुन्हा प्रयत्न करा.',
+    'ಸರ್ವರ್ ತಲುಪಲಾಗಲಿಲ್ಲ, ಆದ್ದರಿಂದ ಏನೂ ಅಳಿಸಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಆನ್ ಮಾಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+  ],
 } as const satisfies Record<string, Six>;

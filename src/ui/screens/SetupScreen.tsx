@@ -513,11 +513,13 @@ function Shops() {
                 onClick={() => {
                   if (confirming !== shop.id) return setConfirming(shop.id);
                   setConfirming('');
-                  deleteShop(shop.id);
+                  void deleteShop(shop.id).then((result) => {
+                    if (result === 'failed') showToast(t('shop.delete.failed'));
+                  });
                 }}
                 data-testid={`setup-shop-delete-${shop.id}`}
               >
-                {confirming === shop.id ? t('set.shops.deleteConfirm') : t('set.shops.delete')}
+                {confirming === shop.id ? t('shop.delete.confirm') : t('shop.delete')}
               </button>
             </div>
           </div>
