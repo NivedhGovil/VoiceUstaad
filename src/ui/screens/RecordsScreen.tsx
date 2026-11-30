@@ -14,7 +14,7 @@ import { foldKey } from '../../nlu/normalize';
 import { SourceBadge } from '../Conversation';
 import { JobLine, Slots, SolvedChip, VerifyChip } from '../cards';
 import { useApp } from '../context';
-import { ChevronRight, PlusIcon, SearchIcon, TrashIcon } from '../icons';
+import { BookIcon, ChevronRight, ClipboardIcon, MapIcon, PlusIcon, RupeeIcon, SearchIcon, ShieldIcon, StampIcon, TrashIcon, UserIcon, UsersIcon } from '../icons';
 import { Button, Field, Row, StatusChip } from '../kit';
 
 /**
@@ -26,6 +26,17 @@ import { Button, Field, Row, StatusChip } from '../kit';
 
 type Section = 'jobs' | 'knowledge' | 'map' | 'approvals' | 'technicians' | 'finance' | 'customers' | 'dictionary';
 const SECTIONS: Section[] = ['jobs', 'knowledge', 'map', 'approvals', 'technicians', 'finance', 'customers', 'dictionary'];
+/** One picture per section, so the tab row reads at a glance. */
+const SECTION_ICON: Record<Section, ReactNode> = {
+  jobs: <ClipboardIcon size={16} />,
+  knowledge: <ShieldIcon size={16} />,
+  map: <MapIcon size={16} />,
+  approvals: <StampIcon size={16} />,
+  technicians: <UsersIcon size={16} />,
+  finance: <RupeeIcon size={16} />,
+  customers: <UserIcon size={16} />,
+  dictionary: <BookIcon size={16} />,
+};
 type Detail = { kind: 'job' | 'fix' | 'tech' | 'bill' | 'customer'; id: string } | null;
 type Open = (detail: Detail) => void;
 
@@ -151,6 +162,9 @@ export function RecordsScreen() {
       <nav className="portal__nav" aria-label={t('portal.title')}>
         {SECTIONS.map((id) => (
           <button key={id} type="button" className={section === id ? 'on' : ''} aria-current={section === id ? 'page' : undefined} onClick={() => go(id)} data-testid={`tab-${id}`}>
+            <span className="portal__tabicon" aria-hidden="true">
+              {SECTION_ICON[id]}
+            </span>
             {t(`portal.${id}` as UiKey)}
             <span className="segtabs__n">{counts[id]}</span>
           </button>
