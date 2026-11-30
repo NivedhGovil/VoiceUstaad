@@ -40,6 +40,47 @@ describe('an error code on the display', () => {
     expect(last(db).text).toMatch(/Rameshbhai/);
   });
 
+  it('Daikin AF, and every brand, machine and code shape: the code is read back and the options are offered', () => {
+    setDeviceLang('en');
+    const cases: Array<[string, string, string]> = [
+      ['appliance', 'Daikin AC AF error code', 'AF'],
+      ['appliance', 'Daikin split AC mein AF error aa raha hai', 'AF'],
+      ['appliance', 'LG washing machine UE error', 'UE'],
+      ['appliance', 'Whirlpool washing machine dE code aa raha', 'dE'],
+      ['appliance', 'IFB washing machine ACH error', 'ACH'],
+      ['appliance', 'IFB washing machine mein ach error aa raha hai', 'ACH'],
+      ['appliance', 'IFB front load washing machine error code ACH', 'ACH'],
+      ['appliance', 'Samsung fridge 22E error', '22E'],
+      ['appliance', 'IFB microwave E-04 error', 'E-04'],
+      ['appliance', 'Sony TV error code 2', '2'],
+      ['appliance', 'Kent RO E3 error', 'E3'],
+      ['appliance', 'Voltas AC error code CH05', 'CH05'],
+      ['electronics', 'Luminous inverter E1 error', 'E1'],
+      ['automobile', 'Bajaj scooter mein E5 error aa raha', 'E5'],
+      ['electrical', 'Microtek inverter F03 error', 'F03'],
+      ['mobile_computer', 'HP laptop error code 0x0007', '0x0007'],
+    ];
+    for (const [trade, text, code] of cases) {
+      const seed = createSeed(NOW);
+      (seed.shop as { trade?: string }).trade = trade;
+      const m = last(tech(seed, text));
+      expect(m.card, text).toMatchObject({ type: 'guide', code });
+      expect(m.text, text).toContain(`showing an error code (${code})`);
+      expect(m.choices?.map((c) => c.payload.kind), text).toEqual(['web_worked', 'web_failed', 'escalate']);
+    }
+  });
+
+  it('an error with no code still gets the options; "error de raha" is not a code', () => {
+    setDeviceLang('en');
+    for (const text of ['Daikin AC error code', 'AC error de raha hai', 'AC mein koi error aa raha', 'fan error hai', 'Hero splendor bike error code']) {
+      const seed = createSeed(NOW);
+      if (/bike/.test(text)) (seed.shop as { trade?: string }).trade = 'automobile';
+      const m = last(tech(seed, text));
+      expect(m.card, text).toMatchObject({ type: 'guide' });
+      expect((m.card as { code?: string }).code, text).toBeUndefined();
+    }
+  });
+
   it('reads codes, not model numbers', () => {
     expect(errorCodeIn('U4 error code')).toBe('U4');
     expect(errorCodeIn('error E1 aa raha')).toBe('E1');

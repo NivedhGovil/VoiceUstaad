@@ -160,12 +160,23 @@ export const GUIDE: Record<string, GuideEntry> = {
 };
 
 /** The guide's entry for this machine and these faults, if it has one. */
+/**
+ * An error code on any machine the guide has no entry for: the checks any
+ * error code leads to, whatever the brand. What the code means is for the
+ * manual, the internet answer or the Ustaad; the guide does not claim it.
+ */
+const ANY_ERROR_CODE: GuideEntry = {
+  causes: [c('wire', 'seated', 'reseat'), c('fuse', 'continuity', 'replace'), c('sensor', 'continuity', 'replace'), c('pcb', 'supply', 'repair')],
+  probe: q('power_ok', 1, 0),
+};
+
 export function guideFor(machine: MachineId | undefined, symptoms: SymptomId[]): { key: string; entry: GuideEntry } | undefined {
   if (!machine) return undefined;
   for (const symptom of symptoms) {
     const key = `${machine}:${symptom}`;
     if (GUIDE[key]) return { key, entry: GUIDE[key] };
   }
+  if (symptoms.includes('error_code')) return { key: `${machine}:error_code`, entry: ANY_ERROR_CODE };
   return undefined;
 }
 
