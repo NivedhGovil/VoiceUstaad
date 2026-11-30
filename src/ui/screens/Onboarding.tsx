@@ -394,6 +394,7 @@ export function Welcome() {
             <div>
               <h3>Jivesh Govil</h3>
               <p className="lp__role">{t('lp.founder.role')}</p>
+              <p>{t('lp.founder.jivesh')}</p>
             </div>
           </article>
         </div>

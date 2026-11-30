@@ -102,7 +102,7 @@ test('Home returns to the landing page from every section', async ({ page }) => 
   await expect(page.getByTestId('story')).toHaveCount(0);
 });
 
-test('the founders section shows the founders, with working profile links and no invented biography', async ({ page }) => {
+test('the founders section shows the founders, with working profile links and the biographies supplied for them', async ({ page }) => {
   await page.goto('./');
   const founders = page.getByTestId('lp-founders');
   await expect(founders.getByTestId('founder-nivedh')).toContainText('Nivedh Govil');
@@ -110,4 +110,6 @@ test('the founders section shows the founders, with working profile links and no
   await expect(founders.getByTestId('founder-nivedh-site')).toHaveAttribute('href', 'https://nivedhgovil.vercel.app/');
   await expect(founders.getByTestId('founder-jivesh')).toContainText('Jivesh Govil');
   await expect(founders.getByTestId('founder-jivesh')).toContainText('Co-founder, Voice Ustaad');
+  await page.getByTestId('welcome-lang').selectOption('en');
+  await expect(founders.getByTestId('founder-jivesh')).toContainText('A strategist, researcher and mentor whose work bridges global operations, engineering and management.');
 });
