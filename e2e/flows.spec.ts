@@ -104,7 +104,7 @@ test('an amount over three times the usual bill is checked', async ({ page }) =>
 
 test('no record: it never makes up a fix, it offers to ask Rameshbhai', async ({ page }) => {
   await say(page, 'IFB microwave mein sparking');
-  await expectReply(page, 'Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+  await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
   await expect(page.getByTestId('diagnosis-card')).toHaveCount(0);
   await answer(page, 'Yes');
   await expectReply(page, 'Bhej diya. Jawab aane tak part mat badlo.');

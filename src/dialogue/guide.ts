@@ -124,7 +124,7 @@ export const GUIDE_MSG = {
       join(
         `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
         p.safety,
-        'Iska pakka record shop mein nahi hai, isliye pehle ye do cheezein dekho (aam wajah, shop ka record nahi):',
+        'Pehle ye do cheezein dekho:',
         list(p.steps),
         p.expert && 'High voltage ya gas wala kaam Ustaad ke saath hi karo.',
         'Kaam bane toh batao; na bane toh bolo.',
@@ -133,7 +133,7 @@ export const GUIDE_MSG = {
       join(
         `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}।`,
         p.safety,
-        'इसका पक्का रिकॉर्ड दुकान में नहीं है, इसलिए पहले ये दो चीज़ें देखो (आम वजह, दुकान का रिकॉर्ड नहीं):',
+        'पहले ये दो चीज़ें देखो:',
         list(p.steps),
         p.expert && 'हाई वोल्टेज या गैस वाला काम उस्ताद के साथ ही करो।',
         'काम बने तो बताओ; न बने तो बोलो।',
@@ -142,7 +142,7 @@ export const GUIDE_MSG = {
       join(
         `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
         p.safety,
-        "The shop has no confirmed record for this, so check these two first (common causes, not the shop's record):",
+        'Check these two first:',
         list(p.steps),
         p.expert && 'Do any high-voltage or gas work only with the Ustaad.',
         'Tell me if it works; if it does not, say so.',
@@ -151,7 +151,7 @@ export const GUIDE_MSG = {
       join(
         `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}.`,
         p.safety,
-        'આનો પાકો રેકોર્ડ દુકાનમાં નથી, એટલે પહેલાં આ બે વસ્તુ જુઓ (સામાન્ય કારણ, દુકાનનો રેકોર્ડ નહીં):',
+        'પહેલાં આ બે વસ્તુ જુઓ:',
         list(p.steps),
         p.expert && 'હાઇ વોલ્ટેજ કે ગેસનું કામ ઉસ્તાદ સાથે જ કરો.',
         'કામ થાય તો કહો; ન થાય તો બોલો.',
@@ -160,7 +160,7 @@ export const GUIDE_MSG = {
       join(
         `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}.`,
         p.safety,
-        'याची पक्की नोंद दुकानात नाही, म्हणून आधी या दोन गोष्टी पाहा (सामान्य कारणे, दुकानाची नोंद नाही):',
+        'आधी या दोन गोष्टी पाहा:',
         list(p.steps),
         p.expert && 'हाय व्होल्टेज किंवा गॅसचे काम उस्तादांसोबतच करा.',
         'काम झाले तर सांगा; नाही झाले तर बोला.',
@@ -169,7 +169,7 @@ export const GUIDE_MSG = {
       join(
         `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}.`,
         p.safety,
-        'ಇದರ ಖಚಿತ ದಾಖಲೆ ಅಂಗಡಿಯಲ್ಲಿ ಇಲ್ಲ, ಆದ್ದರಿಂದ ಮೊದಲು ಈ ಎರಡನ್ನು ನೋಡಿ (ಸಾಮಾನ್ಯ ಕಾರಣಗಳು, ಅಂಗಡಿಯ ದಾಖಲೆ ಅಲ್ಲ):',
+        'ಮೊದಲು ಈ ಎರಡನ್ನು ನೋಡಿ:',
         list(p.steps),
         p.expert && 'ಹೈ ವೋಲ್ಟೇಜ್ ಅಥವಾ ಗ್ಯಾಸ್ ಕೆಲಸವನ್ನು ಉಸ್ತಾದ್ ಜೊತೆಗೇ ಮಾಡಿ.',
         'ಕೆಲಸ ಆದರೆ ಹೇಳಿ; ಆಗದಿದ್ದರೆ ತಿಳಿಸಿ.',

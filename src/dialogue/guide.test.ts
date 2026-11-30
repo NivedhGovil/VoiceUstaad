@@ -19,7 +19,7 @@ describe('cavity light on, turntable not turning: troubleshooting before the Ust
   it('round 1: the two commonest causes, marked as general guidance, with Worked / Did not work / Ustaad', () => {
     const db = tech(createSeed(NOW), PLATE);
     expect(said(db)).toBe(
-      'LG microwave, plate nahi ghoom rahi. Plug nikaalo, capacitor discharge karo. Iska pakka record shop mein nahi hai, isliye pehle ye do cheezein dekho (aam wajah, shop ka record nahi): 1) Coupler: coupler ko dhyaan se dekho: toota, jala ya ghisa to nahi; kharab ho toh coupler badlo. 2) Plate motor: plate motor ki continuity multimeter se check karo; kharab ho toh plate motor badlo. Kaam bane toh batao; na bane toh bolo.',
+      'LG microwave, plate nahi ghoom rahi. Plug nikaalo, capacitor discharge karo. Pehle ye do cheezein dekho: 1) Coupler: coupler ko dhyaan se dekho: toota, jala ya ghisa to nahi; kharab ho toh coupler badlo. 2) Plate motor: plate motor ki continuity multimeter se check karo; kharab ho toh plate motor badlo. Kaam bane toh batao; na bane toh bolo.',
     );
     expect(last(db).card).toMatchObject({ type: 'guide', round: 1, steps: [{ source: 'guide' }, { source: 'guide' }] });
     expect(last(db).choices?.map((c) => c.payload.kind)).toEqual(['web_worked', 'web_failed', 'escalate']);
@@ -67,8 +67,9 @@ describe('cavity light on, turntable not turning: troubleshooting before the Ust
     );
     expect(pending(db)).toMatchObject({ kind: 'guide', round: 2 });
     db = tech(db, 'Nahi bana', FAILED);
-    expect(db.convos[IDS.rohan].messages.at(-2)?.text).toBe('Wajah abhi pakdi nahi gayi. Ab Ustaad ki madad lete hain.');
-    expect(said(db)).toBe('Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+    // No "record nahi", no count of rounds: just the question, once the options are used up.
+    expect(said(db)).toBe('Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
+    expect(db.convos[IDS.rohan].messages.some((m) => /record nahi|do round/i.test(m.text))).toBe(false);
     db = tech(db, 'yes');
     // The Ustaad sees what was already checked.
     expect(db.questions[0].ruledOut).toEqual(['replace:coupler', 'replace:turntable_motor', 'replace:roller_ring']);
@@ -82,7 +83,7 @@ describe('cavity light on, turntable not turning: troubleshooting before the Ust
 
   it('the Ustaad can be asked at any point', () => {
     const db = tech(tech(createSeed(NOW), PLATE), 'Rameshbhai ko bhejo', { kind: 'escalate' });
-    expect(said(db)).toBe('Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
+    expect(said(db)).toBe('Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
   });
 
   it('a part already checked and found fine is not suggested again', () => {
@@ -102,7 +103,7 @@ describe('cavity light on, turntable not turning: troubleshooting before the Ust
   it('in English and Marathi too', () => {
     const base = createSeed(NOW);
     base.users.find((u) => u.id === IDS.rohan)!.lang = 'en';
-    expect(said(tech(base, 'LG microwave light is on but the plate is not rotating'))).toMatch(/so check these two first \(common causes, not the shop's record\): 1\) Coupler: look closely at the coupler/);
+    expect(said(tech(base, 'LG microwave light is on but the plate is not rotating'))).toMatch(/Check these two first: 1\) Coupler: look closely at the coupler/);
     const mr = createSeed(NOW);
     mr.users.find((u) => u.id === IDS.rohan)!.lang = 'mr';
     expect(said(tech(mr, PLATE))).toMatch(/आधी या दोन गोष्टी पाहा/);

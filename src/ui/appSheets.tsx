@@ -691,7 +691,7 @@ const SECTIONS: Array<{ title: UiKey; steps: DemoStep[] }> = [
         ready: (db) => !!db.convos[IDS.rohan]?.lastDiagnosis && !pendingOf(db, IDS.rohan),
       },
       { n: 3, who: 'rohan', say: 'vague', hear: 'Display band hai, ya light chalu hai par garam nahi ho raha?' },
-      { n: 4, who: 'rohan', say: 'sparking', hear: 'Iska pakka record nahi hai. Rameshbhai ko bhejoon?' },
+      { n: 4, who: 'rohan', say: 'sparking', hear: 'Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?' },
       {
         n: 5, who: 'rohan', say: 'yes', hear: 'Bhej diya. Jawab aane tak part mat badlo.', after: 4,
         ready: (db) => pendingOf(db, IDS.rohan) === 'confirm_escalate',

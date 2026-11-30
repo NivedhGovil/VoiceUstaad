@@ -62,7 +62,7 @@ async function setUpShop(page: Page, s: Setup, fresh = true): Promise<void> {
 async function askAndAnswer(page: Page): Promise<void> {
   await switchTo(page, NISH);
   await say(page, 'Samsung TV mein picture nahi aa rahi');
-  await expectReply(page, 'Iska pakka record nahi hai. Imranbhai ko bhejoon?');
+  await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Imranbhai ko bhej doon?');
   await answer(page, 'Yes');
   await expectReply(page, 'Bhej diya. Jawab aane tak part mat badlo.');
 
@@ -160,7 +160,7 @@ test.describe('a new shop sets itself up', () => {
     await switchTo(page, 'u_04');
     await page.getByTestId('nav-technician').click();
     await say(page, 'Sony TV mein picture nahi aa rahi');
-    await expectReply(page, 'Iska pakka record nahi hai. Imranbhai ko bhejoon?');
+    await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Imranbhai ko bhej doon?');
     await answer(page, 'No');
 
     // Two more jobs with the approved fix count as verified at once, with no new approval.
@@ -240,7 +240,7 @@ test.describe('a new shop sets itself up', () => {
     // The vehicle words are understood here, and the question goes to this shop's Ustaad.
     await switchTo(page, 'u_03');
     await say(page, 'Honda Activa start nahi ho rahi');
-    await expectReply(page, 'Iska pakka record nahi hai. Gowda sir ko bhejoon?');
+    await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Gowda sir ko bhej doon?');
 
     await page.getByTestId('nav-records').click();
     await expect(page.getByTestId('job-row')).toHaveCount(0);
@@ -295,7 +295,7 @@ test.describe('a new shop sets itself up', () => {
     await switchTo(page, 'u_05');
     await page.getByTestId('nav-technician').click();
     await say(page, 'HP laptop charge nahi ho raha');
-    await expectReply(page, 'Iska pakka record nahi hai. Imran Sheikh ko bhejoon?');
+    await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Imran Sheikh ko bhej doon?');
     await expect(page.locator('body')).not.toContainText('Imranbhai');
   });
 

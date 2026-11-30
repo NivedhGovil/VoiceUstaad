@@ -737,7 +737,6 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
     const pick = entry && !skip ? (parsed.yes ? entry.probe.yes : entry.probe.no) : undefined;
     const order = unique([...(pick !== undefined ? [pick] : []), ...all.filter((i) => !pending.shown.includes(i))]).slice(0, 2);
     if (!order.length) {
-      say(ctx, GUIDE_MSG.exhausted, { tone: 'info' });
       return toUstaad();
     }
     const steps = guideSteps(entry, [], ctx.lang, order);
@@ -768,7 +767,6 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
       });
       return;
     }
-    say(ctx, GUIDE_MSG.exhausted, { tone: 'info' });
     return toUstaad();
   }
   // Another machine or fault: a new question.
