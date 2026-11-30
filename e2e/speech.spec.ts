@@ -229,23 +229,23 @@ test.describe('natural pauses', () => {
     if (seconds !== null) expect(seconds).toBeGreaterThan(4.6);
   }));
 
-  test('a 1.5 s pause is past the 1 s: what was said before it is sent on its own', withMic('pauses.wav', async (page) => {
+  test('a 1.5 s pause is shorter than the 3 s wait: the recording carries on and is sent once, whole', withMic('pauses.wav', async (page) => {
     await openAsRohan(page);
     await willAnswer(transcript('Motor start ho raha hai.'));
     await page.getByTestId('bolo').click();
     await expect(page.getByTestId('recording')).toHaveCount(0, { timeout: 15000 });
     await expect(page.getByTestId('composer-input')).toHaveValue(/Motor start/, { timeout: 10000 });
     expect(await seen()).toHaveLength(1);
-    // The first sentence is 2 s, then 1 s of quiet ends it: well before the clip's 5.7 s.
+    // The 1.5 s pause does not end it; 3 s of quiet after the clip's 5.7 s does.
     const seconds = await lastRecordingSeconds();
     if (seconds !== null) {
-      expect(seconds).toBeGreaterThan(2.4);
-      expect(seconds).toBeLessThan(4.6);
+      expect(seconds).toBeGreaterThan(7.5);
+      expect(seconds).toBeLessThan(10.5);
     }
   }));
 });
 
-test.describe('sending by itself after 1 second of quiet', () => {
+test.describe('sending by itself after 3 seconds of quiet', () => {
 
   test('after speech, a countdown shows and the recording goes on its own, without tapping Stop', withMic('hindi-normal.wav', async (page) => {
     await openAsRohan(page);
@@ -259,11 +259,11 @@ test.describe('sending by itself after 1 second of quiet', () => {
     await expect(page.getByTestId('composer-input')).toHaveValue(Q1, { timeout: 10000 });
     expect(await page.evaluate(() => (window as unknown as { __sawSendIn?: boolean }).__sawSendIn)).toBe(true);
     expect(await seen()).toHaveLength(1);
-    // 6.3 s of clip, then about 1 s of quiet: not cut early, not held long.
+    // 6.3 s of clip, then about 3 s of quiet: not cut early, not held long.
     const seconds = await lastRecordingSeconds();
     if (seconds !== null) {
-      expect(seconds).toBeGreaterThan(6.6);
-      expect(seconds).toBeLessThan(9);
+      expect(seconds).toBeGreaterThan(8.6);
+      expect(seconds).toBeLessThan(11);
     }
   }));
 

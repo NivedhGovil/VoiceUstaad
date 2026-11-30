@@ -322,20 +322,25 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
             data-review={review ? (composer.hold ?? 'countdown') : undefined}
           />
           {composer.text && (
-            <>
-              <button type="button" className="composer__clear" onClick={composer.clear} aria-label={t('composer.clear')}>
-                <CrossIcon size={16} />
-              </button>
-              <button type="button" className="composer__send" onClick={composer.sendNow} aria-label={t('composer.send')} data-testid="send-now">
-                {composer.countdownMs !== null && (
-                  <svg className="ring" viewBox="0 0 40 40" aria-hidden="true" key={composer.countdownKey}>
-                    <circle cx="20" cy="20" r="17" style={{ animationDuration: `${composer.countdownMs}ms` }} />
-                  </svg>
-                )}
-                <SendIcon size={18} />
-              </button>
-            </>
+            <button type="button" className="composer__clear" onClick={composer.clear} aria-label={t('composer.clear')}>
+              <CrossIcon size={16} />
+            </button>
           )}
+          {/* The Bolo button sits inside the box, where the words appear. */}
+          <button
+            type="button"
+            className={`bolo${listening ? ' bolo--on' : ''}${processing ? ' bolo--busy' : ''}`}
+            onClick={composer.toggleMic}
+            disabled={micDisabled || processing}
+            aria-pressed={listening}
+            aria-busy={processing}
+            data-testid="bolo"
+          >
+            <span className="bolo__rings" aria-hidden="true" />
+            {listening ? <StopIcon size={20} /> : <MicIcon size={22} />}
+            {/* A small round button; the word stays for screen readers. */}
+            <span className="bolo__label sr-only">{listening ? t('bolo.stop') : t('bolo')}</span>
+          </button>
         </div>
         {review && (
           <button type="button" className="composer__retry" onClick={composer.retry} data-testid="rec-retry" title={t('rec.retry')}>
@@ -343,19 +348,21 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
             <span>{t('rec.retry')}</span>
           </button>
         )}
+        {/* Send, on the far right; ready once there are words to send. */}
         <button
           type="button"
-          className={`bolo${listening ? ' bolo--on' : ''}${processing ? ' bolo--busy' : ''}`}
-          onClick={composer.toggleMic}
-          disabled={micDisabled || processing}
-          aria-pressed={listening}
-          aria-busy={processing}
-          data-testid="bolo"
+          className="composer__send"
+          onClick={composer.sendNow}
+          disabled={!composer.text.trim()}
+          aria-label={t('composer.send')}
+          data-testid="send-now"
         >
-          <span className="bolo__rings" aria-hidden="true" />
-          {listening ? <StopIcon size={22} /> : <MicIcon size={24} />}
-          {/* Like a chat app: a small round button; the word stays for screen readers. */}
-          <span className="bolo__label sr-only">{listening ? t('bolo.stop') : t('bolo')}</span>
+          {composer.countdownMs !== null && (
+            <svg className="ring" viewBox="0 0 40 40" aria-hidden="true" key={composer.countdownKey}>
+              <circle cx="20" cy="20" r="17" style={{ animationDuration: `${composer.countdownMs}ms` }} />
+            </svg>
+          )}
+          <SendIcon size={20} />
         </button>
       </div>
     </div>
