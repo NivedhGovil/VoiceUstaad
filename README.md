@@ -1027,6 +1027,13 @@ Written for 40 to 50-year-old shop owners, technicians, judges and investors see
 - If the server cannot be reached, nothing is deleted, so no copy is left behind with its key gone. The app says so.
 - Deleting cannot be undone.
 
+**"Are you talking about the wiring?" (fixed 30 Nov).** A technician in an electrical shop said: "the washing machine … I checked the magnetron, it was working … the HP diode is blown, what to do now". The app asked about the wiring. Three causes:
+1. When no machine is found, the app looks for a word that sounds like one, and "it was *working*" sounds like "wiring". Everyday words (working, waiting, nothing, nahi, raha…) are now never taken for a machine, in any shop type.
+2. A machine from outside the shop's trade (a washing machine in an electrical shop) was only looked for in finished-job lines. It is now also looked for in requests for help.
+3. A magnetron and an HV diode are microwave parts, so the line mixes two machines (a slip of the tongue or of the speech engine). The app now asks: "Washing machine or microwave? The magnetron and HV diode are microwave parts." It then carries on, keeping what was already checked. It asks only about parts particular to one or two kinds of machine, and only parts said to be checked, faulty or changed. A filter, a wire or a capacitor, or a part named inside a fault ("display band hai"), never triggers it.
+
+So none of this comes back, `src/dialogue/machineGuess.test.ts` checks every shop type and the reported line. The unit tests also now fail if the held-out evaluation set drops below 46 of 48: a first version of the fix asked "AC or RO?" about an AC filter, and this check caught it.
+
 **Internet answers for electrical work (fixed 30 Nov).**
 - *What was wrong:* with `INTERNET_ANSWERS_API_KEY` set, the model was told the technician is "inexperienced" and must hand any live-mains, high-voltage or gas work to the senior technician. So a fault like "the wiring is overheating and sparking" came back as *ask the Ustaad*, with no checks. Since earlier on 30 Nov, an "ask the Ustaad" answer also skipped the guide's checks, so the technician got nothing.
 - *Now:*

@@ -23,6 +23,7 @@ import { onAfterAnswer, PHOTO, workedChoices } from './photos';
 import { SOLVED, SOLVED_HOW, SOLVED_LABEL } from './solved';
 import { CHAT, detectChat, type ChatIntent } from './chat';
 import { findCode } from '../kb/errorCodes';
+import { GUIDE, machinesWithPart } from '../kb/guide';
 import { errorCodeIn, firstRound, GUIDE_MSG, guideFor, guideSteps, machineSafety, probeText, SEARCH_WHY, shopLeads, type Step } from './guide';
 import { announceJob, withdrawJob } from './jobFeed';
 import { asksBeforeReplacing, asksPast, checkedFixes, PAST_MSG, pastCases, saysChecked, stepLine, stepRef } from './followup';
@@ -122,7 +123,9 @@ function widenReading(ctx: Ctx, text: string, parsed: Parsed, pending: TechPendi
   // Elsewhere "Shah ji ka phone aaya" is a phone call, not a mobile repair.
   const asked = expects(pending);
   const jobLine = !pending && (!!parsed.doneAction || parsed.amount !== undefined);
-  const needsMachine = !parsed.machine && (asked === 'machine' || jobLine);
+  // A repair question is plainly about a machine too: "the washing machine is still broken, what do I do?"
+  const helpLine = !pending && (parsed.still || ASKS_HELP.test(text) || parsed.symptoms.some(isFault));
+  const needsMachine = !parsed.machine && (asked === 'machine' || jobLine || helpLine);
   const needsPart = !parsed.fix && !parsed.parts.length && (asked === 'part' || jobLine);
   if (!needsMachine && !needsPart) return;
   const wide = parse(text, buildLexicon(catalogueTradeId(), ctx.db.words), {
@@ -603,6 +606,9 @@ const heard = (ctx: Ctx): void => {
 
 function ask(ctx: Ctx, queryIn: QuerySlots, okPartsIn: string[], statement: string): void {
   heard(ctx);
+  // "Washing machine… magnetron… HV diode": the parts belong to another machine (a slip of the
+  // tongue, or of the speech engine). Ask which machine, rather than go on with the wrong one.
+  if (queryIn.machine && !queryIn.confirmedMachine && askWhichMachine(ctx, queryIn, okPartsIn, statement)) return;
   // What was already checked stays with the case through any question asked first.
   const okParts = unique([...okPartsIn, ...(queryIn.checked ?? [])]);
   const query: QuerySlots = okParts.length ? { ...queryIn, checked: okParts } : { ...queryIn };
@@ -702,6 +708,36 @@ function sameFaultFor(machine: string, symptoms: string[]): string[] {
     const other = SAME_FAULT[s];
     return other && !guideFor(machine, [s]) && guideFor(machine, [other]) ? other : s;
   });
+}
+
+/** True when it asked: the parts said all belong to one other machine, and none to the one named. */
+function askWhichMachine(ctx: Ctx, query: QuerySlots, okParts: string[], statement: string): boolean {
+  const named = query.machine as string;
+  // Only a machine the guide knows can be said not to use a part.
+  if (!Object.keys(GUIDE).some((key) => key.startsWith(`${named}:`))) return false;
+  // The parts in his words, read against every machine the app knows (an electrical shop's own
+  // words do not include a microwave's magnetron).
+  const wide = parse(statement, buildLexicon(catalogueTradeId(), ctx.db.words), { skipUnsure: true });
+  // Only parts said to be checked, faulty or changed: a part named inside a fault ("display band hai") is not one.
+  const checkedWords = /\b(check|checked|checking|test|tested|blown|burnt|burned|faulty|damaged|kharab|jal gay[ai]|replaced|changed|badl[ai])\b/i;
+  const said = [...(wide.fix ? [wide.fix.part] : []), ...wide.partStatus.map((s) => s.part), ...(checkedWords.test(statement) ? wide.parts : [])];
+  // Only parts particular to one or two kinds of machine (a magnetron, an HV diode); a filter, a wire,
+  // a fuse or a capacitor is in many, and says nothing about which machine it is.
+  const parts = unique([...okParts, ...(query.checked ?? []), ...said]).filter((part) => {
+    const machines = machinesWithPart(part).length;
+    return machines > 0 && machines <= 2;
+  });
+  if (!parts.length || parts.some((part) => machinesWithPart(part).includes(named))) return false;
+  const others = parts.map((part) => machinesWithPart(part));
+  const other = others[0].find((m) => others.every((list) => list.includes(m)));
+  if (!other) return false;
+  ctx.convo.pending = { kind: 'ask_machine', query: { ...query, machine: undefined, checked: parts, confirmedMachine: true }, statement };
+  const machineChoice = (id: string): Choice => ({ label: per((lang) => capitalize(makeFmt(lang, 'show').machine(id))), payload: { kind: 'machine', id }, tone: 'plain' });
+  reply(ctx, GUIDE_MSG.whichMachine, { said: named, other, parts: per((lang) => parts.map((part) => makeFmt(lang, 'show').part(part)).join(lang === 'en' ? ' and ' : ', ')), many: parts.length > 1 }, {
+    tone: 'question',
+    choices: [machineChoice(other), machineChoice(named)],
+  });
+  return true;
 }
 
 /** The fix Rameshbhai's stored answer names for this fault, when it names one. */
@@ -1487,7 +1523,7 @@ function onAskMachine(ctx: Ctx, pending: Extract<TechPending, { kind: 'ask_machi
   const symptoms = unique([...pending.query.symptoms, ...parsed.symptoms]);
   if (parsed.machine) {
     const statement = [pending.statement, ctx.turn.payload ? '' : ctx.turn.text.trim()].filter(Boolean).join(' — ');
-    ask(ctx, { machine: parsed.machine, brand: parsed.brand ?? pending.query.brand, symptoms }, pending.query.checked ?? [], statement);
+    ask(ctx, { machine: parsed.machine, brand: parsed.brand ?? pending.query.brand, symptoms, ...(pending.query.confirmedMachine ? { confirmedMachine: true } : {}) }, pending.query.checked ?? [], statement);
     return;
   }
   const choices = machineChoices(ctx, openJobOf(ctx)?.machine);

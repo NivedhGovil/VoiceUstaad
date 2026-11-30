@@ -417,6 +417,8 @@ export interface QuerySlots {
   symptoms: SymptomId[];
   /** Parts already checked or tried without luck ("magnetron, HV diode… still not working"), kept while a question is asked. */
   checked?: string[];
+  /** The machine was asked about and settled: the parts are not questioned again. */
+  confirmedMachine?: boolean;
 }
 
 export interface RankedFix {
