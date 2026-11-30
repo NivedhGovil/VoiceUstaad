@@ -55,12 +55,13 @@ describe('the Ustaad varies by product', () => {
     expect(said(again, IDS.imran)).toBe('Ye sawaal pehle se Mukeshbhai ke paas hai. Jawab aane tak part mat badlo.');
   });
 
-  it('a fix that worked is trusted at once and waits for nobody', () => {
+  it('a fix that worked waits for nobody: a trial until it works on a second job', () => {
     let db = tech(seed(), 'LG fridge, thanda nahi kar raha, compressor badla, 4500 rupaye', IDS.imran);
     db = tech(db, '4500', IDS.imran); // over three times the usual bill is checked first
     db = tech(db, 'yes', IDS.imran);
     expect(said(db, IDS.imran)).toBe('Ho gaya. Bill tayyar hai.');
-    expect(verificationOf(db, db.jobs.at(-1)!)).toBe('verified');
+    expect(verificationOf(db, db.jobs.at(-1)!)).toBe('pending');
+    expect(db.fixes.at(-1)).toMatchObject({ trial: true });
     expect(waiting(db, IDS.mukesh)).toEqual([]);
     expect(waiting(db, IDS.ramesh)).toEqual(['fix:microwave:replace:hv_capacitor']);
   });

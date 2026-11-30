@@ -131,7 +131,7 @@ test.describe('a new shop sets itself up', () => {
     await expectReply(page, /Imranbhai ka jawab: T-con board check karo, cable dhili hogi\.$/);
   });
 
-  test('B: a fix from Nish that worked is shop knowledge at once; it never waits for Imranbhai', async ({ page }) => {
+  test('B: a fix from Nish that worked never waits for Imranbhai; it is trusted once it works on a second job', async ({ page }) => {
     await setUpShop(page, SHAKTI);
     await switchTo(page, NISH);
     await say(page, 'Sony TV mein picture nahi aa rahi, backlight badli, 1800 rupaye');
@@ -139,22 +139,22 @@ test.describe('a new shop sets itself up', () => {
     await answer(page, 'Yes');
     await expectReply(page, 'Ho gaya. Bill tayyar hai.');
 
-    // It worked on the job: nothing is queued for the Ustaad, and it is in the knowledge as such.
+    // It worked on one job: nothing is queued for the Ustaad; it is a trial until one more job.
     await page.getByTestId('nav-records').click();
     await page.getByTestId('tab-approvals').click();
     await expect(page.getByTestId('approval-row')).toHaveCount(0);
+    // Not yet the shop's trusted knowledge.
     await page.getByTestId('tab-knowledge').click();
-    await expect(page.getByTestId('fix-row')).toHaveCount(1);
-    await expect(page.getByTestId('fix-row')).toContainText('Job par kaam kiya');
+    await expect(page.getByTestId('fix-row')).toHaveCount(0);
 
-    // One trusted job is not yet evidence: an answer needs three verified jobs (the brief's rule).
+    // One job is not yet evidence: an answer needs three verified jobs (the brief's rule).
     await switchTo(page, 'u_04');
     await page.getByTestId('nav-technician').click();
     await say(page, 'Sony TV mein picture nahi aa rahi');
     await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Imranbhai ko bhej doon?');
     await answer(page, 'No');
 
-    // Two more jobs with the trusted fix count as verified at once, with no approval.
+    // Two more jobs: the second makes the fix trusted, and all three count, with no approval.
     for (const amount of [1700, 1900]) {
       await say(page, `Sony TV mein picture nahi aa rahi, backlight badli, ${amount} rupaye`);
       await expectReply(page, `Sony TV, backlight badli, bill ₹${amount.toLocaleString('en-IN')}. Yes ya no?`);
@@ -167,6 +167,9 @@ test.describe('a new shop sets itself up', () => {
     await page.getByTestId('nav-records').click();
     await page.getByTestId('tab-approvals').click();
     await expect(page.getByTestId('approval-row')).toHaveCount(0);
+    await page.getByTestId('tab-knowledge').click();
+    await expect(page.getByTestId('fix-row')).toHaveCount(1);
+    await expect(page.getByTestId('fix-row')).toContainText('Do job par kaam kiya');
   });
 
   test('C: the Records Portal shows the shop\'s own jobs, knowledge, technicians and money', async ({ page }) => {
@@ -192,8 +195,9 @@ test.describe('a new shop sets itself up', () => {
 
     await page.getByTestId('portal-back').click();
     await page.getByTestId('records-search').fill('');
+    // Both fixes worked on their jobs: trials, so nothing waits in approvals.
     await page.getByTestId('tab-approvals').click();
-    await expect(page.getByTestId('approval-row')).toHaveCount(2);
+    await expect(page.getByTestId('approval-row')).toHaveCount(0);
 
     await page.getByTestId('tab-technicians').click();
     await page.getByTestId('skill-person').filter({ hasText: 'Nish' }).click();
@@ -258,8 +262,11 @@ test.describe('a new shop sets itself up', () => {
     await page.getByTestId('person-save').click();
     await expect(page.getByTestId('screen-setup')).toContainText('Meera');
 
+    // Logged with no fault named, so it waits for the Ustaad (a fix with its fault would be a trial).
     await switchTo(page, NISH);
-    await say(page, 'Sony TV mein picture nahi aa rahi, backlight badli, 1800 rupaye');
+    await say(page, 'Sony TV, backlight badli, 1800 rupaye');
+    await expectReply(page, 'Dikkat kya thi?');
+    await say(page, 'pata nahi');
     await answer(page, 'Yes');
     await expectReply(page, 'Ho gaya. Bill tayyar hai.');
 

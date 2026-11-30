@@ -282,18 +282,24 @@ describe('when the job is done', () => {
     expect(said(asked)).toBe('Voltas AC, gas bhari, bill ₹0. Yes ya no?');
   });
 
-  it('a new fix that worked on the job is trusted at once, and does not wait in Rameshbhai\'s queue', () => {
+  it('a new fix that worked is a trial: never in Rameshbhai\'s queue, trusted once it works on a second job', () => {
     const before = ustaadQueue(seed(), IDS.ramesh).length;
     let db = tech(seed(), 'IFB microwave, garam nahi ho raha, HV transformer badla, 2200 rupaye');
     expect(said(db)).toBe('IFB microwave, HV transformer badla, bill ₹2,200. Yes ya no?');
     db = tech(db, 'yes');
     expect(said(db)).toBe('Ho gaya. Bill tayyar hai.');
-    const job = db.jobs.at(-1)!;
-    expect(verificationOf(db, job)).toBe('verified');
-    expect(verifiedJobs(db)).toHaveLength(41);
-    expect(db.fixes.find((f) => f.fix === 'replace:hv_transformer' && f.machine === 'microwave')).toMatchObject({ status: 'approved', trusted: 'worked' });
-    // Only the seed's waiting fix is pending; the queue did not grow.
-    expect(db.fixes.filter((f) => f.status === 'pending')).toHaveLength(1);
+    const record = () => db.fixes.find((f) => f.fix === 'replace:hv_transformer' && f.machine === 'microwave')!;
+    // One job: a trial, not yet counted, and not queued for the Ustaad.
+    expect(verificationOf(db, db.jobs.at(-1)!)).toBe('pending');
+    expect(record()).toMatchObject({ status: 'pending', trial: true });
+    expect(verifiedJobs(db)).toHaveLength(40);
+    expect(ustaadQueue(db, IDS.ramesh)).toHaveLength(before);
+    // The same fix works on a second job for the same fault: trusted, both jobs count.
+    db = tech(db, 'Samsung microwave, garam nahi ho raha, HV transformer badla, 2100 rupaye', IDS.imran);
+    db = tech(db, 'yes', IDS.imran);
+    expect(record()).toMatchObject({ status: 'approved', trusted: 'worked' });
+    expect(record().trial).toBeUndefined();
+    expect(verifiedJobs(db)).toHaveLength(42);
     expect(ustaadQueue(db, IDS.ramesh)).toHaveLength(before);
   });
 

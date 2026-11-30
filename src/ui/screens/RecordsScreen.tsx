@@ -6,7 +6,7 @@ import type { DB, FixRecord, Job, Lang, LearnedWord, Question, User } from '../.
 import { capitalize, customerName, fixDone, machinePhrase, makeFmt, pickLocal, rupees, labelText } from '../../i18n/format';
 import type { UiKey } from '../../i18n/ui';
 import { buildHisaab, formatDate } from '../../jobs/outputs';
-import { awaitingInfo, jobsOfFix, reviewerOfFix, ustaadQueue, verificationOf, type Verification } from '../../kb/kb';
+import { awaitingInfo, awaitsUstaad, isTrial, jobsOfFix, reviewerOfFix, ustaadQueue, verificationOf, type Verification } from '../../kb/kb';
 import { customersOf, jobStats, type CustomerSummary } from '../../kb/stats';
 import { knowledgeMap } from '../../kb/map';
 import { KnowledgeMap } from '../KnowledgeMap';
@@ -26,6 +26,11 @@ import { Button, Field, Row, StatusChip } from '../kit';
  */
 
 type Section = 'jobs' | 'knowledge' | 'map' | 'approvals' | 'technicians' | 'finance' | 'customers' | 'dictionary';
+/** The job's fix is a trial (worked on one job so far). */
+const trialOf = (db: DB, job: Job): boolean => {
+  const record = job.fixRecordId ? db.fixes.find((r) => r.id === job.fixRecordId) : undefined;
+  return !!record && isTrial(record);
+};
 const SECTIONS: Section[] = ['jobs', 'knowledge', 'map', 'approvals', 'technicians', 'finance', 'customers', 'dictionary'];
 /** One picture per section, so the tab row reads at a glance. */
 const SECTION_ICON: Record<Section, ReactNode> = {
@@ -146,7 +151,7 @@ export function RecordsScreen() {
   const counts: Record<Section, number> = {
     jobs: db.jobs.length,
     knowledge: db.fixes.filter((f) => f.status === 'approved').length,
-    approvals: db.fixes.filter((f) => f.status === 'pending' || f.recheck).length + db.questions.filter((q) => q.status === 'pending').length,
+    approvals: db.fixes.filter(awaitsUstaad).length + db.questions.filter((q) => q.status === 'pending').length,
     technicians: db.users.filter((u) => u.role === 'technician' && u.active !== false).length,
     finance: db.jobs.filter((j) => j.status === 'done').length,
     customers: customersOf(db).length,
@@ -467,7 +472,7 @@ function JobDetail({ jobId, open }: { jobId: string; open: Open }) {
         <Row label={t('job.technician')} value={tech?.name} missing={missing} />
         <Row label={t('jd.when')} value={formatDate(job.doneAt ?? job.openedAt, lang, true)} missing={missing} />
         <Row label={t('jd.status')} value={job.status === 'done' ? t('status.done') : t('status.open')} missing={missing} />
-        <Row label={t('jd.verify')} value={job.status === 'done' ? t(`status.${status}`) : ''} missing={missing} />
+        <Row label={t('jd.verify')} value={job.status === 'done' ? (status === 'pending' && trialOf(db, job) ? t('kb.trial') : t(`status.${status}`)) : ''} missing={missing} />
         <Row label={t('job.warranty')} value={buildHisaab(db, job, lang).warranty} missing={missing} />
         <Row label={t('jd.payment')} value={job.payment ? t(`hisaab.${job.payment}`) : ''} missing={missing} />
       </div>
@@ -585,7 +590,7 @@ function FixRow({ record, open }: { record: FixRecord; open: Open }) {
     <div className="list__item list__item--stack" data-testid="fix-row" data-status={record.status}>
       <div className="list__top">
         <span className="chiprow">
-          <StatusChip tone={tone}>{t(`status.${record.status}`)}</StatusChip>
+          <StatusChip tone={tone}>{isTrial(record) ? t('kb.trial') : t(`status.${record.status}`)}</StatusChip>
           {record.recheck && <StatusChip tone="warn">{t('ustaad.recheck')}</StatusChip>}
           <SampleChip show={record.origin === 'seed'} />
         </span>
@@ -653,7 +658,7 @@ function FixDetail({ fixId, open }: { fixId: string; open: Open }) {
     <article className="portal__record" data-testid="fix-detail">
       <h2>{capitalize(fixDone(f, record.fix))}</h2>
       <div className="chiprow">
-        <StatusChip tone={record.status === 'approved' ? 'ok' : record.status === 'rejected' ? 'bad' : 'warn'}>{t(`status.${record.status}`)}</StatusChip>
+        <StatusChip tone={record.status === 'approved' ? 'ok' : record.status === 'rejected' ? 'bad' : 'warn'}>{isTrial(record) ? t('kb.trial') : t(`status.${record.status}`)}</StatusChip>
         <SampleChip show={record.origin === 'seed'} />
       </div>
       <Slots machine={record.machine} symptoms={record.symptoms} />
@@ -696,7 +701,7 @@ function FixDetail({ fixId, open }: { fixId: string; open: Open }) {
 function Approvals({ query, open }: { query: string; open: Open }) {
   const { db, user, lang, t } = useApp();
   const nameOf = (id?: string) => db.users.find((u) => u.id === id)?.name ?? '';
-  const fixes = db.fixes.filter((r) => (r.status === 'pending' || r.recheck) && matches(fixHaystack(r, lang), query));
+  const fixes = db.fixes.filter((r) => awaitsUstaad(r) && matches(fixHaystack(r, lang), query));
   const questions = db.questions.filter((q) => q.status === 'pending' && matches(foldKey(`${getMachine(q.machine)?.label.en ?? ''} ${q.statement}`), query));
   // Only the Ustaad an item is waiting for decides it.
   const mine = (id: string) => user.role === 'ustaad' && ustaadQueue(db, user.id).some((item) => (item.kind === 'fix' ? item.record.id : item.question.id) === id);
