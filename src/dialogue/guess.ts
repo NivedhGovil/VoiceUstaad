@@ -3,7 +3,7 @@ import { capitalize, faultPhrase, machinePhrase } from '../i18n/format';
 import type { Tpl } from '../i18n/messages';
 import { topFaults } from '../kb/stats';
 import { getMachine, getTrade } from '../lexicon';
-import { fold, words } from '../nlu/normalize';
+import { fold, tokenize, words } from '../nlu/normalize';
 import type { Parsed } from '../nlu/parse';
 
 /**
@@ -39,8 +39,19 @@ function distance(a: string, b: string): number {
 const similarity = (a: string, b: string): number => 1 - distance(a, b) / Math.max(a.length, b.length);
 
 /** The machine a garbled word most likely meant, if one is close enough. */
+/** Common words that sound like a machine's name and are never one (folded as said words are). */
+const EVERYDAY_WORDS = [
+  'working', 'work', 'worked', 'works', 'waiting', 'wanting', 'writing', 'wearing', 'warning', 'wiping', 'morning', 'evening',
+  'nothing', 'something', 'anything', 'everything', 'running', 'coming', 'going', 'doing', 'saying', 'getting', 'putting',
+  'checking', 'trying', 'thinking', 'still', 'earlier', 'broken', 'problem', 'what', 'when', 'where', 'there', 'their', 'which',
+  'kaam', 'karna', 'kaha', 'kahan', 'kuch', 'abhi', 'pehle', 'phir', 'wala', 'wali', 'nahi', 'nahin', 'raha', 'rahi', 'rahe',
+  'karta', 'karti', 'tha', 'thi', 'the', 'hai', 'haan', 'theek', 'sab', 'bhi', 'aur', 'lekin', 'magar',
+];
+const EVERYDAY = new Set(EVERYDAY_WORDS.flatMap((w) => [w, fold(w), ...words(tokenize(w)).map((t) => t.fold)]));
+
 export function guessMachine(parsed: Parsed, tradeId: string): MachineId | undefined {
-  const said = words(parsed.tokens).map((t) => t.fold).filter((w) => w.length >= 3);
+  // Everyday words are never taken for a machine: "it was working" is not "wiring".
+  const said = words(parsed.tokens).map((t) => t.fold).filter((w) => w.length >= 3 && !EVERYDAY.has(w));
   // Single words, and two words run together ("micro wave", "washing mashin").
   const candidates = new Set<string>(said);
   said.forEach((w, i) => said[i + 1] && candidates.add(w + said[i + 1]));

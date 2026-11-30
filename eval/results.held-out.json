@@ -1,0 +1,221 @@
+{
+  "cases": 48,
+  "byLanguage": [
+    {
+      "lang": "en",
+      "all": {
+        "right": 8,
+        "total": 8
+      },
+      "intent": {
+        "right": 8,
+        "total": 8
+      },
+      "machine": {
+        "right": 7,
+        "total": 7
+      },
+      "fix": {
+        "right": 3,
+        "total": 3
+      },
+      "amount": {
+        "right": 4,
+        "total": 4
+      },
+      "checked": {
+        "right": 1,
+        "total": 1
+      }
+    },
+    {
+      "lang": "hinglish",
+      "all": {
+        "right": 7,
+        "total": 8
+      },
+      "intent": {
+        "right": 8,
+        "total": 8
+      },
+      "machine": {
+        "right": 7,
+        "total": 8
+      },
+      "fix": {
+        "right": 4,
+        "total": 4
+      },
+      "amount": {
+        "right": 4,
+        "total": 4
+      },
+      "checked": {
+        "right": 1,
+        "total": 1
+      }
+    },
+    {
+      "lang": "hi",
+      "all": {
+        "right": 8,
+        "total": 8
+      },
+      "intent": {
+        "right": 8,
+        "total": 8
+      },
+      "machine": {
+        "right": 8,
+        "total": 8
+      },
+      "fix": {
+        "right": 4,
+        "total": 4
+      },
+      "amount": {
+        "right": 4,
+        "total": 4
+      },
+      "checked": {
+        "right": 1,
+        "total": 1
+      }
+    },
+    {
+      "lang": "gu",
+      "all": {
+        "right": 8,
+        "total": 8
+      },
+      "intent": {
+        "right": 8,
+        "total": 8
+      },
+      "machine": {
+        "right": 8,
+        "total": 8
+      },
+      "fix": {
+        "right": 4,
+        "total": 4
+      },
+      "amount": {
+        "right": 4,
+        "total": 4
+      },
+      "checked": {
+        "right": 1,
+        "total": 1
+      }
+    },
+    {
+      "lang": "mr",
+      "all": {
+        "right": 8,
+        "total": 8
+      },
+      "intent": {
+        "right": 8,
+        "total": 8
+      },
+      "machine": {
+        "right": 8,
+        "total": 8
+      },
+      "fix": {
+        "right": 4,
+        "total": 4
+      },
+      "amount": {
+        "right": 4,
+        "total": 4
+      },
+      "checked": {
+        "right": 1,
+        "total": 1
+      }
+    },
+    {
+      "lang": "kn",
+      "all": {
+        "right": 7,
+        "total": 8
+      },
+      "intent": {
+        "right": 7,
+        "total": 8
+      },
+      "machine": {
+        "right": 8,
+        "total": 8
+      },
+      "fix": {
+        "right": 4,
+        "total": 4
+      },
+      "amount": {
+        "right": 4,
+        "total": 4
+      },
+      "checked": {
+        "right": 1,
+        "total": 1
+      }
+    }
+  ],
+  "overall": {
+    "lang": "all",
+    "all": {
+      "right": 46,
+      "total": 48
+    },
+    "intent": {
+      "right": 47,
+      "total": 48
+    },
+    "machine": {
+      "right": 46,
+      "total": 47
+    },
+    "fix": {
+      "right": 23,
+      "total": 23
+    },
+    "amount": {
+      "right": 24,
+      "total": 24
+    },
+    "checked": {
+      "right": 6,
+      "total": 6
+    }
+  },
+  "misses": [
+    {
+      "lang": "hinglish",
+      "text": "kitni baar aaya hai fridge thanda nahi kar raha wala case?",
+      "expected": {
+        "intent": "past",
+        "machine": "fridge"
+      },
+      "seen": {
+        "intent": "past",
+        "checked": []
+      }
+    },
+    {
+      "lang": "kn",
+      "text": "ಎಷ್ಟು ಸಲ ಫ್ರಿಜ್ ತಣ್ಣಗಾಗದ ಕೇಸ್ ಬಂದಿದೆ?",
+      "expected": {
+        "intent": "past",
+        "machine": "fridge"
+      },
+      "seen": {
+        "intent": "help",
+        "machine": "fridge",
+        "checked": []
+      }
+    }
+  ]
+}

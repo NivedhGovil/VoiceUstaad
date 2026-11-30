@@ -269,3 +269,10 @@ export function guideCounts(): { faults: number; machines: number; steps: number
     steps: entries.reduce((n, [, entry]) => n + entry.causes.length + 1, 0),
   };
 }
+
+/** The machines whose guide names this part as a cause ("magnetron" → microwave). */
+export function machinesWithPart(part: string): string[] {
+  const out = new Set<string>();
+  for (const [key, entry] of Object.entries(GUIDE)) if (entry.causes.some((c) => c.part === part)) out.add(key.split(':')[0]);
+  return [...out];
+}

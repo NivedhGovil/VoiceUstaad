@@ -235,6 +235,15 @@ export const GUIDE_MSG = {
     mr: () => 'इंटरनेटवरही शोधतो आहे; जे मिळेल ते खाली स्रोतासह येईल.',
     kn: () => 'ಇಂಟರ್ನೆಟ್‌ನಲ್ಲೂ ಹುಡುಕುತ್ತಿದ್ದೇನೆ; ಸಿಕ್ಕಿದ್ದು ಕೆಳಗೆ ಮೂಲಗಳೊಂದಿಗೆ ಬರುತ್ತದೆ.',
   } as Tpl<void>,
+  /** The parts said belong to another machine than the one named: which is it? */
+  whichMachine: {
+    hinglish: (f, p) => `${capitalize(f.machine(p.said))} ya ${f.machine(p.other)}? ${p.parts} ${f.machine(p.other)} ke part hain.`,
+    hi: (f, p) => `${f.machine(p.said)} या ${f.machine(p.other)}? ${p.parts} ${f.machine(p.other)} के पार्ट हैं।`,
+    en: (f, p) => `${capitalize(f.machine(p.said))} or ${f.machine(p.other)}? The ${p.parts} ${p.many ? 'are' : 'is a'} ${f.machine(p.other)} ${p.many ? 'parts' : 'part'}.`,
+    gu: (f, p) => `${f.machine(p.said)} કે ${f.machine(p.other)}? ${p.parts} ${f.machine(p.other)} ના પાર્ટ છે.`,
+    mr: (f, p) => `${f.machine(p.said)} की ${f.machine(p.other)}? ${p.parts} हे ${f.machine(p.other)} चे पार्ट आहेत.`,
+    kn: (f, p) => `${f.machine(p.said)} ಅಥವಾ ${f.machine(p.other)}? ${p.parts} ${f.machine(p.other)} ನ ಭಾಗಗಳು.`,
+  } as Tpl<{ said: string; other: string; parts: string; many: boolean }>,
   /** The search did not work, with nothing else to go by: why, before the Ustaad is offered. */
   searchFailed: {
     hinglish: (_f, p) => `Internet search nahi ho paya: ${p.why}.`,

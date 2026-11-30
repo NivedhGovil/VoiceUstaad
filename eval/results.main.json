@@ -1,0 +1,195 @@
+{
+  "cases": 96,
+  "byLanguage": [
+    {
+      "lang": "en",
+      "all": {
+        "right": 16,
+        "total": 16
+      },
+      "intent": {
+        "right": 16,
+        "total": 16
+      },
+      "machine": {
+        "right": 16,
+        "total": 16
+      },
+      "fix": {
+        "right": 8,
+        "total": 8
+      },
+      "amount": {
+        "right": 8,
+        "total": 8
+      },
+      "checked": {
+        "right": 2,
+        "total": 2
+      }
+    },
+    {
+      "lang": "hinglish",
+      "all": {
+        "right": 16,
+        "total": 16
+      },
+      "intent": {
+        "right": 16,
+        "total": 16
+      },
+      "machine": {
+        "right": 15,
+        "total": 15
+      },
+      "fix": {
+        "right": 8,
+        "total": 8
+      },
+      "amount": {
+        "right": 8,
+        "total": 8
+      },
+      "checked": {
+        "right": 2,
+        "total": 2
+      }
+    },
+    {
+      "lang": "hi",
+      "all": {
+        "right": 16,
+        "total": 16
+      },
+      "intent": {
+        "right": 16,
+        "total": 16
+      },
+      "machine": {
+        "right": 15,
+        "total": 15
+      },
+      "fix": {
+        "right": 7,
+        "total": 7
+      },
+      "amount": {
+        "right": 7,
+        "total": 7
+      },
+      "checked": {
+        "right": 1,
+        "total": 1
+      }
+    },
+    {
+      "lang": "gu",
+      "all": {
+        "right": 16,
+        "total": 16
+      },
+      "intent": {
+        "right": 16,
+        "total": 16
+      },
+      "machine": {
+        "right": 15,
+        "total": 15
+      },
+      "fix": {
+        "right": 7,
+        "total": 7
+      },
+      "amount": {
+        "right": 7,
+        "total": 7
+      },
+      "checked": {
+        "right": 1,
+        "total": 1
+      }
+    },
+    {
+      "lang": "mr",
+      "all": {
+        "right": 16,
+        "total": 16
+      },
+      "intent": {
+        "right": 16,
+        "total": 16
+      },
+      "machine": {
+        "right": 15,
+        "total": 15
+      },
+      "fix": {
+        "right": 7,
+        "total": 7
+      },
+      "amount": {
+        "right": 7,
+        "total": 7
+      },
+      "checked": {
+        "right": 1,
+        "total": 1
+      }
+    },
+    {
+      "lang": "kn",
+      "all": {
+        "right": 16,
+        "total": 16
+      },
+      "intent": {
+        "right": 16,
+        "total": 16
+      },
+      "machine": {
+        "right": 15,
+        "total": 15
+      },
+      "fix": {
+        "right": 7,
+        "total": 7
+      },
+      "amount": {
+        "right": 7,
+        "total": 7
+      },
+      "checked": {
+        "right": 1,
+        "total": 1
+      }
+    }
+  ],
+  "overall": {
+    "lang": "all",
+    "all": {
+      "right": 96,
+      "total": 96
+    },
+    "intent": {
+      "right": 96,
+      "total": 96
+    },
+    "machine": {
+      "right": 91,
+      "total": 91
+    },
+    "fix": {
+      "right": 44,
+      "total": 44
+    },
+    "amount": {
+      "right": 44,
+      "total": 44
+    },
+    "checked": {
+      "right": 8,
+      "total": 8
+    }
+  },
+  "misses": []
+}
