@@ -43,7 +43,7 @@ Three optional features are off until you switch them on, each with your own key
 17. [Wispr Flow](#wispr-flow)
 18. [Known limitations](#known-limitations)
 19. [Future improvements](#future-improvements)
-20. Latest changes, newest first: [Repair help first, records, the bill by WhatsApp with its status](#latest-repair-help-first-records-that-keep-every-job-the-bill-by-whatsapp-with-its-real-status) · [Internet search with no API; job lists; "what can you do"; dictation 3 s](#latest-internet-search-with-no-api-job-lists-what-can-you-do-dictation-waits-3-s) · [Submission check, the bill to a number, help requests, the heading](#latest-submission-check-keys-envexample-docker-the-bill-to-a-number-help-requests-the-heading) · [Owner reports; trusted after two jobs](#latest-owner-reports-a-fix-is-trusted-after-it-works-on-two-jobs-the-voice-says-what-to-do-first) · [The voice gets to the point; every step says exactly what to check](#latest-the-voice-gets-to-the-point-every-step-says-exactly-what-to-check) · [Corrections and new details change the advice](#latest-corrections-and-new-details-change-the-advice) · [The owner's portal, "not fixed yet", +91 only, bigger text](#latest-the-owners-portal-not-fixed-yet-understood-91-only-bigger-text) · [A machine or part from outside the shop's trade](#latest-a-machine-or-part-from-outside-the-shops-trade-is-understood) · [3 seconds to pause, Bolo inside the box](#latest-3-seconds-to-pause-bolo-inside-the-box) · [English first, no AI captions](#latest-english-first-no-ai-captions) · [Full check against the day's requests](#full-check-against-the-days-requests). The *Prompt N* sections further down are the build's log, oldest first; where a later change replaced an earlier one, the later section says so and wins.
+20. Latest changes, newest first: [The internet beside the shop's records; every job to the owner and the Ustaad; delete a shop](#latest-the-internet-beside-the-shops-records-every-job-to-the-owner-and-the-ustaad-delete-a-shop) · [Repair help first, records, the bill by WhatsApp with its status](#latest-repair-help-first-records-that-keep-every-job-the-bill-by-whatsapp-with-its-real-status) · [Internet search with no API; job lists; "what can you do"; dictation 3 s](#latest-internet-search-with-no-api-job-lists-what-can-you-do-dictation-waits-3-s) · [Submission check, the bill to a number, help requests, the heading](#latest-submission-check-keys-envexample-docker-the-bill-to-a-number-help-requests-the-heading) · [Owner reports; trusted after two jobs](#latest-owner-reports-a-fix-is-trusted-after-it-works-on-two-jobs-the-voice-says-what-to-do-first) · [The voice gets to the point; every step says exactly what to check](#latest-the-voice-gets-to-the-point-every-step-says-exactly-what-to-check) · [Corrections and new details change the advice](#latest-corrections-and-new-details-change-the-advice) · [The owner's portal, "not fixed yet", +91 only, bigger text](#latest-the-owners-portal-not-fixed-yet-understood-91-only-bigger-text) · [A machine or part from outside the shop's trade](#latest-a-machine-or-part-from-outside-the-shops-trade-is-understood) · [3 seconds to pause, Bolo inside the box](#latest-3-seconds-to-pause-bolo-inside-the-box) · [English first, no AI captions](#latest-english-first-no-ai-captions) · [Full check against the day's requests](#full-check-against-the-days-requests). The *Prompt N* sections further down are the build's log, oldest first; where a later change replaced an earlier one, the later section says so and wins.
 
 ---
 
@@ -998,6 +998,36 @@ Written for 40 to 50-year-old shop owners, technicians, judges and investors see
 - **Time to read.** Carousels never move on by themselves faster than one card in seven seconds, and after a tap or a swipe they wait twenty seconds before moving again.
 - **Customers from across Gujarat.** The four customer stories are now from Ahmedabad (Hema Shah), Rajkot (Harish Makwana), Vadodara (Meena Barot) and Surat (Sunita Vaghela), still marked as fictional examples with AI-generated portraits.
 - **In the app: how to use it, once.** The first time a technician opens Home, a card shows three steps with big icons: press the yellow Bolo button and say the machine and the problem; listen to and read the answer; when it is done, say one line ("diode badla, 350 rupaye") and the app does the rest. Closed once, it stays closed.
+
+## Latest: the internet beside the shop's records; every job to the owner and the Ustaad; delete a shop
+
+**Where answers come from** (the owner's choices, 30 Nov; this replaces "records, then guide, then internet"):
+- **The shop has records of the fault:** its answer comes first, with real counts ("LG ke aise 11 mein se 9 mein HV diode kharab nikla"). The internet is searched beside it, and its answer is added below. That card is marked *From the internet · not shop-verified* and lists its pages. "Kaam ban gaya" still saves the shop's fix. If the search fails, one line says why, and the shop's answer stands.
+- **No record:** the internet only. The guide's checks are the backup, so the technician is never left with nothing. They come when the search fails (with the reason) or finds nothing, or when internet search is off or the phone is offline. Past them the Ustaad is offered, and the internet is not searched a second time.
+- An error code in the app's chart is still answered from the chart at once.
+
+**Every finished job goes to the records, the owner and the Ustaad.**
+- It is saved in Records, as before.
+- **The owner and that machine's Ustaad get it as news** (who did it, the machine, the work, the amount):
+  - a *New jobs* list on the owner's portal and on the Ustaad's screen, with a count on their tab;
+  - *Mark all seen* clears it.
+  - Nothing asks for their approval; a fix is still trusted after it works on two jobs.
+  - The technician who did the job, and an owner who did it himself, are not told about their own work.
+  - Undo takes the news back.
+- **The owner also gets it by WhatsApp**, sent automatically when WhatsApp is set up on the server. Each job in the owner's list shows what happened:
+  - *Sent to you on WhatsApp*;
+  - *Key not set (WHATSAPP_TOKEN)*;
+  - *no number for you in Settings*;
+  - *not sent*, with WhatsApp's reason.
+
+  It is never called sent unless WhatsApp accepted it, and a retry never sends twice.
+
+**Delete a shop.** Each shop under *Your shops on this phone* has *Delete shop*; a second tap confirms. The same is in Settings → Shops.
+- It deletes the shop and its records on this phone and, if the server kept a copy, that copy too. The server only deletes with the shop's own key: `DELETE /api/shop`.
+- If the server cannot be reached, nothing is deleted, so no copy is left behind with its key gone. The app says so.
+- Deleting cannot be undone.
+
+**Also fixed:** after "Kaam ban gaya, kis cheez se kaam bana?", an answer that names a fault ("display band hai") is no longer saved as the repair.
 
 ## Latest: repair help first, records that keep every job, the bill by WhatsApp with its real status
 

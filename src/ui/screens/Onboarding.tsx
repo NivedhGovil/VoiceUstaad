@@ -3,7 +3,7 @@ import { brandName } from '../../i18n/brand';
 import { useEffect, useMemo, useState } from 'react';
 import { Carousel, PhotoCard } from '../Carousel';
 import { founderPhoto, personaPhoto } from '../faces';
-import { continueShop, enterDemo, setUpShop, switchShop } from '../../app/actions';
+import { continueShop, deleteShop, enterDemo, setUpShop, switchShop } from '../../app/actions';
 import type { CurrencyCode, Lang } from '../../domain/types';
 import { capitalize, CURRENCIES, makeFmt, labelText } from '../../i18n/format';
 import { tr, type UiKey } from '../../i18n/ui';
@@ -135,6 +135,9 @@ export function Welcome() {
     document.documentElement.lang = lang === 'hinglish' ? 'hi-Latn' : lang;
   }, [lang]);
   const [setting, setSetting] = useState(false);
+  // The shop waiting for its second "delete" tap, and one that could not be deleted.
+  const [deleting, setDeleting] = useState('');
+  const [deleteFailed, setDeleteFailed] = useState('');
   const shops = useShops();
   const t = (key: UiKey, vars?: Record<string, string | number>) => tr(key, lang, vars);
   const reply = useMemo(() => demoReply(lang), [lang]);
@@ -255,6 +258,27 @@ export function Welcome() {
                         </button>
                       )}
                     </span>
+                    {/* Delete for good, on a second tap: the shop, its records, and its copy on the server. */}
+                    <button
+                      type="button"
+                      className={`lp__shopdelete${deleting === shop.id ? ' lp__shopdelete--sure' : ''}`}
+                      onClick={() => {
+                        if (deleting !== shop.id) return setDeleting(shop.id);
+                        setDeleting('');
+                        setDeleteFailed('');
+                        void deleteShop(shop.id).then((result) => {
+                          if (result === 'failed') setDeleteFailed(shop.id);
+                        });
+                      }}
+                      data-testid={`welcome-delete-${shop.id}`}
+                    >
+                      {deleting === shop.id ? t('shop.delete.confirm') : t('shop.delete')}
+                    </button>
+                    {deleteFailed === shop.id && (
+                      <p className="lp__shopfail" role="alert" data-testid={`welcome-delete-failed-${shop.id}`}>
+                        {t('shop.delete.failed')}
+                      </p>
+                    )}
                   </article>
                 ))}
             </div>

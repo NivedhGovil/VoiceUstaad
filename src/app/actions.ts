@@ -30,6 +30,7 @@ import { addShop, closeShop, getActive, getDB, noteLogin, openDemo, openShop, re
 import { missingSetup, newCatalogItem, newShop, newShopId, type PersonDraft, type ShopProfile } from '../store/newShop';
 import { getPrefs, resetPrefs, setPrefs, type Prefs } from '../store/prefs';
 import { DEMO_SHOP_ID, emptyConversation } from '../store/seed';
+import { deleteShopOnServer } from '../store/sync';
 
 /**
  * Everything the screens can do. Each action is a small, pure change applied
@@ -91,9 +92,15 @@ export function resetDemoData(): void {
 }
 
 /** Remove a shop and everything it recorded from this device. */
-export function deleteShop(id: string): void {
+/**
+ * Delete a shop for good: its copy on the server (if it was kept there) and on this phone. If the
+ * server cannot be reached, nothing is deleted, so no copy is left behind with its key gone.
+ */
+export async function deleteShop(id: string): Promise<'deleted' | 'failed'> {
+  if ((await deleteShopOnServer(id)) === 'failed') return 'failed';
   removeShop(id);
   if (!getActive()) setPrefs({ loggedIn: false, screen: 'technician' });
+  return 'deleted';
 }
 
 /**
