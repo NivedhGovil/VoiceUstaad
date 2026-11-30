@@ -93,20 +93,20 @@ export const GUESS = {
   } as Tpl<{ machine: string; symptoms: SymptomId[]; fromShop: boolean }>,
   /** Twice not understood, and internet answers are off: say so, and offer the Ustaad. */
   stuck: {
-    hinglish: () => 'Do baar poochh kar bhi pakka nahi samjha, aur internet search is app mein chalu nahi hai.',
-    hi: () => 'दो बार पूछकर भी पक्का नहीं समझा, और इंटरनेट खोज इस ऐप में चालू नहीं है।',
-    en: () => 'I asked twice and still could not be sure, and internet search is not switched on in this app.',
-    gu: () => 'બે વાર પૂછીને પણ પાકું સમજાયું નહીં, અને ઇન્ટરનેટ સર્ચ આ એપમાં ચાલુ નથી.',
-    mr: () => 'दोनदा विचारूनही नीट समजले नाही, आणि इंटरनेट शोध या अ‍ॅपमध्ये चालू नाही.',
-    kn: () => 'ಎರಡು ಬಾರಿ ಕೇಳಿದರೂ ಸರಿಯಾಗಿ ಅರ್ಥವಾಗಲಿಲ್ಲ, ಮತ್ತು ಇಂಟರ್ನೆಟ್ ಹುಡುಕಾಟ ಈ ಆ್ಯಪ್‌ನಲ್ಲಿ ಚಾಲೂ ಇಲ್ಲ.',
+    hinglish: () => 'Pakka nahi samjha, aur internet search is app mein chalu nahi hai.',
+    hi: () => 'पक्का नहीं समझा, और इंटरनेट खोज इस ऐप में चालू नहीं है।',
+    en: () => 'I could not be sure, and internet search is not switched on in this app.',
+    gu: () => 'પાકું સમજાયું નહીં, અને ઇન્ટરનેટ સર્ચ આ એપમાં ચાલુ નથી.',
+    mr: () => 'नीट समजले नाही, आणि इंटरनेट शोध या अ‍ॅपमध्ये चालू नाही.',
+    kn: () => 'ಸರಿಯಾಗಿ ಅರ್ಥವಾಗಲಿಲ್ಲ, ಮತ್ತು ಇಂಟರ್ನೆಟ್ ಹುಡುಕಾಟ ಈ ಆ್ಯಪ್‌ನಲ್ಲಿ ಚಾಲೂ ಇಲ್ಲ.',
   } as Tpl<void>,
   /** Twice not understood: search with what was said. */
   searching: {
-    hinglish: () => 'Do baar poochh kar bhi pakka nahi samjha, isliye jo bola usse internet par dhoondh raha hoon.',
-    hi: () => 'दो बार पूछकर भी पक्का नहीं समझा, इसलिए जो बोला उससे इंटरनेट पर ढूँढ रहा हूँ।',
-    en: () => 'I asked twice and still could not be sure, so I am searching the internet with what you said.',
-    gu: () => 'બે વાર પૂછીને પણ પાકું સમજાયું નહીં, એટલે જે કહ્યું તેનાથી ઇન્ટરનેટ પર શોધું છું.',
-    mr: () => 'दोनदा विचारूनही नीट समजले नाही, म्हणून तुम्ही जे सांगितले त्यावरून इंटरनेटवर शोधत आहे.',
-    kn: () => 'ಎರಡು ಬಾರಿ ಕೇಳಿದರೂ ಸರಿಯಾಗಿ ಅರ್ಥವಾಗಲಿಲ್ಲ, ಆದ್ದರಿಂದ ನೀವು ಹೇಳಿದ್ದರಿಂದ ಇಂಟರ್ನೆಟ್‌ನಲ್ಲಿ ಹುಡುಕುತ್ತಿದ್ದೇನೆ.',
+    hinglish: () => 'Pakka nahi samjha, isliye jo bola usse internet par dhoondh raha hoon.',
+    hi: () => 'पक्का नहीं समझा, इसलिए जो बोला उससे इंटरनेट पर ढूँढ रहा हूँ।',
+    en: () => 'I could not be sure, so I am searching the internet with what you said.',
+    gu: () => 'પાકું સમજાયું નહીં, એટલે જે કહ્યું તેનાથી ઇન્ટરનેટ પર શોધું છું.',
+    mr: () => 'नीट समजले नाही, म्हणून तुम्ही जे सांगितले त्यावरून इंटरनेटवर शोधत आहे.',
+    kn: () => 'ಸರಿಯಾಗಿ ಅರ್ಥವಾಗಲಿಲ್ಲ, ಆದ್ದರಿಂದ ನೀವು ಹೇಳಿದ್ದರಿಂದ ಇಂಟರ್ನೆಟ್‌ನಲ್ಲಿ ಹುಡುಕುತ್ತಿದ್ದೇನೆ.',
   } as Tpl<void>,
 };

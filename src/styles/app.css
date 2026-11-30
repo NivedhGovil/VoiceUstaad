@@ -5623,9 +5623,6 @@ html[data-font='system'] {
   color: #fff;
   font-weight: 800;
 }
-.topbar .brand__name::first-letter {
-  color: var(--brand);
-}
 @media (max-width: 380px) {
   .topbar .userchip__text {
     display: none;

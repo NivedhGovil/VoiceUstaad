@@ -120,8 +120,46 @@ export interface ReplyExtra {
 }
 
 export function reply<P>(ctx: Ctx, tpl: Tpl<P>, params: P, extra: ReplyExtra = {}): Message {
-  const rendered: Rendered = render(tpl, ctx.lang, params);
-  return push(ctx, { from: 'app', text: rendered.text, say: rendered.say, ...extra });
+  let rendered: Rendered = render(tpl, ctx.lang, params);
+  // The machine's safety warning is given the first time, in the reply or on its card; later replies
+  // on the same machine leave it out of both.
+  const fromParams = params && typeof params === 'object' ? (params as { machine?: unknown }).machine : undefined;
+  const card = extra.card;
+  const cardMachine =
+    card?.type === 'diagnosis' ? card.diagnosis.machine
+    : card?.type === 'web_answer' || card?.type === 'no_record' || card?.type === 'guide' ? card.machine
+    : undefined;
+  const machine = typeof fromParams === 'string' ? fromParams : cardMachine;
+  let noSafety = false;
+  if (machine && getMachine(machine)) {
+    const forms = safetyForms(machine, ctx.lang);
+    const inText = forms.some((form) => rendered.text.includes(form));
+    const said = (ctx.convo.safetySaid ??= {});
+    const last = said[machine];
+    if (last !== undefined && ctx.now - last < SAFETY_WINDOW_MS) {
+      if (inText) rendered = withoutSafety(rendered, forms);
+      noSafety = inText || !!cardMachine;
+    } else if (inText || cardMachine) {
+      said[machine] = ctx.now;
+    }
+  }
+  return push(ctx, { from: 'app', text: rendered.text, say: rendered.say, ...(noSafety ? { noSafety } : {}), ...extra });
+}
+
+/** A safety warning given in a conversation covers that machine for this long. */
+const SAFETY_WINDOW_MS = 12 * 60 * 60_000;
+
+/** The machine's safety line, as it appears shown and spoken in each voice. */
+function safetyForms(machine: string, lang: Lang): string[] {
+  const def = getMachine(machine);
+  if (!def) return [];
+  const fmts = [makeFmt(lang, 'show'), makeFmt(lang, 'say'), makeFmt('hi', 'say'), makeFmt('hinglish', 'say'), makeFmt('en', 'say')];
+  return [...new Set(fmts.map((f) => f.label(def.safety)).filter((text) => text.trim().length > 3))];
+}
+
+function withoutSafety(rendered: Rendered, forms: string[]): Rendered {
+  const strip = (text: string) => forms.reduce((out, form) => out.split(form).join(''), text).replace(/\s{2,}/g, ' ').replace(/^\s+|\s+$/g, '').replace(/\s+([.,।])/g, '$1');
+  return { text: strip(rendered.text), say: { hi: strip(rendered.say.hi), en: strip(rendered.say.en) } };
 }
 
 /** Most answer events kept; the oldest go first. */
