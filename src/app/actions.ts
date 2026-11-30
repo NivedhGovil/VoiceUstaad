@@ -109,6 +109,7 @@ export function sendTurnAs(userId: string, text: string, source: InputSource, pa
     return user.role === 'ustaad' ? ustaadTurn(db, turn) : technicianTurn(db, turn);
   });
   runWebLookup(userId);
+  runOutbox();
   runSend(userId);
   runPhotoCheck(userId);
 }
@@ -190,6 +191,53 @@ export function runSend(userId: string): void {
     .then((result) => updateIfOpen(shopId, (current) => technicianSendResult(current, userId, id, result, Date.now())))
     .catch(() => undefined)
     .finally(() => sendsInFlight.delete(id));
+}
+
+const outboxInFlight = new Set<string>();
+
+/**
+ * The job record to the owner by WhatsApp, for each finished job waiting to go. Sent by
+ * itself (the owner asked for every job); what WhatsApp answered is kept on the job and in the
+ * owner's feed. A retry of the same send (its key) never sends twice.
+ */
+export function runOutbox(): void {
+  const db = getDB();
+  const shopId = db.shop.id;
+  if (!messagingAvailable()) return;
+  for (const item of db.outbox ?? []) {
+    if (item.status !== 'queued' || !item.request || outboxInFlight.has(item.id)) continue;
+    outboxInFlight.add(item.id);
+    void sendRecord(item.request, fetch, `${shopId}-${item.key}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80))
+      .then((result) =>
+        updateIfOpen(shopId, (current) => {
+          const next = structuredClone(current);
+          const entry = next.outbox?.find((o) => o.id === item.id);
+          if (!entry || entry.status !== 'queued') return current;
+          if (result.status === 'ok') {
+            entry.status = 'accepted';
+            const job = next.jobs.find((j) => j.id === entry.jobId);
+            if (job) job.sent = [...(job.sent ?? []), { to: entry.to, by: job.technicianId, at: Date.now(), channel: 'whatsapp', messages: result.messageIds.length, ids: [...result.messageIds], status: 'accepted', statusAt: Date.now() }];
+          } else {
+            entry.status = 'failed';
+            entry.reason = result.reason;
+          }
+          delete entry.request;
+          return next;
+        }),
+      )
+      .catch(() => undefined)
+      .finally(() => outboxInFlight.delete(item.id));
+  }
+}
+
+/** The owner or Ustaad has looked at the new jobs. */
+export function markJobsSeen(userId: string): void {
+  update((db) => {
+    if (!(db.jobNotices ?? []).some((n) => n.to === userId && !n.seen)) return db;
+    const next = structuredClone(db);
+    for (const n of next.jobNotices ?? []) if (n.to === userId) n.seen = true;
+    return next;
+  });
 }
 
 const RANK = { accepted: 0, sent: 1, delivered: 2, read: 3, failed: 4 } as const;
@@ -274,7 +322,12 @@ export function runWebLookup(userId: string): void {
       ? open
       : open?.kind === 'guide' && open.research?.state === 'searching'
         ? { kind: 'web_lookup' as const, id: open.research.id, query: open.query, statement: open.statement, ruledOut: open.ruledOut, turns: [], sources: [] }
-        : undefined;
+        : open?.kind === 'diag_check' && open.research?.state === 'searching' && db.convos[userId]?.lastDiagnosis
+          ? (() => {
+              const d = db.convos[userId].lastDiagnosis as NonNullable<DB['convos'][string]['lastDiagnosis']>;
+              return { kind: 'web_lookup' as const, id: open.research.id, query: { machine: d.machine, brand: d.brand, symptoms: [...d.symptoms] }, statement: d.statement ?? '', ruledOut: [...d.ruledOut], turns: [], sources: [] };
+            })()
+          : undefined;
   if (!user || !pending) return;
   const id = pending.id;
   const give = (result: WebResult) => update((current) => technicianWebResult(current, userId, id, result, Date.now()));

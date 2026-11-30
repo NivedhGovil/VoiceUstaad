@@ -24,6 +24,7 @@ import { SOLVED, SOLVED_HOW, SOLVED_LABEL } from './solved';
 import { CHAT, detectChat, type ChatIntent } from './chat';
 import { findCode } from '../kb/errorCodes';
 import { errorCodeIn, firstRound, GUIDE_MSG, guideFor, guideSteps, machineSafety, probeText, SEARCH_WHY, shopLeads, type Step } from './guide';
+import { announceJob, withdrawJob } from './jobFeed';
 import { asksBeforeReplacing, asksPast, checkedFixes, PAST_MSG, pastCases, saysChecked, stepLine, stepRef } from './followup';
 import { detectSend, detectSendToNumber, onConfirmSend, onSendWhichJob, sayStillSending, sayWhatNext, startSend, startSendToNumber, whatsappNumber, withoutPhone } from './send';
 import { answerCommand, askToConfirm, commandCancelled, detectCommand, paymentSaved, refuseCommand } from './commands';
@@ -732,7 +733,9 @@ function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
   if (d.group && fix) {
     convo.lastDiagnosis = d;
     // "Kaam ban gaya" saves the job; "Nahi bana" moves on to the next recorded fix.
-    convo.pending = { kind: 'diag_check', fix: fix.fix, with: 'shop' };
+    // With the internet on, it is searched beside the shop's answer, and its answer is added below.
+    const research = mode === 'first' && ctx.turn.web ? { id: `web-${ctx.now.toString(36)}-${nextSeq(db, 'web')}`, state: 'searching' as const } : undefined;
+    convo.pending = { kind: 'diag_check', fix: fix.fix, with: 'shop', ...(research ? { research } : {}) };
     const card = { type: 'diagnosis', diagnosis: d } as const;
     const choices = workedChoices(ctx);
     const recheck = recheckNote(db, fix.jobIds);
@@ -757,6 +760,7 @@ function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
         },
         { tone: 'answer', card, choices },
       );
+      if (research) say(ctx, GUIDE_MSG.researching, { tone: 'info', choices });
     }
     return;
   }
@@ -800,9 +804,10 @@ function offerEscalation(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statem
   // An error code the app's chart knows is answered from the chart even with the internet on: it is
   // instant, works offline and names its source. Any other code goes to the internet when it is on.
   const knownCode = !!query.machine && query.symptoms.includes('error_code') && !!findCode(query.machine, query.brand, errorCodeIn(statement) ?? '');
-  // The guide's checks come at once; with the internet on, it is searched at the same time and its
-  // answer is added below them, with its sources (a known error code needs no search).
-  if (!web && !guided && !already && startGuide(ctx, query, ruledOut, statement, !!ctx.turn.web && !knownCode)) return;
+  // No record in the shop: the internet only (the owner's choice). The guide's checks are the backup:
+  // with the internet off or the phone offline, or when the search fails or finds nothing (in
+  // technicianWebResult). An error code the app's chart knows is answered from the chart.
+  if (!web && !guided && !already && (!ctx.turn.web || knownCode) && startGuide(ctx, query, ruledOut, statement)) return;
   if (ctx.turn.web && !web && !already) {
     startWebLookup(ctx, query, ruledOut, statement, [], []);
     return;
@@ -913,6 +918,7 @@ export function technicianWebResult(source: DB, userId: string, lookupId: string
   const ctx = openCtx(source, { userId, text: '', source: 'tap', now });
   const pending = ctx?.convo.pending as TechPending | null | undefined;
   if (ctx && pending?.kind === 'guide' && pending.research?.id === lookupId && pending.research.state === 'searching') return researchResult(ctx, pending, result, now);
+  if (ctx && pending?.kind === 'diag_check' && pending.research?.id === lookupId && pending.research.state === 'searching') return recordsResearchResult(ctx, pending, result);
   if (!ctx || pending?.kind !== 'web_lookup' || pending.id !== lookupId) return source;
   const { query, statement, ruledOut, turns } = pending;
   const machine = query.machine ?? '';
@@ -949,7 +955,33 @@ export function technicianWebResult(source: DB, userId: string, lookupId: string
     if (why) reply(ctx, GUIDE_MSG.searchFailed, { why: per((lang) => SEARCH_WHY[why][lang]) }, { tone: 'info' });
     else say(ctx, M.webFailed, { tone: 'info' });
   } else say(ctx, result.status === 'ask_ustaad' ? M.webNeedsUstaad : M.webNothing, { tone: 'info' });
+  // The first search gave nothing: the guide's checks are the backup, so he is never left with nothing.
+  if (!turns.length && result.status !== 'ask_ustaad' && startGuide(ctx, query, ruledOut, statement, false, true)) return ctx.db;
   offerEscalation(ctx, query, ruledOut, statement, { text: lastWebAnswer(turns) });
+  return ctx.db;
+}
+
+/**
+ * The internet's answer to a search made beside the shop's own answer: added below it, tagged as
+ * the internet's (not shop-verified), with its sources. The shop's answer and its buttons stay.
+ */
+function recordsResearchResult(ctx: Ctx, pending: Extract<TechPending, { kind: 'diag_check' }>, result: WebResult): DB {
+  const d = ctx.convo.lastDiagnosis;
+  const found = result.status === 'found' && !!result.text.trim();
+  ctx.convo.pending = { ...pending, research: { id: pending.research?.id ?? '', state: found ? 'found' : 'failed' } };
+  if (!d) return ctx.db;
+  if (found) {
+    logAnswer(ctx, d.machine, d.symptoms, 'internet');
+    reply(ctx, M.webAnswer, { machine: d.machine, brand: d.brand, symptoms: d.symptoms, text: result.text.trim(), first: false }, {
+      tone: 'web',
+      card: { type: 'web_answer', machine: d.machine, brand: d.brand, symptoms: [...d.symptoms], sources: [...result.sources] },
+      choices: workedChoices(ctx),
+    });
+    return ctx.db;
+  }
+  // Nothing from the internet: the shop's answer stands; one line says why, nothing more.
+  const reason = result.status === 'not_found' || result.status === 'declined' ? 'not_found' : result.reason ?? 'error';
+  reply(ctx, GUIDE_MSG.searchFailed, { why: per((lang) => SEARCH_WHY[reason]?.[lang] ?? SEARCH_WHY.error[lang]) }, { tone: 'info', choices: workedChoices(ctx) });
   return ctx.db;
 }
 
@@ -1017,7 +1049,7 @@ function onWebWaiting(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_looku
 /* ------------------------------------------------------------------ */
 
 /** Round one: the shop's own unconfirmed records, then the guide's two commonest causes. False when there is nothing to offer. */
-function startGuide(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: string, research = false): boolean {
+function startGuide(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: string, research = false, afterSearch = false): boolean {
   const machine = query.machine;
   if (!machine || !query.symptoms.length) return false;
   // An error code said with the fault ("U4") is read back; a known one brings its meaning and its own checks.
@@ -1036,6 +1068,8 @@ function startGuide(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: 
   ctx.convo.pending = {
     kind: 'guide', query, statement, ruledOut, round: 1, stage: 'result', shown, current: stepFixes(steps),
     ...(research ? { research: { id: `web-${ctx.now.toString(36)}-${nextSeq(ctx.db, 'web')}`, state: 'searching' as const, turns: [], sources: [] } } : {}),
+    // The guide as the backup to a search that gave nothing: past it, the internet is not asked again.
+    ...(afterSearch ? { research: { id: '', state: 'failed' as const, turns: [], sources: [] } } : {}),
   };
   ctx.convo.lastDiagnosis = { machine, brand: query.brand, symptoms: [...query.symptoms], group: null, total: 0, fixes: [], ruledOut: [...ruledOut], statement, at: ctx.now, fromGuide: true };
   logAnswer(ctx, machine, query.symptoms, 'none');
@@ -1977,6 +2011,8 @@ function saveJob(ctx: Ctx, draft: JobDraft, quiet = false): Job {
   convo.pending = null;
   convo.lastDiagnosis = null;
   convo.lastSave = { jobId: job.id, previous, createdFixRecordId, ...(fixBefore ? { fixBefore } : {}), at: now };
+  // Every finished job: in the records (above), and to the owner and the Ustaad.
+  announceJob(ctx, job);
   if (!quiet) say(ctx, M.jobDone, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
   if (draft.sendAfter?.toNumber) startSendToNumber(ctx, draft.sendAfter.toNumber, job);
   else if (draft.sendAfter) startSend(ctx, { ...draft.sendAfter, jobId: job.id });
@@ -2028,7 +2064,9 @@ function onSolvedWhich(ctx: Ctx, pending: Extract<TechPending, { kind: 'solved_w
   // "Mica sheet theek hai", "phir bhi nahi chala": that is not what fixed it; the line is taken as it is.
   // "HV fuse bhi check karna", "ab kya dekhun": something still to do, not what fixed it.
   const stillToDo = !parsed.fix && !parsed.doneAction && TO_DO.test(ctx.turn.text);
-  const notAFix = parsed.partStatus.length > 0 || parsed.still || parsed.negated || stillToDo;
+  // "Display band hai": a fault, with a part's name in it, not what fixed it.
+  const aFault = parsed.symptoms.some(isFault) && !parsed.fix && !parsed.doneAction;
+  const notAFix = parsed.partStatus.length > 0 || parsed.still || parsed.negated || stillToDo || aFault;
   if (notAFix) {
     ctx.convo.pending = null;
     return fresh(ctx, parsed);
@@ -2086,6 +2124,7 @@ function recordSolved(ctx: Ctx, info: SolvedInfo, fix?: FixKey, amount?: number)
   }
   job.solvedWith = info.with;
   if (info.questionId) job.questionId = info.questionId;
+  announceJob(ctx, job);
   if (amount !== undefined) {
     ctx.convo.pending = null;
     reply(ctx, SOLVED.savedAll, { how: per((lang) => SOLVED_HOW[info.with][lang]), amount: rupees(amount) }, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
@@ -2166,6 +2205,8 @@ export function undoLastJob(source: DB, userId: string, now: number): DB {
     const at = db.fixes.findIndex((f) => f.id === save.fixBefore?.id);
     if (at >= 0 && db.fixes[at].trusted === 'worked') db.fixes[at] = save.fixBefore;
   }
+  // Taken back: so is its news to the owner and the Ustaad, and any WhatsApp not yet sent.
+  if (!save.previous || save.previous.status !== 'done') withdrawJob(db, save.jobId);
   convo.lastSave = null;
   convo.pending = null;
   say(ctx, M.undone, { tone: 'info' });
