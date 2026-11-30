@@ -1,3 +1,4 @@
+import { PhoneInput } from '../PhoneInput';
 import { brandName } from '../../i18n/brand';
 import { useEffect, useMemo, useState } from 'react';
 import { Carousel, PhotoCard } from '../Carousel';
@@ -772,7 +773,7 @@ function Onboarding({ lang, setLang, onCancel }: { lang: Lang; setLang(lang: Lan
           </Field>
           <div className="formgrid formgrid--2">
             <Field label={`${t('ob.phone')} (${t('ob.optional')})`} hint={t('ob.phone.hint')}>
-              <input value={draft.phone} onChange={(e) => set({ phone: e.target.value })} inputMode="tel" autoComplete="tel" data-testid="ob-phone" />
+              <PhoneInput value={draft.phone} onChange={(phone) => set({ phone })} autoComplete="tel" testId="ob-phone" />
             </Field>
             <Field label={t('ob.currency')} hint={t('ob.currency.hint')}>
               <select value={draft.currency} onChange={(e) => set({ currency: e.target.value as CurrencyCode })} data-testid="ob-currency">
@@ -803,7 +804,7 @@ function Onboarding({ lang, setLang, onCancel }: { lang: Lang; setLang(lang: Lan
           <p className="sheet__label">{t('ob.personLang')}</p>
           <LangPicker value={draft.ustaad.lang} onChange={(code) => setUstaad({ lang: code })} lang={lang} testPrefix="ob-ustaad-lang" />
           <Field label={`${t('ob.contact')} (${t('ob.optional')})`}>
-            <input value={draft.ustaad.phone} onChange={(e) => setUstaad({ phone: e.target.value })} inputMode="tel" data-testid="ob-ustaad-phone" />
+            <PhoneInput value={draft.ustaad.phone} onChange={(phone) => setUstaad({ phone })} testId="ob-ustaad-phone" />
           </Field>
         </section>
       )}
