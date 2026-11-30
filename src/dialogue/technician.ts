@@ -819,7 +819,7 @@ function onWebFollowup(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_foll
     heard(ctx);
     return handOver();
   }
-  // "Nahi bana": the internet gets a second try; after two answers that did not work, the Ustaad.
+  // "Nahi bana": the internet tries again; after three answers that did not work, the Ustaad.
   if (tapped === 'web_failed' || parsed.no || (parsed.negated && parsed.bare)) {
     heard(ctx);
     if (!ctx.turn.web || webAnswers(turns) >= MAX_WEB_ANSWERS || waitingQuestion(ctx.db, query)) return handOver();
@@ -1612,7 +1612,7 @@ function recordSolved(ctx: Ctx, info: SolvedInfo, fix?: FixKey, amount?: number)
   reply(ctx, SOLVED.saved, { how: SOLVED_HOW[info.with][ctx.lang] }, {
     tone: 'success',
     card: { type: 'job_done', jobId: job.id },
-    choices: [...amountChoices(ctx, draft), { label: SOLVED_LABEL.later[ctx.lang], payload: { kind: 'skip' }, tone: 'plain' }],
+    choices: [...amountChoices(ctx, draft), { label: SOLVED_LABEL.later[ctx.lang], payload: { kind: 'later' }, tone: 'plain' }],
   });
 }
 
@@ -1627,7 +1627,7 @@ function onSolvedAmount(ctx: Ctx, pending: Extract<TechPending, { kind: 'solved_
     reply(ctx, SOLVED.amountSaved, { amount: rupees(value) }, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
     return;
   }
-  if (ctx.turn.payload?.kind === 'skip' || parsed.no || parsed.soft || /\b(baad mein|baad me|later|abhi nahi)\b/i.test(ctx.turn.text)) {
+  if (ctx.turn.payload?.kind === 'later' || ctx.turn.payload?.kind === 'skip' || parsed.no || parsed.soft || /\b(baad mein|baad me|later|abhi nahi)\b/i.test(ctx.turn.text)) {
     ctx.convo.pending = null;
     say(ctx, SOLVED.amountLater, { tone: 'info' });
     return;

@@ -479,6 +479,8 @@ export type Payload =
   | { kind: 'solved_other' }
   /** It worked: save the record without a part. */
   | { kind: 'solved_nofix' }
+  /** The amount will be added later. */
+  | { kind: 'later' }
   | { kind: 'escalate' }
   /** The Ustaad wants more detail before deciding on a fix. */
   | { kind: 'ask_info' };

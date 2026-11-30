@@ -46,7 +46,9 @@ describe('cavity light on, turntable not turning: troubleshooting before the Ust
   it('worked: the amount can wait', () => {
     let db = tech(tech(createSeed(NOW), PLATE), 'Kaam ban gaya', { kind: 'web_worked' });
     db = tech(db, 'Coupler badla', { kind: 'fix', key: 'replace:coupler' });
-    db = tech(db, 'Baad mein', { kind: 'skip' });
+    db = tech(db, 'Baad mein', { kind: 'later' });
+    // The button keeps its own label: it is "Baad mein", not "Pata nahi".
+    expect(db.convos[IDS.rohan].messages.at(-3)?.choices?.at(-1)?.payload.kind).toBe('later');
     expect(said(db)).toBe('Theek hai. Paisa baad mein Records mein daal sakte ho.');
     expect(pending(db)).toBeNull();
   });
@@ -95,7 +97,7 @@ describe('cavity light on, turntable not turning: troubleshooting before the Ust
     expect(said(db)).not.toMatch(/1\) HV diode/);
   });
 
-  it('with the internet on, the internet is the guidance instead (two answers, then the Ustaad)', () => {
+  it('with the internet on, the internet is the guidance instead (three answers, then the Ustaad)', () => {
     const db = tech(createSeed(NOW), PLATE, undefined, true);
     expect(pending(db)?.kind).toBe('web_lookup');
   });

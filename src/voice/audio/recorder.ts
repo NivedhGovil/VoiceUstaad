@@ -1,4 +1,5 @@
 import { analyseLevels, AUDIO_LIMITS, frameOf, meterOf, type AudioReport, type LevelFrame } from './analyse';
+import { END_OF_SPEECH_MS } from '../stt/types';
 
 /**
  * The microphone, recorded by the page itself: for a speech service that
@@ -106,7 +107,7 @@ export interface RecorderSession {
 
 export function startRecorder(options: RecorderOptions): RecorderSession {
   const settings = options.settings ?? captureDefaults;
-  const pauseMs = options.pauseMs ?? 3000;
+  const pauseMs = options.pauseMs ?? END_OF_SPEECH_MS;
   const nothingMs = options.nothingMs ?? 8000;
   let stopReason: Recording['ended'] | null = null;
   let stopNow: (() => void) | null = null;
