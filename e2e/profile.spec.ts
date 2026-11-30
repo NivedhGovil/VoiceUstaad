@@ -28,20 +28,20 @@ test('the app in English, the answers in Hindi', async ({ page }) => {
   await expect(page.getByTestId('reply-text').last()).toHaveText(/^[A-Za-z]/);
 });
 
-test('replies are spoken at 1.08× by default, and the speed can be set from 0.90 to 1.15', async ({ page }) => {
+test('replies are spoken at 1.19× by default (10% quicker than 1.08), and the speed can be set from 0.90 to 1.30', async ({ page }) => {
   await captureSpeech(page);
   await open(page);
   await say(page, 'LG microwave garam nahi ho raha');
   await expect.poll(async () => (await spokenLines(page)).length).toBeGreaterThan(0);
-  expect((await spokenLines(page)).every((line) => Math.abs(line.rate - 1.08) < 0.001)).toBe(true);
+  expect((await spokenLines(page)).every((line) => Math.abs(line.rate - 1.19) < 0.001)).toBe(true);
 
   await openMenu(page, 'profile');
   const rates = page.getByTestId(/^rate-/);
-  await expect(rates).toHaveCount(7);
-  await page.getByTestId('rate-1.15').click();
+  await expect(rates).toHaveCount(9);
+  await page.getByTestId('rate-1.25').click();
   await page.getByTestId('profile-save').click();
   const before = (await spokenLines(page)).length;
   await say(page, 'Samsung fridge thanda nahi kar raha');
   await expect.poll(async () => (await spokenLines(page)).length).toBeGreaterThan(before + 1);
-  expect((await spokenLines(page)).slice(before + 1).every((line) => Math.abs(line.rate - 1.15) < 0.001)).toBe(true);
+  expect((await spokenLines(page)).slice(before + 1).every((line) => Math.abs(line.rate - 1.25) < 0.001)).toBe(true);
 });

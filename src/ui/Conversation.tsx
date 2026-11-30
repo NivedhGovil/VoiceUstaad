@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { readable } from './readable';
 import type { InputSource, Message } from '../domain/types';
 import type { UiKey } from '../i18n/ui';
@@ -92,7 +92,15 @@ function AppBubble({ message, speaker, forUstaad }: { message: Message; speaker:
     <div className={`msg msg--app msg--${message.tone ?? 'info'}`} data-testid="msg-app">
       <div className="bubble bubble--app">
         <p className="bubble__text" data-testid="reply-text">
-          {readable(message.text)}
+          {/* One sentence or check per line; a space between them keeps the text whole for copy and search. */}
+          {readable(message.text)
+            .split('\n')
+            .map((line, i) => (
+              <Fragment key={i}>
+                {i > 0 && ' '}
+                <span className="bubble__line">{line}</span>
+              </Fragment>
+            ))}
         </p>
         {speaker.status.supported && (
           <button

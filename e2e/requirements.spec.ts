@@ -87,13 +87,13 @@ test.describe('landing page', () => {
     await expect(page.getByTestId('lp-stories-feedback')).toBeAttached();
   });
 
-  test('library: 47 machines and 87 brands grouped as a household thinks of them, and the error-code count (12:30, 12:47 IST)', async ({ page }) => {
+  test('library: 48 machines (the induction cooktop added on 30 Nov) and 87 brands grouped as a household thinks of them, and the error-code count (12:30, 12:47 IST)', async ({ page }) => {
     await page.goto('./');
-    await expect(page.getByTestId('lp-lib-machines').locator('strong')).toHaveText('47');
+    await expect(page.getByTestId('lp-lib-machines').locator('strong')).toHaveText('48');
     await expect(page.getByTestId('lp-lib-brands').locator('strong')).toHaveText('87');
     await expect(page.getByTestId('lp-lib-codes').locator('strong')).not.toHaveText('0');
     await page.getByTestId('lp-field-tab-all').click();
-    await expect(page.locator('.field__machines li')).toHaveCount(47);
+    await expect(page.locator('.field__machines li')).toHaveCount(48);
     await expect(page.locator('.field__brands li')).toHaveCount(87);
   });
 
@@ -163,12 +163,12 @@ test.describe('in the app', () => {
     await expect(page.getByTestId('home-banner')).toBeVisible();
   });
 
-  test('profile: an app language and a separate answer language; speech speed 0.90 to 1.15, 1.08 by default (08:49 IST)', async ({ page }) => {
+  test('profile: an app language and a separate answer language; speech speed 0.90 to 1.30, 1.19 by default (08:49 IST; 10% quicker on 30 Nov)', async ({ page }) => {
     await open(page);
     await openMenu(page, 'profile');
     await expect(page.getByTestId('answer-same')).toBeVisible();
-    for (const rate of ['0.90', '0.95', '1.00', '1.05', '1.08', '1.10', '1.15']) await expect(page.getByTestId(`rate-${rate}`)).toBeVisible();
-    await expect(page.getByTestId('rate-1.08')).toHaveAttribute('aria-pressed', 'true');
+    for (const rate of ['0.90', '0.95', '1.00', '1.05', '1.10', '1.15', '1.19', '1.25', '1.30']) await expect(page.getByTestId(`rate-${rate}`)).toBeVisible();
+    await expect(page.getByTestId('rate-1.19')).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('a shop answer gives only the solution: no "record nahi", no source named, the safety warning once (08:33, 09:07, 13:22 IST)', async ({ page }) => {

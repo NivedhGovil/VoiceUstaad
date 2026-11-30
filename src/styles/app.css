@@ -643,8 +643,6 @@ button:disabled {
   width: fit-content;
 }
 .bubble__text {
-  /* An internet answer's checks are one per line. */
-  white-space: pre-line;
   font-size: var(--fs-lg);
   line-height: 1.38;
   font-weight: 500;
@@ -8229,3 +8227,6 @@ details.websources summary::-webkit-details-marker {
 /* The internet card, laid out like the shop's answer: its note in the internet's blue, its checks as tiles. */
 .provline--web { background: var(--info-bg, #e8f1fd); color: var(--info, #1f5fae); }
 .fix__name--step { font-size: var(--fs-lg); font-weight: 650; line-height: 1.3; }
+
+/* A reply shown one sentence or check per line (src/ui/readable.ts). */
+.bubble__line { display: block; }

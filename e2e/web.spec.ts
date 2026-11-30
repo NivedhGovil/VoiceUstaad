@@ -189,15 +189,15 @@ test('an answer that comes back while he is on Records is spoken when he returns
     .toMatch(/प्लग निकालो, कैपेसिटर डिस्चार्ज करो। .*(अर्थिंग|earthing)/i);
 });
 
-test('a fault the shop knows: its answer first, the internet searched beside it and added below', async ({ page }) => {
+test('a fault the shop knows: the shop\'s answer alone; the internet is not searched beside it', async ({ page }) => {
   const sent = await internet(page, [{ text: 'HV diode ko multimeter se check karo', sources: SOURCES }]);
   await open(page);
   await say(page, 'LG microwave garam nahi ho raha');
   await expect(replies(page).filter({ hasText: /LG ke aise 11 mein se 9 mein HV diode kharab nikla\./ })).toHaveCount(1);
-  await expectReply(page, 'HV diode ko multimeter se check karo. Kaam bane toh batao.');
   await expect(page.getByTestId('diagnosis-card')).toHaveCount(1);
-  await expect(page.getByTestId('web-card')).toHaveCount(1);
-  expect(sent).toHaveLength(1);
+  await page.waitForTimeout(1000);
+  await expect(page.getByTestId('web-card')).toHaveCount(0);
+  expect(sent).toHaveLength(0);
 });
 
 test('with no key on the server the app behaves as before, and says the feature is off', async ({ page }) => {
