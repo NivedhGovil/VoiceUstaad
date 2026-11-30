@@ -62,7 +62,7 @@ test('a real lookup: the page asks its own server, the server asks the API, and 
       { type: 'web_search_20260209', name: 'web_search', max_uses: 3 },
       { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 2, citations: { enabled: true } },
     ],
-    messages: [{ role: 'user', content: 'Machine: IFB microwave\nFault: giving an electric shock\nIn his words: "IFB microwave mein current raha hai"' }],
+    messages: [{ role: 'user', content: 'Machine: IFB microwave\nFault: giving an electric shock\nIn his words: "IFB microwave mein current lag raha hai"' }],
   });
   // The model is told which warning the app has already spoken, in English like the rest of what it is asked.
   expect(first.body.system).toContain('The app speaks this warning before your reply: "Unplug it and discharge the capacitor."');
