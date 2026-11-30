@@ -505,7 +505,7 @@ export type Card =
   /** The shop has no verified answer for this fault. */
   | { type: 'no_record'; machine: MachineId; symptoms: SymptomId[]; webOff?: 'not_set_up' | 'offline' }
   /** Guided troubleshooting: the shop's unconfirmed records and the guide's common causes, never shown as the shop's record. */
-  | { type: 'guide'; machine: MachineId; symptoms: SymptomId[]; code?: string; round: 1 | 2 | 3; steps: Array<{ source: 'shop' | 'history' | 'guide'; text: string; expert?: boolean }> }
+  | { type: 'guide'; machine: MachineId; symptoms: SymptomId[]; code?: string; meaning?: string; source?: string; round: 1 | 2 | 3; steps: Array<{ source: 'shop' | 'history' | 'guide' | 'code'; text: string; expert?: boolean }> }
   /** What a spoken command found, taken from the records when it was asked. */
   /** A record sent, or about to be sent, to someone in the shop. `share` is a wa.me link for sending it by hand. */
   | { type: 'send'; jobId: string; to: string; status: 'confirm' | 'sending' | 'sent' | 'failed' | 'not_set_up' | 'no_phone'; text: string; share?: string }

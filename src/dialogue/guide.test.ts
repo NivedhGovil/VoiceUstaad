@@ -126,8 +126,8 @@ describe('the guide itself', () => {
       expect(getSymptom(symptom), key).toBeTruthy();
       expect(entry.causes.length, key).toBeGreaterThanOrEqual(2);
       for (const cause of entry.causes) expect(getPart(cause.part), `${key} ${cause.part}`).toBeTruthy();
-      expect(entry.probe.yes, key).toBeLessThan(entry.causes.length);
-      expect(entry.probe.no, key).toBeLessThan(entry.causes.length);
+      expect(entry.probe!.yes, key).toBeLessThan(entry.causes.length);
+      expect(entry.probe!.no, key).toBeLessThan(entry.causes.length);
     }
   });
 

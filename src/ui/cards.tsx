@@ -681,11 +681,17 @@ function GuideCard({ card, noSafety }: { card: Extract<Card, { type: 'guide' }>;
           {card.code && <b className="card__code" data-testid="guide-code">{card.code}</b>}
         </span>
       </header>
+      {card.meaning && card.round === 1 && (
+        <p className="guide__meaning" data-testid="guide-meaning">
+          <b>{card.code}</b> {card.meaning}
+          {card.source && <small>{t('guide.code.source', { source: card.source })}</small>}
+        </p>
+      )}
       <p className="card__eyebrow">{t(card.round === 1 ? 'guide.round1' : card.round === 2 ? 'guide.round2' : 'guide.round3')}</p>
       <ol className="guide__steps">
         {card.steps.map((step, i) => (
           <li key={i} data-testid="guide-step" data-source={step.source}>
-            <span className={`chip chip--${step.source === 'guide' ? 'info' : 'warn'}`}>{t(`guide.src.${step.source}`)}</span>
+            <span className={`chip chip--${step.source === 'guide' ? 'info' : step.source === 'code' ? 'ok' : 'warn'}`}>{t(`guide.src.${step.source}`)}</span>
             <span>{step.text}</span>
             {step.expert && <small className="guide__expert">{t('guide.expert')}</small>}
           </li>

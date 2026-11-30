@@ -62,7 +62,8 @@ test('the founders are shown with their photos', async ({ page }) => {
 test('an error code is understood: "Daikin Inverter Window AC, U4 error code" shows the code and the options', async ({ page }) => {
   await open(page);
   await say(page, 'Daikin Inverter Window AC, U4 error code');
-  await expect(replies(page).last()).toContainText('Daikin AC, error code dikha raha hai (U4).');
+  await expect(replies(page).last()).toContainText('Daikin AC, error code U4 ka matlab: indoor aur outdoor unit ke beech communication (transmission) fail ho raha hai.');
+  await expect(page.getByTestId('guide-meaning').last()).toContainText('U4');
   await expect(page.getByTestId('guide-card').last().getByTestId('guide-code')).toHaveText('U4');
   await expect(page.getByTestId('answers').getByRole('button', { name: 'Nahi bana' })).toBeVisible();
 });
@@ -77,7 +78,7 @@ test('"Daikin AC AF error code": a letters-only code is read back too, with the 
 test('"IFB washing machine mein ACH error": the code is read back, with the options', async ({ page }) => {
   await open(page);
   await say(page, 'IFB washing machine mein ACH error aa raha hai');
-  await expect(replies(page).last()).toContainText('IFB washing machine, error code dikha raha hai (ACH).');
+  await expect(replies(page).last()).toContainText('IFB washing machine, error code ACH ka matlab: high voltage alert');
   await expect(page.getByTestId('guide-card').last().getByTestId('guide-code')).toHaveText('ACH');
   await expect(page.getByTestId('answers').getByRole('button', { name: 'Nahi bana' })).toBeVisible();
 });
