@@ -144,7 +144,10 @@ export async function askInternet(request: ReturnType<typeof assistRequest>, fet
       body: JSON.stringify(request),
       signal: abort.signal,
     });
-    if (!response.ok) return failed;
+    if (!response.ok) {
+      const reason = response.status === 429 ? 'busy' : response.status === 404 ? 'not_set_up' : response.status >= 502 ? 'unreachable' : 'error';
+      return { ...failed, reason };
+    }
     const body = (await response.json()) as Partial<WebResult>;
     const status = body.status;
     if (status !== 'found' && status !== 'not_found' && status !== 'ask_ustaad' && status !== 'declined') return failed;
@@ -154,7 +157,8 @@ export async function askInternet(request: ReturnType<typeof assistRequest>, fet
       sources: Array.isArray(body.sources) ? body.sources.filter(isSource).slice(0, 3) : [],
     };
   } catch {
-    return failed;
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    return { ...failed, reason: offline ? 'offline' : abort.signal.aborted ? 'timeout' : 'unreachable' };
   } finally {
     clearTimeout(timer);
   }

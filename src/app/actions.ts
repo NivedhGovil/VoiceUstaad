@@ -263,8 +263,15 @@ const onTechnicianScreen = (userId: string): boolean => {
 export function runWebLookup(userId: string): void {
   const db = getDB();
   const user = db.users.find((u) => u.id === userId);
-  const pending = db.convos[userId]?.pending as TechPending | null | undefined;
-  if (!user || pending?.kind !== 'web_lookup') return;
+  const open = db.convos[userId]?.pending as TechPending | null | undefined;
+  // A search of its own, or one made beside the guide's checks.
+  const pending =
+    open?.kind === 'web_lookup'
+      ? open
+      : open?.kind === 'guide' && open.research?.state === 'searching'
+        ? { id: open.research.id, query: open.query, statement: open.statement, ruledOut: open.ruledOut, turns: [], sources: [] }
+        : undefined;
+  if (!user || !pending) return;
   const id = pending.id;
   const give = (result: WebResult) => update((current) => technicianWebResult(current, userId, id, result, Date.now()));
 

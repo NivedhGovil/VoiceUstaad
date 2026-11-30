@@ -140,7 +140,8 @@ function ShopApp({ db: stored }: { db: DB }) {
   const queueWaiting = user.role === 'ustaad' && !convo?.pending ? ustaadQueue(db, user.id).length : 0;
   // An internet lookup that is still open: after a reload, or on coming back to
   // this screen, it is asked again or its answer is given.
-  const lookupOpen = (convo?.pending as { kind?: string } | null | undefined)?.kind === 'web_lookup';
+  const open = convo?.pending as { kind?: string; research?: { state?: string } } | null | undefined;
+  const lookupOpen = open?.kind === 'web_lookup' || (open?.kind === 'guide' && open.research?.state === 'searching');
   const loggedIn = prefs.loggedIn;
   useEffect(() => {
     if (!loggedIn) return;
