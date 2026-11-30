@@ -7813,3 +7813,53 @@ details.websources summary::-webkit-details-marker {
   font-weight: 700;
   color: var(--ink);
 }
+
+/* ---------- Composer: Bolo inside the box, Send on the far right ---------- */
+.dock .composer,
+.dock--hero .composer {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+  padding-top: 0;
+}
+.dock--hero .composer__box {
+  width: auto;
+  flex: 1;
+}
+.composer__box {
+  gap: 4px;
+}
+/* The Bolo button, inside the box where the words appear. */
+.composer__box .bolo,
+.dock .composer__box .bolo,
+.dock--hero .composer__box .bolo,
+.dock--slim .composer__box .bolo,
+.dock:not(.dock--hero) .composer__box .bolo {
+  width: 40px;
+  height: 40px;
+  box-shadow: 0 3px 10px rgba(251, 133, 0, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.12);
+}
+.composer__box .bolo--on {
+  box-shadow: 0 3px 10px rgba(229, 56, 59, 0.45), inset 0 -3px 0 rgba(0, 0, 0, 0.14);
+}
+/* Send, outside on the far right: round, the brand yellow, grey until there are words. */
+.composer > .composer__send {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: var(--brand-ink);
+  box-shadow: 0 4px 12px rgba(251, 133, 0, 0.35);
+}
+.composer > .composer__send:disabled {
+  background: var(--ink-2);
+  color: #8a91a3;
+  box-shadow: none;
+  cursor: default;
+}
+.composer > .composer__send .ring {
+  inset: -2px;
+  width: 52px;
+  height: 52px;
+}

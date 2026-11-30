@@ -249,9 +249,9 @@ An audit of the first voice build found that the line `Awaaz saaf nahi aayi. Pho
 
 There was no audio upload, MIME type, sample rate or threshold involved: the first build never touched the audio. The browser's engine did all of it.
 
-### Sending by itself after 1 second of quiet
+### Sending by itself after 3 seconds of quiet
 
-The Bolo button no longer needs a second tap. After the person has spoken, **1 second of quiet** ends the recording and sends it for transcription (it was 3 seconds until Prompt 15; the words still wait on the send button before going, so the longer wait was not needed). A countdown ring shows *Sending in 1 s · speak to keep going*, and it starts again whenever the person speaks. The quiet is measured on the recorded audio itself (`src/voice/audio/recorder.ts`: speech is sound above the background level heard so far), and the countdown only starts once real speech was heard, so silence before speaking, a click or a cough never sends anything. A recording with no speech is not sent at all. The words come back for review on the send button (with its own short countdown) before the line is sent, so they can be corrected; Stop sends at once; Retry is kept. With the browser's own engine, the same 1 second runs from its last words, and any sound above the background restarts it. Browser tests play real clips into Chromium's microphone: a 6.3 s sentence is sent about 1 s after it ends without tapping Stop, a 0.6 s breath shows the countdown and then cancels it when speech resumes (the whole clip is sent once), a 1.5 s pause sends the first sentence on its own, and Home during a recording asks first.
+The Bolo button no longer needs a second tap. After the person has spoken, **3 seconds of quiet** end the recording and send it for transcription (it was 1 second for a while; it is back to 3 so a technician can pause to look at the machine or think mid-sentence without being cut off). A countdown ring shows *Sending in 3 s · speak to keep going*, and it starts again whenever the person speaks. The quiet is measured on the recorded audio itself (`src/voice/audio/recorder.ts`: speech is sound above the background level heard so far), and the countdown only starts once real speech was heard, so silence before speaking, a click or a cough never sends anything. A recording with no speech is not sent at all. The words come back for review on the send button (with its own short countdown) before the line is sent, so they can be corrected; Stop sends at once; Retry is kept. With the browser's own engine, the same 1 second runs from its last words, and any sound above the background restarts it. Browser tests play real clips into Chromium's microphone: a 6.3 s sentence is sent about 1 s after it ends without tapping Stop, a 0.6 s breath shows the countdown and then cancels it when speech resumes (the whole clip is sent once), a 1.5 s pause sends the first sentence on its own, and Home during a recording asks first.
 
 ### What changed
 
@@ -993,6 +993,11 @@ Written for 40 to 50-year-old shop owners, technicians, judges and investors see
 - **Time to read.** Carousels never move on by themselves faster than one card in seven seconds, and after a tap or a swipe they wait twenty seconds before moving again.
 - **Customers from across Gujarat.** The four customer stories are now from Ahmedabad (Hema Shah), Rajkot (Harish Makwana), Vadodara (Meena Barot) and Surat (Sunita Vaghela), still marked as fictional examples with AI-generated portraits.
 - **In the app: how to use it, once.** The first time a technician opens Home, a card shows three steps with big icons: press the yellow Bolo button and say the machine and the problem; listen to and read the answer; when it is done, say one line ("diode badla, 350 rupaye") and the app does the rest. Closed once, it stays closed.
+
+## Latest: 3 seconds to pause, Bolo inside the box
+
+- **3 seconds of quiet before sending**, as it was originally (it had been cut to 1 second). A technician can stop to look at the machine or think mid-sentence; speaking again restarts the wait, and the countdown ring shows the seconds left. Set in one place, `END_OF_SPEECH_MS` in `src/voice/stt/types.ts`, for both the browser's and Sarvam's listening.
+- **The Bolo (speak) button is inside the box** where the words appear, and **Send is on the far right**, outside it: grey until there are words, then the brand yellow, with the countdown ring around it. The clear "×" stays inside the box, before Bolo.
 
 ## Latest: English first, no AI captions
 
