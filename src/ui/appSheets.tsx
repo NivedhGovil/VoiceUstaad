@@ -77,7 +77,7 @@ export function MenuSheet() {
         ))}
       </div>
           <p className="safenote" data-testid="menu-safe">
-        <ShieldIcon size={11} /> <strong>{t('lp.safe.title')}.</strong> {t('lp.safe.body')}
+        <ShieldIcon size={14} /> <strong>{t('lp.safe.title')}.</strong> {t('lp.safe.body')}
       </p>
       <p className="menu__version" data-testid="menu-version">
         {t('lp.version')} {typeof __APP_BUILD__ === 'string' ? __APP_BUILD__ : ''}

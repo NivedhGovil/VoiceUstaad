@@ -47,12 +47,8 @@ const shopDate = (at: number, lang: Lang) => {
   }
 };
 
-/** The landing page opens in English, or in Hindi on a phone set to Hindi; any language is one tap away in the header. */
-const firstLang = (): Lang => {
-  if (typeof navigator === 'undefined') return 'en';
-  const lang = navigator.language?.toLowerCase() ?? '';
-  return lang.startsWith('hi') ? 'hi' : 'en';
-};
+/** The landing page opens in English, whatever the phone's language; any language is one tap away in the header. */
+const firstLang = (): Lang => 'en';
 
 function LangPicker({ value, onChange, lang, testPrefix }: { value: Lang; onChange(lang: Lang): void; lang: Lang; testPrefix: string }) {
   return (
@@ -134,6 +130,10 @@ export function Welcome() {
   const chosen = usePrefs().lang;
   const lang: Lang = chosen ?? firstLang();
   const setLang = (code: Lang) => setPrefs({ lang: code });
+  // The page says which language it is in (screen readers, translation tools): English unless chosen.
+  useEffect(() => {
+    document.documentElement.lang = lang === 'hinglish' ? 'hi-Latn' : lang;
+  }, [lang]);
   const [setting, setSetting] = useState(false);
   const shops = useShops();
   const t = (key: UiKey, vars?: Record<string, string | number>) => tr(key, lang, vars);
@@ -451,7 +451,7 @@ export function Welcome() {
           </p>
         </address>
         <p className="safenote" data-testid="lp-safe">
-          <ShieldIcon size={11} /> <strong>{t('lp.safe.title')}.</strong> {t('lp.safe.body')}
+          <ShieldIcon size={14} /> <strong>{t('lp.safe.title')}.</strong> {t('lp.safe.body')}
         </p>
         <p className="lp__version" data-testid="lp-version">
           {t('lp.version')} {typeof __APP_BUILD__ === 'string' ? __APP_BUILD__ : ''}
