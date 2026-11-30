@@ -127,15 +127,16 @@ test('one box, four ways in: each line shows how it arrived', async ({ page }) =
   await expect(page.getByTestId('source-sample').last()).toContainText('Sample');
 });
 
-test('text is sent by itself two seconds after it stops', async ({ page }) => {
+test('dictated text (it lands all at once, as voice typing does) is sent by itself 3 seconds after it stops', async ({ page }) => {
   await open(page);
   const started = Date.now();
   await page.getByTestId('composer-input').fill(Q1);
   await expect(page.getByTestId('dock')).toHaveAttribute('data-phase', 'countdown');
   await expectReply(page, A1);
   const waited = Date.now() - started;
-  expect(waited).toBeGreaterThan(1900);
-  expect(waited).toBeLessThan(4500);
+  // The same 3 s of quiet as the microphone, so a pause to think never sends half a sentence.
+  expect(waited).toBeGreaterThan(2900);
+  expect(waited).toBeLessThan(5500);
 });
 
 test('replies are spoken with numbers as words, what to do first, and can be silenced', async ({ page }) => {

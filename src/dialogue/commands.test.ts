@@ -12,6 +12,12 @@ const tech = (db: DB, text: string, userId: string = IDS.rohan, payload?: Payloa
   technicianTurn(db, { userId, text, source: payload ? 'tap' : 'typed', payload, now: tick() });
 const last = (db: DB, userId: string = IDS.rohan): Message => db.convos[userId].messages.at(-1) as Message;
 const said = (db: DB, userId: string = IDS.rohan): string => last(db, userId).text;
+/** The count, said first; under five jobs a list of them follows. */
+const counted = (db: DB, userId: string): string => {
+  const msgs = db.convos[userId].messages.filter((m) => m.from === 'app');
+  const lastOne = msgs.at(-1) as Message;
+  return lastOne.card?.type === 'results' && lastOne.card.rows.every((r) => r.kind === 'job') && msgs.length > 1 ? (msgs.at(-2) as Message).text : lastOne.text;
+};
 const seed = () => createSeed(NOW);
 
 describe('a technician asks by voice', () => {
@@ -100,7 +106,9 @@ describe('the owner and the Ustaad ask about the shop', () => {
     const db = tech(seed(), 'is hafte kitne job poore hue', IDS.owner);
     const week = db.jobs.filter((j) => (j.doneAt ?? j.openedAt) >= periodStart('week', clock));
     const s = jobStats(db, week);
-    expect(said(db, IDS.owner)).toBe(`Is hafte ${s.done} job poore hue, ${s.verified} verified. ${jobStats(db).open} khule hain.`);
+    expect(counted(db, IDS.owner)).toBe(`Is hafte ${s.done} job poore hue, ${s.verified} verified. ${jobStats(db).open} khule hain.`);
+    // Under five jobs, each is listed: who, what was done, for whom, and the amount.
+    if (s.done > 0 && s.done < 5) expect(said(db, IDS.owner)).toMatch(/^(Wo job|Ye rahe): .*₹/);
   });
 
   it('"sabse zyada job kis technician ne kiye" names the leader from the records', () => {
@@ -118,7 +126,7 @@ describe('the owner and the Ustaad ask about the shop', () => {
   it('the Ustaad asks how many jobs a technician did this month', () => {
     let db = ustaadEnter(seed(), IDS.mukesh, tick());
     db = ustaadTurn(db, { userId: IDS.mukesh, text: 'Rohan ne is mahine kitne job kiye', source: 'typed', now: tick() });
-    expect(said(db, IDS.mukesh)).toMatch(/^Rohan ne is mahine \d+ job poore kiye, \d+ verified\.$/);
+    expect(counted(db, IDS.mukesh)).toMatch(/^Rohan ne is mahine \d+ job poore kiye, \d+ verified\.$/);
   });
 
   it('the Ustaad asks what is waiting for them', () => {
@@ -148,7 +156,8 @@ describe('in English', () => {
   });
   it('"how many jobs were completed this week" for the owner', () => {
     const db = tech(english(), 'how many jobs were completed this week', IDS.owner);
-    expect(said(db, IDS.owner)).toMatch(/^This week, \d+ jobs? (was|were) completed, \d+ verified\. \d+ still open\.$/);
+    expect(counted(db, IDS.owner)).toMatch(/^This week, \d+ jobs? (was|were) completed, \d+ verified\. \d+ still open\.$/);
+    expect(said(db, IDS.owner)).toMatch(/^(That one|Here they are): /);
   });
 });
 

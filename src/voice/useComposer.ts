@@ -248,7 +248,9 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases,
         setHold(null);
       }
       setText(value, from);
-      arm();
+      // Voice typing and dictation tools wait the same 3 s of quiet as the microphone, so a
+      // pause to think never sends half a sentence; typed text keeps the brief's 2 s.
+      arm(from === 'dictation' ? END_OF_SPEECH_MS : SEND_DELAY_MS);
     },
     [arm, cancelTimer, endMic, setHeard, setText],
   );
@@ -267,7 +269,8 @@ export function useComposer({ micLang, onSend, onActivity, chooseHeard, phrases,
   }, [cancelTimer]);
   const onCompositionEnd = useCallback(() => {
     composingRef.current = false;
-    if (sourceRef.current !== 'mic') arm();
+    // A phone keyboard's voice typing arrives as composition: it waits 3 s, like the microphone.
+    if (sourceRef.current !== 'mic') arm(END_OF_SPEECH_MS);
   }, [arm]);
 
   const clear = useCallback(() => {

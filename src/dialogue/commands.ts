@@ -159,6 +159,11 @@ export function detectCommand(ctx: Ctx, parsed: Parsed): Command | 'not_allowed'
 
 type T<P> = Tpl<P>;
 
+/** One job in a spoken or shown list. */
+interface JobBrief { who: string; machine?: string; brand?: string; fix?: Job['fix']; amount?: number; customer?: Job['customer'] }
+const jobLine = (f: Fmt, j: JobBrief): string =>
+  [j.who, machinePhrase(f, j.machine, j.brand), j.fix ? fixDone(f, j.fix) : '', customerName(f.lang, j.customer), j.amount !== undefined ? f.rs(j.amount) : ''].filter(Boolean).join(', ');
+
 const PERIOD: Record<CommandPeriod, Record<Lang, string>> = {
   today: { hinglish: 'Aaj', hi: 'आज', en: 'Today', gu: 'આજે', mr: 'आज', kn: 'ಇಂದು' },
   week: { hinglish: 'Is hafte', hi: 'इस हफ़्ते', en: 'This week', gu: 'આ અઠવાડિયે', mr: 'या आठवड्यात', kn: 'ಈ ವಾರ' },
@@ -232,6 +237,15 @@ const M = {
     mr: (_f, p) => `${p.period} ${p.n} कामे पूर्ण झाली, ${p.v} व्हेरिफाइड. ${p.open} उघडी आहेत.`,
     kn: (_f, p) => `${p.period} ${p.n} ಕೆಲಸಗಳು ಮುಗಿದಿವೆ, ${p.v} ಪರಿಶೀಲಿತ. ${p.open} ತೆರೆದಿವೆ.`,
   } as T<{ period: string; n: number; v: number; open: number }>,
+  /** Under five jobs, each one in a line: who, what, the fix, the amount. */
+  jobList: {
+    hinglish: (f, p) => `${p.jobs.length === 1 ? 'Wo job' : 'Ye rahe'}: ${p.jobs.map((j) => jobLine(f, j)).join('; ')}.`,
+    hi: (f, p) => `${p.jobs.length === 1 ? 'वो जॉब' : 'ये रहे'}: ${p.jobs.map((j) => jobLine(f, j)).join('; ')}।`,
+    en: (f, p) => `${p.jobs.length === 1 ? 'That one' : 'Here they are'}: ${p.jobs.map((j) => jobLine(f, j)).join('; ')}.`,
+    gu: (f, p) => `${p.jobs.length === 1 ? 'એ જોબ' : 'આ રહ્યા'}: ${p.jobs.map((j) => jobLine(f, j)).join('; ')}.`,
+    mr: (f, p) => `${p.jobs.length === 1 ? 'ते काम' : 'ही कामे'}: ${p.jobs.map((j) => jobLine(f, j)).join('; ')}.`,
+    kn: (f, p) => `${p.jobs.length === 1 ? 'ಆ ಕೆಲಸ' : 'ಇವು'}: ${p.jobs.map((j) => jobLine(f, j)).join('; ')}.`,
+  } as T<{ jobs: JobBrief[] }>,
   countPerson: {
     hinglish: (_f, p) => `${p.name} ne ${lower(p.period)} ${p.n} job poore kiye, ${p.v} verified.`,
     hi: (_f, p) => `${p.name} ने ${p.period} ${p.n} जॉब पूरे किए, ${p.v} वेरिफ़ाइड।`,
@@ -402,6 +416,7 @@ export function answerCommand(ctx: Ctx, command: Command): void {
           tone: 'info',
           card: { type: 'results', rows: [{ kind: 'person', userId: person.id, done: s.done, verified: s.verified }], open: { section: 'technicians' } },
         });
+        listFew(ctx, db.jobs.filter((j) => isDone(j) && j.technicianId === person.id && jobTime(j) >= since));
         return;
       }
       const inPeriod = db.jobs.filter((j) => jobTime(j) >= since);
@@ -410,6 +425,7 @@ export function answerCommand(ctx: Ctx, command: Command): void {
         tone: 'info',
         card: { type: 'results', rows: rows(leaderboard(db, since).filter((x) => x.done).map((x) => ({ kind: 'person', userId: x.user.id, done: x.done, verified: x.verified }))), open: { section: 'jobs' } },
       });
+      listFew(ctx, inPeriod.filter(isDone));
       return;
     }
     case 'top_technician': {
@@ -517,4 +533,15 @@ export function paymentSaved(ctx: Ctx, job: Job): void {
 export function refuseCommand(ctx: Ctx, why: 'not_allowed' | 'no_open_job' | 'no_payment_job'): void {
   const tpl = why === 'not_allowed' ? M.notAllowed : why === 'no_open_job' ? M.noOpenJob : M.noPaymentJob;
   reply(ctx, tpl, undefined, { tone: 'info' });
+}
+
+/** Under five jobs, a number alone says little: each job is listed too, newest first, from the records. */
+function listFew(ctx: Ctx, jobs: Job[]): void {
+  if (!jobs.length || jobs.length >= 5) return;
+  const sorted = [...jobs].sort((a, b) => jobTime(b) - jobTime(a));
+  const briefs: JobBrief[] = sorted.map((j) => ({ who: nameOf(ctx.db, j.technicianId), machine: j.machine, brand: j.brand, fix: j.fix, amount: j.amount, customer: j.customer }));
+  reply(ctx, M.jobList, { jobs: briefs }, {
+    tone: 'info',
+    card: { type: 'results', rows: sorted.map((j): ResultRow => ({ kind: 'job', jobId: j.id })), open: { section: 'jobs' } },
+  });
 }

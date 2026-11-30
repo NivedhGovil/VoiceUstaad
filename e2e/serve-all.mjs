@@ -9,6 +9,8 @@
  *   :4179  the same app with WhatsApp sending switched on, pointed at
  *   :4178  a stand-in for the WhatsApp Cloud API (fake-whatsapp.mjs);
  *          it also collects "Share your experience" stories, in a fresh folder
+ *   :4181  the same app with the keyless web search, pointed at
+ *   :4180  a stand-in for the open web (fake-web.mjs)
  *
  * The app with no key starts last, because that is the address Playwright
  * waits for.
@@ -55,6 +57,7 @@ start('./fake-sarvam.mjs', { PORT: '4176' });
 await ready('http://127.0.0.1:4176/__seen');
 start('../server/serve.mjs', {
   PORT: '4177',
+  WEB_SEARCH: 'off',
   SARVAM_API_KEY: 'e2e-test-key-not-real',
   SARVAM_BASE_URL: 'http://127.0.0.1:4176',
 });
@@ -63,6 +66,7 @@ start('./fake-whatsapp.mjs', { PORT: '4178' });
 await ready('http://127.0.0.1:4178/__seen');
 start('../server/serve.mjs', {
   PORT: '4179',
+  WEB_SEARCH: 'off',
   WHATSAPP_TOKEN: 'e2e-test-token-not-real',
   WHATSAPP_PHONE_NUMBER_ID: '1234567890',
   WHATSAPP_BASE_URL: 'http://127.0.0.1:4178',
@@ -70,7 +74,14 @@ start('../server/serve.mjs', {
   STORIES_REVIEW_KEY: 'e2e-review-key-not-real',
 });
 await ready('http://localhost:4179/healthz');
-start('../server/serve.mjs', { PORT: '4173' });
+// Internet answers with no key and no API: a stand-in for the web, and an app that searches it.
+start('./fake-web.mjs', { PORT: '4180' });
+await ready('http://127.0.0.1:4180/__seen');
+start('../server/serve.mjs', { PORT: '4181', WEB_SEARCH_BASE_URL: 'http://127.0.0.1:4180' });
+await ready('http://localhost:4181/healthz');
+// The app as it ships with no key, with the keyless web search off so the flows below stay fixed
+// (the keyless search has its own tests above and in server/websearch.test.ts).
+start('../server/serve.mjs', { PORT: '4173', WEB_SEARCH: 'off' });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
