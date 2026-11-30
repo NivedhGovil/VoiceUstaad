@@ -445,6 +445,9 @@ export function Welcome() {
             </a>
           </p>
         </address>
+        <p className="safenote" data-testid="lp-safe">
+          <ShieldIcon size={11} /> <strong>{t('lp.safe.title')}.</strong> {t('lp.safe.body')}
+        </p>
         <p className="lp__version" data-testid="lp-version">
           {t('lp.version')} {typeof __APP_BUILD__ === 'string' ? __APP_BUILD__ : ''}
         </p>

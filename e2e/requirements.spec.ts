@@ -215,3 +215,30 @@ test.describe('voice, for Bengaluru', () => {
   });
 });
 
+test.describe('safety and security note (today)', () => {
+  test('a very small note at the foot of the page and in the menu, and what it says is true', async ({ page, request }) => {
+    await page.goto('./');
+    await page.getByTestId('welcome-lang').selectOption('en');
+    const note = page.getByTestId('lp-safe');
+    await expect(note).toContainText('Safety and security');
+    await expect(note).toContainText('API keys never reach the browser');
+    expect(parseFloat(await note.evaluate((el) => getComputedStyle(el).fontSize))).toBeLessThanOrEqual(11);
+    // What it claims: outside scripts and embedding blocked, no trackers.
+    const res = await request.get('./');
+    const csp = res.headers()['content-security-policy'] ?? '';
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(res.headers()['x-frame-options']).toBe('DENY');
+    const outside = await page.evaluate(() => [...document.scripts].map((s) => s.src).filter((src) => src && !src.startsWith(location.origin)));
+    expect(outside).toEqual([]);
+    // Repeated requests are limited (the shop save route answers "busy" past its limit; checked in the load test).
+    // In the app, the same note at the bottom of the menu.
+    await page.getByTestId('welcome-demo').click();
+    await page.getByTestId('login-role-technician').click();
+    await page.getByTestId('login-name').selectOption('u_rohan');
+    await page.getByTestId('login-start').click();
+    await page.getByTestId('menu-button').click();
+    await expect(page.getByTestId('menu-safe')).toContainText('Safety and security');
+  });
+});
+

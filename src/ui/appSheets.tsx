@@ -17,9 +17,7 @@ import { IDS } from '../store/seed';
 import { activeSttProvider, micLangFor, micLanguagesFor, STT_PROVIDERS } from '../voice/stt/registry';
 import { speak, ttsStatus } from '../voice/tts/browserTts';
 import { useApp } from './context';
-import {
-  CheckIcon, ChevronRight, GlobeIcon, HelpIcon, MicIcon, MuteIcon, PlayIcon, RefreshIcon, SpeakerIcon, StoreIcon, TextIcon, UserIcon,
-} from './icons';
+import { CheckIcon, ChevronRight, GlobeIcon, HelpIcon, MicIcon, MuteIcon, PlayIcon, RefreshIcon, SpeakerIcon, StoreIcon, TextIcon, UserIcon, ShieldIcon } from './icons';
 import { LANG_NAME } from './Header';
 import { Button, Field, Sheet, StatusChip } from './kit';
 import { UstaadPicker } from './UstaadPicker';
@@ -78,7 +76,10 @@ export function MenuSheet() {
           </Fragment>
         ))}
       </div>
-          <p className="menu__version" data-testid="menu-version">
+          <p className="safenote" data-testid="menu-safe">
+        <ShieldIcon size={11} /> <strong>{t('lp.safe.title')}.</strong> {t('lp.safe.body')}
+      </p>
+      <p className="menu__version" data-testid="menu-version">
         {t('lp.version')} {typeof __APP_BUILD__ === 'string' ? __APP_BUILD__ : ''}
       </p>
     </Sheet>
