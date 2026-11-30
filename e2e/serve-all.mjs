@@ -9,6 +9,7 @@
  *   :4179  the same app with WhatsApp sending switched on, pointed at
  *   :4178  a stand-in for the WhatsApp Cloud API (fake-whatsapp.mjs);
  *          it also collects "Share your experience" stories, in a fresh folder
+ *   :4183  the keyless web search with the search sites out of reach (:4182, nothing there)
  *   :4181  the same app with the keyless web search, pointed at
  *   :4180  a stand-in for the open web (fake-web.mjs)
  *
@@ -70,6 +71,9 @@ start('../server/serve.mjs', {
   WHATSAPP_TOKEN: 'e2e-test-token-not-real',
   WHATSAPP_PHONE_NUMBER_ID: '1234567890',
   WHATSAPP_BASE_URL: 'http://127.0.0.1:4178',
+  // Delivery reports: the tests call the webhook signed with this stand-in secret.
+  WHATSAPP_VERIFY_TOKEN: 'e2e-verify-token-not-real',
+  WHATSAPP_APP_SECRET: 'e2e-app-secret-not-real',
   SHOP_DATA_DIR: mkdtempSync(join(tmpdir(), 'vu-e2e-shops-')),
   STORIES_REVIEW_KEY: 'e2e-review-key-not-real',
 });
@@ -79,6 +83,9 @@ start('./fake-web.mjs', { PORT: '4180' });
 await ready('http://127.0.0.1:4180/__seen');
 start('../server/serve.mjs', { PORT: '4181', WEB_SEARCH_BASE_URL: 'http://127.0.0.1:4180' });
 await ready('http://localhost:4181/healthz');
+// The keyless web search with the search sites out of reach (nothing listens on :4182).
+start('../server/serve.mjs', { PORT: '4183', WEB_SEARCH_BASE_URL: 'http://127.0.0.1:4182' });
+await ready('http://localhost:4183/healthz');
 // The app as it ships with no key, with the keyless web search off so the flows below stay fixed
 // (the keyless search has its own tests above and in server/websearch.test.ts).
 start('../server/serve.mjs', { PORT: '4173', WEB_SEARCH: 'off' });

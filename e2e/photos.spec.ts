@@ -36,9 +36,9 @@ async function askAndAnswer(page: Page, web: boolean): Promise<void> {
   await login(page, 'u_rohan');
   await say(page, 'IFB microwave mein sparking');
   if (web) {
+    // The guide's checks, and the internet's answer added below them.
     await expect(replies(page).last()).toHaveText(/Na bane toh bolo, Rameshbhai ko bhej dunga\.$/);
-    await answer(page, 'Nahi bana');
-    await expect(page.getByTestId('web-card')).toHaveCount(2);
+    await expect(page.getByTestId('web-card')).toHaveCount(1);
     await answer(page, 'Rameshbhai ko bhejo');
     await expectReply(page, 'Jo tareeke the, sab dekh liye. Ab Rameshbhai ko bhej doon?');
   } else {

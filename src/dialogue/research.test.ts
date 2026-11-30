@@ -35,7 +35,7 @@ describe('no shop record: guide at once, internet beside it', () => {
     expect(pending(db)).toMatchObject({ kind: 'guide', research: { state: 'searching' } });
 
     db = answer(db, { text: 'If there is sound but no picture, shine a torch on the screen: a faint picture means the backlight.', sources: SOURCES });
-    expect(last(db).text).toBe('If there is sound but no picture, shine a torch on the screen: a faint picture means the backlight.');
+    expect(last(db).text).toBe('If there is sound but no picture, shine a torch on the screen: a faint picture means the backlight. Tell me if it works. If it does not, say so and I will send it to Rameshbhai.');
     expect(last(db)).toMatchObject({ tone: 'web', card: { type: 'web_answer', machine: 'tv', sources: SOURCES } });
     expect(pending(db)).toMatchObject({ kind: 'guide', round: 1, research: { state: 'found' } });
     expect(db.fixes).toEqual(before.fixes);

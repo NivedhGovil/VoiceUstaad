@@ -186,7 +186,7 @@ export function runSend(userId: string): void {
   const shopId = db.shop.id;
   sendsInFlight.add(id);
   // The send's own id as its key: a retry of this same send never sends twice.
-  void sendRecord(pending.request, fetch, `${shopId ?? 'shop'}-${id}`.replace(/[^A-Za-z0-9_-]/g, '_'))
+  void sendRecord(pending.request, fetch, `${shopId ?? 'shop'}-${pending.key ?? id}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80))
     .then((result) => updateIfOpen(shopId, (current) => technicianSendResult(current, userId, id, result, Date.now())))
     .catch(() => undefined)
     .finally(() => sendsInFlight.delete(id));
@@ -208,7 +208,10 @@ export async function refreshDeliveries(fetcher: typeof fetch = fetch): Promise<
   const reported = await deliveryStatuses([...new Set(ids)].slice(0, 50), fetcher);
   if (!Object.keys(reported).length) return;
   updateIfOpen(shopId, (current) => {
-    for (const job of current.jobs) {
+    // A new copy, so the change is saved and shown (the store keeps the same object as no change).
+    let changed = false;
+    const next = structuredClone(current);
+    for (const job of next.jobs) {
       for (const s of job.sent ?? []) {
         // A send is as far as its least advanced message (the record and the receipt), or failed if either failed.
         const states = (s.ids ?? []).map((id) => reported[id]).filter(Boolean);
@@ -220,9 +223,10 @@ export async function refreshDeliveries(fetcher: typeof fetch = fetch): Promise<
         s.status = least.status;
         s.statusAt = least.at;
         if (failed?.error) s.error = `${failed.error.code}${failed.error.title ? `: ${failed.error.title}` : ''}`;
+        changed = true;
       }
     }
-    return current;
+    return changed ? next : current;
   });
 }
 

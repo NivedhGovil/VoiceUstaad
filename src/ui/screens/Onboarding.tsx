@@ -219,6 +219,59 @@ export function Welcome() {
             {t('lp.cta.explore')} <span className="chip chip--warn">{t('welcome.sample')}</span>
           </button>
         </div>
+        {/* Shops this phone has opened, newest first, with who was last in: one tap carries on. Right under
+          "Explore the demo shop", so a returning shop is never further down than the demo. */}
+        {own.length > 0 && (
+          <section className="lp__shops lp__shops--hero" data-testid="lp-shops">
+            <h2 className="lp__shops-title">{t('lp.shops.title')}</h2>
+            <div className="lp__shoplist">
+              {[...own]
+                .sort((a, b) => (b.lastOpenedAt ?? b.createdAt) - (a.lastOpenedAt ?? a.createdAt))
+                .map((shop) => (
+                  <article key={shop.id} className="lp__shop" data-testid={`welcome-row-${shop.id}`}>
+                    <span className="lp__shopicon" aria-hidden="true">
+                      <StoreIcon size={22} />
+                    </span>
+                    <span className="lp__shopinfo">
+                      <strong>{shop.name || t('shop.unnamed')}</strong>
+                      <small>
+                        {[shop.city, shopDate(shop.lastOpenedAt ?? shop.createdAt, lang)].filter(Boolean).join(' · ')}
+                        {shop.lastUserName ? ` · ${shop.lastUserName}` : ''}
+                      </small>
+                    </span>
+                    <span className="lp__shopactions">
+                      {shop.lastUserId && shop.lastUserName ? (
+                        <>
+                          <button type="button" className="lp__btn lp__btn--main lp__btn--small" onClick={() => continueShop(shop.id, shop.lastUserId)} data-testid={`welcome-continue-${shop.id}`}>
+                            <span>{t('lp.shops.as', { name: shop.lastUserName })}</span>
+                          </button>
+                          <button type="button" className="lp__shopother" onClick={() => switchShop(shop.id)} data-testid={`welcome-shop-${shop.id}`}>
+                            {t('lp.shops.someoneElse')}
+                          </button>
+                        </>
+                      ) : (
+                        <button type="button" className="lp__btn lp__btn--main lp__btn--small" onClick={() => switchShop(shop.id)} data-testid={`welcome-shop-${shop.id}`}>
+                          <span>{t('lp.shops.open')}</span>
+                        </button>
+                      )}
+                    </span>
+                  </article>
+                ))}
+            </div>
+          </section>
+        )}
+
+        {resume && (
+          <section className="lp__shops lp__shops--hero">
+            <button type="button" className="list__item list__item--button lp__resume" onClick={start} data-testid="welcome-resume">
+              <span>
+                <strong>{t('lp.resume')}</strong>
+                <small>{t('lp.resume.hint', { what: resume })}</small>
+              </span>
+              <ChevronRight size={18} />
+            </button>
+          </section>
+        )}
         <p className="lp__trust">
           <CheckIcon size={16} /> {t('lp.trust')}
         </p>
@@ -227,59 +280,6 @@ export function Welcome() {
 
       {/* 1a. The whole idea in thirty seconds: three steps, each with a face. */}
       <HowInThirty t={t} />
-
-      {/* Shops this phone has opened, newest first, with who was last in: one tap carries on. */}
-      {own.length > 0 && (
-        <section className="lp__section lp__shops" data-testid="lp-shops">
-          <h2>{t('lp.shops.title')}</h2>
-          <div className="lp__shoplist">
-            {[...own]
-              .sort((a, b) => (b.lastOpenedAt ?? b.createdAt) - (a.lastOpenedAt ?? a.createdAt))
-              .map((shop) => (
-                <article key={shop.id} className="lp__shop" data-testid={`welcome-row-${shop.id}`}>
-                  <span className="lp__shopicon" aria-hidden="true">
-                    <StoreIcon size={22} />
-                  </span>
-                  <span className="lp__shopinfo">
-                    <strong>{shop.name || t('shop.unnamed')}</strong>
-                    <small>
-                      {[shop.city, shopDate(shop.lastOpenedAt ?? shop.createdAt, lang)].filter(Boolean).join(' · ')}
-                      {shop.lastUserName ? ` · ${shop.lastUserName}` : ''}
-                    </small>
-                  </span>
-                  <span className="lp__shopactions">
-                    {shop.lastUserId && shop.lastUserName ? (
-                      <>
-                        <button type="button" className="lp__btn lp__btn--main lp__btn--small" onClick={() => continueShop(shop.id, shop.lastUserId)} data-testid={`welcome-continue-${shop.id}`}>
-                          <span>{t('lp.shops.as', { name: shop.lastUserName })}</span>
-                        </button>
-                        <button type="button" className="lp__shopother" onClick={() => switchShop(shop.id)} data-testid={`welcome-shop-${shop.id}`}>
-                          {t('lp.shops.someoneElse')}
-                        </button>
-                      </>
-                    ) : (
-                      <button type="button" className="lp__btn lp__btn--main lp__btn--small" onClick={() => switchShop(shop.id)} data-testid={`welcome-shop-${shop.id}`}>
-                        <span>{t('lp.shops.open')}</span>
-                      </button>
-                    )}
-                  </span>
-                </article>
-              ))}
-          </div>
-        </section>
-      )}
-
-      {resume && (
-        <section className="lp__section lp__shops">
-          <button type="button" className="list__item list__item--button lp__resume" onClick={start} data-testid="welcome-resume">
-            <span>
-              <strong>{t('lp.resume')}</strong>
-              <small>{t('lp.resume.hint', { what: resume })}</small>
-            </span>
-            <ChevronRight size={18} />
-          </button>
-        </section>
-      )}
 
       {/* 1b. Why: a phone call to the Ustaad helps one job, then the answer is lost. */}
       <CallsStory t={t} />

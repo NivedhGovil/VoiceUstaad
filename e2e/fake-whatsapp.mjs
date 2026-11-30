@@ -45,7 +45,7 @@ createServer(async (req, res) => {
     if (mode === 'window_closed' && message.type === 'text') {
       return json(400, { error: { code: 131047, message: 'Re-engagement message' } });
     }
-    return json(200, { messaging_product: 'whatsapp', messages: [{ id: `wamid.${++n}` }] });
+    return json(200, { messaging_product: 'whatsapp', messages: [{ id: `wamid.HBgL${++n}AA` }] });
   }
   json(404, { error: { code: 100, message: 'Unknown path' } });
 }).listen(Number(process.env.PORT ?? 4178), '127.0.0.1');

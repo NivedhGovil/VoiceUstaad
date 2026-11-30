@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { answer, expectReply, JOB, login, replies, say, switchTo } from './helpers';
 
@@ -88,4 +89,58 @@ test('without WhatsApp keys nothing is sent, the reply says so, and a link lets 
   await expect(card).toHaveAttribute('data-status', 'not_set_up');
   await expect(card.getByTestId('send-share')).toHaveAttribute('href', /^https:\/\/wa\.me\/919876543210\?text=/);
   await expect(card).toContainText('app ne kuch nahi bheja');
+});
+
+const APP_SECRET = 'e2e-app-secret-not-real';
+
+test.describe('a customer\'s bill to the number said, with its delivery status (stand-in WhatsApp API and webhook)', () => {
+  test.use({ baseURL: `${SENDING}/` });
+
+  test('sent only after "yes", to the number said; delivery shown when WhatsApp reports it; a repeat asks first', async ({ page }) => {
+    await fetch(`${WA}/__mode`, { method: 'POST', body: JSON.stringify({ mode: 'ok' }) });
+    await page.goto('./');
+    await login(page, 'u_rohan');
+    await say(page, `TV ka LCD display badla, picture nahi aa rahi thi, 5000 rupaye, bill 98765 43210 pe bhejo`);
+    await expectReply(page, 'TV, display badla, bill ₹5,000. Yes ya no?');
+    await answer(page, 'Yes');
+    await expectReply(page, /^\+91 98765 43210 ko WhatsApp par bhejun: TV, ₹5,000, bill VU-\d+, receipt ke saath\? Yes ya no\?$/);
+    // Nothing goes before "yes".
+    expect(((await (await fetch(`${WA}/__seen`)).json()) as unknown[]).filter((s) => (s as { kind: string }).kind === 'message')).toHaveLength(0);
+    await answer(page, 'Yes');
+    // What WhatsApp received, once the send is done.
+    const messagesSeen = async () => ((await (await fetch(`${WA}/__seen`)).json()) as Array<{ kind: string; message?: { to: string } }>).filter((s) => s.kind === 'message');
+    await expect.poll(async () => (await messagesSeen()).length, { timeout: 15_000 }).toBeGreaterThan(1);
+    const sent = await messagesSeen();
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.every((s) => s.message?.to === '919876543210')).toBe(true);
+
+    // WhatsApp reports delivery to the webhook, signed with the app secret; the job shows it.
+    const ids = await page.evaluate(() => {
+      const raw = Object.keys(localStorage).map((k) => localStorage.getItem(k) ?? '').find((v) => v.includes('wamid.'));
+      return raw ? [...new Set(raw.match(/wamid\.[A-Za-z0-9]+/g) ?? [])] : [];
+    });
+    expect(ids.length).toBeGreaterThan(0);
+    const body = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '1', changes: [{ field: 'messages', value: { statuses: ids.map((id) => ({ id, status: 'delivered', timestamp: String(Math.floor(Date.now() / 1000)) })) } }] }] });
+    const signature = `sha256=${createHmac('sha256', APP_SECRET).update(body).digest('hex')}`;
+    const hook = await fetch(`${SENDING}/api/whatsapp/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': signature }, body });
+    expect(hook.status).toBe(200);
+    // A forged report is refused.
+    const forged = await fetch(`${SENDING}/api/whatsapp/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': 'sha256=00' }, body });
+    expect(forged.status).toBe(401);
+
+    await page.getByTestId('nav-records').click();
+    await page.getByTestId('job-row').filter({ hasText: '₹5,000' }).first().click();
+    await expect(page.getByTestId('receipt-status')).toHaveAttribute('data-status', /accepted|delivered/);
+    // While the app is open it asks the server what WhatsApp reported (every 20 s).
+    await expect(page.getByTestId('receipt-status')).toHaveAttribute('data-status', 'delivered', { timeout: 30_000 });
+    await expect(page.getByTestId('receipt-status')).toContainText('Phone par pahunch gaya');
+
+    // Said again: it already went, so it is not sent again without a fresh "yes".
+    await page.getByTestId('nav-technician').click();
+    await say(page, 'bill 98765 43210 pe bhejo');
+    await expectReply(page, /pehle hi bheja ja chuka hai.*Dobara bhejun\? Yes ya no\?$/);
+    await answer(page, 'No');
+    const after = ((await (await fetch(`${WA}/__seen`)).json()) as Array<{ kind: string }>).filter((s) => s.kind === 'message');
+    expect(after).toHaveLength(sent.length);
+  });
 });
