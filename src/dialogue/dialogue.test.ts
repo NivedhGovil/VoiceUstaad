@@ -104,13 +104,14 @@ describe('when Rohan is stuck', () => {
     expect(card.diagnosis.fixes[0].jobIds).toHaveLength(9);
   });
 
-  it('speaks numbers and amounts as words', () => {
+  it('speaks numbers as words, gets to the point, and says no amount before the job is done', () => {
     const db = tech(seed(), Q1);
     const say = last(db).say;
-    expect(say?.hi).toBe(
-      'एल जी माइक्रोवेव, गरम नहीं हो रहा। प्लग निकालो, कैपेसिटर डिस्चार्ज करो। एल जी के ऐसे ग्यारह में से नौ में एच वी डायोड ख़राब निकला। मैग्नेट्रॉन से पहले चालीस रुपये का डायोड चेक करो। बिल लगभग तीन सौ पचास रुपये।',
-    );
-    expect(say?.en).toContain('L G microwave');
+    // The machine and fault he just said, the likely bill and the part's price stay on the screen only.
+    expect(say?.hi).toBe('प्लग निकालो, कैपेसिटर डिस्चार्ज करो। एल जी के ऐसे ग्यारह में से नौ में एच वी डायोड ख़राब निकला। मैग्नेट्रॉन से पहले डायोड चेक करो।');
+    expect(say?.en).not.toMatch(/rupaye|bill/i);
+    expect(said(db)).toContain('Bill lagbhag ₹350.');
+    expect(said(db)).toMatch(/^LG microwave, garam nahi ho raha\./);
   });
 
   it('step 3: "Diode theek hai." moves to the next fix', () => {
@@ -685,7 +686,8 @@ describe('replies stay in the person’s language', () => {
       'LG microwave, not heating. Unplug it and discharge the capacitor. In 9 of 11 LG jobs like this, the HV diode was faulty. Check the ₹40 HV diode before replacing the magnetron. Bill is about ₹350.',
     );
     expect(last(db).say?.en).toContain('In nine of eleven L G jobs like this');
-    expect(last(db).say?.en).toContain('three hundred fifty rupees');
+    // The likely bill is shown, not spoken, until the job is done.
+    expect(last(db).say?.en).not.toContain('rupees');
     db = tech(db, 'The diode is fine.');
     expect(said(db)).toBe('Then check the magnetron. It was the cause 2 times out of 11.');
     db = tech(db, 'LG microwave, heating issue, replaced HV diode, ₹350.');

@@ -67,3 +67,23 @@ export const PROBE = {
 export type CheckKind = keyof typeof CHECK;
 export type FixKind = keyof typeof FIX;
 export type ProbeKind = keyof typeof PROBE;
+
+/**
+ * Which wire, said plainly: never just "wire". `{part}` is the part the wire goes to.
+ */
+export const WIRE_OF = ['{part} ki wire', '{part} की वायर', 'wire to the {part}', '{part} નો વાયર', '{part} ची वायर', '{part} ನ ವೈರ್'] as const satisfies Six;
+
+/** Names for steps that are not a single catalogue part. `label` is the heading shown, when it differs. */
+export const NAMES = {
+  power_cord: { name: ['power cord aur plug', 'पावर कॉर्ड और प्लग', 'power cord and plug', 'પાવર કોર્ડ અને પ્લગ', 'पॉवर कॉर्ड आणि प्लग', 'ಪವರ್ ಕಾರ್ಡ್ ಮತ್ತು ಪ್ಲಗ್'] },
+  inside_wiring: { name: ['andar ki wiring', 'अंदर की वायरिंग', 'wiring inside', 'અંદરનું વાયરિંગ', 'आतली वायरिंग', 'ಒಳಗಿನ ವೈರಿಂಗ್'] },
+  supply_wiring: { name: ['supply wiring aur terminal', 'सप्लाई वायरिंग और टर्मिनल', 'supply wiring and terminals', 'સપ્લાય વાયરિંગ અને ટર્મિનલ', 'सप्लाय वायरिंग आणि टर्मिनल', 'ಸಪ್ಲೈ ವೈರಿಂಗ್ ಮತ್ತು ಟರ್ಮಿನಲ್'] },
+  connectors: { name: ['PCB ke connector aur wire', 'PCB के कनेक्टर और वायर', 'wire connectors on the PCB', 'PCB ના કનેક્ટર અને વાયર', 'PCB चे कनेक्टर आणि वायर', 'PCB ಕನೆಕ್ಟರ್ ಮತ್ತು ವೈರ್'] },
+  keypad_ribbon: { name: ['keypad ki ribbon cable', 'कीपैड की रिबन केबल', 'keypad ribbon cable', 'કીપેડની રિબન કેબલ', 'कीपॅडची रिबन केबल', 'ಕೀಪ್ಯಾಡ್ ರಿಬ್ಬನ್ ಕೇಬಲ್'] },
+  // A microwave has no temperature thermostat as such: it has a thermal cut-out, a small safety thermostat on the magnetron or the cavity.
+  mw_cutout: {
+    name: ['thermal cut-out', 'थर्मल कट-आउट', 'thermal cut-out', 'થર્મલ કટ-આઉટ', 'थर्मल कट-आउट', 'ಥರ್ಮಲ್ ಕಟ್-ಔಟ್'],
+    label: ['Thermal cut-out (magnetron ke paas wala safety thermostat)', 'थर्मल कट-आउट (मैग्नेट्रॉन के पास वाला सेफ़्टी थर्मोस्टैट)', 'Thermal cut-out (the safety thermostat on the magnetron)', 'થર્મલ કટ-આઉટ (મેગ્નેટ્રોન પાસેનું સેફ્ટી થર્મોસ્ટેટ)', 'थर्मल कट-आउट (मॅग्नेट्रॉनजवळचा सेफ्टी थर्मोस्टॅट)', 'ಥರ್ಮಲ್ ಕಟ್-ಔಟ್ (ಮ್ಯಾಗ್ನೆಟ್ರಾನ್ ಬಳಿಯ ಸುರಕ್ಷತಾ ಥರ್ಮೋಸ್ಟಾಟ್)'],
+  },
+} as const satisfies Record<string, { name: Six; label?: Six }>;
+export type NameKey = keyof typeof NAMES;

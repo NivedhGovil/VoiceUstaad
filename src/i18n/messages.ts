@@ -1,8 +1,8 @@
 import { isExtraLang, type BaseLang, type Customer, type ExtraLang, type FixKey, type Lang, type LocalText } from '../domain/types';
 import { getMachine } from '../lexicon';
 import {
-  capitalize, customerPossessive, faultPhrase, fixCheck, fixDone, fixFinding, fixTally, machinePhrase,
-  makeFmt, splitFix, type Fmt,
+  asSaid, asShown, capitalize, customerPossessive, faultPhrase, fixCheck, fixDone, fixFinding, fixTally, machinePhrase,
+  makeFmt, quietTip, screenOnly, splitFix, type Fmt,
 } from './format';
 
 /**
@@ -26,6 +26,11 @@ export interface Rendered {
 export type Tpl<P> = Record<BaseLang, (f: Fmt, p: P) => string> & Partial<Record<ExtraLang, (f: Fmt, p: P) => string>>;
 
 export function render<P>(tpl: Tpl<P>, lang: Lang, p: P): Rendered {
+  const r = renderRaw(tpl, lang, p);
+  return { text: asShown(r.text), say: { hi: asSaid(r.say.hi), en: asSaid(r.say.en) } };
+}
+
+function renderRaw<P>(tpl: Tpl<P>, lang: Lang, p: P): Rendered {
   if (isExtraLang(lang)) {
     const fn = tpl[lang] ?? tpl.en;
     // Spoken by a voice for that language, from the same native-script text.
@@ -109,32 +114,32 @@ const groupName = (f: Fmt, group: DiagnosisParams['group']): string =>
 export const diagnosis: Tpl<DiagnosisParams> = {
   hinglish: (f, p) =>
     join(
-      `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
+      screenOnly(`${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`),
       safetyOf(f, p.machine),
       `${groupName(f, p.group)} ke aise ${f.n(p.total)} mein se ${f.n(p.count)} mein ${fixFinding(f, p.fix)}.`,
       recheckLine(f, p.recheck),
-      p.tip && sentence(f, f.local(p.tip)),
-      p.bill !== undefined && `Bill lagbhag ${f.rs(p.bill)}.`,
+      p.tip && sentence(f, f.local(quietTip(p.tip))),
+      p.bill !== undefined && screenOnly(`Bill lagbhag ${f.rs(p.bill)}.`),
     ),
   hi: (f, p) =>
     join(
-      `${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}।`,
+      screenOnly(`${machinePhrase(f, p.machine, p.brand)}, ${faultPhrase(f, p.symptoms)}।`),
       safetyOf(f, p.machine),
       `${groupName(f, p.group)} के ऐसे ${f.n(p.total)} में से ${f.n(p.count)} में ${fixFinding(f, p.fix)}।`,
       recheckLine(f, p.recheck),
-      p.tip && sentence(f, f.local(p.tip)),
-      p.bill !== undefined && `बिल लगभग ${f.rs(p.bill)}।`,
+      p.tip && sentence(f, f.local(quietTip(p.tip))),
+      p.bill !== undefined && screenOnly(`बिल लगभग ${f.rs(p.bill)}।`),
     ),
   en: (f, p) =>
     join(
-      `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
+      screenOnly(`${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`),
       safetyOf(f, p.machine),
       `In ${f.n(p.count)} of ${f.n(p.total)} ${
         p.group.kind === 'brand' ? f.brand(p.group.id) : f.machine(p.group.id)
       } jobs like this, ${fixFinding(f, p.fix)}.`,
       recheckLine(f, p.recheck),
-      p.tip && sentence(f, f.local(p.tip)),
-      p.bill !== undefined && `Bill is about ${f.rs(p.bill)}.`,
+      p.tip && sentence(f, f.local(quietTip(p.tip))),
+      p.bill !== undefined && screenOnly(`Bill is about ${f.rs(p.bill)}.`),
     ),
 };
 

@@ -1,10 +1,10 @@
 import { guideFix } from './solved';
 import type { DB, FixKey, Job, Lang, MachineId, SymptomId, User } from '../domain/types';
-import { capitalize, faultPhrase, fixDone, labelText, machinePhrase, makeFmt, splitFix } from '../i18n/format';
+import { capitalize, faultPhrase, fixDone, labelText, machinePhrase, makeFmt, screenOnly, splitFix } from '../i18n/format';
 import type { Tpl } from '../i18n/messages';
 import { formatDate } from '../jobs/outputs';
 import { guideFor, type Cause, type GuideEntry } from '../kb/guide';
-import { CHECK, FIX, PROBE, six } from '../kb/guideText';
+import { CHECK, FIX, NAMES, PROBE, six, WIRE_OF } from '../kb/guideText';
 import { isDone, jobTime } from '../kb/stats';
 import { getMachine, getPart, getSymptom } from '../lexicon';
 
@@ -23,7 +23,8 @@ import { getMachine, getPart, getSymptom } from '../lexicon';
  *  5. Still not fixed after these three rounds (six fixes at most): the Ustaad.
  */
 
-export type Step = { source: 'shop' | 'history' | 'guide' | 'code'; text: string; expert?: boolean; part?: string; fix?: FixKey };
+/** `label` is the step's heading ("Inlet valve"), shown before its text but not spoken. */
+export type Step = { source: 'shop' | 'history' | 'guide' | 'code'; text: string; label?: string; expert?: boolean; part?: string; fix?: FixKey };
 
 const partName = (id: string, lang: Lang): string => {
   const part = getPart(id);
@@ -37,9 +38,12 @@ export function causeStep(cause: Cause, lang: Lang): Step {
   const fix = cause.part && cause.fix ? guideFix(cause.part, cause.fix) : undefined;
   // An error-code chart's step, in its own words.
   if (cause.text) return { source: 'code', text: cause.text[lang] ?? cause.text.en, expert: cause.expert, part: cause.part, fix };
-  const name = partName(cause.part as string, lang);
-  const text = `${capitalize(name)}: ${six(CHECK[cause.check as keyof typeof CHECK], lang, name)}; ${six(FIX[cause.fix as keyof typeof FIX], lang, name)}`;
-  return { source: 'guide', text, expert: cause.expert, part: cause.part, fix };
+  // Which wire, or a plainer name, never just "wire" or a microwave "thermostat".
+  const named = cause.name ? NAMES[cause.name] : undefined;
+  const name = named ? six(named.name, lang) : cause.of ? six(WIRE_OF, lang, partName(cause.of, lang)) : partName(cause.part as string, lang);
+  const label = capitalize(named && 'label' in named ? six(named.label, lang) : name);
+  const text = `${label}: ${six(CHECK[cause.check as keyof typeof CHECK], lang, name)}; ${six(FIX[cause.fix as keyof typeof FIX], lang, name)}`;
+  return { source: 'guide', text, label, expert: cause.expert, part: cause.part, fix };
 }
 
 export function probeText(entry: GuideEntry, lang: Lang): string {
@@ -120,94 +124,97 @@ export function firstRound(entry: GuideEntry | undefined, leads: Step[], lang: L
 export { guideFor };
 
 const join = (...parts: Array<string | false | undefined>) => parts.filter(Boolean).join(' ');
-const list = (steps: Step[]) => steps.map((s, i) => `${i + 1}) ${s.text}.`).join(' ');
+/** A step as written: its label ("Inlet valve: ") is shown, not spoken, so the part is not said twice. */
+const stepText = (s: Step) => (s.label && s.text.startsWith(`${s.label}: `) ? `${screenOnly(`${s.label}: `)}${s.text.slice(s.label.length + 2)}.` : `${s.text}.`);
+/** One step on its own; two or more numbered. */
+const list = (steps: Step[]) => (steps.length === 1 ? stepText(steps[0]) : steps.map((s, i) => `${i + 1}) ${stepText(s)}`).join(' '));
 
 export const GUIDE_MSG = {
   first: {
     hinglish: (f, p) =>
       join(
-        `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${p.meaning ? `error code ${p.code} ka matlab: ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`,
+        p.meaning ? `${screenOnly(`${capitalize(machinePhrase(f, p.machine, p.brand))}, `)}${`error code ${p.code} ka matlab: ${p.meaning}`}.` : screenOnly(`${capitalize(machinePhrase(f, p.machine, p.brand))}, ${`${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`),
         p.safety,
         p.code && !p.meaning && 'Is code ka matlab abhi app ke chart mein nahi hai: model ka manual ya machine par laga sticker dekho (internet se jawab chalu ho toh app khud dhoondh leta hai). Tab tak aam jaanch:',
-        'Pehle ye do cheezein dekho:',
+        screenOnly(p.steps.length === 1 ? 'Pehle ye dekho:' : 'Pehle ye do cheezein dekho:'),
         list(p.steps),
         p.expert && 'High voltage ya gas wala kaam Ustaad ke saath hi karo.',
-        'Kaam bane toh batao; na bane toh bolo.',
+        screenOnly('Kaam bane toh batao; na bane toh bolo.'),
       ),
     hi: (f, p) =>
       join(
-        `${machinePhrase(f, p.machine, p.brand)}, ${p.meaning ? `एरर कोड ${p.code} का मतलब: ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}।`,
+        p.meaning ? `${screenOnly(`${machinePhrase(f, p.machine, p.brand)}, `)}${`एरर कोड ${p.code} का मतलब: ${p.meaning}`}।` : screenOnly(`${machinePhrase(f, p.machine, p.brand)}, ${`${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}।`),
         p.safety,
         p.code && !p.meaning && 'इस कोड का मतलब अभी ऐप के चार्ट में नहीं है: मॉडल का मैनुअल या मशीन पर लगा स्टिकर देखो (इंटरनेट से जवाब चालू हो तो ऐप ख़ुद ढूँढ लेता है)। तब तक आम जाँच:',
-        'पहले ये दो चीज़ें देखो:',
+        screenOnly(p.steps.length === 1 ? 'पहले ये देखो:' : 'पहले ये दो चीज़ें देखो:'),
         list(p.steps),
         p.expert && 'हाई वोल्टेज या गैस वाला काम उस्ताद के साथ ही करो।',
-        'काम बने तो बताओ; न बने तो बोलो।',
+        screenOnly('काम बने तो बताओ; न बने तो बोलो।'),
       ),
     en: (f, p) =>
       join(
-        `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${p.meaning ? `error code ${p.code} means ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`,
+        p.meaning ? `${screenOnly(`${capitalize(machinePhrase(f, p.machine, p.brand))}, `)}${`error code ${p.code} means ${p.meaning}`}.` : screenOnly(`${capitalize(machinePhrase(f, p.machine, p.brand))}, ${`${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`),
         p.safety,
         p.code && !p.meaning && 'This code is not in the app\'s chart yet: check the model\'s manual or the sticker on the machine for its meaning (with internet answers switched on, the app looks it up by itself). Meanwhile, the usual checks:',
-        'Check these two first:',
+        screenOnly(p.steps.length === 1 ? 'Check this first:' : 'Check these two first:'),
         list(p.steps),
         p.expert && 'Do any high-voltage or gas work only with the Ustaad.',
-        'Tell me if it works; if it does not, say so.',
+        screenOnly('Tell me if it works; if it does not, say so.'),
       ),
     gu: (f, p) =>
       join(
-        `${machinePhrase(f, p.machine, p.brand)}, ${p.meaning ? `એરર કોડ ${p.code} નો અર્થ: ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`,
+        p.meaning ? `${screenOnly(`${machinePhrase(f, p.machine, p.brand)}, `)}${`એરર કોડ ${p.code} નો અર્થ: ${p.meaning}`}.` : screenOnly(`${machinePhrase(f, p.machine, p.brand)}, ${`${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`),
         p.safety,
         p.code && !p.meaning && 'આ કોડનો અર્થ હજી એપના ચાર્ટમાં નથી: મોડેલનું મેન્યુઅલ કે મશીન પરનું સ્ટીકર જુઓ (ઇન્ટરનેટ જવાબ ચાલુ હોય તો એપ જાતે શોધી લે છે). ત્યાં સુધી સામાન્ય તપાસ:',
-        'પહેલાં આ બે વસ્તુ જુઓ:',
+        screenOnly(p.steps.length === 1 ? 'પહેલાં આ જુઓ:' : 'પહેલાં આ બે વસ્તુ જુઓ:'),
         list(p.steps),
         p.expert && 'હાઇ વોલ્ટેજ કે ગેસનું કામ ઉસ્તાદ સાથે જ કરો.',
-        'કામ થાય તો કહો; ન થાય તો બોલો.',
+        screenOnly('કામ થાય તો કહો; ન થાય તો બોલો.'),
       ),
     mr: (f, p) =>
       join(
-        `${machinePhrase(f, p.machine, p.brand)}, ${p.meaning ? `एरर कोड ${p.code} चा अर्थ: ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`,
+        p.meaning ? `${screenOnly(`${machinePhrase(f, p.machine, p.brand)}, `)}${`एरर कोड ${p.code} चा अर्थ: ${p.meaning}`}.` : screenOnly(`${machinePhrase(f, p.machine, p.brand)}, ${`${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`),
         p.safety,
         p.code && !p.meaning && 'या कोडचा अर्थ अजून अ‍ॅपच्या चार्टमध्ये नाही: मॉडेलचे मॅन्युअल किंवा मशीनवरचे स्टिकर पाहा (इंटरनेट उत्तरे चालू असल्यास अ‍ॅप स्वतः शोधते). तोपर्यंत नेहमीची तपासणी:',
-        'आधी या दोन गोष्टी पाहा:',
+        screenOnly(p.steps.length === 1 ? 'आधी हे पाहा:' : 'आधी या दोन गोष्टी पाहा:'),
         list(p.steps),
         p.expert && 'हाय व्होल्टेज किंवा गॅसचे काम उस्तादांसोबतच करा.',
-        'काम झाले तर सांगा; नाही झाले तर बोला.',
+        screenOnly('काम झाले तर सांगा; नाही झाले तर बोला.'),
       ),
     kn: (f, p) =>
       join(
-        `${machinePhrase(f, p.machine, p.brand)}, ${p.meaning ? `ಎರರ್ ಕೋಡ್ ${p.code} ಅರ್ಥ: ${p.meaning}` : `${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`,
+        p.meaning ? `${screenOnly(`${machinePhrase(f, p.machine, p.brand)}, `)}${`ಎರರ್ ಕೋಡ್ ${p.code} ಅರ್ಥ: ${p.meaning}`}.` : screenOnly(`${machinePhrase(f, p.machine, p.brand)}, ${`${faultPhrase(f, p.symptoms)}${p.code ? ` (${p.code})` : ''}`}.`),
         p.safety,
         p.code && !p.meaning && 'ಈ ಕೋಡ್‌ನ ಅರ್ಥ ಇನ್ನೂ ಆ್ಯಪ್ ಚಾರ್ಟ್‌ನಲ್ಲಿ ಇಲ್ಲ: ಮಾದರಿಯ ಮ್ಯಾನುಯಲ್ ಅಥವಾ ಯಂತ್ರದ ಮೇಲಿನ ಸ್ಟಿಕರ್ ನೋಡಿ (ಇಂಟರ್ನೆಟ್ ಉತ್ತರ ಚಾಲೂ ಇದ್ದರೆ ಆ್ಯಪ್ ತಾನೇ ಹುಡುಕುತ್ತದೆ). ಅಲ್ಲಿಯವರೆಗೆ ಸಾಮಾನ್ಯ ಪರಿಶೀಲನೆ:',
-        'ಮೊದಲು ಈ ಎರಡನ್ನು ನೋಡಿ:',
+        screenOnly(p.steps.length === 1 ? 'ಮೊದಲು ಇದನ್ನು ನೋಡಿ:' : 'ಮೊದಲು ಈ ಎರಡನ್ನು ನೋಡಿ:'),
         list(p.steps),
         p.expert && 'ಹೈ ವೋಲ್ಟೇಜ್ ಅಥವಾ ಗ್ಯಾಸ್ ಕೆಲಸವನ್ನು ಉಸ್ತಾದ್ ಜೊತೆಗೇ ಮಾಡಿ.',
-        'ಕೆಲಸ ಆದರೆ ಹೇಳಿ; ಆಗದಿದ್ದರೆ ತಿಳಿಸಿ.',
+        screenOnly('ಕೆಲಸ ಆದರೆ ಹೇಳಿ; ಆಗದಿದ್ದರೆ ತಿಳಿಸಿ.'),
       ),
   } as Tpl<{ machine: string; brand?: string; symptoms: string[]; safety: string; steps: Step[]; expert: boolean; code?: string; meaning?: string }>,
   probe: {
-    hinglish: (_f, p) => `Theek hai, ek sawaal se wajah chhoti karte hain: ${p.question}`,
-    hi: (_f, p) => `ठीक है, एक सवाल से वजह छोटी करते हैं: ${p.question}`,
-    en: (_f, p) => `All right, one question to narrow it down: ${p.question}`,
-    gu: (_f, p) => `બરાબર, એક સવાલથી કારણ નાનું કરીએ: ${p.question}`,
-    mr: (_f, p) => `ठीक आहे, एका प्रश्नाने कारण शोधूया: ${p.question}`,
-    kn: (_f, p) => `ಸರಿ, ಒಂದು ಪ್ರಶ್ನೆಯಿಂದ ಕಾರಣ ಕಿರಿದು ಮಾಡೋಣ: ${p.question}`,
+    hinglish: (_f, p) => `${screenOnly('Theek hai, ek sawaal se wajah chhoti karte hain: ')}${p.question}`,
+    hi: (_f, p) => `${screenOnly('ठीक है, एक सवाल से वजह छोटी करते हैं: ')}${p.question}`,
+    en: (_f, p) => `${screenOnly('All right, one question to narrow it down: ')}${p.question}`,
+    gu: (_f, p) => `${screenOnly('બરાબર, એક સવાલથી કારણ નાનું કરીએ: ')}${p.question}`,
+    mr: (_f, p) => `${screenOnly('ठीक आहे, एका प्रश्नाने कारण शोधूया: ')}${p.question}`,
+    kn: (_f, p) => `${screenOnly('ಸರಿ, ಒಂದು ಪ್ರಶ್ನೆಯಿಂದ ಕಾರಣ ಕಿರಿದು ಮಾಡೋಣ: ')}${p.question}`,
   } as Tpl<{ question: string }>,
   second: {
-    hinglish: (_f, p) => join('Aapke jawab se ab ye dekho:', list(p.steps), p.expert && 'High voltage ya gas wala kaam Ustaad ke saath hi karo.', 'Kaam bane toh batao; na bane toh bolo.'),
-    hi: (_f, p) => join('आपके जवाब से अब ये देखो:', list(p.steps), p.expert && 'हाई वोल्टेज या गैस वाला काम उस्ताद के साथ ही करो।', 'काम बने तो बताओ; न बने तो बोलो।'),
-    en: (_f, p) => join('From your answer, check these next:', list(p.steps), p.expert && 'Do any high-voltage or gas work only with the Ustaad.', 'Tell me if it works; if it does not, say so.'),
-    gu: (_f, p) => join('તમારા જવાબ પરથી હવે આ જુઓ:', list(p.steps), p.expert && 'હાઇ વોલ્ટેજ કે ગેસનું કામ ઉસ્તાદ સાથે જ કરો.', 'કામ થાય તો કહો; ન થાય તો બોલો.'),
-    mr: (_f, p) => join('तुमच्या उत्तरावरून आता हे पाहा:', list(p.steps), p.expert && 'हाय व्होल्टेज किंवा गॅसचे काम उस्तादांसोबतच करा.', 'काम झाले तर सांगा; नाही झाले तर बोला.'),
-    kn: (_f, p) => join('ನಿಮ್ಮ ಉತ್ತರದಿಂದ ಈಗ ಇವುಗಳನ್ನು ನೋಡಿ:', list(p.steps), p.expert && 'ಹೈ ವೋಲ್ಟೇಜ್ ಅಥವಾ ಗ್ಯಾಸ್ ಕೆಲಸವನ್ನು ಉಸ್ತಾದ್ ಜೊತೆಗೇ ಮಾಡಿ.', 'ಕೆಲಸ ಆದರೆ ಹೇಳಿ; ಆಗದಿದ್ದರೆ ತಿಳಿಸಿ.'),
+    hinglish: (_f, p) => join(screenOnly('Aapke jawab se ab ye dekho:'), list(p.steps), p.expert && 'High voltage ya gas wala kaam Ustaad ke saath hi karo.', screenOnly('Kaam bane toh batao; na bane toh bolo.')),
+    hi: (_f, p) => join(screenOnly('आपके जवाब से अब ये देखो:'), list(p.steps), p.expert && 'हाई वोल्टेज या गैस वाला काम उस्ताद के साथ ही करो।', screenOnly('काम बने तो बताओ; न बने तो बोलो।')),
+    en: (_f, p) => join(screenOnly('From your answer, check these next:'), list(p.steps), p.expert && 'Do any high-voltage or gas work only with the Ustaad.', screenOnly('Tell me if it works; if it does not, say so.')),
+    gu: (_f, p) => join(screenOnly('તમારા જવાબ પરથી હવે આ જુઓ:'), list(p.steps), p.expert && 'હાઇ વોલ્ટેજ કે ગેસનું કામ ઉસ્તાદ સાથે જ કરો.', screenOnly('કામ થાય તો કહો; ન થાય તો બોલો.')),
+    mr: (_f, p) => join(screenOnly('तुमच्या उत्तरावरून आता हे पाहा:'), list(p.steps), p.expert && 'हाय व्होल्टेज किंवा गॅसचे काम उस्तादांसोबतच करा.', screenOnly('काम झाले तर सांगा; नाही झाले तर बोला.')),
+    kn: (_f, p) => join(screenOnly('ನಿಮ್ಮ ಉತ್ತರದಿಂದ ಈಗ ಇವುಗಳನ್ನು ನೋಡಿ:'), list(p.steps), p.expert && 'ಹೈ ವೋಲ್ಟೇಜ್ ಅಥವಾ ಗ್ಯಾಸ್ ಕೆಲಸವನ್ನು ಉಸ್ತಾದ್ ಜೊತೆಗೇ ಮಾಡಿ.', screenOnly('ಕೆಲಸ ಆದರೆ ಹೇಳಿ; ಆಗದಿದ್ದರೆ ತಿಳಿಸಿ.')),
   } as Tpl<{ steps: Step[]; expert: boolean }>,
   third: {
-    hinglish: (_f, p) => join('Do aur cheezein dekho:', list(p.steps), p.expert && 'High voltage ya gas wala kaam Ustaad ke saath hi karo.', 'Kaam bane toh batao; na bane toh bolo.'),
-    hi: (_f, p) => join('दो और चीज़ें देखो:', list(p.steps), p.expert && 'हाई वोल्टेज या गैस वाला काम उस्ताद के साथ ही करो।', 'काम बने तो बताओ; न बने तो बोलो।'),
-    en: (_f, p) => join('Two more to check:', list(p.steps), p.expert && 'Do any high-voltage or gas work only with the Ustaad.', 'Tell me if it works; if it does not, say so.'),
-    gu: (_f, p) => join('બે વધુ વસ્તુ જુઓ:', list(p.steps), p.expert && 'હાઇ વોલ્ટેજ કે ગેસનું કામ ઉસ્તાદ સાથે જ કરો.', 'કામ થાય તો કહો; ન થાય તો બોલો.'),
-    mr: (_f, p) => join('आणखी दोन गोष्टी पाहा:', list(p.steps), p.expert && 'हाय व्होल्टेज किंवा गॅसचे काम उस्तादांसोबतच करा.', 'काम झाले तर सांगा; नाही झाले तर बोला.'),
-    kn: (_f, p) => join('ಇನ್ನೂ ಎರಡನ್ನು ನೋಡಿ:', list(p.steps), p.expert && 'ಹೈ ವೋಲ್ಟೇಜ್ ಅಥವಾ ಗ್ಯಾಸ್ ಕೆಲಸವನ್ನು ಉಸ್ತಾದ್ ಜೊತೆಗೇ ಮಾಡಿ.', 'ಕೆಲಸ ಆದರೆ ಹೇಳಿ; ಆಗದಿದ್ದರೆ ತಿಳಿಸಿ.'),
+    hinglish: (_f, p) => join(screenOnly(p.steps.length === 1 ? 'Ek aur cheez dekho:' : 'Do aur cheezein dekho:'), list(p.steps), p.expert && 'High voltage ya gas wala kaam Ustaad ke saath hi karo.', screenOnly('Kaam bane toh batao; na bane toh bolo.')),
+    hi: (_f, p) => join(screenOnly(p.steps.length === 1 ? 'एक और चीज़ देखो:' : 'दो और चीज़ें देखो:'), list(p.steps), p.expert && 'हाई वोल्टेज या गैस वाला काम उस्ताद के साथ ही करो।', screenOnly('काम बने तो बताओ; न बने तो बोलो।')),
+    en: (_f, p) => join(screenOnly(p.steps.length === 1 ? 'One more to check:' : 'Two more to check:'), list(p.steps), p.expert && 'Do any high-voltage or gas work only with the Ustaad.', screenOnly('Tell me if it works; if it does not, say so.')),
+    gu: (_f, p) => join(screenOnly(p.steps.length === 1 ? 'એક વધુ વસ્તુ જુઓ:' : 'બે વધુ વસ્તુ જુઓ:'), list(p.steps), p.expert && 'હાઇ વોલ્ટેજ કે ગેસનું કામ ઉસ્તાદ સાથે જ કરો.', screenOnly('કામ થાય તો કહો; ન થાય તો બોલો.')),
+    mr: (_f, p) => join(screenOnly(p.steps.length === 1 ? 'आणखी एक गोष्ट पाहा:' : 'आणखी दोन गोष्टी पाहा:'), list(p.steps), p.expert && 'हाय व्होल्टेज किंवा गॅसचे काम उस्तादांसोबतच करा.', screenOnly('काम झाले तर सांगा; नाही झाले तर बोला.')),
+    kn: (_f, p) => join(screenOnly(p.steps.length === 1 ? 'ಇನ್ನೂ ಒಂದನ್ನು ನೋಡಿ:' : 'ಇನ್ನೂ ಎರಡನ್ನು ನೋಡಿ:'), list(p.steps), p.expert && 'ಹೈ ವೋಲ್ಟೇಜ್ ಅಥವಾ ಗ್ಯಾಸ್ ಕೆಲಸವನ್ನು ಉಸ್ತಾದ್ ಜೊತೆಗೇ ಮಾಡಿ.', screenOnly('ಕೆಲಸ ಆದರೆ ಹೇಳಿ; ಆಗದಿದ್ದರೆ ತಿಳಿಸಿ.')),
   } as Tpl<{ steps: Step[]; expert: boolean }>,
   worked: {
     hinglish: () => 'Badhiya! Ab job likhwao: kya badla aur kitna paisa.',

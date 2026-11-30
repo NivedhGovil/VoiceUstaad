@@ -1,6 +1,6 @@
 import type { Customer, FixKey } from '../../../domain/types';
 import { getMachine, getPart } from '../../../lexicon';
-import { capitalize, isFault, machinePhrase, splitFix, type Fmt } from '../../format';
+import { capitalize, isFault, machinePhrase, quietTip, screenOnly, splitFix, type Fmt } from '../../format';
 import type { RecheckNote } from '../../messages';
 import type { MessageTable } from '../types';
 
@@ -131,12 +131,12 @@ export const MESSAGES: MessageTable = {
 
   diagnosis: (f, p) =>
     join(
-      `${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`,
+      screenOnly(`${capitalize(machinePhrase(f, p.machine, p.brand))}, ${faultPhrase(f, p.symptoms)}.`),
       safetyOf(f, p.machine),
       `${p.group.kind === 'brand' ? f.brand(p.group.id) : f.machine(p.group.id)} ના આવા ${f.n(p.total)} જોબમાંથી ${f.n(p.count)} માં ${fixFinding(f, p.fix)}.`,
       recheckLine(f, p.recheck),
-      p.tip && sentence(f, f.local(p.tip)),
-      p.bill !== undefined && `બિલ આશરે ${f.rs(p.bill)}.`,
+      p.tip && sentence(f, f.local(quietTip(p.tip))),
+      p.bill !== undefined && screenOnly(`બિલ આશરે ${f.rs(p.bill)}.`),
     ),
 
   nextFix: (f, p) => join(`તો ${fixCheck(f, p.fix)}. ${fixTally(f, p.fix, p.count, p.total)}`, recheckLine(f, p.recheck)),
