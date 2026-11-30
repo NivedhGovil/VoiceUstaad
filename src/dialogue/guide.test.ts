@@ -103,10 +103,9 @@ describe('cavity light on, turntable not turning: troubleshooting before the Ust
     expect(said(db)).not.toMatch(/1\) HV diode/);
   });
 
-  it('with the internet on, the guide comes first and the internet is searched beside it', () => {
+  it('with the internet on and no shop record, the internet is asked; the guide is its backup', () => {
     const db = tech(createSeed(NOW), PLATE, undefined, true);
-    expect(pending(db)).toMatchObject({ kind: 'guide', round: 1, research: { state: 'searching' } });
-    expect(db.convos[IDS.rohan].messages.at(-2)?.card).toMatchObject({ type: 'guide' });
+    expect(pending(db)?.kind).toBe('web_lookup');
   });
 
   it('in English and Marathi too', () => {

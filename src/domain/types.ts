@@ -360,6 +360,33 @@ export interface LearnedWord {
   addedAt: number;
 }
 
+/** A finished job, told to the owner and to the machine's Ustaad (news, not a request for approval). */
+export interface JobNotice {
+  id: string;
+  jobId: string;
+  /** Who it is for: an owner or the Ustaad. */
+  to: string;
+  at: number;
+  seen: boolean;
+}
+
+/**
+ * The job record by WhatsApp to the owner, sent by itself when a job is done. `status` is what
+ * happened: queued (waiting to go), accepted (WhatsApp took it), failed (with WhatsApp's reason),
+ * not_set_up (Key not set: WHATSAPP_TOKEN), no_phone (the owner has no number).
+ */
+export interface OwnerSend {
+  id: string;
+  jobId: string;
+  to: string;
+  at: number;
+  status: 'queued' | 'accepted' | 'failed' | 'not_set_up' | 'no_phone';
+  reason?: string;
+  request?: SendRequest;
+  /** Unique to this send: a retry never sends it twice. */
+  key: string;
+}
+
 export interface Notice {
   id: string;
   to: string;
@@ -662,7 +689,8 @@ export type TechPending =
   /** The Ustaad's answer has arrived: did it fix it? `needPhotos` once photos have been asked for. */
   | { kind: 'after_answer'; questionId: string; needPhotos?: boolean }
   /** A shop answer was given: did it fix it? `fix` is the fix it named. */
-  | { kind: 'diag_check'; fix?: FixKey; with: 'shop' | 'ustaad' }
+  /** `research`: the internet, searched beside the shop's answer; its answer is added below it. */
+  | { kind: 'diag_check'; fix?: FixKey; with: 'shop' | 'ustaad'; research?: { id: string; state: 'searching' | 'found' | 'failed' } }
   /** It worked: which of the suggested fixes was it? `saying` once "something else" was tapped. */
   | { kind: 'solved_which'; solved: SolvedInfo; saying?: boolean }
   /** The solved job is saved: how much was charged? */
@@ -739,6 +767,10 @@ export interface DB {
   /** Part price list in rupees. */
   prices: Record<PartId, number>;
   notices: Notice[];
+  /** Every finished job, told to the owner and the Ustaad. Older shops have none yet. */
+  jobNotices?: JobNotice[];
+  /** Job records going to the owner by WhatsApp. */
+  outbox?: OwnerSend[];
   convos: Record<string, Conversation>;
   seq: Record<string, number>;
   /**

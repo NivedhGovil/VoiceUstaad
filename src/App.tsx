@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { currentUser, enterScreen, leaveShop, refreshDeliveries, screenShown } from './app/actions';
+import { currentUser, enterScreen, leaveShop, refreshDeliveries, runOutbox, screenShown } from './app/actions';
 import { runtimeConfig } from './store/config';
 import { useUi } from './app/uiState';
 import { dbIn, setDeviceLang, ustaadFor } from './dialogue/core';
@@ -141,12 +141,17 @@ function ShopApp({ db: stored }: { db: DB }) {
   // An internet lookup that is still open: after a reload, or on coming back to
   // this screen, it is asked again or its answer is given.
   const open = convo?.pending as { kind?: string; research?: { state?: string } } | null | undefined;
-  const lookupOpen = open?.kind === 'web_lookup' || (open?.kind === 'guide' && open.research?.state === 'searching');
+  const lookupOpen = open?.kind === 'web_lookup' || ((open?.kind === 'guide' || open?.kind === 'diag_check') && open.research?.state === 'searching');
   const loggedIn = prefs.loggedIn;
   useEffect(() => {
     if (!loggedIn) return;
     if ((screen === 'technician' && (undelivered > 0 || lookupOpen)) || (screen === 'ustaad' && queueWaiting > 0)) enterScreen();
   }, [loggedIn, screen, user.id, undelivered, queueWaiting, lookupOpen]);
+
+  // Job records waiting to go to the owner by WhatsApp go now (after a reload, too).
+  useEffect(() => {
+    if (loggedIn) runOutbox();
+  }, [loggedIn, db.shop.id]);
 
   // WhatsApp's reports (sent, delivered, read, failed) for recent bills, while the app is open.
   // Only when the server has the webhook; otherwise "accepted by WhatsApp" is all that is known.

@@ -7,6 +7,7 @@ import { formatDate } from '../../jobs/outputs';
 import { customersOf, helpDirection, helpTrend, isDone, jobStats, jobsSince, jobTime, periodStart, teamReport, ustaadReport, type Period } from '../../kb/stats';
 import { awaitsUstaad } from '../../kb/kb';
 import { useApp } from '../context';
+import { JobFeed } from '../JobFeed';
 import { Face } from '../faces';
 import { AlertIcon, BadgeIcon, ChevronRight, ClipboardIcon, ClockIcon, HomeIcon, RupeeIcon, StampIcon, StoreIcon, UsersIcon, WrenchIcon } from '../icons';
 import { MachineIcon } from '../machineIcons';
@@ -71,6 +72,9 @@ export function OwnerScreen() {
           <p>{t('own.sub', { shop: shop.name })}</p>
         </div>
       </header>
+
+      {/* Every finished job, as it happens, with its WhatsApp copy's status. */}
+      <JobFeed />
 
       <div className="segmented owner__periods" role="group" aria-label={t('own.period')}>
         {PERIODS.map((p) => (
