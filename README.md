@@ -43,7 +43,7 @@ Three optional features are off until you switch them on, each with your own key
 17. [Wispr Flow](#wispr-flow)
 18. [Known limitations](#known-limitations)
 19. [Future improvements](#future-improvements)
-20. Latest changes, newest first: [The owner's portal, "not fixed yet", +91 only, bigger text](#latest-the-owners-portal-not-fixed-yet-understood-91-only-bigger-text) · [A machine or part from outside the shop's trade](#latest-a-machine-or-part-from-outside-the-shops-trade-is-understood) · [3 seconds to pause, Bolo inside the box](#latest-3-seconds-to-pause-bolo-inside-the-box) · [English first, no AI captions](#latest-english-first-no-ai-captions) · [Full check against the day's requests](#full-check-against-the-days-requests). The *Prompt N* sections further down are the build's log, oldest first; where a later change replaced an earlier one, the later section says so and wins.
+20. Latest changes, newest first: [Corrections and new details change the advice](#latest-corrections-and-new-details-change-the-advice) · [The owner's portal, "not fixed yet", +91 only, bigger text](#latest-the-owners-portal-not-fixed-yet-understood-91-only-bigger-text) · [A machine or part from outside the shop's trade](#latest-a-machine-or-part-from-outside-the-shops-trade-is-understood) · [3 seconds to pause, Bolo inside the box](#latest-3-seconds-to-pause-bolo-inside-the-box) · [English first, no AI captions](#latest-english-first-no-ai-captions) · [Full check against the day's requests](#full-check-against-the-days-requests). The *Prompt N* sections further down are the build's log, oldest first; where a later change replaced an earlier one, the later section says so and wins.
 
 ---
 
@@ -994,6 +994,25 @@ Written for 40 to 50-year-old shop owners, technicians, judges and investors see
 - **Time to read.** Carousels never move on by themselves faster than one card in seven seconds, and after a tap or a swipe they wait twenty seconds before moving again.
 - **Customers from across Gujarat.** The four customer stories are now from Ahmedabad (Hema Shah), Rajkot (Harish Makwana), Vadodara (Meena Barot) and Surat (Sunita Vaghela), still marked as fictional examples with AI-generated portraits.
 - **In the app: how to use it, once.** The first time a technician opens Home, a card shows three steps with big icons: press the yellow Bolo button and say the machine and the problem; listen to and read the answer; when it is done, say one line ("diode badla, 350 rupaye") and the app does the rest. Closed once, it stays closed.
+
+## Latest: corrections and new details change the advice
+
+Before this, the app kept advising on what it first heard. Once an answer had been given, a correction or a new detail was ignored or misread:
+- *"maine Samsung bola tha, LG nahi"* got "samajh nahi aayi".
+- *"aur sparking bhi ho rahi hai"* got "Kaunsi machine hai?".
+- *"RO nahi, geyser…"* and *"microwave nahi, fridge…"* went straight to "send it to the Ustaad?".
+- *"actually paani aa raha hai par khara hai"* got "Yes ya no boliye".
+
+**Now the app keeps a running case and looks up again on the whole case.** The case holds the machine, brand, faults, error code and parts already checked. Each new line is read clause by clause:
+- **Taken back:** "RO nahi", "LG nahi", "not LG". The machine or brand is dropped.
+- **Said instead:** "geyser mein…", "Samsung hai", "maine fridge bola tha". It replaces what was there.
+- **Added:** "aur sparking bhi", "ice bhi jam rahi hai". The fault is added; the machine and brand are kept.
+- **Corrected:** "actually…", "galat…". The fault replaces the old one.
+- **Working:** "compressor chal raha hai", "fan bhi chal raha hai" (the fridge's fan, not a table fan). Those parts are ruled out.
+
+The answer is then looked up again from the shop's records, the guide and the error-code chart, using the whole case. Both lines are kept as the statement, so an internet search or a question to the Ustaad gets the full picture too.
+
+All of this is retrieval over the shop's own knowledge. It needs no key and no outside model. "Chalu nahi hua" and "phir bhi garam nahi" still mean "what was just tried did not work". This works wherever an answer is being worked on: after a shop answer, in the guide (including its yes/no question), after an internet answer, and at "send it to the Ustaad?". Tests: `src/dialogue/refine.test.ts`.
 
 ## Latest: the owner's portal, "not fixed yet" understood, +91 only, bigger text
 
