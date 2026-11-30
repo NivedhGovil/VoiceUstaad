@@ -13,6 +13,8 @@
  *   POST /__next           queue a reply: { status, body } (default: 200, empty transcript)
  *   GET  /__seen           what was sent: fields, key, file type and size
  *   GET  /__audio          the last recording, as sent
+ *   POST /text-to-speech   answers like Sarvam's voices, with a short silent clip
+ *   GET  /__spoken         what was asked to be said: text, language, speaker, model
  *   POST /__reset          forget everything
  */
 import { createServer } from 'node:http';
@@ -21,6 +23,27 @@ const PORT = Number(process.env.PORT ?? 4176);
 let queue = [];
 let seen = [];
 let lastAudio = null;
+let spoken = [];
+
+/** A tenth of a second of silence, as a WAV file, so the page has something real to play. */
+function silence() {
+  const rate = 8000;
+  const samples = rate / 10;
+  const wav = Buffer.alloc(44 + samples * 2);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + samples * 2, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(samples * 2, 40);
+  return wav;
+}
 
 const read = (req) =>
   new Promise((resolve) => {
@@ -53,6 +76,12 @@ createServer(async (req, res) => {
     if (next.delayMs) await new Promise((r) => setTimeout(r, next.delayMs));
     return json(res, next.status, next.body);
   }
+  if (req.method === 'POST' && url === '/text-to-speech') {
+    const body = JSON.parse((await read(req)).toString('utf8'));
+    spoken.push({ key: req.headers['api-subscription-key'] ?? null, ...body });
+    return json(res, 200, { request_id: 'fake-tts', audios: [silence().toString('base64')] });
+  }
+  if (req.method === 'GET' && url === '/__spoken') return json(res, 200, spoken);
   if (req.method === 'POST' && url === '/__next') {
     queue.push(JSON.parse((await read(req)).toString('utf8')));
     return json(res, 200, { queued: queue.length });
@@ -67,6 +96,7 @@ createServer(async (req, res) => {
     queue = [];
     seen = [];
     lastAudio = null;
+    spoken = [];
     return json(res, 200, {});
   }
   json(res, 404, {});

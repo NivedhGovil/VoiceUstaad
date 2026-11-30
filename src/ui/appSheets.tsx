@@ -637,6 +637,15 @@ export function VoiceSheet() {
       </div>
 
       <p className="sheet__label">{t('voice.tts')}</p>
+      {runtimeConfig().tts && (
+        <div className="statusrow" data-testid="tts-sarvam">
+          <div>
+            <strong>Sarvam AI {runtimeConfig().tts?.model}</strong>
+            <span>{t('voice.sarvamVoices')}</span>
+          </div>
+          <StatusChip tone="ok">{t('voice.ok')}</StatusChip>
+        </div>
+      )}
       <div className="statusrow" data-testid="tts-status">
         <div>
           <strong>Browser speech synthesis</strong>
