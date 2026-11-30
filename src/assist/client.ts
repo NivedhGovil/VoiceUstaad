@@ -1,4 +1,5 @@
 import type { DB, TechPending, User, WebResult, WebSource } from '../domain/types';
+import { errorCodeIn } from '../dialogue/guide';
 import { getBrand, getMachine, getPart, getSymptom, tradeOf } from '../lexicon';
 import { ASK_MORE } from '../lexicon/common';
 import { buildLexicon, scan, type Lexicon } from '../nlu/lexindex';
@@ -109,6 +110,8 @@ export function assistRequest(db: DB, user: User, lookup: Lookup) {
     machine: machine?.label.en ?? (lookup.query.machine || 'not identified (see his words)'),
     brand: getBrand(lookup.query.brand)?.name,
     model: modelOf(lookup.statement),
+    // An error code goes as its own field: the cleaned words below keep only known words, which would drop it.
+    code: lookup.query.symptoms.includes('error_code') ? errorCodeIn(lookup.statement) : undefined,
     fault: lookup.query.symptoms.map((id) => getSymptom(id)?.label.en ?? id).join(', ') || 'not clear (see his words)',
     statement: unplaced ? withoutPersonal(lookup.statement, db) : onlyKnownWords(lookup.statement, lex),
     ruledOut: lookup.ruledOut.map((key) => {
