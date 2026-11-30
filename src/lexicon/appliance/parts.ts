@@ -11,8 +11,8 @@ import type { PartDef } from '../types';
 /** "HV", "h v", "high woltage", "एचवी"… in front of a part name, in any script mix (and "HP", as speech mishears it). */
 const HV = [
   'hv', 'h v', 'h.v', 'high voltage', 'high woltage', 'hi voltage', 'एचवी', 'एच वी', 'हाई वोल्टेज', 'એચવી',
-  // Speech engines often hear "HV" as "HP" or "HB"; before a high-voltage part it can only be HV.
-  'hp', 'h p', 'hb', 'एचपी', 'एच पी',
+  // Speech engines often hear "HV" as "HP", "HB" or "HD"; before a high-voltage part it can only be HV.
+  'hp', 'h p', 'hb', 'hd', 'h d', 'एचपी', 'एच पी', 'एचडी',
   'एचव्ही', 'एच व्ही', 'हाय व्होल्टेज', 'ಎಚ್‌ವಿ', 'ಎಚ್ ವಿ', 'ಹೆಚ್‌ವಿ', 'ಹೆಚ್ ವಿ', 'ಹೈ ವೋಲ್ಟೇಜ್',
 ];
 const hv = (names: string[]): string[] => HV.flatMap((prefix) => names.map((name) => `${prefix} ${name}`));

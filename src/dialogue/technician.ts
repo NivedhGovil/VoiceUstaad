@@ -430,11 +430,18 @@ function onConfirmCommand(ctx: Ctx, pending: Extract<TechPending, { kind: 'confi
  * "Diode badal diya phir bhi garam nahi ho raha": a part was tried and the
  * fault is still there. That is a part ruled out, not a finished job.
  */
-const triedInVain = (p: Parsed): string[] => (p.still && p.fix && p.amount === undefined ? [p.fix.part] : []);
+const triedInVain = (p: Parsed): string[] =>
+  // Every part named in a "still not working" line was tried or checked: "magnetron, HV diode badla, phir bhi nahi chala".
+  p.still && p.amount === undefined ? unique([...(p.fix ? [p.fix.part] : []), ...p.parts]) : [];
+
+/** "What should I do?", "ab kya karun?": asking for help, not reporting a finished job. */
+const ASKS_HELP = /\bwhat (should|do|can) i do\b|\bwhat (is|'s) the (solution|fix|problem)\b|\bwhat next\b|\bhow (do|can|should) i (fix|repair)\b|\b(ab|aage|to|toh) kya kar(u|un|oon|en)\b|\bkya karu(n)?\b|\bkya solution\b|\bsolution kya\b|\bab kya\b|क्या करूँ|अब क्या/i;
 
 /** A finished repair or a bill: "HV diode badla, 350 rupaye". */
 const isJobLine = (p: Parsed): boolean =>
-  !triedInVain(p).length && (!!p.fix || !!p.doneAction || (p.amount !== undefined && (p.parts.length > 0 || !!p.machine)));
+  !triedInVain(p).length &&
+  !(p.amount === undefined && ASKS_HELP.test(p.raw)) &&
+  (!!p.fix || !!p.doneAction || (p.amount !== undefined && (p.parts.length > 0 || !!p.machine)));
 
 function fresh(ctx: Ctx, parsed: Parsed): void {
   if (parsed.empty) return noiseReply(ctx);
@@ -561,8 +568,11 @@ const heard = (ctx: Ctx): void => {
 /* Questions                                                           */
 /* ------------------------------------------------------------------ */
 
-function ask(ctx: Ctx, query: QuerySlots, okParts: string[], statement: string): void {
+function ask(ctx: Ctx, queryIn: QuerySlots, okPartsIn: string[], statement: string): void {
   heard(ctx);
+  // What was already checked stays with the case through any question asked first.
+  const okParts = unique([...okPartsIn, ...(queryIn.checked ?? [])]);
+  const query: QuerySlots = okParts.length ? { ...queryIn, checked: okParts } : queryIn;
   if (!query.machine) {
     ctx.convo.pending = { kind: 'ask_machine', query, statement };
     say(ctx, M.askMachine, { tone: 'question', choices: machineChoices(ctx, openJobOf(ctx)?.machine) });
@@ -1124,13 +1134,13 @@ function onClarify(ctx: Ctx, pending: Extract<TechPending, { kind: 'clarify_symp
   const choices = pending.full ? symptomChoices(ctx, machine) : clarifyChoices(ctx, machine);
   if (merged.symptoms.some(isFault)) {
     const statement = [pending.statement, ctx.turn.payload ? '' : ctx.turn.text.trim()].filter(Boolean).join(' — ');
-    ask(ctx, merged, [], statement || pending.statement);
+    ask(ctx, merged, pending.query.checked ?? [], statement || pending.statement);
     return;
   }
   if (parsed.symptoms.length || (parsed.machine && !sameMachine)) {
     // Something was understood but it is still not a fault: ask again.
     pending.query = merged;
-    ask(ctx, merged, [], pending.statement);
+    ask(ctx, merged, pending.query.checked ?? [], pending.statement);
     return;
   }
   // The machine is known; the fault is not. Guess the likeliest fault and ask; the second
@@ -1182,14 +1192,14 @@ function onConfirmGuess(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm
       brand: query.brand,
       symptoms: unique([...query.symptoms, ...pending.guess.symptoms]),
     };
-    return ask(ctx, next, [], pending.statement);
+    return ask(ctx, next, pending.query.checked ?? [], pending.statement);
   }
   // A machine or a fault said, or tapped, in answer: that is the answer.
   if (parsed.machine || parsed.symptoms.length) {
     ctx.convo.noiseTries = 0;
     const machine = parsed.machine ?? pending.guess.machine ?? query.machine;
     const statement = [pending.statement, ctx.turn.payload ? '' : ctx.turn.text.trim()].filter(Boolean).join(' — ');
-    return ask(ctx, { machine, brand: parsed.brand ?? query.brand, symptoms: unique([...query.symptoms, ...parsed.symptoms]) }, [], statement);
+    return ask(ctx, { machine, brand: parsed.brand ?? query.brand, symptoms: unique([...query.symptoms, ...parsed.symptoms]) }, pending.query.checked ?? [], statement);
   }
   const tries = pending.tries + 1;
   if (tries >= 2 || !parsed.no) return confused(ctx, query, pending.statement);
@@ -1237,7 +1247,7 @@ function onAskMachine(ctx: Ctx, pending: Extract<TechPending, { kind: 'ask_machi
   const symptoms = unique([...pending.query.symptoms, ...parsed.symptoms]);
   if (parsed.machine) {
     const statement = [pending.statement, ctx.turn.payload ? '' : ctx.turn.text.trim()].filter(Boolean).join(' — ');
-    ask(ctx, { machine: parsed.machine, brand: parsed.brand ?? pending.query.brand, symptoms }, [], statement);
+    ask(ctx, { machine: parsed.machine, brand: parsed.brand ?? pending.query.brand, symptoms }, pending.query.checked ?? [], statement);
     return;
   }
   const choices = machineChoices(ctx, openJobOf(ctx)?.machine);
