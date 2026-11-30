@@ -129,7 +129,8 @@ export interface SttProvider {
 /**
  * After speech, this long with no speech ends the recording and sends it on.
  * The countdown starts only once speech was heard, and starts again whenever
- * the person speaks. One second: the words then wait on the send button
- * (REVIEW_MS) before going, so there is still time to correct them.
+ * the person speaks. Three seconds, so a technician can pause to look at the
+ * machine or think mid-sentence without being cut off; the words then wait on
+ * the send button (REVIEW_MS) before going, so there is still time to correct them.
  */
-export const END_OF_SPEECH_MS = 1000;
+export const END_OF_SPEECH_MS = 3000;
