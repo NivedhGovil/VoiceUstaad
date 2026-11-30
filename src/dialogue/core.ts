@@ -48,7 +48,8 @@ export function openCtx(source: DB, turn: Turn): Ctx | null {
     db,
     user,
     convo: db.convos[user.id],
-    lang: deviceLang ?? user.lang,
+    // Replies come in the person's answer language, if they chose one; otherwise the app's.
+    lang: user.answerLang ?? deviceLang ?? user.lang,
     lex: buildLexicon(tradeOf(db.shop).id, db.words),
     turn,
     now: turn.now,

@@ -1,3 +1,4 @@
+import { DEFAULT_SPEECH_RATE, getPrefs } from '../../store/prefs';
 import { isExtraLang, type Lang } from '../../domain/types';
 import { LANG_INFO } from '../../i18n/locales/registry';
 
@@ -69,7 +70,7 @@ export function forEnglishVoice(text: string): string {
   return text.replace(/\bUst(a{1,2})d(s?)\b/gi, (_m, _a, plural: string) => `Oostaad${plural}`);
 }
 
-export function speak(text: SpeakText, lang: Lang, callbacks: { onStart?(): void; onEnd?(): void } = {}): SpeakResult {
+export function speak(text: SpeakText, lang: Lang, callbacks: { onStart?(): void; onEnd?(): void } = {}, rate?: number): SpeakResult {
   const s = synth();
   if (!s) {
     callbacks.onEnd?.();
@@ -131,7 +132,7 @@ export function speak(text: SpeakText, lang: Lang, callbacks: { onStart?(): void
     const utterance = new SpeechSynthesisUtterance(sentence);
     if (voice) utterance.voice = voice;
     utterance.lang = voiceLang;
-    utterance.rate = 1;
+    utterance.rate = rate ?? getPrefs().speechRate ?? DEFAULT_SPEECH_RATE;
     utterance.onstart = () => {
       if (!started && mine === generation) {
         started = true;

@@ -107,7 +107,8 @@ function ShopApp({ db }: { db: DB }) {
 
   const convo = db.convos[user.id];
   const talking = prefs.loggedIn && (screen === 'technician' || screen === 'ustaad');
-  const speaker = useSpeaker(db, convo?.messages ?? EMPTY, lang, prefs.muted, talking);
+  // Replies are spoken in the person's answer language, which can differ from the screen's.
+  const speaker = useSpeaker(db, convo?.messages ?? EMPTY, user.answerLang ?? lang, prefs.muted, talking);
 
   const context = useMemo<AppContext>(() => {
     const ustaad = user.role === 'ustaad' ? user : ustaadFor(db, user);

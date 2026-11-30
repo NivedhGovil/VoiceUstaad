@@ -515,6 +515,11 @@ Without `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` the app **sends nothing 
 
 **Tested how.** `server/messaging.test.ts` checks settings, number and content validation, the three calls and their order, the token header, and the error mapping; `src/dialogue/send.test.ts` the whole conversation in Hinglish and Marathi; `e2e/send.spec.ts` the real page and server against a WhatsApp stand-in (`e2e/fake-whatsapp.mjs`), including that nothing reaches WhatsApp before the "yes", a refusal, and the no-key path. **It has not met the real WhatsApp API**: no token was available while it was built.
 
+## Prompt 12: app language and answer language; quicker speech
+
+- **Two languages in ⋯ → My profile.** **App language** is the screen's (buttons, menus, cards; the same setting as ⋯ → Language, kept for the whole phone). **Answer language** is the person's: replies, the voice that speaks them and the language the microphone listens in. "Same as app" is the default; choose another and the screen can stay in English while the answers come in Gujarati, Hindi or any of the six. Kept with the person, so two people on one phone can each have their own.
+- **Speech 8% quicker.** Replies are spoken at 1.08× by default. **My profile → Speaking speed** offers Normal (1.08×) and 0.90×, 0.95×, 1.00×, 1.05×, 1.10×, 1.15×; tapping one says a short line at that speed. Kept for the phone.
+
 ## Prompt 11: three internet tries, said quietly; one safety warning; Ustaad said right
 
 - **Internet: three answers before the Ustaad**, and the app never says how many it tried ("do baar dekh liya" is gone). The same goes for the guided troubleshooting rounds and for "asked twice": the count is kept, not spoken.

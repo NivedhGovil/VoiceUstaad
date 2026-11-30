@@ -27,7 +27,14 @@ export interface Prefs {
   textSize?: TextSize;
   /** The letters the app is written in on this device. */
   font?: FontChoice;
+  /** How fast replies are spoken: 0.90 to 1.15. Unset: 1.08, a little quicker than the voice's own pace. */
+  speechRate?: number;
 }
+
+/** Spoken replies, a little quicker than the voice's own pace. */
+export const DEFAULT_SPEECH_RATE = 1.08;
+/** The steps offered, every 0.05. */
+export const SPEECH_RATES = [0.9, 0.95, 1, 1.05, 1.1, 1.15] as const;
 
 export type TextSize = 'small' | 'normal' | 'large' | 'xl';
 export type FontChoice = 'anek' | 'mukta' | 'system';

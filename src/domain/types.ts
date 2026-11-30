@@ -95,6 +95,11 @@ export interface User {
   ustaadByMachine?: Record<MachineId, string>;
   /** Optional override for the microphone language (BCP-47), e.g. "gu-IN". */
   micLang?: string;
+  /**
+   * The language this person is answered, spoken to and listened to in, when it differs from the
+   * app's language (an English screen, Gujarati replies). Unset: the same as the app.
+   */
+  answerLang?: Lang;
   /** False once someone has left the shop: their history stays, but they are not offered at login. */
   active?: boolean;
 }
