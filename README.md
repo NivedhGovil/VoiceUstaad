@@ -994,6 +994,25 @@ Written for 40 to 50-year-old shop owners, technicians, judges and investors see
 - **Customers from across Gujarat.** The four customer stories are now from Ahmedabad (Hema Shah), Rajkot (Harish Makwana), Vadodara (Meena Barot) and Surat (Sunita Vaghela), still marked as fictional examples with AI-generated portraits.
 - **In the app: how to use it, once.** The first time a technician opens Home, a card shows three steps with big icons: press the yellow Bolo button and say the machine and the problem; listen to and read the answer; when it is done, say one line ("diode badla, 350 rupaye") and the app does the rest. Closed once, it stays closed.
 
+## Full check against the day's requests
+
+Every request of the working day was listed from the conversation and checked. `e2e/requirements.spec.ts` walks through them in a real browser, one test per request, each named with the time it was asked, so the check can be run again at any time:
+
+```bash
+npx playwright test e2e/requirements.spec.ts --trace off
+```
+
+Last full run: type check clean; **1,014 unit tests, 163 browser tests and the 22 request checks all pass**; `npm run loadtest` (50 people at once for 60 s) made 64,880 requests with **0 failed**, the server stayed up (59 MB before, 124 MB at peak) and all 41 saved shops were whole; a fresh clone builds and starts with no `.env` and no keys (`/healthz` 200).
+
+**Still open, said plainly:**
+- **Not run against the real services** (no keys in the build environment): Sarvam listening and voices, internet answers, photo reading and WhatsApp sending are tested against stand-ins in each service's own format.
+- **`docker compose up` itself** could not be run here (no Docker daemon); the same server and build were run directly with Node.
+- **Two phones on one shop**: the last save wins on the server (see Known limitations).
+- **Two tabs on one shop**: a lookup can run twice and a send can be shown as interrupted when it went through.
+- **The next change of the data format** needs a migration written first, or shops already saved on phones would be hidden.
+- **Machine clips on Home** are drawn, moving scenes; real video clips appear only when files are added to `src/assets/clips/`.
+- **Accents and dialects** were checked with typed lines, not with real recordings; North Karnataka and Mangaluru forms in particular should be checked with technicians from there.
+
 ## Load and crash testing: 50 people at once
 
 Two load tests come with the repository, both run against the real server with no API keys:
