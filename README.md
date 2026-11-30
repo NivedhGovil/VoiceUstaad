@@ -2,7 +2,7 @@
 
 **Turning field fixes into shared intelligence.**
 
-> A technician speaks. The shop's verified experience answers. The Ustaad preserves new knowledge. The entire team benefits.
+A technician speaks. The shop's verified experience answers. The Ustaad preserves new knowledge. The entire team benefits.
 
 A junior technician asks about a fault aloud, hears the fix *their own shop* has verified, and logs the job in one sentence. Approved fixes, tips and learned words stay with the shop.
 
