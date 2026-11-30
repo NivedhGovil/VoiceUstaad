@@ -7797,3 +7797,19 @@ details.websources summary::-webkit-details-marker {
   color: var(--muted);
   text-align: center;
 }
+
+/* Safety and security, said in very small print at the foot of the page and the menu. */
+.safenote {
+  margin: 12px 0 0;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.safenote svg {
+  vertical-align: -1px;
+  color: var(--ok);
+}
+.safenote strong {
+  font-weight: 700;
+  color: var(--ink);
+}

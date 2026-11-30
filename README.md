@@ -1010,6 +1010,8 @@ Last full run: type check clean; **1,016 unit tests and 186 browser tests (23 of
 
 **Fixed in this check:** the Docker image copied the server's modules by name and missed `server/speak.mjs` (the spoken-replies module), so a fresh `docker compose up` would have stopped at start. The image now copies every server module, a unit test (`server/dockerfile.test.ts`) fails if any imported module would be missing, and the server was started from exactly the files the image holds.
 
+**Safety and security note.** In very small print at the foot of the landing page and at the bottom of the ⋯ menu, in each language: every repair answer starts with the machine's safety warning, and work that needs a trained hand is marked for the Ustaad; the shop's records stay on the phone and, when saved, on the app's own server, opened only with the shop key (only a scrambled form of the key is kept); API keys never reach the browser; the site blocks outside scripts and being embedded in other sites, limits repeated requests, and has no ads or trackers. A browser test checks the claims against what the server actually sends (Content-Security-Policy, X-Frame-Options) and that no outside script is loaded.
+
 **Still open, said plainly:**
 - **Not run against the real services** (no keys in the build environment): Sarvam listening and voices, internet answers, photo reading and WhatsApp sending are tested against stand-ins in each service's own format.
 - **`docker compose up` itself** could not be run here (no Docker daemon); the same server and build were run directly with Node.
