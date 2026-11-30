@@ -13,11 +13,18 @@ export interface Token {
  * Fold a Roman word to a phonetic key so accent and spelling variants meet:
  *   phuse → fuse,  woltage → voltage,  theek / thik → tik,
  *   ghoom / ghum → gum,  awaaz / awaj → avaj,  kapasitor / capacitor → kapasitor
+ * and the regular habits of regional accents of the same language:
+ *   b for v (Bengali, Odia, Bihari):          inbertar → inverter
+ *   a vowel before "st", "sk" (Hindi belt,
+ *   Punjabi, Gujarati):                       istabilizer / ishtabilizer → stabilizer, iskrew → screw
+ *   -or for -er and the reverse:              moter → motor, invertor → inverter
  */
 export function fold(word: string): string {
   if (!word || /^[\d.]+k?$/.test(word) || word === ',' || word === '₹') return word;
   let s = word;
   s = s.replace(/ph/g, 'f').replace(/w/g, 'v').replace(/z/g, 'j').replace(/q/g, 'k').replace(/x/g, 'ks');
+  // b and v are one sound in many Eastern accents ("bhalb" for valve, "inbertar").
+  s = s.replace(/bh/g, 'b').replace(/b/g, 'v');
   // "ch" is one sound; keep it apart from a bare "c".
   s = s.replace(/chh/g, 'C').replace(/ch/g, 'C').replace(/sh/g, 's');
   s = s.replace(/ck/g, 'k').replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k').replace(/C/g, 'c');
@@ -25,6 +32,10 @@ export function fold(word: string): string {
   s = s.replace(/([gkdtbjp])h/g, '$1');
   s = s.replace(/aa+/g, 'a').replace(/ee+/g, 'i').replace(/ii+/g, 'i').replace(/oo+/g, 'u').replace(/uu+/g, 'u');
   s = s.replace(/([a-z])\1+/g, '$1');
+  // "istabilizer", "iskrew": the vowel some accents put before "st" or "sk" at the start.
+  s = s.replace(/^[ie](?=s[tkp][a-z]{2})/, '');
+  // "-or" and "-er" at the end are said alike ("moter", "invertor").
+  if (s.length >= 5) s = s.replace(/[eo]r$/, 'er');
   return s;
 }
 

@@ -345,3 +345,22 @@ test('speech terms: the owner adds a term for the speech engine, and it is offer
   const offered = await page.evaluate(() => (window as unknown as { __micPhrases: string[][] }).__micPhrases);
   expect(offered[0].slice(0, 3)).toEqual(['yes', 'no', 'thermistor']);
 });
+
+test('a rising sound when the microphone starts listening and a falling one when it stops, as in WhatsApp; they can be turned off', async ({ page }) => {
+  await fakeMic(page, { steps: [{ text: 'LG microwave garam nahi ho raha', final: true }] });
+  await open(page);
+  const cues = () => page.evaluate(() => [...((window as unknown as { __vuEarcons?: string[] }).__vuEarcons ?? [])]);
+  await page.getByTestId('bolo').click();
+  await expect.poll(cues).toContain('start');
+  // After the words and the pause, listening ends: the "done" sound, once, after the start.
+  await expect.poll(cues, { timeout: 10_000 }).toEqual(['start', 'stop']);
+
+  // Turned off in Voice status: no sound next time.
+  await openMenu(page, 'voice');
+  await page.getByTestId('mic-sounds').locator('input').uncheck();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('bolo').click();
+  await page.waitForTimeout(1500);
+  expect(await cues()).toEqual(['start', 'stop']);
+});
+

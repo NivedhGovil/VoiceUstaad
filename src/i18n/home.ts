@@ -353,4 +353,13 @@ export const HOME = {
     'फिक्स दुकानाच्या आधीच्या कामातून येतो, अंदाजाने नाही, आणि बिलात पार्ट, काम, किंमत आणि वॉरंटी लिहिलेले असतात. काही लपवलेले नाही, म्हणून शंकेला जागा कमी.',
     'ಫಿಕ್ಸ್ ಅಂಗಡಿಯ ಹಿಂದಿನ ಕೆಲಸಗಳಿಂದ ಬರುತ್ತದೆ, ಊಹೆಯಿಂದಲ್ಲ, ಮತ್ತು ಬಿಲ್‌ನಲ್ಲಿ ಪಾರ್ಟ್, ಕೆಲಸ, ಬೆಲೆ ಮತ್ತು ವಾರಂಟಿ ಬರೆದಿರುತ್ತದೆ. ಏನೂ ಮುಚ್ಚಿಟ್ಟಿಲ್ಲ, ಹಾಗಾಗಿ ಅನುಮಾನಕ್ಕೆ ಜಾಗ ಕಡಿಮೆ.',
   ],
+  'voice.micSounds': ['Mic ki awaaz', 'माइक की आवाज़', 'Microphone sounds', 'માઇકનો અવાજ', 'माइकचा आवाज', 'ಮೈಕ್ ಸದ್ದು'],
+  'voice.micSounds.body': [
+    'Sunna shuru ho toh chhoti chadhti awaaz, ruke toh utarti awaaz (aur phone halka sa kaanpe), WhatsApp jaisa.',
+    'सुनना शुरू हो तो छोटी चढ़ती आवाज़, रुके तो उतरती आवाज़ (और फ़ोन हल्का सा काँपे), WhatsApp जैसा।',
+    'A short rising sound when it starts listening, a falling one when it stops (and a light buzz on the phone), as in WhatsApp.',
+    'સાંભળવાનું શરૂ થાય ત્યારે નાનો ચડતો અવાજ, અટકે ત્યારે ઊતરતો અવાજ (અને ફોન હળવો ધ્રૂજે), WhatsApp જેવું.',
+    'ऐकायला सुरुवात झाली की छोटा चढता आवाज, थांबले की उतरता आवाज (आणि फोन हलका कंप), WhatsApp सारखे.',
+    'ಕೇಳಲು ಶುರುವಾದಾಗ ಸಣ್ಣ ಏರುವ ಸದ್ದು, ನಿಂತಾಗ ಇಳಿಯುವ ಸದ್ದು (ಫೋನ್ ಸ್ವಲ್ಪ ಕಂಪಿಸುತ್ತದೆ), WhatsApp ಹಾಗೆ.',
+  ],
 } as const satisfies Record<string, Six>;

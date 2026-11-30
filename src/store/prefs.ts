@@ -8,6 +8,8 @@ export interface Prefs {
   screen: 'home' | 'technician' | 'ustaad' | 'records' | 'setup';
   /** Spoken replies off. */
   muted: boolean;
+  /** The short sounds when the microphone starts and stops listening. On unless turned off. */
+  micSounds?: boolean;
   /** The sample row above the text box is open. */
   samplesOpen: boolean;
   /**
@@ -42,7 +44,7 @@ export type FontChoice = 'anek' | 'mukta' | 'system';
 export const TEXT_SCALE: Record<TextSize, number> = { small: 0.86, normal: 0.93, large: 1.04, xl: 1.15 };
 
 const KEY = 'voice-ustaad:prefs:v1';
-const DEFAULTS: Prefs = { loggedIn: false, screen: 'technician', muted: false, samplesOpen: false, noiseFilter: false, textSize: 'small' };
+const DEFAULTS: Prefs = { loggedIn: false, screen: 'technician', muted: false, micSounds: true, samplesOpen: false, noiseFilter: false, textSize: 'small' };
 
 let prefs: Prefs | null = null;
 const listeners = new Set<() => void>();

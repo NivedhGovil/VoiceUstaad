@@ -623,6 +623,13 @@ export function VoiceSheet() {
           <small>{t('voice.noiseFilter.body')}</small>
         </span>
       </label>
+      <label className="checkrow" data-testid="mic-sounds">
+        <input type="checkbox" checked={prefs.micSounds !== false} onChange={(e) => setPrefs({ micSounds: e.target.checked })} />
+        <span>
+          <strong>{t('voice.micSounds')}</strong>
+          <small>{t('voice.micSounds.body')}</small>
+        </span>
+      </label>
 
       <p className="sheet__label">{t('voice.flow')}</p>
       <p className="sheet__text">{t('voice.flow.body')}</p>
