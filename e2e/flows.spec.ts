@@ -207,7 +207,9 @@ test('teaching a word by voice, and it survives a refresh', async ({ page }) => 
   await say(page, 'pankho dheere chal raha hai');
   await expectReply(page, /Fan ke aise 3 mein se 3 mein capacitor kharab nikla\./);
 
+  // The demo starts again from the landing page after a refresh; what was taught is still there.
   await page.reload();
+  await login(page, 'u_rohan');
   await page.getByTestId('nav-records').click();
   await page.getByTestId('tab-dictionary').click();
   await expect(page.getByTestId('word-row')).toContainText('pankho matlab fan');
@@ -224,8 +226,10 @@ test('everything is still there after a refresh', async ({ page }) => {
   await say(page, JOB);
   await answer(page, 'Yes');
   await expectReply(page, 'Ho gaya. Bill tayyar hai.');
+  // The demo starts again from the landing page after a refresh; the conversation is still there.
   await page.reload();
-  await expectReply(page, 'Ho gaya. Bill tayyar hai.');
+  await login(page, 'u_rohan');
+  await expect(replies(page).filter({ hasText: 'Ho gaya. Bill tayyar hai.' })).toHaveCount(1);
   await expect(page.getByTestId('job-done-card')).toContainText('Shah ji · LG microwave');
   await expect(page.getByTestId('open-job')).toHaveCount(0);
 });

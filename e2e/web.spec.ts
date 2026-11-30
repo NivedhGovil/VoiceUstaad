@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { answer, captureSpeech, expectReply, open, replies, say, spokenLines } from './helpers';
+import { answer, captureSpeech, expectReply, open, replies, say, spokenLines, login } from './helpers';
 
 /**
  * Internet answers, in the browser. The server's reply is scripted here, the
@@ -152,7 +152,9 @@ test('a reload while it searches: the search is asked again by itself', async ({
   await open(page);
   await say(page, 'IFB microwave mein sparking');
   await expectReply(page, SEARCHING);
+  // The demo starts again from the landing page; back in, the search is asked again by itself.
   await page.reload();
+  await login(page, 'u_rohan');
   await expect(page.getByTestId('web-card')).toBeVisible();
   await expectReply(page, /Internet se mila, shop ka pakka record nahi: Sparking aksar jali hui mica sheet se hoti hai\./);
   expect(sent).toHaveLength(2);

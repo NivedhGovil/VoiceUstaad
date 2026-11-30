@@ -31,9 +31,9 @@ test('in the demo shop, the login portal: name from a list, no password', async 
   await expect(page.getByTestId('screen-technician')).toBeVisible();
   await expect(page.getByTestId('user-chip')).toContainText('Rohan');
 
-  // Still logged in after a refresh.
+  // The demo has no one's profile to return to: a refresh starts again on the landing page.
   await page.reload();
-  await expect(page.getByTestId('screen-technician')).toBeVisible();
+  await expect(page.getByTestId('welcome')).toBeVisible();
 });
 
 test('a fridge question goes to the fridge Ustaad, a microwave question to the microwave Ustaad', async ({ page }) => {

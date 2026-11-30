@@ -227,9 +227,23 @@ function entryOf(db: DB): ShopEntry {
   return { id: db.shop.id as string, name: db.shop.name, demo: !!db.shop.demo, createdAt: db.shop.createdAt ?? db.seededAt, city: db.shop.city || undefined, lastOpenedAt: Date.now() };
 }
 
+/**
+ * The demo is open in this tab only, and never saved as "the open shop": a
+ * reload, or the app opened in another tab, starts again on the landing page,
+ * because the demo has no one's profile to return to. A real shop opens where
+ * it was left. (An index saved by an earlier build with the demo open is read
+ * as no shop open.)
+ */
+let demoHere = false;
+const activeIdNow = (): string | null => {
+  if (demoHere) return DEMO_SHOP_ID;
+  const { activeId } = getIndex();
+  return activeId === DEMO_SHOP_ID ? null : activeId;
+};
+
 /** The open shop, or null when none is open (the welcome page shows). */
 export function getActive(): DB | null {
-  const { activeId } = getIndex();
+  const activeId = activeIdNow();
   if (!activeId) return null;
   if (state && stateId === activeId) return state;
   let db = parseDB(load(shopKey(activeId)));
@@ -273,7 +287,7 @@ export function update(change: (db: DB) => DB): void {
 
 /** The shops this device holds. */
 export const listShops = (): ShopEntry[] => getIndex().shops;
-export const activeShopId = (): string | null => getIndex().activeId;
+export const activeShopId = (): string | null => activeIdNow();
 
 /** Store a new shop in its own slot and open it. */
 export function addShop(db: DB): void {
@@ -288,6 +302,15 @@ export function addShop(db: DB): void {
 /** Open another shop on this device. */
 export function openShop(id: string): void {
   if (!getIndex().shops.some((s) => s.id === id)) return;
+  if (id === DEMO_SHOP_ID) {
+    // Opened in this tab only: see activeIdNow.
+    demoHere = true;
+    state = null;
+    stateId = null;
+    emit();
+    return;
+  }
+  demoHere = false;
   writeIndex({ shops: getIndex().shops.map((s) => (s.id === id ? { ...s, lastOpenedAt: Date.now() } : s)), activeId: id });
   state = null;
   stateId = null;
@@ -296,17 +319,18 @@ export function openShop(id: string): void {
 
 /** Remember who logged in last on this device, for the welcome page and the login portal. */
 export function noteLogin(userId: string, name: string): void {
-  const id = stateId ?? getIndex().activeId;
+  const id = stateId ?? activeIdNow();
   if (!id) return;
   writeIndex({ ...getIndex(), shops: getIndex().shops.map((s) => (s.id === id ? { ...s, lastUserId: userId, lastUserName: name, lastOpenedAt: Date.now() } : s)) });
   emit();
 }
 
 /** The open shop's entry on this device. */
-export const activeEntry = (): ShopEntry | undefined => getIndex().shops.find((s) => s.id === getIndex().activeId);
+export const activeEntry = (): ShopEntry | undefined => getIndex().shops.find((s) => s.id === activeIdNow());
 
 /** Close the open shop: the welcome page shows, and every shop stays as it was. */
 export function closeShop(): void {
+  demoHere = false;
   writeIndex({ ...getIndex(), activeId: null });
   state = null;
   stateId = null;
@@ -341,6 +365,7 @@ export function removeShop(id: string): void {
   drop(shopKey(id));
   const shops = getIndex().shops.filter((s) => s.id !== id);
   const activeId = getIndex().activeId === id ? null : getIndex().activeId;
+  if (id === DEMO_SHOP_ID) demoHere = false;
   writeIndex({ shops, activeId });
   if (stateId === id) {
     state = null;

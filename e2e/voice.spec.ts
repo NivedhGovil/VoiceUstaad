@@ -271,8 +271,9 @@ test('mic: one tap changes the language it listens in', async ({ page }) => {
   await sendHeard(page);
   await expectReply(page, 'Display band hai, ya light chalu hai par garam nahi ho raha?');
   expect(await page.evaluate(() => (window as unknown as { __micStarts: string[] }).__micStarts)).toEqual(['gu-IN']);
-  // The choice is kept with the person.
+  // The choice is kept with the person, after a refresh too.
   await page.reload();
+  await login(page, 'u_rohan');
   await expect(page.getByTestId('mic-lang')).toHaveText('Mic: ગુજરાતી');
 });
 

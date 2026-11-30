@@ -1,4 +1,5 @@
 import { ACTS, actDone, goAct, nextMove, runMove, startStory, stopStory, useStory } from '../app/story';
+import { webAvailable } from '../assist/client';
 import { capitalize, fixDone, makeFmt } from '../i18n/format';
 import { nextFix } from '../kb/kb';
 import { IDS } from '../store/seed';
@@ -28,6 +29,8 @@ export function StoryPanel() {
     const detail = d && top ? t('story.answer.detail', { count: top.count, total: d.total, fix: capitalize(fixDone(makeFmt(lang, 'show'), top.fix)) }) : '';
     body = t('story.answer.b', { detail });
   }
+  // Without the server's key there is no search to show: the act says so plainly.
+  if (act === 'internet' && !webAvailable()) body = `${body} ${t('story.internet.off')}`;
 
   return (
     <section className="story" data-testid="story" data-act={finished ? 'finale' : act} data-done={done ? 'yes' : 'no'} aria-live="polite">
@@ -45,7 +48,13 @@ export function StoryPanel() {
         {move && (
           <button type="button" className="story__do" onClick={() => runMove(move)} data-testid="story-do">
             <PlayIcon size={14} />
-            {move.kind === 'switch' ? t('story.switch', { name: move.name }) : move.kind === 'records' ? t('story.records') : t('story.say', { text: move.text })}
+            {move.kind === 'switch'
+              ? t('story.switch', { name: move.name })
+              : move.kind === 'records'
+                ? t(move.section === 'technicians' ? 'story.open.team' : 'story.records')
+                : move.kind === 'sheet'
+                  ? t(`story.open.${move.what}` as UiKey)
+                  : t('story.say', { text: move.text })}
           </button>
         )}
         {!finished && (

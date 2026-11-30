@@ -177,7 +177,7 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
   const left = composer.maxMs - composer.elapsedMs;
 
   return (
-    <div className={`dock${hero ? ' dock--hero' : ''}${listening || processing ? ' dock--slim' : ''}`} data-phase={state} data-testid="dock">
+    <div className={`dock${listening || processing ? ' dock--slim' : ''}`} data-phase={state} data-testid="dock" data-empty={hero ? 'yes' : undefined}>
       {/* While he speaks, the panel shrinks to the recording line and the text box, so the screen stays visible. */}
       {!!choices?.length && !listening && !processing && (
         <div className={answersClass(choices)} role="group" aria-label={t('answer.label')} data-testid="answers">
@@ -192,31 +192,6 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
               {liveLabel(choice, lang)}
             </button>
           ))}
-        </div>
-      )}
-
-      {samples.length > 0 && !listening && !processing && (
-        <div className="samples" data-testid="samples">
-          <button
-            type="button"
-            className="samples__toggle"
-            aria-expanded={prefs.samplesOpen}
-            onClick={() => setPrefs({ samplesOpen: !prefs.samplesOpen })}
-            title={t('src.sample.title')}
-          >
-            <PlayIcon size={12} />
-            {t('samples.toggle')}
-            <ChevronDown size={14} className={prefs.samplesOpen ? 'rot180' : ''} />
-          </button>
-          {prefs.samplesOpen && (
-            <div className="samples__row">
-              {samples.map((sample) => (
-                <button key={sample} type="button" className="sample" onClick={() => composer.runSample(sample)} title={t('src.sample.title')}>
-                  {sample}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       )}
 
@@ -266,6 +241,20 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
           <i />
         </span>
         <span className="status__text">{t(statusKey)}</span>
+        {/* Sample lines fold into this line, so they cost no height until opened. */}
+        {samples.length > 0 && !listening && !processing && (
+          <button
+            type="button"
+            className="samples__toggle"
+            aria-expanded={prefs.samplesOpen}
+            onClick={() => setPrefs({ samplesOpen: !prefs.samplesOpen })}
+            title={t('src.sample.title')}
+          >
+            <PlayIcon size={11} />
+            {t('samples.short')}
+            <ChevronDown size={12} className={prefs.samplesOpen ? 'rot180' : ''} />
+          </button>
+        )}
         {composer.text && composer.source !== 'typed' && <SourceBadge source={composer.source} engine={composer.heard?.engineLabel} />}
         {speaker.speaking && composer.phase === 'idle' && (
           <button type="button" className="status__stop" onClick={speaker.stop} data-testid="stop-speaking">
@@ -288,6 +277,18 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
           </button>
         )}
       </div>
+
+      {samples.length > 0 && prefs.samplesOpen && !listening && !processing && (
+        <div className="samples" data-testid="samples">
+          <div className="samples__row">
+            {samples.map((sample) => (
+              <button key={sample} type="button" className="sample" onClick={() => composer.runSample(sample)} title={t('src.sample.title')}>
+                {sample}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="composer">
         <div className="composer__box">
@@ -348,8 +349,9 @@ export function Composer({ composer, speaker, choices, replyTo, samples, hero, m
           data-testid="bolo"
         >
           <span className="bolo__rings" aria-hidden="true" />
-          {listening ? <StopIcon size={hero ? 40 : 30} /> : <MicIcon size={hero ? 40 : 30} />}
-          <span className="bolo__label">{listening ? t('bolo.stop') : t('bolo')}</span>
+          {listening ? <StopIcon size={22} /> : <MicIcon size={24} />}
+          {/* Like a chat app: a small round button; the word stays for screen readers. */}
+          <span className="bolo__label sr-only">{listening ? t('bolo.stop') : t('bolo')}</span>
         </button>
       </div>
     </div>

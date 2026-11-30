@@ -10,7 +10,7 @@ import { setCurrency } from './i18n/format';
 import { isPersistent, useActiveDB } from './store/db';
 import { langFor, usePrefs } from './store/prefs';
 import { useSpeaker } from './voice/useSpeaker';
-import { DemoSheet, HowSheet, MenuSheet, PersonSheet, ProfileSheet, HomeSheet, ResetSheet, ShopSheet, UsersSheet, VoiceSheet } from './ui/appSheets';
+import { DemoSheet, HowSheet, MenuSheet, PersonSheet, ProfileSheet, HomeSheet, ResetSheet, ShopSheet, UsersSheet, VoiceSheet, LangSheet, DisplaySheet } from './ui/appSheets';
 import { startStory, stopStory, useStory } from './app/story';
 import { BottomNav } from './ui/BottomNav';
 import { StoryPanel } from './ui/Story';
@@ -209,6 +209,8 @@ function ShopApp({ db }: { db: DB }) {
         <BottomNav screen={screen} />
 
         {sheet?.type === 'menu' && <MenuSheet />}
+        {sheet?.type === 'lang' && <LangSheet />}
+        {sheet?.type === 'display' && <DisplaySheet />}
         {sheet?.type === 'users' && <UsersSheet />}
         {sheet?.type === 'profile' && <ProfileSheet key={`profile-${user.id}`} />}
         {sheet?.type === 'person' && <PersonSheet key={`person-${sheet.userId ?? sheet.role ?? 'new'}`} userId={sheet.userId} role={sheet.role} />}

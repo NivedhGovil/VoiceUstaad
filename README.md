@@ -515,6 +515,14 @@ Without `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` the app **sends nothing 
 
 **Tested how.** `server/messaging.test.ts` checks settings, number and content validation, the three calls and their order, the token header, and the error mapping; `src/dialogue/send.test.ts` the whole conversation in Hinglish and Marathi; `e2e/send.spec.ts` the real page and server against a WhatsApp stand-in (`e2e/fake-whatsapp.mjs`), including that nothing reaches WhatsApp before the "yes", a refusal, and the no-key path. **It has not met the real WhatsApp API**: no token was available while it was built.
 
+## Prompt 10: a cleaner screen, settings in the menu, and a fuller demo
+
+- **Language on the landing page, then in the ⋯ menu.** The landing page keeps the language box in its header, next to the logo. Inside a shop the header shows the logo and shop again, and the ⋯ menu starts with **Language** (the whole app changes), then **Text size and font**, then sound.
+- **Text size and font, per phone.** Small, Normal, Large or Extra large scale the whole interface (Normal is a little smaller than before); the font can be Anek (the original), Mukta (rounder, Hindi and Marathi script included) or the phone's own font. Both are bundled or built into the phone, so nothing is fetched from elsewhere.
+- **A chat-style bottom bar.** No more big Speak button taking 40% of the screen: a text box with a small round mic in the corner, like a chat app. Tap it, speak, see the words, and it sends after 3 seconds (or tap to change them). Answer buttons are smaller, and the sample lines fold into the status line until opened. While speaking, the bar is one recording line plus the text box.
+- **The demo always starts on the landing page.** The demo is open in the current tab only: a refresh, or the app opened in another tab, goes back to the landing page (the demo's records are kept). A real shop still opens where it was left.
+- **The guided story has fifteen acts.** After the original eight: the **WhatsApp bill**, the **account and warranty entry**, **no record? the two common causes first**, **"it worked" saves the job by itself**, **the internet search** (with no key on the server it says so plainly), **the Ustaad looks over his technicians** (Records → Technicians) and **language, text size and font** in the menu. Each act is ticked only when the app shows it happened.
+
 ## Prompt 9: remembers shops, adds people, records what is solved, talks like a person
 
 - **The phone remembers its shops.** The landing page lists every shop opened on this phone, newest first, with its city, when it was last opened and who was last in, and a button **Continue as Gitaben** that opens the shop as that person in one tap (**Someone else** opens the login portal with that person already chosen). The login portal also starts on whoever was last in.

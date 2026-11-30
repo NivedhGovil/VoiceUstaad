@@ -23,7 +23,16 @@ export interface Prefs {
    * person's own language, as before anyone chose one.
    */
   lang?: Lang;
+  /** How big everything is drawn on this device. */
+  textSize?: TextSize;
+  /** The letters the app is written in on this device. */
+  font?: FontChoice;
 }
+
+export type TextSize = 'small' | 'normal' | 'large' | 'xl';
+export type FontChoice = 'anek' | 'mukta' | 'system';
+/** Each size as a scale of the whole interface. "Normal" is a little smaller than the first design. */
+export const TEXT_SCALE: Record<TextSize, number> = { small: 0.86, normal: 0.93, large: 1.04, xl: 1.15 };
 
 const KEY = 'voice-ustaad:prefs:v1';
 const DEFAULTS: Prefs = { loggedIn: false, screen: 'technician', muted: false, samplesOpen: false, noiseFilter: false };
@@ -61,6 +70,12 @@ export function resetPrefs(): void {
 }
 
 function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** Be told whenever a preference changes. */
+export function subscribePrefs(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
