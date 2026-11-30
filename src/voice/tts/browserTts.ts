@@ -60,6 +60,15 @@ let generation = 0;
  * Speak a reply. Sentences are queued one by one because desktop Chrome cuts
  * a single long utterance after about fifteen seconds.
  */
+/**
+ * An English voice reads "Ustaad" as "uh-stad". Spelt the way it is said in
+ * India ("oos-taad"), it comes out close to the real word. Only what is
+ * spoken changes; the screen keeps "Ustaad".
+ */
+export function forEnglishVoice(text: string): string {
+  return text.replace(/\bUst(a{1,2})d(s?)\b/gi, (_m, _a, plural: string) => `Oostaad${plural}`);
+}
+
 export function speak(text: SpeakText, lang: Lang, callbacks: { onStart?(): void; onEnd?(): void } = {}): SpeakResult {
   const s = synth();
   if (!s) {
@@ -94,7 +103,7 @@ export function speak(text: SpeakText, lang: Lang, callbacks: { onStart?(): void
     }
   } else if (lang === 'en') {
     voice = englishVoice();
-    content = text.en;
+    content = forEnglishVoice(text.en);
     voiceLang = voice?.lang ?? 'en-IN';
   } else {
     const hi = hindiVoice();
@@ -106,7 +115,7 @@ export function speak(text: SpeakText, lang: Lang, callbacks: { onStart?(): void
       voiceLang = hi?.lang ?? 'hi-IN';
     } else {
       voice = englishVoice();
-      content = text.en || text.hi;
+      content = forEnglishVoice(text.en || text.hi);
       voiceLang = voice?.lang ?? 'en-IN';
       fallback = true;
     }

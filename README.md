@@ -82,7 +82,7 @@ Speaking is not a feature here; it is the only way in. Greasy hands, a multimete
 | Records Portal | All jobs, Verified knowledge, **Knowledge map**, Pending approvals, Technicians, Finance, **Customers**, Shop dictionary; search, filters, date ranges, sorting, detail pages; every figure from one stats module, and the job tiles follow the filters |
 | Shop Knowledge Map | Machine → fault → fix → the jobs, technicians and approver behind it, or part → where it fixed things; verified and waiting jobs counted apart; built from the shop's own jobs |
 | Owner impact | Jobs completed, open, verified fixes, questions answered from shop knowledge vs. sent to the Ustaad, repeat visits, busiest technicians, commonest faults: counted, never estimated. Time saved is not shown, because it is not measured |
-| Guided story | Eight acts in the demo shop, on the real app: the problem, a spoken question, the shop's answer, a gap, the Ustaad's decision, the knowledge kept, another technician benefiting, the job finished |
+| Guided story | Fifteen acts in the demo shop, on the real app: the problem, a spoken question, the shop's answer, a gap, the Ustaad's decision, the knowledge kept, another technician benefiting, the job finished, the WhatsApp bill, the account and warranty, the two common causes, "it worked" saving the job, the internet search, the Ustaad's view of his team, and the language and text settings |
 | Any shop | Four-step onboarding, nine shop types, the shop's own equipment and words, several shops per device, a labelled demo shop that resets on its own |
 
 ## Demo for judges: three minutes
@@ -94,7 +94,7 @@ docker compose up
 Open **http://localhost:8080** (a phone-sized window, or full desktop: on a wide screen the dashboard sits beside the conversation).
 
 1. **Explore the demo shop** (marked *Sample data*). Every person, job and record in it is sample data, and a banner says so on every screen.
-2. Tap **Guided story** in the banner. It resets the demo (never a real shop) and walks eight acts. Each act has one button that does one visible thing in the real app: switch person, open Records, or send a sample line, which the conversation labels **Sample** (never shown as heard speech). Speak or type the line yourself instead if you like. An act is ticked only when the records show it happened.
+2. Tap **Guided story** in the banner. It resets the demo (never a real shop) and walks fifteen acts. Each act has one button that does one visible thing in the real app: switch person, open Records, or send a sample line, which the conversation labels **Sample** (never shown as heard speech). Speak or type the line yourself instead if you like. An act is ticked only when the records show it happened.
 3. **Act 3** is the core idea: the green box says *"Shop ke 11 milte-julte verified job mein se 9 mein yahi nikla"*, who approved the fix, and **Kyun? 11 job dekho** lists the jobs.
 4. **Act 4**: the IFB microwave sparking has no record, so the app does not send it straight to the Ustaad: it shows the two common causes, asks one question, and offers Rameshbhai only after two rounds that did not find it (the story's button answers "Nahi bana" for you). **Act 5**: Rameshbhai approves Rohan's proposed fix and answers the sparking question. **Act 7**: Imran asks the same thing later and gets Rameshbhai's answer at once. *One technician's experience becomes knowledge the whole shop can use.*
 5. Then try: **Records → Gyaan ka naksha** (the Knowledge Map); log in as **Owner** (Hasmukhbhai) for the impact panel; say *"is hafte kitne job poore hue"*; on the Ustaad screen tap **Aur jaankari maango**.
@@ -273,7 +273,7 @@ The Bolo button no longer needs a second tap. After the person has spoken, **3 s
 - **Android no longer cuts a sentence at the first pause.** The engine is started again, keeping what was heard, until the person taps Stop.
 - **Raw and tidied transcripts are kept apart.** Each spoken line stores exactly what the engine returned (`heard.raw`) beside what was sent. The tidied text only rejoins names the engine split (`L G micro wave` → `LG microwave`), applies spelling corrections the shop confirmed (`megnetron` → `magnetron`), and writes Indian digits as 0–9 (`src/nlu/normalizeTranscript.ts`). Nothing is translated or added. **Original transcript** under a line shows the raw text, which engine heard it, and whether it was edited.
 - **The shop's speech terms.** Records → Dictionary → *Words for speech recognition*: the owner or an Ustaad adds parts, brands and abbreviations (`thermistor`, `PCB`, `HV diode`). They are offered to the engine first, before the trade's own parts, brands and machines.
-- **Spoken replies** skip web addresses, code and markup symbols, and stop after five sentences (the safety line always comes first, so it is never the part cut). Every reply has a replay button.
+- **Spoken replies** skip web addresses, code and markup symbols, and stop after five sentences (the safety line always comes first, so it is never the part cut). Every reply has a replay button. An English voice says **"Ustaad" the Indian way** (spoken as "Oostaad", shown as "Ustaad"), and prefers an Indian English voice (en-IN) when the phone has one. In every other language the word is written and spoken in that language's script (उस्ताद, ઉસ્તાદ, ಉಸ್ತಾದ್).
 
 ### The engines
 
@@ -354,7 +354,7 @@ One deliberate tightening, always in the safe direction: at least one of the sha
 
 Other safeguards:
 
-- The machine's **safety warning is spoken before any guidance**, and shown first on the card. Machines with high voltage inside also show "Sirf trained technician kholein. Shak ho toh Rameshbhai se poochho.", naming that machine's Ustaad. Warnings are short reminders; the app gives no step-by-step procedures for charged components.
+- The machine's **safety warning is spoken before any guidance**, and shown first on the card, **once per machine in a conversation**: later replies on the same machine (the next fix, the Ustaad's answer, another internet answer) leave it out of the words and the card, for twelve hours. Another machine, or another technician, gets its own first warning. Machines with high voltage inside also show "Sirf trained technician kholein. Shak ho toh Rameshbhai se poochho.", naming that machine's Ustaad. Warnings are short reminders; the app gives no step-by-step procedures for charged components.
 - Every card says: "Ye pichhle kaam ka record hai, guarantee nahi."
 - Pending and rejected fixes are stored but are structurally excluded from counts: verification is derived from the fix record's status, not copied onto jobs.
 - **The main risk is that the app repeats what was done, not what worked.** A job counts when it is logged, not when the machine stays fixed. So repeat visits are counted against each fix, and a fix with two goes back to the Ustaad. Until he decides, the fix is still named with its counts and the caution is spoken with it; hiding it would only push the next fix, often the costlier part, to the front on a handful of jobs.
@@ -370,7 +370,7 @@ Other safeguards:
 Asked by the project owner after a demo where "light on, plate not rotating" on a microwave went straight to Rameshbhai. Now the order is (`src/dialogue/guide.ts`, `src/kb/guide.ts`):
 
 1. **The shop's own records first.** Verified jobs as above, then anything related in the shop's history: earlier job cards on the same machine with the same fault (approved or not, marked as such) and that customer's earlier visits. These are shown as leads, never as counted answers.
-2. **The two most common causes.** From the built-in troubleshooting guide: for each machine and fault, the commonest causes in order, each with how to check it and what to do (e.g. microwave, plate not rotating: the coupler under the plate, then the turntable motor, then the roller ring). Parts already ruled out are skipped. The card is marked **"Troubleshooting guide, not this shop's record"** and is never counted as shop knowledge. High-voltage, gas and mains steps say they are for the Ustaad. With [internet answers](#internet-answers-optional) on, two internet answers take this place.
+2. **The two most common causes.** From the built-in troubleshooting guide: for each machine and fault, the commonest causes in order, each with how to check it and what to do (e.g. microwave, plate not rotating: the coupler under the plate, then the turntable motor, then the roller ring). Parts already ruled out are skipped. The card is marked **"Troubleshooting guide, not this shop's record"** and is never counted as shop knowledge. High-voltage, gas and mains steps say they are for the Ustaad. With [internet answers](#internet-answers-optional) on, up to three internet answers take this place. Messages never say how many rounds or searches were made (*Wajah abhi pakdi nahi gayi. Ab Ustaad ki madad lete hain.*).
 3. **It worked:** the conversation ends there and the job is logged as usual, the fault carried over.
 4. **It did not:** one targeted question that splits the causes ("Kya motor ki awaaz aati hai?"), then the next round of checks based on the answer.
 5. **Two rounds that did not find it:** only then the offer to send it to the Ustaad, with everything already checked listed in the question (`…coupler, turntable motor check ho chuka hai`). "Send it to Rameshbhai" works at any point.
@@ -396,7 +396,7 @@ Off by default. The project owner asked for this after the first version: when t
 
 - **The key was the problem.** On the deployment where search "did not work at all", no `INTERNET_ANSWERS_API_KEY` was set, so search was off; the app now says so on the "no confirmed record" card in every language, and offers the Ustaad.
 - **Pages are read, not only listed.** The request now has two server tools: web search, then web fetch, which opens the one or two most useful results so the answer rests on what the pages say. Pages that were opened are listed as sources right after the cited ones; a page that could not be opened is not a source.
-- **Two answers, then the Ustaad.** "Nahi bana" after the first internet answer sends it back to the internet once more, saying the first suggestion did not fix it. After the second answer the app says so and offers to send the question to the Ustaad for that machine (*Internet par do baar dekh liya… Rameshbhai ko bhejun?*). "Send it to Rameshbhai" works at any point.
+- **Three answers, then the Ustaad, without counting out loud.** "Nahi bana" after an internet answer sends it back to the internet, saying the last suggestion did not fix it, up to three answers. After the third that does not work, the app simply offers the Ustaad for that machine (*Iska pakka record nahi hai. Rameshbhai ko bhejoon?*). It never tells the technician how many searches or checks it made; it keeps that count to itself. "Send it to Rameshbhai" works at any point.
 
 ### When the app is not sure: guess, ask, then search
 
@@ -404,7 +404,7 @@ The app no longer says it "could not tell the machine or the fault" when it hear
 
 - **Machine heard, fault not** ("microwave kharab hai", then "microwave mein dikkat hai" or "pata nahi"): it guesses the commonest fault for that machine in the shop's own records and asks: *Microwave samajh gaya, par dikkat pakki nahi samjhi. Mera andaaza: garam nahi ho raha (shop mein microwave ki sabse aam dikkat). Yahi hai?* with Yes/No and the machine's faults as buttons.
 - **Nothing placed:** a word that sounds like a machine is guessed and asked about (*Kya aap microwave ki baat kar rahe ho?*); a fault heard without a machine asks only for the machine.
-- **Asked twice and still not sure:** with internet answers on, it stops asking and searches with what it has: the machine if known, and his own words, with the names of the shop's people and customers and anything like a phone number taken out (*Do baar poochh kar bhi pakka nahi samjha, isliye jo bola usse internet par dhoondh raha hoon*). Two internet answers that do not help lead to the Ustaad. With internet answers off, it says so and shows the machine's faults as buttons, with a button to send it to the Ustaad.
+- **Asked twice and still not sure:** with internet answers on, it stops asking and searches with what it has: the machine if known, and his own words, with the names of the shop's people and customers and anything like a phone number taken out (*Pakka nahi samjha, isliye jo bola usse internet par dhoondh raha hoon*). Three internet answers that do not help lead to the Ustaad. With internet answers off, it says so and shows the machine's faults as buttons, with a button to send it to the Ustaad.
 - **Machine buttons** list the commonest first: AC, Fridge, Microwave, TV, RO, Washing machine, Vacuum cleaner, Laptop, Mobile (after the machine of the job in hand). Appliance shops now also understand the vacuum cleaner (weak suction) and the laptop and mobile with their own faults (not charging, hanging, screen, network…); a bare "phone" stays a phone call.
 - **Internet search needs `INTERNET_ANSWERS_API_KEY`.** Without it, none of the searching above happens, and the app says so.
 - **Every answer** names its sources as clickable links, is marked as internet and never as shop knowledge, gives a number only when a page publishes it from real data (whose figure, how many cases), and ends with what is uncertain.
@@ -515,9 +515,17 @@ Without `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` the app **sends nothing 
 
 **Tested how.** `server/messaging.test.ts` checks settings, number and content validation, the three calls and their order, the token header, and the error mapping; `src/dialogue/send.test.ts` the whole conversation in Hinglish and Marathi; `e2e/send.spec.ts` the real page and server against a WhatsApp stand-in (`e2e/fake-whatsapp.mjs`), including that nothing reaches WhatsApp before the "yes", a refusal, and the no-key path. **It has not met the real WhatsApp API**: no token was available while it was built.
 
+## Prompt 11: three internet tries, said quietly; one safety warning; Ustaad said right
+
+- **Internet: three answers before the Ustaad**, and the app never says how many it tried ("do baar dekh liya" is gone). The same goes for the guided troubleshooting rounds and for "asked twice": the count is kept, not spoken.
+- **The safety warning once per machine** in a conversation (words and card), not on every reply.
+- **"Ustaad" in English** is spoken the Indian way; in other languages it is in their own script, including the fallback when no Ustaad is named.
+- **The brand** "Voice Ustaad" shows in full beside the logo on every phone width, in plain white.
+- **Hinglish "Next"** in the guided story reads **Aage**.
+
 ## Prompt 10: a cleaner screen, settings in the menu, and a fuller demo
 
-- **Language on the landing page, then in the ⋯ menu.** The landing page keeps the language box in its header, next to the logo. Inside a shop the header shows the logo and shop again, and the ⋯ menu starts with **Language** (the whole app changes), then **Text size and font**, then sound.
+- **Language on the landing page, then in the ⋯ menu.** The landing page keeps the language box in its header, next to the logo. Inside a shop the header shows the logo and **"Voice Ustaad" in full on every phone width** (on the narrowest phones the person chip shows only the initial to make room), and the ⋯ menu starts with **Language** (the whole app changes), then **Text size and font**, then sound.
 - **Text size and font, per phone.** Small, Normal, Large or Extra large scale the whole interface (Normal is a little smaller than before); the font can be Anek (the original), Mukta (rounder, Hindi and Marathi script included) or the phone's own font. Both are bundled or built into the phone, so nothing is fetched from elsewhere.
 - **A chat-style bottom bar.** No more big Speak button taking 40% of the screen: a text box with a small round mic in the corner, like a chat app. Tap it, speak, see the words, and it sends after 3 seconds (or tap to change them). Answer buttons are smaller, and the sample lines fold into the status line until opened. While speaking, the bar is one recording line plus the text box.
 - **The demo always starts on the landing page.** The demo is open in the current tab only: a refresh, or the app opened in another tab, goes back to the landing page (the demo's records are kept). A real shop still opens where it was left.
@@ -865,7 +873,7 @@ Added for the hackathon build (Prompt 4):
 
 | What | Verified by |
 |------|-------------|
-| Technician → Ustaad → verified knowledge → another technician | Guided-story browser test (eight acts, each ticked from the records); unit tests for the question, approval and answer reuse |
+| Technician → Ustaad → verified knowledge → another technician | Guided-story browser test (fifteen acts, each ticked from the records); unit tests for the question, approval and answer reuse |
 | Spoken commands, role rules, read-back before changes | `src/dialogue/commands.test.ts` (18 tests) and browser tests |
 | Statistics consistent with the records, and following filters | `src/kb/stats.test.ts` (12 tests) |
 | Answer provenance, evidence line, lifecycle, "no record" card | Unit and browser tests |

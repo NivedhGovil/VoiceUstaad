@@ -409,10 +409,10 @@ describe('when Rameshbhai is free', () => {
     expect(replies(db, IDS.ramesh)).toEqual(['Pakka ho gaya. Rohan ko bhej diya.', 'Abhi koi sawaal ya naya fix baaki nahi hai.']);
     expect(db.questions[0]).toMatchObject({ status: 'answered', answer: { text: 'Mica sheet jal gayi hogi, badal do', by: IDS.ramesh } });
 
-    // Rohan hears it.
+    // Rohan hears it. He was warned when he first asked, so the warning is not repeated.
     const rohan = technicianEnter(db, IDS.rohan, tick());
     expect(messages(rohan, IDS.rohan).map((m) => m.text)).toContain(
-      'Jawab aa gaya. IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do.',
+      'Jawab aa gaya. IFB microwave, sparking. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do.',
     );
     // Whoever asks next hears it too, with the safety warning first.
     const imran = tech(db, 'IFB microwave mein sparking ho rahi hai', IDS.imran);

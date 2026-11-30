@@ -67,7 +67,7 @@ describe('cavity light on, turntable not turning: troubleshooting before the Ust
     );
     expect(pending(db)).toMatchObject({ kind: 'guide', round: 2 });
     db = tech(db, 'Nahi bana', FAILED);
-    expect(db.convos[IDS.rohan].messages.at(-2)?.text).toBe('Do round dekh liye, wajah nahi mili. Ab Ustaad ki madad lete hain.');
+    expect(db.convos[IDS.rohan].messages.at(-2)?.text).toBe('Wajah abhi pakdi nahi gayi. Ab Ustaad ki madad lete hain.');
     expect(said(db)).toBe('Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
     db = tech(db, 'yes');
     // The Ustaad sees what was already checked.

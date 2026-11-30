@@ -12,7 +12,7 @@ import { answer, expectReply, login, replies, say, throughGuide } from './helper
 test.describe.configure({ timeout: 90_000 });
 
 const KEYED = process.env.E2E_KEYED_URL ?? 'http://localhost:4174';
-const ANSWERED = 'Jawab aa gaya. IFB microwave, sparking. Plug nikaalo, capacitor discharge karo. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do.';
+const ANSWERED = 'Jawab aa gaya. IFB microwave, sparking. Rameshbhai ka jawab: Mica sheet jal gayi hogi, badal do.';
 
 /** A real small JPEG, drawn in the page. */
 async function jpeg(page: Page): Promise<Buffer> {
@@ -38,7 +38,7 @@ async function askAndAnswer(page: Page, web: boolean): Promise<void> {
   if (web) {
     await expect(replies(page).last()).toHaveText(/Na bane toh bolo, Rameshbhai ko bhej dunga\.$/);
     await answer(page, 'Nahi bana');
-    await expectReply(page, /^Internet par do baar dekh liya\./);
+    await expect(page.getByTestId('web-card')).toHaveCount(2);
     await answer(page, 'Rameshbhai ko bhejo');
     await expectReply(page, 'Iska pakka record nahi hai. Rameshbhai ko bhejoon?');
   } else {

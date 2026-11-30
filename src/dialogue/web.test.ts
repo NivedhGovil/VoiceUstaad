@@ -162,16 +162,15 @@ describe('talking it through', () => {
     expect(lookup(db).ruledOut).toEqual(['replace:mica_sheet']);
     db = internet(db, { text: 'Toh waveguide ke aas-paas jala hua paint dekho' });
     // A second answer is shorter: no need to repeat the machine and the warning.
-    const msgs = db.convos[IDS.rohan].messages;
-    const second = msgs.at(-2) as Message;
+    const second = last(db);
     expect(second.text).toBe(
       'Internet se mila, shop ka pakka record nahi: Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
     );
     // The pages from the first answer are still shown when the second brings none.
     expect(second.card).toMatchObject({ type: 'web_answer', sources: SOURCES });
-    // Two internet answers is the limit: the Ustaad is offered in so many words, with the buttons.
-    expect(said(db)).toBe('Internet par do baar dekh liya. Isse kaam na bane toh Rameshbhai se poochhna hi sahi rahega. Kaam bana, ya Rameshbhai ko bhejun?');
-    expect(last(db).choices?.length).toBeGreaterThan(0);
+    // The app keeps count of its searches to itself: no message says how many were made.
+    expect(db.convos[IDS.rohan].messages.some((m) => /do baar|teen baar|two (internet )?searches/i.test(m.text))).toBe(false);
+    expect(second.choices?.length).toBeGreaterThan(0);
   });
 
   it('"band ho gaya" is not "it worked"', () => {
@@ -196,9 +195,10 @@ describe('talking it through', () => {
   });
 });
 
-describe('when it does not help: the internet once more, then the standard line and the Ustaad', () => {
-  // Two internet answers on this fault, neither of which fixed it.
-  const answeredTwice = () => internet(tech(answered(), 'nahi bana'), { text: 'Toh waveguide ke aas-paas jala hua paint dekho' });
+describe('when it does not help: the internet again, then the standard line and the Ustaad', () => {
+  // Three internet answers on this fault, none of which fixed it.
+  const answeredThrice = () =>
+    internet(tech(internet(tech(answered(), 'nahi bana'), { text: 'Toh waveguide ke aas-paas jala hua paint dekho' }), 'nahi bana'), { text: 'Toh stirrer motor dekho' });
 
   it.each([
     ['Nahi bana', undefined],
@@ -221,8 +221,8 @@ describe('when it does not help: the internet once more, then the standard line 
     ['Nahi bana', undefined],
     ['no', undefined],
     ['Nahi bana', { kind: 'web_failed' } as Payload],
-  ])('"%s" after the second answer: the standard offer, and nothing is sent until "yes"', (line, payload) => {
-    const db = tech(answeredTwice(), line, IDS.rohan, payload);
+  ])('"%s" after the third answer: the standard offer, and nothing is sent until "yes"', (line, payload) => {
+    const db = tech(answeredThrice(), line, IDS.rohan, payload);
     expect(said(db)).toBe(NO_RECORD);
     expect(last(db).choices?.map((choice) => choice.label)).toEqual(['Yes', 'No']);
     expect(db.questions).toHaveLength(0);
@@ -283,8 +283,9 @@ describe('when it does not help: the internet once more, then the standard line 
       'Samsung fridge, awaaz aa rahi hai. Plug nikaalo. Internet se mila, shop ka pakka record nahi: Condenser fan ki blade dekho. Kaam bane toh batao. Na bane toh bolo, Mukeshbhai ko bhej dunga.',
     );
     expect(last(db).choices?.at(-1)?.label).toBe('Mukeshbhai ko bhejo');
-    // The first "nahi bana" gets the internet once more; after the second answer, the fridge Ustaad.
+    // "Nahi bana" gets the internet again; after the third answer, the fridge Ustaad.
     db = internet(tech(db, 'nahi bana'), { text: 'Fan motor ki bearing dekho' });
+    db = internet(tech(db, 'nahi bana'), { text: 'Compressor mounting dekho' });
     expect(said(tech(db, 'nahi bana'))).toBe('Iska pakka record nahi hai. Mukeshbhai ko bhejoon?');
   });
 });
@@ -457,6 +458,7 @@ describe('replies stay in the person’s language', () => {
     // The first "it did not work" gets the internet once more; after the second answer, the Ustaad.
     expect(said(tech(db, 'it did not work'))).toBe('Looking further on the internet.');
     db = internet(tech(db, 'it did not work'), { text: 'Check the waveguide cover.' });
+    db = internet(tech(db, 'it did not work'), { text: 'Check the stirrer motor.' });
     expect(said(tech(db, 'it did not work'))).toBe('There is no confirmed record for this. Shall I send it to Rameshbhai?');
   });
 });

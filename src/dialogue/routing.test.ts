@@ -47,7 +47,8 @@ describe('the Ustaad varies by product', () => {
     db = as(db, IDS.mukesh, 'yes');
     db = technicianEnter(db, IDS.rohan, tick());
     expect(said(db)).toBe(
-      'Jawab aa gaya. Samsung fridge, awaaz aa rahi hai. Plug nikaalo. Mukeshbhai ka jawab: Condenser fan check karo, blade ghis gayi hogi.',
+      // The safety line was given when he first asked about this fridge.
+      'Jawab aa gaya. Samsung fridge, awaaz aa rahi hai. Mukeshbhai ka jawab: Condenser fan check karo, blade ghis gayi hogi.',
     );
     // Asking again says who already has it, by name.
     const again = tech(tech(tech(seed(), FRIDGE_Q), 'yes'), FRIDGE_Q, IDS.imran);

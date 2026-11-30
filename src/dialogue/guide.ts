@@ -200,12 +200,12 @@ export const GUIDE_MSG = {
     kn: () => 'ಒಳ್ಳೆಯದು! ಈಗ ಕೆಲಸ ದಾಖಲಿಸಿ: ಏನು ಬದಲಿಸಿದಿರಿ ಮತ್ತು ಎಷ್ಟು ಹಣ.',
   } as Tpl<void>,
   exhausted: {
-    hinglish: () => 'Do round dekh liye, wajah nahi mili. Ab Ustaad ki madad lete hain.',
-    hi: () => 'दो राउंड देख लिए, वजह नहीं मिली। अब उस्ताद की मदद लेते हैं।',
-    en: () => 'That is two rounds without finding the cause. Time to ask the Ustaad.',
-    gu: () => 'બે રાઉન્ડ જોઈ લીધા, કારણ ન મળ્યું. હવે ઉસ્તાદની મદદ લઈએ.',
-    mr: () => 'दोन फेऱ्या पाहिल्या, कारण सापडले नाही. आता उस्तादांची मदत घेऊ.',
-    kn: () => 'ಎರಡು ಸುತ್ತು ನೋಡಿದೆವು, ಕಾರಣ ಸಿಗಲಿಲ್ಲ. ಈಗ ಉಸ್ತಾದ್ ಸಹಾಯ ಪಡೆಯೋಣ.',
+    hinglish: () => 'Wajah abhi pakdi nahi gayi. Ab Ustaad ki madad lete hain.',
+    hi: () => 'वजह अभी पकड़ी नहीं गई। अब उस्ताद की मदद लेते हैं।',
+    en: () => 'The cause is not clear yet. Time to ask the Ustaad.',
+    gu: () => 'કારણ હજુ પકડાયું નથી. હવે ઉસ્તાદની મદદ લઈએ.',
+    mr: () => 'कारण अजून सापडले नाही. आता उस्तादांची मदत घेऊ.',
+    kn: () => 'ಕಾರಣ ಇನ್ನೂ ಸಿಗಲಿಲ್ಲ. ಈಗ ಉಸ್ತಾದ್ ಸಹಾಯ ಪಡೆಯೋಣ.',
   } as Tpl<void>,
 };
 

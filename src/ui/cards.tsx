@@ -138,7 +138,7 @@ export function SafetyBox({ machine }: { machine?: string }) {
   );
 }
 
-export function DiagnosisCard({ d }: { d: Diagnosis }) {
+export function DiagnosisCard({ d, noSafety }: { d: Diagnosis; noSafety?: boolean }) {
   const { db, lang, t } = useApp();
   const [open, setOpen] = useState(false);
   const f = makeFmt(lang, 'show');
@@ -168,7 +168,7 @@ export function DiagnosisCard({ d }: { d: Diagnosis }) {
         </span>
       </header>
 
-      <SafetyBox machine={d.machine} />
+      {!noSafety && <SafetyBox machine={d.machine} />}
 
       {fromJobs && d.group && top && (
         <div className="provline" data-testid="provenance-evidence">
@@ -309,7 +309,7 @@ export function Lifecycle({ at, rejected, lang }: { at: Stage; rejected?: boolea
 }
 
 /** The shop has nothing verified for this fault: say so plainly, and show where it goes next. */
-export function NoRecordCard({ machine, symptoms, webOff }: { machine: string; symptoms: string[]; webOff?: 'not_set_up' | 'offline' }) {
+export function NoRecordCard({ machine, symptoms, webOff, noSafety }: { machine: string; symptoms: string[]; webOff?: 'not_set_up' | 'offline'; noSafety?: boolean }) {
   const { lang, t } = useApp();
   const f = makeFmt(lang, 'show');
   return (
@@ -328,7 +328,7 @@ export function NoRecordCard({ machine, symptoms, webOff }: { machine: string; s
           {t(webOff === 'offline' ? 'web.off.offline' : 'web.off.notSetUp')}
         </p>
       )}
-      <SafetyBox machine={machine} />
+      {!noSafety && <SafetyBox machine={machine} />}
       <Lifecycle at="escalate" />
     </section>
   );
@@ -623,7 +623,7 @@ export function WordCard({ wordId }: { wordId: string }) {
  * purpose: no counts, no "verified", the pages it came from, and a plain
  * note that it is not the shop's record.
  */
-export function WebAnswerCard({ machine, brand, symptoms, sources }: { machine: string; brand?: string; symptoms: string[]; sources: WebSource[] }) {
+export function WebAnswerCard({ machine, brand, symptoms, sources, noSafety }: { machine: string; brand?: string; symptoms: string[]; sources: WebSource[]; noSafety?: boolean }) {
   const { lang, t, ustaadNameFor } = useApp();
   const f = makeFmt(lang, 'show');
   const host = (url: string): string => {
@@ -644,7 +644,7 @@ export function WebAnswerCard({ machine, brand, symptoms, sources }: { machine: 
           {capitalize(machinePhrase(f, machine, brand))} · {faultPhrase(f, symptoms)}
         </span>
       </header>
-      <SafetyBox machine={machine} />
+      {!noSafety && <SafetyBox machine={machine} />}
       {sources.length > 0 && (
         <div className="websources">
           <span className="websources__label">{t('web.sources')}</span>
@@ -666,7 +666,7 @@ export function WebAnswerCard({ machine, brand, symptoms, sources }: { machine: 
 }
 
 /** Guided troubleshooting: what to check, marked as the shop's unconfirmed records or general guidance. */
-function GuideCard({ card }: { card: Extract<Card, { type: 'guide' }> }) {
+function GuideCard({ card, noSafety }: { card: Extract<Card, { type: 'guide' }>; noSafety?: boolean }) {
   const { lang, t } = useApp();
   const f = makeFmt(lang, 'show');
   return (
@@ -690,7 +690,7 @@ function GuideCard({ card }: { card: Extract<Card, { type: 'guide' }> }) {
           </li>
         ))}
       </ol>
-      <SafetyBox machine={card.machine} />
+      {!noSafety && <SafetyBox machine={card.machine} />}
     </section>
   );
 }
@@ -730,9 +730,9 @@ function SendCard({ card }: { card: Extract<Card, { type: 'send' }> }) {
 export function MessageCard({ card, message, forUstaad }: { card: Card; message: Message; forUstaad?: boolean }) {
   switch (card.type) {
     case 'web_answer':
-      return <WebAnswerCard machine={card.machine} brand={card.brand} symptoms={card.symptoms} sources={card.sources} />;
+      return <WebAnswerCard machine={card.machine} brand={card.brand} symptoms={card.symptoms} sources={card.sources} noSafety={message.noSafety} />;
     case 'diagnosis':
-      return <DiagnosisCard d={card.diagnosis} />;
+      return <DiagnosisCard d={card.diagnosis} noSafety={message.noSafety} />;
     case 'job_draft':
       return <JobDraftCard draft={card.draft} />;
     case 'job_done':
@@ -749,11 +749,11 @@ export function MessageCard({ card, message, forUstaad }: { card: Card; message:
     case 'results':
       return <ResultsCard rows={card.rows} open={card.open} />;
     case 'no_record':
-      return <NoRecordCard machine={card.machine} symptoms={card.symptoms} webOff={card.webOff} />;
+      return <NoRecordCard machine={card.machine} symptoms={card.symptoms} webOff={card.webOff} noSafety={message.noSafety} />;
     case 'send':
       return <SendCard card={card} />;
     case 'guide':
-      return <GuideCard card={card} />;
+      return <GuideCard card={card} noSafety={message.noSafety} />;
     default:
       return null;
   }

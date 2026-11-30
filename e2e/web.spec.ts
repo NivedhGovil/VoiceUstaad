@@ -72,25 +72,30 @@ test('no record in the shop: it searches the internet, says so, and shows where 
 });
 
 test('a back-and-forth, and then the standard line when it still does not work', async ({ page }) => {
-  const sent = await internet(page, [{ text: MICA, sources: SOURCES }, { text: 'Toh waveguide ke aas-paas jala hua paint dekho' }]);
+  const sent = await internet(page, [
+    { text: MICA, sources: SOURCES },
+    { text: 'Toh waveguide ke aas-paas jala hua paint dekho' },
+    { text: 'Toh stirrer motor dekho' },
+  ]);
   await open(page);
   await say(page, 'IFB microwave mein sparking');
   await expect(page.getByTestId('web-card')).toHaveCount(1);
 
   await say(page, 'mica sheet theek hai, ab kya dekhun');
   await expectReply(page, 'Internet par aur dekh raha hoon.');
-  await expect(replies(page).nth(-2)).toHaveText(
+  await expectReply(
+    page,
     'Internet se mila, shop ka pakka record nahi: Toh waveguide ke aas-paas jala hua paint dekho. Kaam bane toh batao. Na bane toh bolo, Rameshbhai ko bhej dunga.',
   );
-  // Two internet answers: the Ustaad is offered in so many words.
-  await expectReply(page, 'Internet par do baar dekh liya. Isse kaam na bane toh Rameshbhai se poochhna hi sahi rahega. Kaam bana, ya Rameshbhai ko bhejun?');
   expect(sent[1].turns).toEqual([
     { role: 'assistant', text: MICA },
     { role: 'technician', text: 'mica sheet theek hai, ab kya dekhun' },
   ]);
   expect(sent[1].ruledOut).toEqual(['mica sheet']);
 
-  // Still not fixed: the brief's own line, and nothing is sent until "yes".
+  // Not fixed: one more search (the app keeps its count to itself), then the brief's own line.
+  await answer(page, 'Nahi bana');
+  await expectReply(page, /Toh stirrer motor dekho\. Kaam bane toh batao\./);
   await answer(page, 'Nahi bana');
   await expectReply(page, NO_RECORD);
   await say(page, 'haan');
@@ -102,7 +107,7 @@ test('a back-and-forth, and then the standard line when it still does not work',
   await page.getByTestId('nav-ustaad').click();
   await answer(page, 'No');
   await expectReply(page, 'Rohan ka sawaal: IFB microwave mein sparking. mica sheet check ho chuka hai.');
-  await expect(page.getByTestId('question-web').last()).toContainText('Toh waveguide ke aas-paas jala hua paint dekho');
+  await expect(page.getByTestId('question-web').last()).toContainText('Toh stirrer motor dekho');
 });
 
 test('it worked: the job is saved by itself, and its fix still waits for the Ustaad', async ({ page }) => {
@@ -211,10 +216,11 @@ test('offline: no search is attempted', async ({ page, context }) => {
   expect(sent).toHaveLength(0);
 });
 
-test('machine said, fault not clear: a guess first, then the internet, then the Ustaad after two answers', async ({ page }) => {
+test('machine said, fault not clear: a guess first, then the internet, then the Ustaad after three answers', async ({ page }) => {
   const sent = await internet(page, [
     { text: 'Microwave mein aksar HV fuse ya door switch kharab hota hai. Pehle door switch ki continuity dekho', sources: SOURCES },
     { text: 'Toh HV fuse dekho, capacitor discharge karke' },
+    { text: 'Toh door switch ka wire dekho' },
   ]);
   await open(page);
   await say(page, 'microwave kharab hai');
@@ -227,7 +233,11 @@ test('machine said, fault not clear: a guess first, then the internet, then the 
   await expect(page.getByTestId('web-card')).toHaveCount(1);
   expect(sent[0]).toMatchObject({ machine: 'microwave', fault: 'not clear (see his words)' });
   await expect(page.getByTestId('web-card').getByTestId('web-source').first()).toHaveAttribute('href', /^https:\/\//);
-  // A second answer that does not help: the Ustaad is offered.
+  // Answers that do not help: the internet again, and after the third, the Ustaad, without any count said.
   await answer(page, 'Nahi bana');
-  await expectReply(page, /^Internet par do baar dekh liya\./);
+  await expectReply(page, /HV fuse dekho/);
+  await answer(page, 'Nahi bana');
+  await expectReply(page, /door switch ka wire dekho/);
+  await answer(page, 'Nahi bana');
+  await expectReply(page, NO_RECORD);
 });
