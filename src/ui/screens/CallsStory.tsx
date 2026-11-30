@@ -85,7 +85,7 @@ export function CallsStory({ t }: { t: T }) {
           <CheckIcon size={14} /> {t('lp.calls.app')}
         </button>
       </div>
-      <div className={`calls__frames calls__frames--${side}`} key={side} data-side={side} data-testid="calls-frames">
+      <div className={`calls__frames calls__frames--${side}`} key={side} data-side={side} data-testid="calls-frames" tabIndex={0} role="group" aria-label={t(side === 'phone' ? 'lp.calls.phone' : 'lp.calls.app')}>
         {frames.map((f, i) => {
           const src = personaPhoto(`${f.who}-scene`);
           return (

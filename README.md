@@ -1002,7 +1002,13 @@ Every request of the working day was listed from the conversation and checked. `
 npx playwright test e2e/requirements.spec.ts --trace off
 ```
 
-Last full run: type check clean; **1,014 unit tests, 163 browser tests and the 22 request checks all pass**; `npm run loadtest` (50 people at once for 60 s) made 64,880 requests with **0 failed**, the server stayed up (59 MB before, 124 MB at peak) and all 41 saved shops were whole; a fresh clone builds and starts with no `.env` and no keys (`/healthz` 200).
+Last full run: type check clean; **1,016 unit tests and 186 browser tests (23 of them the request checks, including a Kannada speaker answered in Kannada by microphone) all pass**; `npm run loadtest` (50 people at once for 60 s) made 64,880 requests with **0 failed**, the server stayed up (59 MB before, 124 MB at peak) and all 41 saved shops were whole; a fresh clone builds and starts with no `.env` and no keys (`/healthz` 200).
+
+**Quality sweep** (a phone-sized browser, all six languages, the landing page and every app screen and menu sheet): no untranslated text or raw text keys, no sideways scrolling, no broken images, no console errors, and no serious or critical accessibility problems by the axe WCAG 2 A/AA rules (the answer "Yes" button and one small label were darkened for contrast, and every swipe row can now be reached with the keyboard). **First load**, with a phone-speed processor: about 1.5 s on fast 4G and 3.7 s on slow 4G; the app's script is about 490 KB compressed, sent gzipped and cached for a year (the page itself is always checked, so a new version shows on the next load).
+
+**Which version is this?** The foot of the landing page and the bottom of the ⋯ menu show the build: its commit and when it was built (UTC). Set `BUILD_COMMIT` when building without git (as in Docker) to show the commit there too.
+
+**Fixed in this check:** the Docker image copied the server's modules by name and missed `server/speak.mjs` (the spoken-replies module), so a fresh `docker compose up` would have stopped at start. The image now copies every server module, a unit test (`server/dockerfile.test.ts`) fails if any imported module would be missing, and the server was started from exactly the files the image holds.
 
 **Still open, said plainly:**
 - **Not run against the real services** (no keys in the build environment): Sarvam listening and voices, internet answers, photo reading and WhatsApp sending are tested against stand-ins in each service's own format.
