@@ -15,7 +15,7 @@ import { tradeOf } from '../lexicon';
 import { buildLexicon, hasTag, scan } from '../nlu/lexindex';
 import { foldKey, tokenize, words as wordTokens } from '../nlu/normalize';
 import { isValidUpiId } from '../store/config';
-import { addShop, closeShop, getActive, getDB, openDemo, openShop, removeShop, resetDemo, update } from '../store/db';
+import { addShop, closeShop, getActive, getDB, noteLogin, openDemo, openShop, removeShop, resetDemo, update } from '../store/db';
 import { missingSetup, newCatalogItem, newShop, newShopId, type PersonDraft, type ShopProfile } from '../store/newShop';
 import { getPrefs, resetPrefs, setPrefs, type Prefs } from '../store/prefs';
 import { DEMO_SHOP_ID, emptyConversation } from '../store/seed';
@@ -40,6 +40,8 @@ export function setUpShop(profile: ShopProfile, ustaad: PersonDraft | null, tech
   const db = newShop(profile, ustaad, technicians, now, newShopId(now), incomplete);
   addShop(db);
   setCurrency(db.shop.currency);
+  const me = db.users.find((u) => u.id === db.currentUserId);
+  if (me) noteLogin(me.id, me.name);
   setPrefs({ loggedIn: true, screen: 'technician' });
 }
 
@@ -55,6 +57,13 @@ export function switchShop(id: string): void {
   openShop(id);
   setCurrency(getActive()?.shop.currency);
   setPrefs({ loggedIn: false, screen: 'technician' });
+}
+
+/** Open a shop on this device and carry on as the person who was last in, if they still work there. */
+export function continueShop(id: string, userId?: string): void {
+  switchShop(id);
+  const db = getActive();
+  if (userId && db?.users.some((u) => u.id === userId && u.active !== false)) login(userId);
 }
 
 /** Back to the welcome page, to set up or choose another shop. Every shop stays as it is. */
@@ -260,7 +269,11 @@ export function switchUser(userId: string): void {
     if (db.currentUserId === userId) return db;
     return becoming(db, user);
   });
-  if (role) setPrefs({ loggedIn: true, screen: homeScreen(role) });
+  if (role) {
+    const who = getActive()?.users.find((u) => u.id === userId);
+    if (who) noteLogin(who.id, who.name);
+    setPrefs({ loggedIn: true, screen: homeScreen(role) });
+  }
   enterScreen();
 }
 
@@ -295,6 +308,8 @@ export function login(userId: string, ustaadByMachine?: Record<string, string>):
     return becoming(next, user);
   });
   if (!role) return;
+  const who = getActive()?.users.find((u) => u.id === userId);
+  if (who) noteLogin(who.id, who.name);
   setPrefs({ loggedIn: true, screen: homeScreen(role) });
   enterScreen();
 }
@@ -498,6 +513,13 @@ export function savePerson(input: PersonInput): SavePersonResult {
     return settle(next);
   });
   return result;
+}
+
+/** Add someone new from the login portal; returns their id, or null when no name was given. */
+export function addPerson(name: string, role: 'technician' | 'ustaad', lang: Lang): string | null {
+  const before = new Set(getDB().users.map((u) => u.id));
+  if (savePerson({ name, role, lang }) !== 'ok') return null;
+  return getDB().users.find((u) => !before.has(u.id))?.id ?? null;
 }
 
 /** Say which Ustaad covers a machine. */

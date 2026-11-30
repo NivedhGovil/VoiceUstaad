@@ -1,5 +1,5 @@
 import type {
-  Choice, DB, Diagnosis, FixKey, FixRecord, Job, JobDraft, Payload, Question, QuerySlots, TechPending, Turn, WebResult,
+  Choice, DB, Diagnosis, FixKey, FixRecord, Job, JobDraft, Payload, Question, QuerySlots, SolvedInfo, TechPending, Turn, WebResult,
   WebSource, WebTurn,
   SendDraft,
 } from '../domain/types';
@@ -20,6 +20,8 @@ import {
 import { askDrumFault, askDrumPart, readDrum, readDrumVague } from './drum';
 import { GUESS, guessFault, guessMachine } from './guess';
 import { onAfterAnswer, PHOTO, workedChoices } from './photos';
+import { SOLVED, SOLVED_HOW, SOLVED_LABEL } from './solved';
+import { CHAT, detectChat, type ChatIntent } from './chat';
 import { firstRound, GUIDE_MSG, guideFor, guideSteps, machineSafety, probeText, shopLeads } from './guide';
 import { detectSend, onConfirmSend, onSendWhichJob, sayStillSending, startSend } from './send';
 import { answerCommand, askToConfirm, commandCancelled, detectCommand, paymentSaved, refuseCommand } from './commands';
@@ -95,6 +97,7 @@ function machineInPlay(pending: TechPending | null): string | undefined {
 function expects(pending: TechPending | null): 'part' | 'machine' | undefined {
   if (!pending) return undefined;
   if (pending.kind === 'ask_machine') return 'machine';
+  if (pending.kind === 'solved_which') return 'part';
   if (pending.kind !== 'fix_field' && pending.kind !== 'job_missing') return undefined;
   if (pending.field === 'part' || pending.field === 'fix') return 'part';
   return pending.field === 'machine' ? 'machine' : undefined;
@@ -102,7 +105,7 @@ function expects(pending: TechPending | null): 'part' | 'machine' | undefined {
 
 function wantsAmount(pending: TechPending | null): boolean {
   if (!pending) return false;
-  if (pending.kind === 'confirm_amount') return true;
+  if (pending.kind === 'confirm_amount' || pending.kind === 'solved_amount') return true;
   return (pending.kind === 'fix_field' || pending.kind === 'job_missing') && pending.field === 'amount';
 }
 
@@ -157,9 +160,18 @@ function route(ctx: Ctx, parsed: Parsed): void {
       return onConfirmGuess(ctx, pending, parsed);
     case 'guide':
       return onGuide(ctx, pending, parsed);
-    case 'after_answer':
-      if (onAfterAnswer(ctx, pending, parsed) === 'other') return fresh(ctx, parsed);
+    case 'after_answer': {
+      const outcome = onAfterAnswer(ctx, pending, parsed);
+      if (outcome === 'other') return fresh(ctx, parsed);
+      if (outcome === 'worked') return solvedByAnswer(ctx, pending.questionId);
       return;
+    }
+    case 'diag_check':
+      return onDiagCheck(ctx, pending, parsed);
+    case 'solved_which':
+      return onSolvedWhich(ctx, pending, parsed);
+    case 'solved_amount':
+      return onSolvedAmount(ctx, pending, parsed);
     case 'photo_check':
       say(ctx, PHOTO.stillWaiting, { tone: 'info' });
       return;
@@ -265,6 +277,9 @@ function fresh(ctx: Ctx, parsed: Parsed): void {
   if (parsed.empty) return noiseReply(ctx);
   if (parsed.newWord) return startNewWord(ctx, parsed.newWord);
   if (parsed.unsure) return startUnsure(ctx, parsed.unsure, null);
+  // "Namaste", "thank you", "tum kya kar sakte ho", "ab kya karun": conversation, answered as such.
+  const chat = !parsed.machine && !parsed.symptoms.length && !parsed.fix && !parsed.parts.length && parsed.amount === undefined ? detectChat(ctx.turn.text) : null;
+  if (chat) return chatReply(ctx, chat);
   const last = ctx.convo.lastDiagnosis;
   // "Dono theek hain": the two fixes just named were both checked and found fine.
   if (last && parsed.both && parsed.approves && !parsed.negated && !parsed.parts.length && !parsed.machine && !parsed.symptoms.length) {
@@ -278,8 +293,7 @@ function fresh(ctx: Ctx, parsed: Parsed): void {
   if (web && !isJobLine(parsed)) {
     if (parsed.worked) {
       heard(ctx);
-      say(ctx, M.webWorked, { tone: 'success' });
-      return;
+      return solved(ctx, { machine: web.machine, brand: web.brand, symptoms: [...web.symptoms], fixes: [], with: 'web', statement: web.statement });
     }
     if (continuesWeb(parsed, web)) {
       const pending: Extract<TechPending, { kind: 'web_followup' }> = {
@@ -336,6 +350,13 @@ function fresh(ctx: Ctx, parsed: Parsed): void {
   if (!hasQuery) return notUnderstood(ctx, parsed);
 
   ask(ctx, { machine: parsed.machine, brand: parsed.brand, symptoms: parsed.symptoms }, okParts, ctx.turn.text.trim());
+}
+
+function chatReply(ctx: Ctx, intent: ChatIntent): void {
+  heard(ctx);
+  const ustaad = ustaadFor(ctx.db, ctx.user, ctx.convo.lastDiagnosis?.machine)?.name ?? 'Ustaad';
+  const after = !!ctx.convo.lastDiagnosis && ctx.now - ctx.convo.lastDiagnosis.at < 6 * 60 * 60_000;
+  reply(ctx, CHAT[intent], { name: ctx.user.name, ustaad, after }, { tone: 'info' });
 }
 
 /* ------------------------------------------------------------------ */
@@ -428,12 +449,14 @@ function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
 
   if (d.group && fix) {
     convo.lastDiagnosis = d;
-    convo.pending = null;
+    // "Kaam ban gaya" saves the job; "Nahi bana" moves on to the next recorded fix.
+    convo.pending = { kind: 'diag_check', fix: fix.fix, with: 'shop' };
     const card = { type: 'diagnosis', diagnosis: d } as const;
+    const choices = workedChoices(ctx);
     const recheck = recheckNote(db, fix.jobIds);
     if (mode === 'first') logAnswer(ctx, d.machine, d.symptoms, 'shop');
     if (mode === 'next') {
-      reply(ctx, M.nextFix, { fix: fix.fix, count: fix.count, total: d.total, recheck }, { tone: 'answer', card });
+      reply(ctx, M.nextFix, { fix: fix.fix, count: fix.count, total: d.total, recheck }, { tone: 'answer', card, choices });
     } else {
       reply(
         ctx,
@@ -450,7 +473,7 @@ function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
           bill: d.usualBill,
           recheck,
         },
-        { tone: 'answer', card },
+        { tone: 'answer', card, choices },
       );
     }
     return;
@@ -463,13 +486,13 @@ function present(ctx: Ctx, d: Diagnosis, mode: 'first' | 'next'): void {
   const answerFix = answerFixOf(db, d);
   if (answered?.answer && !(answerFix && d.ruledOut.includes(answerFix))) {
     convo.lastDiagnosis = d;
-    convo.pending = null;
+    convo.pending = { kind: 'diag_check', fix: answerFix, with: 'ustaad' };
     logAnswer(ctx, d.machine, d.symptoms, 'ustaad');
     reply(
       ctx,
       M.ustaadAnswer,
       { machine: d.machine, brand: d.brand, symptoms: d.symptoms, ustaad: nameOf(db, answered.answer.by), answer: answered.answer.text },
-      { tone: 'answer', card: { type: 'diagnosis', diagnosis: d } },
+      { tone: 'answer', card: { type: 'diagnosis', diagnosis: d }, choices: workedChoices(ctx) },
     );
     return;
   }
@@ -680,7 +703,7 @@ function startGuide(ctx: Ctx, query: QuerySlots, ruledOut: FixKey[], statement: 
   // Every cause in the guide already checked, and nothing in the shop's records: nothing left to suggest.
   if (!steps.length) return false;
   heard(ctx);
-  ctx.convo.pending = { kind: 'guide', query, statement, ruledOut, round: 1, stage: 'result', shown };
+  ctx.convo.pending = { kind: 'guide', query, statement, ruledOut, round: 1, stage: 'result', shown, current: stepFixes(steps) };
   ctx.convo.lastDiagnosis = { machine, brand: query.brand, symptoms: [...query.symptoms], group: null, total: 0, fixes: [], ruledOut: [...ruledOut], statement, at: ctx.now, fromGuide: true };
   logAnswer(ctx, machine, query.symptoms, 'none');
   const ustaad = ustaadFor(ctx.db, ctx.user, machine);
@@ -726,7 +749,7 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
       return toUstaad();
     }
     const steps = guideSteps(entry, [], ctx.lang, order);
-    ctx.convo.pending = { ...pending, round: 2, stage: 'result', shown: unique([...pending.shown, ...order]) };
+    ctx.convo.pending = { ...pending, round: 2, stage: 'result', shown: unique([...pending.shown, ...order]), current: stepFixes(steps) };
     reply(ctx, GUIDE_MSG.second, { steps, expert: steps.some((s) => s.expert) }, {
       tone: 'answer',
       card: { type: 'guide', machine, symptoms: [...query.symptoms], round: 2, steps },
@@ -737,8 +760,8 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
   // Fixed: done here, and the job is logged as usual.
   if (tapped === 'web_worked' || parsed.worked || (parsed.yes && !parsed.negated)) {
     ctx.convo.pending = null;
-    say(ctx, GUIDE_MSG.worked, { tone: 'success' });
-    return;
+    heard(ctx);
+    return solved(ctx, { machine, brand: query.brand, symptoms: [...query.symptoms], fixes: [...(pending.current ?? [])], with: 'guide', statement });
   }
   // A repair said in full ("coupler badla, 200 rupaye") is the job.
   if (isJobLine(parsed)) return startJob(ctx, parsed);
@@ -793,8 +816,7 @@ function onWebFollowup(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_foll
   if (tapped === 'web_worked' || parsed.yes || parsed.worked) {
     heard(ctx);
     ctx.convo.pending = null;
-    say(ctx, M.webWorked, { tone: 'success' });
-    return;
+    return solved(ctx, { machine: query.machine as string, brand: query.brand, symptoms: [...query.symptoms], fixes: [], with: 'web', statement });
   }
   // "Abhi mat bhejo": he would rather keep trying.
   if (!tapped && parsed.toUstaad && parsed.negated) {
@@ -1318,7 +1340,10 @@ function applyCorrection(draft: JobDraft, parsed: Parsed): boolean {
 
 function onConfirmJob(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_job' }>, parsed: Parsed): void {
   // Only "yes" saves. "haan" or "hmm" gets the question again.
-  if (parsed.yes) return saveJob(ctx, pending.draft);
+  if (parsed.yes) {
+    saveJob(ctx, pending.draft);
+    return;
+  }
   if (parsed.no) {
     ctx.convo.pending = { kind: 'fix_what', draft: pending.draft };
     say(ctx, M.whatIsWrong, { tone: 'question', choices: fieldChoices(ctx) });
@@ -1412,7 +1437,8 @@ function onConfirmAmount(ctx: Ctx, pending: Extract<TechPending, { kind: 'confir
 function onConfirmDuplicate(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_duplicate' }>, parsed: Parsed): void {
   if (parsed.yes) {
     pending.draft.duplicateChecked = true;
-    return saveJob(ctx, pending.draft);
+    saveJob(ctx, pending.draft);
+    return;
   }
   if (parsed.no) {
     ctx.convo.pending = null;
@@ -1427,7 +1453,7 @@ function onConfirmDuplicate(ctx: Ctx, pending: Extract<TechPending, { kind: 'con
  * hand; nothing waits for the Ustaad. A fix he already approved for this
  * fault counts as verified at once; a new fix is stored as pending.
  */
-function saveJob(ctx: Ctx, draft: JobDraft): void {
+function saveJob(ctx: Ctx, draft: JobDraft, quiet = false): Job {
   const { db, user, convo, now } = ctx;
   const machine = draft.machine as string;
   const fix = draft.fix as FixKey;
@@ -1484,8 +1510,166 @@ function saveJob(ctx: Ctx, draft: JobDraft): void {
   convo.pending = null;
   convo.lastDiagnosis = null;
   convo.lastSave = { jobId: job.id, previous, createdFixRecordId, at: now };
-  say(ctx, M.jobDone, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
+  if (!quiet) say(ctx, M.jobDone, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
   if (draft.sendAfter) startSend(ctx, { ...draft.sendAfter, jobId: job.id });
+  return job;
+}
+
+/* ------------------------------------------------------------------ */
+/* Solved: the record is saved by itself                               */
+/* ------------------------------------------------------------------ */
+
+const stepFixes = (steps: Array<{ fix?: FixKey }>): FixKey[] => unique(steps.map((s) => s.fix).filter((fix): fix is FixKey => !!fix));
+
+/** "Kaam ban gaya": save it, asking first which fix it was if more than one was suggested. */
+function solved(ctx: Ctx, info: SolvedInfo): void {
+  const fixes = unique(info.fixes);
+  if (fixes.length === 1) return recordSolved(ctx, { ...info, fixes }, fixes[0]);
+  askWhichFix(ctx, { ...info, fixes });
+}
+
+function askWhichFix(ctx: Ctx, info: SolvedInfo): void {
+  const f = makeFmt(ctx.lang, 'show');
+  // Nothing was named (an internet answer): the shop's usual fixes for this machine.
+  const offered = info.fixes.length ? info.fixes : fixChoices(ctx, { technicianId: ctx.user.id, machine: info.machine, symptoms: info.symptoms, source: ctx.turn.source, statement: '' }).map((c) => (c.payload as { key: FixKey }).key).slice(0, 4);
+  ctx.convo.pending = { kind: 'solved_which', solved: info };
+  say(ctx, SOLVED.which, {
+    tone: 'question',
+    choices: [
+      ...offered.map((key): Choice => ({ label: capitalize(fixDone(f, key)), payload: { kind: 'fix', key }, tone: 'plain' })),
+      { label: SOLVED_LABEL.other[ctx.lang], payload: { kind: 'solved_other' }, tone: 'plain' },
+      { label: SOLVED_LABEL.noFix[ctx.lang], payload: { kind: 'solved_nofix' }, tone: 'plain' },
+    ],
+  });
+}
+
+function onSolvedWhich(ctx: Ctx, pending: Extract<TechPending, { kind: 'solved_which' }>, parsed: Parsed): void {
+  const payload = ctx.turn.payload;
+  if (payload?.kind === 'fix') return recordSolved(ctx, pending.solved, payload.key);
+  if (payload?.kind === 'solved_nofix') return recordSolved(ctx, pending.solved);
+  if (payload?.kind === 'solved_other') {
+    ctx.convo.pending = { ...pending, saying: true };
+    say(ctx, SOLVED.sayWhich, { tone: 'question' });
+    return;
+  }
+  // "Coupler badla" answers the question. A full job line, with a machine or an amount, is a job in
+  // its own right and is read back for a "yes" as usual.
+  const fullLine = isJobLine(parsed) && !!parsed.machine;
+  // "Mica sheet theek hai", "phir bhi nahi chala": that is not what fixed it; the line is taken as it is.
+  const notAFix = parsed.partStatus.length > 0 || parsed.still || parsed.negated;
+  if (notAFix) {
+    ctx.convo.pending = null;
+    return fresh(ctx, parsed);
+  }
+  const fix = parsed.fix?.key ?? (parsed.parts.length ? `${parsed.doneAction ?? 'replace'}:${parsed.parts[0]}` : undefined);
+  const amount = parsed.amount !== undefined && parsed.amount > 0 && parsed.amount <= MAX_AMOUNT ? parsed.amount : undefined;
+  if (fix && !fullLine) return recordSolved(ctx, pending.solved, fix, amount);
+  if (pending.saying && !parsed.machine && !parsed.symptoms.length) {
+    sayUnclear(ctx, {});
+    return;
+  }
+  // Something else entirely: the record is not saved, and the line is taken as it is.
+  ctx.convo.pending = null;
+  return fresh(ctx, parsed);
+}
+
+/** Save the solved job at once, then ask the amount. */
+function recordSolved(ctx: Ctx, info: SolvedInfo, fix?: FixKey, amount?: number): void {
+  const draft: JobDraft = {
+    technicianId: ctx.user.id,
+    machine: info.machine,
+    brand: info.brand,
+    symptoms: [...info.symptoms],
+    fix,
+    part: fix ? splitFix(fix).part : undefined,
+    amount,
+    statement: info.statement || ctx.turn.text.trim(),
+    source: ctx.turn.source,
+  };
+  attachOpenJob(ctx, draft);
+  let job: Job;
+  if (fix) {
+    job = saveJob(ctx, draft, true);
+  } else {
+    // No part named: the job is on record without one, and counts towards no fix.
+    const { db, now } = ctx;
+    const open = draft.openJobId ? db.jobs.find((j) => j.id === draft.openJobId && j.status === 'open') : undefined;
+    const previous = open ? structuredClone(open) : undefined;
+    job = open ?? { id: newId(db, 'job', 'J'), status: 'open', technicianId: ctx.user.id, symptoms: [], source: draft.source, openedAt: now };
+    if (!open) db.jobs.push(job);
+    Object.assign(job, {
+      status: 'done',
+      billNo: `VU-${pad(nextSeq(db, 'bill'))}`,
+      machine: draft.machine,
+      brand: draft.brand,
+      symptoms: [...draft.symptoms],
+      amount: draft.amount,
+      statement: draft.statement,
+      source: draft.source,
+      doneAt: now,
+      customer: draft.customer ?? job.customer,
+    } satisfies Partial<Job>);
+    ctx.convo.lastDiagnosis = null;
+    ctx.convo.lastSave = { jobId: job.id, previous, at: now };
+  }
+  job.solvedWith = info.with;
+  if (amount !== undefined) {
+    ctx.convo.pending = null;
+    reply(ctx, SOLVED.savedAll, { how: SOLVED_HOW[info.with][ctx.lang], amount: rupees(amount) }, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
+    return;
+  }
+  ctx.convo.pending = { kind: 'solved_amount', jobId: job.id };
+  reply(ctx, SOLVED.saved, { how: SOLVED_HOW[info.with][ctx.lang] }, {
+    tone: 'success',
+    card: { type: 'job_done', jobId: job.id },
+    choices: [...amountChoices(ctx, draft), { label: SOLVED_LABEL.later[ctx.lang], payload: { kind: 'skip' }, tone: 'plain' }],
+  });
+}
+
+function onSolvedAmount(ctx: Ctx, pending: Extract<TechPending, { kind: 'solved_amount' }>, parsed: Parsed): void {
+  const job = ctx.db.jobs.find((j) => j.id === pending.jobId);
+  // Only a bare amount ("350", "teen sau pachaas") answers it; a job line is a new job.
+  const bare = !parsed.machine && !parsed.fix && !parsed.parts.length && !parsed.symptoms.length;
+  const value = ctx.turn.payload?.kind === 'amount' ? ctx.turn.payload.value : bare ? parsed.amount : undefined;
+  if (job && value !== undefined && value > 0 && value <= MAX_AMOUNT) {
+    job.amount = value;
+    ctx.convo.pending = null;
+    reply(ctx, SOLVED.amountSaved, { amount: rupees(value) }, { tone: 'success', card: { type: 'job_done', jobId: job.id } });
+    return;
+  }
+  if (ctx.turn.payload?.kind === 'skip' || parsed.no || parsed.soft || /\b(baad mein|baad me|later|abhi nahi)\b/i.test(ctx.turn.text)) {
+    ctx.convo.pending = null;
+    say(ctx, SOLVED.amountLater, { tone: 'info' });
+    return;
+  }
+  ctx.convo.pending = null;
+  return fresh(ctx, parsed);
+}
+
+/** After a shop answer: it worked, it did not, or something else was said. */
+function onDiagCheck(ctx: Ctx, pending: Extract<TechPending, { kind: 'diag_check' }>, parsed: Parsed): void {
+  const tapped = ctx.turn.payload?.kind;
+  const d = ctx.convo.lastDiagnosis;
+  ctx.convo.pending = null;
+  if (!d) return fresh(ctx, parsed);
+  if (!isJobLine(parsed) && (tapped === 'web_worked' || parsed.worked)) {
+    heard(ctx);
+    return solved(ctx, { machine: d.machine, brand: d.brand, symptoms: [...d.symptoms], fixes: pending.fix ? [pending.fix] : [], with: pending.with, statement: d.statement });
+  }
+  if (tapped === 'web_failed' || (!isJobLine(parsed) && !parsed.machine && (parsed.still || (parsed.negated && parsed.bare)))) {
+    heard(ctx);
+    if (pending.fix) return onPartStatus(ctx, [splitFix(pending.fix).part]);
+    return offerEscalation(ctx, { machine: d.machine, brand: d.brand, symptoms: d.symptoms }, d.ruledOut, d.statement ?? '');
+  }
+  return fresh(ctx, parsed);
+}
+
+/** The Ustaad's answer fixed it. */
+function solvedByAnswer(ctx: Ctx, questionId: string): void {
+  const q = ctx.db.questions.find((item) => item.id === questionId);
+  if (!q?.machine) return;
+  const record = q.answer?.fixRecordId ? ctx.db.fixes.find((r) => r.id === q.answer?.fixRecordId) : undefined;
+  solved(ctx, { machine: q.machine, brand: q.brand, symptoms: [...q.symptoms], fixes: record ? [record.fix] : [], with: 'ustaad', statement: q.statement, questionId: q.id });
 }
 
 /** Undo the last save in one step. */

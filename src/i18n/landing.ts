@@ -545,4 +545,9 @@ export const LP = {
     'पाठवता आले नाही. इंटरनेट तपासून पुन्हा प्रयत्न करा.',
     'ಕಳುಹಿಸಲಾಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   ],
+  /* ---- Shops this device has opened ---- */
+  'lp.shops.title': ['Is phone par aapki shops', 'इस फ़ोन पर आपकी दुकानें', 'Your shops on this phone', 'આ ફોન પર તમારી દુકાનો', 'या फोनवर तुमची दुकाने', 'ಈ ಫೋನ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಅಂಗಡಿಗಳು'],
+  'lp.shops.as': ['{name} ban kar kholo', '{name} बनकर खोलें', 'Continue as {name}', '{name} તરીકે ખોલો', '{name} म्हणून उघडा', '{name} ಆಗಿ ತೆರೆಯಿರಿ'],
+  'lp.shops.open': ['Kholo', 'खोलें', 'Open', 'ખોલો', 'उघडा', 'ತೆರೆಯಿರಿ'],
+  'lp.shops.someoneElse': ['Koi aur', 'कोई और', 'Someone else', 'બીજું કોઈ', 'दुसरे कोणी', 'ಬೇರೆಯವರು'],
 } as const satisfies Record<string, Six>;

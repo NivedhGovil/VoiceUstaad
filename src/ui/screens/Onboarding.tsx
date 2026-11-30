@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { enterDemo, setUpShop, switchShop } from '../../app/actions';
+import { continueShop, enterDemo, setUpShop, switchShop } from '../../app/actions';
 import type { CurrencyCode, Lang } from '../../domain/types';
 import { capitalize, CURRENCIES, makeFmt, labelText } from '../../i18n/format';
 import { tr, type UiKey } from '../../i18n/ui';
@@ -28,6 +28,16 @@ const ROLES = ['junior', 'senior', 'apprentice', 'custom'] as const;
 const EXPERIENCE = ['', 'lt1', '1to3', '3to5', '5plus'] as const;
 type TechRole = (typeof ROLES)[number];
 type Experience = (typeof EXPERIENCE)[number];
+
+/** A short date in the page's language, e.g. "29 Nov". */
+const shopDate = (at: number, lang: Lang) => {
+  const locale = { hinglish: 'en-IN', hi: 'hi-IN', en: 'en-IN', gu: 'gu-IN', mr: 'mr-IN', kn: 'kn-IN' }[lang];
+  try {
+    return new Date(at).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  } catch {
+    return '';
+  }
+};
 
 const firstLang = (): Lang => {
   if (typeof navigator === 'undefined') return 'hinglish';
@@ -189,6 +199,47 @@ export function Welcome() {
         </p>
       </section>
 
+      {/* Shops this phone has opened, newest first, with who was last in: one tap carries on. */}
+      {own.length > 0 && (
+        <section className="lp__section lp__shops" data-testid="lp-shops">
+          <h2>{t('lp.shops.title')}</h2>
+          <div className="lp__shoplist">
+            {[...own]
+              .sort((a, b) => (b.lastOpenedAt ?? b.createdAt) - (a.lastOpenedAt ?? a.createdAt))
+              .map((shop) => (
+                <article key={shop.id} className="lp__shop" data-testid={`welcome-row-${shop.id}`}>
+                  <span className="lp__shopicon" aria-hidden="true">
+                    <StoreIcon size={22} />
+                  </span>
+                  <span className="lp__shopinfo">
+                    <strong>{shop.name || t('shop.unnamed')}</strong>
+                    <small>
+                      {[shop.city, shopDate(shop.lastOpenedAt ?? shop.createdAt, lang)].filter(Boolean).join(' · ')}
+                      {shop.lastUserName ? ` · ${shop.lastUserName}` : ''}
+                    </small>
+                  </span>
+                  <span className="lp__shopactions">
+                    {shop.lastUserId && shop.lastUserName ? (
+                      <>
+                        <button type="button" className="lp__btn lp__btn--main lp__btn--small" onClick={() => continueShop(shop.id, shop.lastUserId)} data-testid={`welcome-continue-${shop.id}`}>
+                          <span>{t('lp.shops.as', { name: shop.lastUserName })}</span>
+                        </button>
+                        <button type="button" className="lp__shopother" onClick={() => switchShop(shop.id)} data-testid={`welcome-shop-${shop.id}`}>
+                          {t('lp.shops.someoneElse')}
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" className="lp__btn lp__btn--main lp__btn--small" onClick={() => switchShop(shop.id)} data-testid={`welcome-shop-${shop.id}`}>
+                        <span>{t('lp.shops.open')}</span>
+                      </button>
+                    )}
+                  </span>
+                </article>
+              ))}
+          </div>
+        </section>
+      )}
+
       {resume && (
         <section className="lp__section lp__shops">
           <button type="button" className="list__item list__item--button lp__resume" onClick={start} data-testid="welcome-resume">
@@ -203,19 +254,6 @@ export function Welcome() {
 
       {storageOn() && <OpenWithKey t={t} />}
 
-      {own.length > 0 && (
-        <section className="lp__section lp__shops">
-          <h2>{t('lp.continue')}</h2>
-          <div className="list">
-            {own.map((shop) => (
-              <button key={shop.id} type="button" className="list__item list__item--button" onClick={() => switchShop(shop.id)} data-testid={`welcome-shop-${shop.id}`}>
-                <strong>{shop.name}</strong>
-                <ChevronRight size={18} />
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
 
       {/* 2. What it does, with a real example. */}
       <section className="lp__section" data-testid="lp-what">

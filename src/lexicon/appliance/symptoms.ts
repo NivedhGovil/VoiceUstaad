@@ -19,7 +19,7 @@ export const symptoms: SymptomDef[] = [
       // On a machine whose job is to heat, "khana thanda hi rehta hai" is the same complaint.
       { all: ['COOL'], none: ['HEAT'], machines: ['microwave', 'geyser'] },
     ],
-    words: ['no heating', 'no heat'],
+    words: ['no heating', 'no heat', 'garam pani nahi', 'garam paani nahi', 'garam pani nahi de raha', 'garam paani nahi aa raha'],
   },
   {
     id: 'light_on',
@@ -71,7 +71,7 @@ export const symptoms: SymptomDef[] = [
       { all: ['DISPLAY', 'BLANK'] },
       { all: ['DISPLAY', 'PROBLEM'] },
     ],
-    words: ['no display'],
+    words: ['no display', 'display chala gaya', 'display gayab', 'display ud gaya'],
   },
   {
     id: 'no_power',
@@ -114,7 +114,7 @@ export const symptoms: SymptomDef[] = [
     label: { hinglish: 'thanda nahi kar raha', hi: 'ठंडा नहीं कर रहा', en: 'not cooling' },
     short: { hinglish: 'Thanda nahi kar raha', hi: 'ठंडा नहीं कर रहा', en: 'Not cooling' },
     rules: [{ all: ['COOL'], neg: true }, { all: ['COOL', 'PROBLEM'] }, { all: ['COOL', 'LOW'] }],
-    words: ['no cooling'],
+    words: ['no cooling', 'barf nahi jam rahi', 'barf nahi jamti', 'baraf nahi jam rahi', 'baraf nahi jamti', 'ice nahi jam rahi'],
   },
   {
     id: 'water_leak',
@@ -251,6 +251,7 @@ export const symptoms: SymptomDef[] = [
     label: { hinglish: 'remote kaam nahi kar raha', hi: 'रिमोट काम नहीं कर रहा', en: 'remote not working' },
     short: { hinglish: 'Remote nahi chal raha', hi: 'रिमोट नहीं चल रहा', en: 'Remote dead' },
     rules: [{ all: ['REMOTE'], neg: true }, { all: ['REMOTE', 'PROBLEM'] }],
+    words: ['remote se on nahi', 'remote se chalu nahi', 'remote se band nahi', 'remote se nahi chalta'],
   },
   {
     id: 'bad_taste',

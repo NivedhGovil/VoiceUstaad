@@ -599,6 +599,8 @@ describe('nothing is kept without the word', () => {
       'ustaad se poochho', 'bhej do', 'abhi mat bhejo', 'mica sheet theek hai, ab kya dekhun', 'wo bhi dekh liya, aur batao',
       'Samsung fridge se awaaz aa rahi hai', 'IFB microwave mein sparking', 'Voltas AC se paani tapak raha hai',
     ];
+    // The lines that say a suggested fix worked.
+    const WORKED = ['Kaam ban gaya', 'ho gaya', 'theek ho gaya', 'chalu ho gaya'];
     // Faults the seeded shop has little or nothing on, so the internet is asked often.
     const NO_RECORD_FAULTS = [
       'Whirlpool fridge se smell aa rahi hai', 'LG fridge mein barf jam rahi hai', 'Godrej fridge se paani leak ho raha hai', 'Haier fridge vibrate kar raha hai',
@@ -640,7 +642,9 @@ describe('nothing is kept without the word', () => {
       if (changed.length) {
         saves += 1;
         const context = `turn ${turn}: ${who} said "${line.slice(0, 60)}" and changed ${changed.join(', ')}`;
-        expect(YES.includes(line) || NO.includes(line), context).toBe(true);
+        // "Kaam ban gaya" after an answer is itself the confirmation: it saves the solved job, and nothing else.
+        const worked = WORKED.includes(line) && changed.every((key) => key === 'jobsDone' || key === 'fixes');
+        expect(YES.includes(line) || NO.includes(line) || worked, context).toBe(true);
         if (NO.includes(line)) expect(changed.every((key) => key === 'rejected' || key === 'notices'), context).toBe(true);
       }
       // The internet answers whoever is waiting for it, most of the time; otherwise the next line takes over.

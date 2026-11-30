@@ -132,7 +132,7 @@ function photosIn(ctx: Ctx, q: Question): void {
 }
 
 /** The answer to "did the Ustaad's answer fix it?", and what follows. */
-export function onAfterAnswer(ctx: Ctx, pending: Extract<TechPending, { kind: 'after_answer' }>, parsed: Parsed): 'handled' | 'other' {
+export function onAfterAnswer(ctx: Ctx, pending: Extract<TechPending, { kind: 'after_answer' }>, parsed: Parsed): 'handled' | 'other' | 'worked' {
   const q = ctx.db.questions.find((item) => item.id === pending.questionId);
   const tapped = ctx.turn.payload?.kind;
   if (!q) {
@@ -140,9 +140,9 @@ export function onAfterAnswer(ctx: Ctx, pending: Extract<TechPending, { kind: 'a
     return 'other';
   }
   if (!pending.needPhotos && (tapped === 'web_worked' || parsed.worked || (parsed.yes && !parsed.negated))) {
+    // The record is saved by the technician's side (solved.ts).
     ctx.convo.pending = null;
-    reply(ctx, PHOTO.worked, undefined, { tone: 'success' });
-    return 'handled';
+    return 'worked';
   }
   if (pending.needPhotos) {
     if (tapped === 'escalate') {

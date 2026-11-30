@@ -24,6 +24,11 @@ export interface ShopEntry {
   name: string;
   demo?: boolean;
   createdAt: number;
+  /** Remembered so the welcome page can offer "carry on": where, when, and who was last in. */
+  city?: string;
+  lastOpenedAt?: number;
+  lastUserId?: string;
+  lastUserName?: string;
 }
 
 interface ShopIndex {
@@ -219,7 +224,7 @@ function emit(): void {
 }
 
 function entryOf(db: DB): ShopEntry {
-  return { id: db.shop.id as string, name: db.shop.name, demo: !!db.shop.demo, createdAt: db.shop.createdAt ?? db.seededAt };
+  return { id: db.shop.id as string, name: db.shop.name, demo: !!db.shop.demo, createdAt: db.shop.createdAt ?? db.seededAt, city: db.shop.city || undefined, lastOpenedAt: Date.now() };
 }
 
 /** The open shop, or null when none is open (the welcome page shows). */
@@ -257,9 +262,12 @@ export function update(change: (db: DB) => DB): void {
   if (next === current) return;
   state = next;
   save(shopKey(stateId as string), next);
-  // Keep the index's name in step with the shop's own.
+  // Keep the index's name and city in step with the shop's own.
   const entry = getIndex().shops.find((s) => s.id === stateId);
-  if (entry && entry.name !== next.shop.name) writeIndex({ ...getIndex(), shops: getIndex().shops.map((s) => (s.id === stateId ? { ...s, name: next.shop.name } : s)) });
+  const city = next.shop.city || undefined;
+  if (entry && (entry.name !== next.shop.name || entry.city !== city)) {
+    writeIndex({ ...getIndex(), shops: getIndex().shops.map((s) => (s.id === stateId ? { ...s, name: next.shop.name, city } : s)) });
+  }
   emit();
 }
 
@@ -280,11 +288,22 @@ export function addShop(db: DB): void {
 /** Open another shop on this device. */
 export function openShop(id: string): void {
   if (!getIndex().shops.some((s) => s.id === id)) return;
-  writeIndex({ ...getIndex(), activeId: id });
+  writeIndex({ shops: getIndex().shops.map((s) => (s.id === id ? { ...s, lastOpenedAt: Date.now() } : s)), activeId: id });
   state = null;
   stateId = null;
   emit();
 }
+
+/** Remember who logged in last on this device, for the welcome page and the login portal. */
+export function noteLogin(userId: string, name: string): void {
+  const id = stateId ?? getIndex().activeId;
+  if (!id) return;
+  writeIndex({ ...getIndex(), shops: getIndex().shops.map((s) => (s.id === id ? { ...s, lastUserId: userId, lastUserName: name, lastOpenedAt: Date.now() } : s)) });
+  emit();
+}
+
+/** The open shop's entry on this device. */
+export const activeEntry = (): ShopEntry | undefined => getIndex().shops.find((s) => s.id === getIndex().activeId);
 
 /** Close the open shop: the welcome page shows, and every shop stays as it was. */
 export function closeShop(): void {

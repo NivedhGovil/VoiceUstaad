@@ -35,10 +35,11 @@ describe('after the Ustaad answers', () => {
     expect(pending(db)).toMatchObject({ kind: 'after_answer' });
   });
 
-  it('it worked: done', () => {
+  it('it worked: the solved job goes into the records by itself', () => {
     const db = tech(answered(), 'Kaam ban gaya', { kind: 'web_worked' });
-    expect(said(db)).toBe('Badhiya! Ab job likhwao: kya badla aur kitna paisa.');
-    expect(pending(db)).toBeNull();
+    // His answer named the part (mica sheet), so nothing needs asking: it is saved at once.
+    expect(said(db)).toBe('Record mein daal diya (Ustaad ke jawab se). Kitna paisa liya? Baad mein bhi daal sakte ho.');
+    expect(db.jobs.find((j) => j.solvedWith === 'ustaad')).toMatchObject({ status: 'done', machine: 'microwave', symptoms: ['sparking'], fix: 'replace:mica_sheet' });
   });
 
   it('it did not: photos are asked for, then the question goes back to the Ustaad with them', () => {
