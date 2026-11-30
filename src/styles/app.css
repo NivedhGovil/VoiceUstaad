@@ -6545,3 +6545,278 @@ html[data-font='system'] {
     opacity: 1;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Carousels on the landing page: swipe on a phone, arrows on a computer
+   -------------------------------------------------------------------------- */
+
+.carousel {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+.carousel__track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 82%;
+  gap: 14px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 2px;
+  scrollbar-width: none;
+  padding: 4px 2px 10px;
+}
+.carousel__track::-webkit-scrollbar {
+  display: none;
+}
+.carousel__slide {
+  scroll-snap-align: start;
+  min-width: 0;
+  display: grid;
+}
+@media (min-width: 720px) {
+  .carousel__track {
+    grid-auto-columns: calc((100% - 28px) / 3);
+  }
+  .carousel--features .carousel__track {
+    grid-auto-columns: calc((100% - 14px) / 2);
+  }
+}
+@media (min-width: 1100px) {
+  .carousel--stories .carousel__track {
+    grid-auto-columns: calc((100% - 42px) / 4);
+  }
+}
+.carousel__bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.carousel__dots {
+  display: flex;
+  gap: 6px;
+}
+.carousel__dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: #cfc8b8;
+  cursor: pointer;
+  transition: width 0.25s, background 0.25s;
+}
+.carousel__dots span.on {
+  width: 22px;
+  background: var(--brand-2);
+}
+.carousel__arrow {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.carousel__arrow--back svg {
+  transform: rotate(180deg);
+}
+.carousel__arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Feature and step cards: a photo, a number, an icon, then the words. */
+.pcard {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  transition: transform 0.25s;
+}
+.pcard:hover {
+  transform: translateY(-3px);
+}
+.pcard__pic {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: linear-gradient(140deg, var(--ink-2), var(--ink));
+}
+.pcard__pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  transition: transform 6s ease;
+}
+.pcard:hover .pcard__pic img {
+  transform: scale(1.08);
+}
+.pcard__pic::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(11, 13, 18, 0.55), transparent 50%);
+}
+.pcard__n {
+  position: absolute;
+  z-index: 1;
+  left: 12px;
+  bottom: 10px;
+  font-size: var(--fs-2xl);
+  font-weight: 800;
+  color: #fff;
+  line-height: 1;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+.pcard__icon {
+  position: absolute;
+  z-index: 1;
+  right: 12px;
+  bottom: 10px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--brand);
+  color: var(--brand-ink);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+}
+.pcard__text {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 14px 16px 16px;
+}
+.pcard__text strong {
+  font-size: var(--fs-md);
+}
+.pcard__text p {
+  margin: 0;
+  font-size: var(--fs-base);
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* Story cards: a big photo, the quote, who said it. */
+.lp__subhead {
+  margin: 18px 0 2px;
+  font-size: var(--fs-lg);
+}
+.tcard {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  margin: 0;
+  padding: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.tcard__pic {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: linear-gradient(140deg, #f6e2b8, #e8c38a);
+  display: grid;
+  place-items: center;
+}
+.tcard__pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 28%;
+  animation: tcard-drift 10s ease-in-out infinite alternate;
+}
+@keyframes tcard-drift {
+  from { transform: scale(1.02); }
+  to { transform: scale(1.1) translateY(-2%); }
+}
+.tcard__pic .lp__avatar {
+  width: 96px;
+  height: 96px;
+}
+.tcard__initial {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--warn);
+  font-size: var(--fs-2xl);
+  font-weight: 800;
+  box-shadow: var(--shadow);
+}
+.tcard__pic .lp__story-tag {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(11, 13, 18, 0.7);
+  color: #fff;
+  font-size: var(--fs-xs);
+}
+.tcard blockquote {
+  position: relative;
+  margin: 0;
+  padding: 16px 16px 6px 40px;
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.tcard blockquote::before {
+  content: '\201C';
+  position: absolute;
+  left: 12px;
+  top: 2px;
+  font-size: 44px;
+  line-height: 1;
+  color: var(--brand);
+  font-weight: 800;
+}
+.tcard figcaption {
+  padding: 4px 16px 16px 40px;
+}
+.tcard figcaption strong {
+  display: block;
+  font-size: var(--fs-base);
+}
+.tcard figcaption small {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tcard__pic img,
+  .pcard__pic img {
+    animation: none;
+    transition: none;
+  }
+}
+.tcard {
+  gap: 0;
+}
+.tcard blockquote::after {
+  content: none;
+}
+
+/* Benefit cards: each with its own colour. */
+.pcard--tech .pcard__icon { background: #e08a00; color: #fff; }
+.pcard--cust .pcard__icon { background: var(--info); color: #fff; }
+.pcard--shop .pcard__icon { background: var(--ok); color: #fff; }
+.pcard--tech { border-top: 4px solid #e08a00; }
+.pcard--cust { border-top: 4px solid var(--info); }
+.pcard--shop { border-top: 4px solid var(--ok); }

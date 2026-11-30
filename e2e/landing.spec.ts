@@ -59,10 +59,15 @@ test('a new shop does not start from zero: the built-in library, counted from th
 test('the demo shop stories are labelled as examples, drawn not photographed, and in the chosen language', async ({ page }) => {
   await page.goto('./');
   const stories = page.getByTestId('lp-stories');
-  await expect(stories.getByTestId('lp-story-tag')).toHaveCount(5);
+  await expect(stories.getByTestId('lp-story-tag')).toHaveCount(7);
   await expect(stories.getByTestId('lp-story-tag').first()).toHaveText('Demo shop ka udaharan');
   await expect(page.getByTestId('lp-story-shah')).toContainText('Hema Shah');
   await expect(page.getByTestId('lp-story-barot')).toContainText('Meena Barot');
+  await expect(page.getByTestId('lp-story-makwana')).toContainText('Harish Makwana');
+  await expect(page.getByTestId('lp-story-vaghela')).toContainText('Sunita Vaghela');
+  // Four customers and the team, each in its own swipe-through row.
+  await expect(page.getByTestId('lp-customers').locator('.carousel__slide')).toHaveCount(4);
+  await expect(page.getByTestId('lp-team').locator('.carousel__slide')).toHaveCount(3);
   await expect(stories).toContainText('demo shop ke kaalpanik log hain, asli log nahi');
   // A portrait, when there is one, is captioned as an AI image of a fictional person.
   await expect(stories.getByTestId('lp-story-ai')).toHaveCount(await stories.getByTestId('lp-story-photo').count());
@@ -116,4 +121,16 @@ test.describe('with stories switched on', () => {
     await expect(shown).toContainText('Ek baar jawab diya, sab technician ko mil gaya.');
     await expect(shown).toContainText('Ustaad (senior technician) · Pune');
   });
+});
+
+test('what the app does, how to start and who gains are swipe-through carousels with photos', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByTestId('lp-what-cards').locator('.carousel__slide')).toHaveCount(6);
+  await expect(page.getByTestId('lp-steps-cards').locator('.carousel__slide')).toHaveCount(3);
+  await expect(page.getByTestId('calls-gains').locator('.carousel__slide')).toHaveCount(3);
+  await expect(page.getByTestId('calls-gains')).toContainText('Ghar ki machine jaldi chalu');
+  // The arrow moves the row on.
+  const track = page.getByTestId('lp-what-cards').locator('.carousel__track');
+  await page.getByTestId('lp-what-cards').locator('.carousel__arrow').last().click();
+  await expect.poll(() => track.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
 });

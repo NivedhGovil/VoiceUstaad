@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { UiKey } from '../../i18n/ui';
+import { Carousel, PhotoCard } from '../Carousel';
 import { personaPhoto } from '../faces';
 import { CheckIcon, CrossIcon, StoreIcon, ToolboxIcon, UserIcon } from '../icons';
-import { MachineScene } from './HeroReel';
 
 type T = (key: UiKey, vars?: Record<string, string | number>) => string;
 
@@ -103,25 +103,13 @@ export function CallsStory({ t }: { t: T }) {
 
       {/* 3. Who gains what. */}
       <h3 className="calls__gainsT">{t('lp.calls.gains')}</h3>
-      <div className="calls__gains">
-        <Gain photo={personaPhoto('sunil')} icon={<ToolboxIcon size={16} />} title={t('lp.calls.tech.t')} body={t('lp.calls.tech.b')} tone="tech" />
-        <Gain photo={personaPhoto('customer')} art="microwave" icon={<UserIcon size={16} />} title={t('lp.calls.cust.t')} body={t('lp.calls.cust.b')} tone="cust" />
-        <Gain photo={personaPhoto('hasmukh')} icon={<StoreIcon size={16} />} title={t('lp.calls.shop.t')} body={t('lp.calls.shop.b')} tone="shop" />
-      </div>
+      <Carousel label={t('lp.calls.gains')} testId="calls-gains" className="carousel--gains" auto={6000}>
+        <PhotoCard photo={personaPhoto('sunil-scene')} icon={<ToolboxIcon size={18} />} title={t('lp.calls.tech.t')} body={t('lp.calls.tech.b')} tone="tech" />
+        <PhotoCard photo={personaPhoto('customer-scene')} icon={<UserIcon size={18} />} title={t('lp.calls.cust.t')} body={t('lp.calls.cust.b')} tone="cust" />
+        <PhotoCard photo={personaPhoto('hasmukh-scene')} icon={<StoreIcon size={18} />} title={t('lp.calls.shop.t')} body={t('lp.calls.shop.b')} tone="shop" />
+      </Carousel>
       {reel.length > 0 && <p className="calls__ai">{t('home.ai')}</p>}
     </section>
   );
 }
 
-function Gain({ photo, art, icon, title, body, tone }: { photo?: string; art?: string; icon: React.ReactNode; title: string; body: string; tone: string }) {
-  return (
-    <article className={`calls__gain calls__gain--${tone}`}>
-      <div className="calls__gainPic" aria-hidden="true">
-        {photo ? <img src={photo} alt="" loading="lazy" decoding="async" /> : art ? <MachineScene id={art} className="calls__gainArt" /> : null}
-        <span className="calls__gainIcon">{icon}</span>
-      </div>
-      <strong>{title}</strong>
-      <p>{body}</p>
-    </article>
-  );
-}
