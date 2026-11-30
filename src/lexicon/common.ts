@@ -137,6 +137,13 @@ export const STILL = [
   'रिजॉल्व नहीं', 'रिज़ॉल्व नहीं', 'रिजल्ट तो हुआ ही नहीं', 'सॉल्व नहीं', 'हुआ ही नहीं', 'हुई ही नहीं', 'अभी तक',
   'even after', 'still not', 'not resolved', 'not yet resolved', 'same problem',
   'इवन आफ्टर', 'स्टिल नॉट', 'स्टिल', 'नॉट येत', 'नॉट यट', 'नॉट रिजॉल्व', 'सेम प्रॉब्लम',
+  // "I checked the motor, but that didn't solve it": tried, and the fault is still there.
+  "didn't solve", 'did not solve', "didn't help", 'did not help', "didn't fix", 'did not fix',
+  "doesn't help", 'no use', 'no difference', 'no change', 'nothing happened', 'nothing changed',
+  'koi fark nahi', 'fark nahi pada', 'farak nahi pada', 'koi fayda nahi', 'fayda nahi hua', 'kuch nahi hua',
+  'कोई फ़र्क नहीं', 'फ़र्क नहीं पड़ा', 'फर्क नहीं पड़ा', 'कोई फ़ायदा नहीं', 'फ़ायदा नहीं हुआ', 'कुछ नहीं हुआ',
+  'કોઈ ફરક નહીં', 'ફરક ન પડ્યો', 'કંઈ ન થયું', 'काही फरक नाही', 'फरक पडला नाही', 'काही झाले नाही',
+  'ಏನೂ ವ್ಯತ್ಯಾಸ ಇಲ್ಲ', 'ಏನೂ ಆಗಲಿಲ್ಲ', 'ಪ್ರಯೋಜನ ಆಗಲಿಲ್ಲ',
 ];
 
 /** "350 rupaye" */

@@ -23,7 +23,8 @@ import { onAfterAnswer, PHOTO, workedChoices } from './photos';
 import { SOLVED, SOLVED_HOW, SOLVED_LABEL } from './solved';
 import { CHAT, detectChat, type ChatIntent } from './chat';
 import { findCode } from '../kb/errorCodes';
-import { errorCodeIn, firstRound, GUIDE_MSG, guideFor, guideSteps, machineSafety, probeText, SEARCH_WHY, shopLeads } from './guide';
+import { errorCodeIn, firstRound, GUIDE_MSG, guideFor, guideSteps, machineSafety, probeText, SEARCH_WHY, shopLeads, type Step } from './guide';
+import { asksBeforeReplacing, asksPast, checkedFixes, PAST_MSG, pastCases, saysChecked, stepLine, stepRef } from './followup';
 import { detectSend, detectSendToNumber, onConfirmSend, onSendWhichJob, sayStillSending, sayWhatNext, startSend, startSendToNumber, whatsappNumber } from './send';
 import { answerCommand, askToConfirm, commandCancelled, detectCommand, paymentSaved, refuseCommand } from './commands';
 
@@ -90,6 +91,11 @@ export function technicianTurn(source: DB, turn: Turn): DB {
       return ctx.db;
     }
   }
+  // "Have we seen this before?": what the shop's own jobs say, with real counts. A line that
+  // also names a new case goes on to be answered as usual.
+  if (!turn.payload && !(pending && CONFIRM_KINDS.has(pending.kind) && pending.kind !== 'confirm_escalate') && asksPast(turn.text) && answerPast(ctx, parsed, pending)) return ctx.db;
+  // "What should I check before replacing the display?": the cheaper causes first, then that part.
+  if (!turn.payload && asksBeforeReplacing(turn.text) && answerBeforeReplacing(ctx, parsed, pending)) return ctx.db;
   // A correction or a new detail about the case being worked on ("LG nahi, Samsung hai",
   // "aur sparking bhi ho rahi hai", "RO nahi, geyser"): the whole case is looked up again.
   if (!turn.payload && refineCase(ctx, parsed, pending)) return ctx.db;
@@ -455,9 +461,14 @@ function repairNotSale(p: Parsed): void {
   if (p.fix?.action === 'sell' && REPAIRED.test(p.raw)) p.fix = { action: 'replace', part: p.fix.part, key: `replace:${p.fix.part}` };
 }
 
+/** "Pata nahi", "don't know", "not sure". */
+const DONT_KNOW = /\b(pata nahi|patha nahi|maloom nahi|malum nahi|don'?t know|do not know|not sure|no idea|kya pata)\b|पता नहीं|मालूम नहीं|ખબર નથી|माहीत नाही|ಗೊತ್ತಿಲ್ಲ/i;
+
 /** A finished repair or a bill: "HV diode badla, 350 rupaye". */
 const isJobLine = (p: Parsed): boolean =>
   !triedInVain(p).length &&
+  // "What should I check before replacing it?" is a question, not a finished job.
+  !asksBeforeReplacing(p.raw) &&
   !(p.amount === undefined && ASKS_HELP.test(p.raw)) &&
   (!!p.fix || !!p.doneAction || (p.amount !== undefined && (p.parts.length > 0 || !!p.machine)));
 
@@ -590,7 +601,7 @@ function ask(ctx: Ctx, queryIn: QuerySlots, okPartsIn: string[], statement: stri
   heard(ctx);
   // What was already checked stays with the case through any question asked first.
   const okParts = unique([...okPartsIn, ...(queryIn.checked ?? [])]);
-  const query: QuerySlots = okParts.length ? { ...queryIn, checked: okParts } : queryIn;
+  const query: QuerySlots = okParts.length ? { ...queryIn, checked: okParts } : { ...queryIn };
   if (!query.machine) {
     ctx.convo.pending = { kind: 'ask_machine', query, statement };
     say(ctx, M.askMachine, { tone: 'question', choices: machineChoices(ctx, openJobOf(ctx)?.machine) });
@@ -608,11 +619,88 @@ function ask(ctx: Ctx, queryIn: QuerySlots, okPartsIn: string[], statement: stri
     }
     return;
   }
+  // The same fault named another way for this machine ("TV has no display" is its "no picture").
+  query.symptoms = sameFaultFor(query.machine, query.symptoms);
   let d = diagnose(ctx.db, query, [], ctx.now);
   const ruledOut = knownFixes(ctx.db, d).filter((fix) => okParts.includes(splitFix(fix).part));
   if (ruledOut.length) d = diagnose(ctx.db, query, ruledOut, ctx.now);
+  // Parts said to be checked that the shop has no record on still count as checked: the guide
+  // and the internet do not suggest them again.
+  const other = okParts.filter((part) => !d.ruledOut.some((key) => splitFix(key).part === part)).map((part) => `replace:${part}`);
+  if (other.length) d.ruledOut = [...d.ruledOut, ...other];
   d.statement = statement;
   present(ctx, d, 'first');
+}
+
+/**
+ * "Have we seen this before?" about the case named in the line or the one in hand. Says what
+ * the shop's finished jobs show (counts, the fixes that ended them, how many came back, how
+ * many the Ustaad has not confirmed), or that there are none. True when the line is done with;
+ * false when it also names a new case, which is then answered as usual.
+ */
+function answerPast(ctx: Ctx, parsed: Parsed, pending: TechPending | null): boolean {
+  const inPlay = caseInPlay(ctx, pending)?.query ?? (ctx.convo.lastDiagnosis ? { machine: ctx.convo.lastDiagnosis.machine, brand: ctx.convo.lastDiagnosis.brand, symptoms: ctx.convo.lastDiagnosis.symptoms } : undefined);
+  const newCase = !!parsed.machine && (!inPlay || parsed.machine !== inPlay.machine || (parsed.symptoms.some(isFault) && !sharesSymptoms(parsed.symptoms, inPlay.symptoms)));
+  const machine = parsed.machine ?? inPlay?.machine;
+  const symptoms = sameFaultFor(machine ?? '', newCase || !inPlay ? parsed.symptoms : inPlay.symptoms.length ? inPlay.symptoms : parsed.symptoms);
+  if (!machine || !symptoms.some(isFault)) return false;
+  const brand = newCase ? parsed.brand : parsed.brand ?? inPlay?.brand;
+  heard(ctx);
+  const past = pastCases(ctx.db, machine, symptoms, brand);
+  // Too few of this brand: say what the shop has on this machine instead.
+  const wide = past.total || !brand ? past : pastCases(ctx.db, machine, symptoms);
+  reply(ctx, wide.total ? PAST_MSG.summary : PAST_MSG.none, { machine, brand: wide === past ? brand : undefined, symptoms, past: wide }, { tone: 'info' });
+  if (newCase || !inPlay) return false;
+  // The case carries on where it was: its buttons stay.
+  const open = ctx.convo.pending as TechPending | null;
+  if (open?.kind === 'guide' || open?.kind === 'diag_check' || open?.kind === 'web_followup') {
+    const ustaad = ustaadFor(ctx.db, ctx.user, machine);
+    ctx.convo.messages[ctx.convo.messages.length - 1].choices = open.kind === 'diag_check' ? workedChoices(ctx) : webChoices(ctx, ustaad?.name);
+  }
+  return true;
+}
+
+/**
+ * "What should I check before replacing the display?": from the guide for the case in hand,
+ * the causes ahead of that part that are not ruled out, then that part's own check.
+ */
+function answerBeforeReplacing(ctx: Ctx, parsed: Parsed, pending: TechPending | null): boolean {
+  const inPlay = caseInPlay(ctx, pending);
+  // A part from another trade ("display" in an appliance shop) is read against everything the app knows.
+  const wide = parsed.parts.length || parsed.fix ? parsed : parse(ctx.turn.text, buildLexicon(catalogueTradeId(), ctx.db.words), { skipUnsure: true });
+  const machine = parsed.machine ?? wide.machine ?? inPlay?.query.machine;
+  const part = wide.parts[0] ?? wide.fix?.part ?? wide.advice?.part;
+  if (!machine || !part) return false;
+  const brand = parsed.brand ?? inPlay?.query.brand;
+  // The fault in hand first; the one in this line ("the display is damaged") if that has no guide entry.
+  const tries = [inPlay?.query.symptoms ?? [], wide.symptoms].filter((s) => s.some(isFault)).map((s) => sameFaultFor(machine, s));
+  const symptoms = tries.find((s) => guideFor(machine, s, { brand })) ?? [];
+  const entry = guideFor(machine, symptoms, { brand })?.entry;
+  const at = entry?.causes.findIndex((c) => c.part === part) ?? -1;
+  if (!entry || at < 0) return false;
+  const ruled = (inPlay?.ruledOut ?? []).map((key) => splitFix(key).part);
+  const order = [...entry.causes.map((_, i) => i).filter((i) => i < at && !ruled.includes(entry.causes[i].part ?? '')).slice(0, 3), at];
+  const steps = guideSteps(entry, [], ctx.lang, order);
+  heard(ctx);
+  const ustaad = ustaadFor(ctx.db, ctx.user, machine);
+  reply(ctx, PAST_MSG.beforeReplacing, { part, steps: stepLine(steps) }, {
+    tone: 'answer',
+    card: { type: 'guide', machine, symptoms: [...symptoms], round: 1, steps },
+    choices: webChoices(ctx, ustaad?.name),
+  });
+  return true;
+}
+
+/** One part, named differently by machine: a TV's "power supply" is its power board, a router's is its adapter. */
+const SAME_PART: string[][] = [['adapter', 'power_board', 'charger']];
+
+/** Faults that are one and the same on some machines: a TV's "no display" is its "no picture". */
+const SAME_FAULT: Record<string, string> = { display_off: 'no_picture', no_picture: 'display_off' };
+function sameFaultFor(machine: string, symptoms: string[]): string[] {
+  return symptoms.map((s) => {
+    const other = SAME_FAULT[s];
+    return other && !guideFor(machine, [s]) && guideFor(machine, [other]) ? other : s;
+  });
 }
 
 /** The fix Rameshbhai's stored answer names for this fault, when it names one. */
@@ -989,7 +1077,16 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
     const skip = tapped === 'skip' || parsed.still || /\b(pata nahi|patha nahi|maloom nahi|malum nahi|don't know|dont know|not sure)\b/i.test(ctx.turn.text);
     if (!parsed.yes && !parsed.no && !skip) {
       if (parsed.machine && parsed.machine !== machine) return fresh(ctx, parsed);
-      say(ctx, M.yesOrNo, { tone: 'question', choices: [...yesNoChoices(), { label: per((lang) => word('skip', lang)), payload: { kind: 'skip' }, tone: 'plain' }] });
+      const probeChoices = [...yesNoChoices(), { label: per((lang) => word('skip', lang)), payload: { kind: 'skip' }, tone: 'plain' as const }];
+      // "The customer says it worked yesterday": kept with the case, and the question asked again.
+      if (!parsed.soft && !parsed.bare && !parsed.empty && ctx.turn.text.trim().split(/\s+/).length >= 3 && entry) {
+        heard(ctx);
+        const said = ctx.turn.text.trim();
+        ctx.convo.pending = { ...pending, statement: pending.statement.includes(said) ? pending.statement : `${pending.statement} — ${said}` };
+        reply(ctx, PAST_MSG.noted, { next: probeText(entry, ctx.lang) }, { tone: 'question', choices: probeChoices });
+        return;
+      }
+      say(ctx, M.yesOrNo, { tone: 'question', choices: probeChoices });
       return;
     }
     // The answer points at one cause; it comes first, then any cause not yet shown.
@@ -1019,11 +1116,35 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
   }
   // A repair said in full ("coupler badla, 200 rupaye") is the job.
   if (isJobLine(parsed)) return startJob(ctx, parsed);
-  const failed = tapped === 'web_failed' || parsed.no || parsed.still || (parsed.negated && (parsed.bare || !parsed.symptoms.length)) || parsed.partStatus.length > 0;
+  // "Explain the second possibility": that step again, on its own.
+  const ref = !parsed.yes && !parsed.no && !tapped ? stepRef(ctx.turn.text) : undefined;
+  const shownSteps = lastGuideSteps(ctx);
+  if (ref && shownSteps[ref - 1]) {
+    heard(ctx);
+    reply(ctx, PAST_MSG.explain, { n: ref, text: shownSteps[ref - 1].text.replace(/\.?$/, '.') }, { tone: 'answer', choices: webChoices(ctx, ustaad?.name) });
+    return;
+  }
+  // "I already checked the power supply", "motor dekh liya, phir bhi": those parts are ruled out.
+  // "Not the bearing": that part is not it.
+  const checking = saysChecked(ctx.turn.text) || parsed.still;
+  const partsIn = (p: Parsed) => unique([...p.parts, ...(p.fix ? [p.fix.part] : [])]);
+  // A part is read as this machine's guide knows it: "power supply" on a TV is its power board,
+  // even in a shop whose own words take it for an adapter.
+  const ofMachine = (parts: string[]) => (entry ? parts.filter((part) => entry.causes.some((c) => c.part === part)) : parts);
+  let looked = checking || (parsed.negWord && parsed.parts.length > 0 && !parsed.symptoms.some(isFault)) ? partsIn(parsed) : [];
+  if (checking && looked.length && !ofMachine(looked).length) {
+    // The same part under this machine's name for it.
+    const named = ofMachine(looked.flatMap((part) => SAME_PART.find((group) => group.includes(part)) ?? []));
+    if (named.length) looked = named;
+  }
+  if (checking && !looked.length) looked = ofMachine(partsIn(parse(ctx.turn.text, buildLexicon(catalogueTradeId(), ctx.db.words), { skipUnsure: true, machineHint: machine })));
+  const failed = tapped === 'web_failed' || parsed.no || parsed.still || looked.length > 0 || (parsed.negated && (parsed.bare || !parsed.symptoms.length)) || parsed.partStatus.length > 0;
   if (failed) {
     heard(ctx);
     // "Adapter badla lekin abhi bhi wahi problem": the adapter is ruled out from here on.
     if (parsed.fix && !pending.ruledOut.includes(parsed.fix.key)) pending = { ...pending, ruledOut: [...pending.ruledOut, parsed.fix.key] };
+    const newlyChecked = checkedFixes(looked).filter((key) => !pending.ruledOut.some((r) => splitFix(r).part === splitFix(key).part));
+    if (newlyChecked.length) pending = { ...pending, ruledOut: [...pending.ruledOut, ...newlyChecked] };
     if (pending.round === 1 && entry?.probe) {
       ctx.convo.pending = { ...pending, stage: 'probe' };
       reply(ctx, GUIDE_MSG.probe, { question: probeText(entry, ctx.lang) }, {
@@ -1052,12 +1173,29 @@ function onGuide(ctx: Ctx, pending: Extract<TechPending, { kind: 'guide' }>, par
     return toUstaad();
   }
   // Another machine or fault: a new question.
-  if ((parsed.machine && parsed.machine !== machine) || (parsed.symptoms.length && !sharesSymptoms(parsed.symptoms, query.symptoms))) {
+  if ((parsed.machine && parsed.machine !== machine) || (parsed.symptoms.some(isFault) && !sharesSymptoms(parsed.symptoms, query.symptoms))) {
     ctx.convo.pending = null;
     return fresh(ctx, parsed);
   }
   heard(ctx);
+  // "The customer says it worked yesterday": a detail about the case. It is kept with the case (it
+  // goes to the internet and the Ustaad with it), and the next check is said again.
+  if (!parsed.soft && !parsed.bare && !parsed.empty && ctx.turn.text.trim().split(/\s+/).length >= 3) {
+    const said = ctx.turn.text.trim();
+    ctx.convo.pending = { ...pending, statement: pending.statement.includes(said) ? pending.statement : `${pending.statement} — ${said}` };
+    reply(ctx, PAST_MSG.noted, { next: shownSteps.length ? stepLine(shownSteps) : undefined }, { tone: 'info', choices: webChoices(ctx, ustaad?.name) });
+    return;
+  }
   say(ctx, M.webAck, { tone: 'info', choices: webChoices(ctx, ustaad?.name) });
+}
+
+/** The steps of the guide card last shown in this conversation. */
+function lastGuideSteps(ctx: Ctx): Step[] {
+  for (let i = ctx.convo.messages.length - 1; i >= 0; i--) {
+    const card = ctx.convo.messages[i].card;
+    if (card?.type === 'guide') return card.steps;
+  }
+  return [];
 }
 
 function onWebFollowup(ctx: Ctx, pending: Extract<TechPending, { kind: 'web_followup' }>, parsed: Parsed): void {
@@ -1213,7 +1351,8 @@ function onClarify(ctx: Ctx, pending: Extract<TechPending, { kind: 'clarify_symp
   // time round, stop asking and look it up (or offer the Ustaad).
   void choices;
   const statement = [pending.statement, ctx.turn.payload ? '' : ctx.turn.text.trim()].filter(Boolean).join(' — ');
-  const query: QuerySlots = { machine, brand: merged.brand, symptoms: [] };
+  // What was already checked stays with the case through the guess.
+  const query: QuerySlots = { machine, brand: merged.brand, symptoms: [], ...(pending.query.checked?.length ? { checked: [...pending.query.checked] } : {}) };
   const tries = (pending.tries ?? 0) + 1;
   if (tries >= 2) return confused(ctx, query, statement);
   const guess = guessFault(ctx.db, machine);
@@ -1251,7 +1390,8 @@ function notUnderstood(ctx: Ctx, parsed: Parsed): void {
 /** A guess read back: "yes" takes it, a fault or machine said instead is taken, "no" counts as not understood. */
 function onConfirmGuess(ctx: Ctx, pending: Extract<TechPending, { kind: 'confirm_guess' }>, parsed: Parsed): void {
   const query: QuerySlots = { ...pending.query, symptoms: [...pending.query.symptoms] };
-  if (parsed.yes) {
+  // "Pata nahi", "don't know": go by the likeliest fault rather than ask again.
+  if (parsed.yes || (DONT_KNOW.test(ctx.turn.text) && pending.guess.symptoms.length)) {
     ctx.convo.noiseTries = 0;
     const next: QuerySlots = {
       machine: pending.guess.machine ?? query.machine,
