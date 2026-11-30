@@ -1,3 +1,4 @@
+import { PhoneInput } from './PhoneInput';
 import { Fragment, useState, type ReactNode } from 'react';
 import { Face } from './faces';
 import { currentUser, goScreen, leaveShop, logout, resetDemoData, savePerson, saveProfile, saveShop, switchUser } from '../app/actions';
@@ -298,7 +299,7 @@ export function PersonSheet({ userId, role: startRole }: { userId?: string; role
         </Field>
       </div>
       <Field label={`${t('set.person.phone')} (${t('ob.optional')})`}>
-        <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="off" data-testid="person-phone" />
+        <PhoneInput value={phone} onChange={setPhone} testId="person-phone" />
       </Field>
       {person?.role !== 'owner' && (
         <>

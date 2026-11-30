@@ -1,3 +1,4 @@
+import { PhoneInput } from './PhoneInput';
 import { useState } from 'react';
 import { patchJob } from '../app/actions';
 import { closeSheet, openSheet, showToast } from '../app/uiState';
@@ -116,7 +117,7 @@ export function BillSheet({ jobId }: { jobId: string }) {
           <input value={name} onChange={(e) => setName(e.target.value)} onBlur={commit} autoComplete="off" data-testid="customer-name" />
         </Field>
         <Field label={`${t('bill.phone')} (${t('optional')})`} hint={t('bill.phone.hint')}>
-          <input value={phone} onChange={(e) => setPhone(e.target.value)} onBlur={commit} inputMode="tel" placeholder="91…" autoComplete="off" data-testid="customer-phone" />
+          <PhoneInput value={phone} onChange={setPhone} onBlur={commit} testId="customer-phone" />
         </Field>
       </div>
     </Sheet>

@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { Lang } from '../../domain/types';
-import { capitalize, labelText } from '../../i18n/format';
 import type { UiKey } from '../../i18n/ui';
 import { guideCounts } from '../../kb/guide';
 import { codeCounts } from '../../kb/errorCodes';
-import { ALL_MACHINES, catalogCounts } from '../../lexicon';
+import { LibraryField } from './LibraryField';
+import { catalogCounts } from '../../lexicon';
 import { approvedStories, sendStory, storiesOn, type SendResult, type Story, type StoryRole } from '../../store/stories';
 import { Carousel } from '../Carousel';
 import { TechFeedback } from './TechFeedback';
-import { MachineIcon } from '../machineIcons';
 import { MachineScene } from './HeroReel';
 import { BookIcon, CheckIcon, PlayIcon, WrenchIcon } from '../icons';
 
@@ -28,7 +27,6 @@ export function LibrarySection({ t, lang }: { t: T; lang: Lang }) {
   const catalog = catalogCounts();
   const guide = guideCounts();
   const codes = codeCounts();
-  const machines = ALL_MACHINES();
   const numbers: Array<{ n: number; label: UiKey; id: string }> = [
     { n: catalog.machines, label: 'lp.lib.machines', id: 'machines' },
     { n: catalog.parts, label: 'lp.lib.parts', id: 'parts' },
@@ -71,19 +69,8 @@ export function LibrarySection({ t, lang }: { t: T; lang: Lang }) {
           ))}
         </Carousel>
       </div>
-      {/* Every machine the app knows, sliding past. */}
-      <div className="lib__marquee" aria-label={t('lp.lib.machines')} data-testid="lp-lib-chips">
-        {[0, 1].map((copy) => (
-          <ul key={copy} className="lib__row" aria-hidden={copy === 1 ? 'true' : undefined}>
-            {machines.map((m) => (
-              <li key={m.id}>
-                <MachineIcon id={m.id} size={26} />
-                {capitalize(labelText(m.label, lang))}
-              </li>
-            ))}
-          </ul>
-        ))}
-      </div>
+      {/* Every machine and brand the app knows, as a household thinks of them. */}
+      <LibraryField t={t} lang={lang} />
       <div className="lib__guide" data-testid="lp-lib-guide">
         {guidePhoto && <img src={guidePhoto} alt="" loading="lazy" decoding="async" />}
         <p>

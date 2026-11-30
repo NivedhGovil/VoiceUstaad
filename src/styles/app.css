@@ -7420,3 +7420,162 @@ html[data-font='system'] {
   font-weight: 650;
   word-break: break-all;
 }
+
+/* Landing: every machine and brand, as a household thinks of them. */
+.field {
+  display: grid;
+  gap: 12px;
+}
+.field__head h3 {
+  margin: 0 0 4px;
+  font-size: var(--fs-lg);
+}
+.field__head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.field__tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scrollbar-width: none;
+}
+.field__tabs::-webkit-scrollbar {
+  display: none;
+}
+.field__tabs button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  color: var(--ink);
+  cursor: pointer;
+}
+.field__tabs button i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c, var(--brand));
+}
+.field__tabs button.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.field__groups {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.field__group {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 14px 14px 14px 18px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 12%, var(--card)) 0%, var(--card) 70%);
+  border: 1px solid color-mix(in srgb, var(--c) 30%, var(--line));
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  animation: field-in 0.35s ease both;
+}
+.field__group::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: var(--c);
+}
+@keyframes field-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .field__group { animation: none; }
+}
+.field__group header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.field__group header strong {
+  font-size: var(--fs-md);
+  color: color-mix(in srgb, var(--c) 70%, var(--ink));
+}
+.field__group header span {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.field__machines,
+.field__brands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.field__machines li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 3px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.field__machines .micon {
+  border-radius: 50%;
+}
+.field__brands li {
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--c) 10%, transparent);
+  color: color-mix(in srgb, var(--c) 55%, var(--ink));
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.field__note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+/* A phone number with its country code already there (+91 by default). */
+.phonein {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+}
+.phonein__code {
+  flex: none;
+  width: auto;
+  min-width: 74px;
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+  border-right: 0 !important;
+  background: var(--paper);
+  font-weight: 700;
+}
+.phonein__number {
+  flex: 1;
+  min-width: 0;
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+}

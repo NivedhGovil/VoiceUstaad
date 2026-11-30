@@ -37,6 +37,8 @@ const ADDED = {
 };
 
 export const ALL_MACHINES = (): MachineDef[] => [...MACHINES.values()];
+/** Every brand in the built-in catalogue, once each. */
+export const ALL_BRANDS = (): BrandDef[] => [...BRANDS.values()];
 
 /* ------------------------------------------------------------------ */
 /* A shop's word list                                                  */

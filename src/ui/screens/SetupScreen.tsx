@@ -1,3 +1,4 @@
+import { PhoneInput } from '../PhoneInput';
 import { useState } from 'react';
 import { Face } from '../faces';
 import {
@@ -236,7 +237,7 @@ function ShopDetails() {
       </Field>
       <div className="formgrid formgrid--2">
         <Field label={`${t('ob.phone')} (${t('ob.optional')})`}>
-          <input value={form.phone} onChange={(e) => set({ phone: e.target.value })} inputMode="tel" data-testid="set-shop-phone" />
+          <PhoneInput value={form.phone} onChange={(phone) => set({ phone })} testId="set-shop-phone" />
         </Field>
         <Field label={t('ob.currency')}>
           <select value={form.currency} onChange={(e) => set({ currency: e.target.value as CurrencyCode })} data-testid="set-shop-currency">
