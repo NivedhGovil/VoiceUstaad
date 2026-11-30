@@ -46,6 +46,12 @@ const MORE_CUES = new Set(ASK_MORE.flatMap((word) => tokenize(word).map((token) 
  * A word no list knows, and any run of five or more digits, never leaves the
  * device.
  */
+/**
+ * Everyday verbs and particles that carry the meaning of a fault ("current lag raha hai") and can
+ * never be a name or a number: kept with the known words.
+ */
+const GLUE = new Set(['lag', 'lagta', 'lagti', 'laga', 'lagi', 'lage', 'aa', 'aata', 'aati', 'aaya', 'aayi', 'kar', 'karta', 'karti', 'ho', 'hota', 'hoti', 'hua', 'hui', 'gaya', 'gayi', 'de', 'deta', 'deti', 'mein', 'se', 'ka', 'ki', 'ke', 'par', 'bhi', 'is', 'it', 'the', 'a', 'and', 'but', 'not', 'no', 'when', 'after']);
+
 export function onlyKnownWords(text: string, lex: Lexicon): string {
   const tokens = repairTokens(tokenize(text), lex);
   const kept: string[] = [];
@@ -58,7 +64,7 @@ export function onlyKnownWords(text: string, lex: Lexicon): string {
     }
     const number = span.end - span.start === 1 ? numTok(first) : null;
     const longDigits = /\d{5,}/.test(first.norm);
-    const known = span.tags.length > 0 || MORE_CUES.has(first.norm) || (!!number && !longDigits);
+    const known = span.tags.length > 0 || MORE_CUES.has(first.norm) || (span.end - span.start === 1 && GLUE.has(first.norm)) || (!!number && !longDigits);
     if (known && !longDigits) kept.push(...tokens.slice(span.start, span.end).map((token) => token.raw));
   }
   return kept.join(' ').replace(/,$/, '');

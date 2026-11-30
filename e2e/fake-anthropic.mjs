@@ -32,7 +32,8 @@ function replyTo(body) {
   }
   const first = String(content ?? '');
   const turns = (body.messages ?? []).length;
-  if (/smell/i.test(first)) {
+  // Nothing found for a fridge (or a smell): the standard line follows.
+  if (/smell|fridge/i.test(first)) {
     return {
       stop_reason: 'end_turn',
       content: [
