@@ -7127,3 +7127,109 @@ html[data-font='system'] {
   font-size: var(--fs-xs);
   color: #9aa1b2;
 }
+
+/* A reel of photos: each dissolves into the next, slowly zooming and drifting. */
+.reelpics {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.reelpics img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  opacity: 0;
+  animation: calls-reel calc(var(--n) * 4.5s) linear infinite both;
+  animation-delay: calc(var(--i) * 4.5s);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reelpics img {
+    animation: none;
+  }
+  .reelpics img:first-child {
+    opacity: 1;
+  }
+}
+.login__reel {
+  position: relative;
+  flex: none;
+  height: 170px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--ink);
+  box-shadow: var(--shadow);
+}
+.login__reelShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(11, 13, 18, 0.65), transparent 55%);
+}
+.login__reel small {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
+  font-size: var(--fs-xs);
+  color: #d5d9e2;
+}
+
+/* Home: the demo's people, swiping past. */
+.carousel--people {
+  padding: 10px 10px 0;
+}
+.carousel--people .carousel__track {
+  grid-auto-columns: 44%;
+}
+@media (min-width: 720px) {
+  .carousel--people .carousel__track {
+    grid-auto-columns: calc((100% - 42px) / 4);
+  }
+}
+.homeperson {
+  position: relative;
+  margin: 0;
+  aspect-ratio: 3 / 4;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #1b1e25;
+}
+.homeperson img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 25%;
+  animation: tcard-drift 9s ease-in-out infinite alternate;
+}
+.homeperson figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  padding: 24px 10px 8px;
+  background: linear-gradient(0deg, rgba(11, 13, 18, 0.85), transparent);
+  color: #fff;
+}
+.homeperson strong {
+  font-size: var(--fs-sm);
+}
+.homeperson span {
+  font-size: var(--fs-xs);
+  color: #c7ccd8;
+}
+.home__banner .carousel__arrow {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+.home__banner .carousel__dots span {
+  background: rgba(255, 255, 255, 0.3);
+}
+.home__banner .carousel__dots span.on {
+  background: var(--brand);
+}
+@media (prefers-reduced-motion: reduce) {
+  .homeperson img {
+    animation: none;
+  }
+}

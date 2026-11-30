@@ -16,7 +16,9 @@
     "start": "node server/serve.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test --trace off"
+    "e2e": "playwright test --trace off",
+    "loadtest": "npm run build && node scripts/loadtest.mjs 50 60",
+    "loadtest:browsers": "npm run build && node scripts/loadtest-browsers.mjs 50"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
